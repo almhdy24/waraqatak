@@ -4002,6 +4002,7 @@ class DatabaseHelper {
     DateTime? date,
   }) async {
     AccessGuard.require(PermissionRegistry.stockAdjust);
+    MoneyUtils.requireValid(delta, 'Stock adjustment');
     final adjDate = date ?? DateTime.now();
     final db = await database;
     await db.transaction((txn) async {
@@ -6703,6 +6704,7 @@ class DatabaseHelper {
       throw StateError('Document is already fully paid');
     }
     final decimalDigits = Currency.decimalDigitsForCode(doc.currencyCode);
+    MoneyUtils.requireValid(amount, 'Payment amount');
     final canonicalAmount = MoneyUtils.round(amount, decimalDigits);
 
     if (canonicalAmount <= 0) {
@@ -6891,6 +6893,7 @@ class DatabaseHelper {
     String? notes,
   }) async {
     AccessGuard.require(PermissionRegistry.paymentsRecord);
+    MoneyUtils.requireValid(amount, 'Payment amount');
     final db = await database;
     return db.transaction((txn) async {
       final now = DateTime.now();

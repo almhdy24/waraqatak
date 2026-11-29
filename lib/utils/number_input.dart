@@ -52,7 +52,9 @@ class NumberInput {
     if (s.isEmpty || !_plainNumber.hasMatch(s) || !_hasDigit.hasMatch(s)) {
       return null;
     }
-    return double.tryParse(s);
+    final v = double.tryParse(s);
+    if (v == null || !MoneyUtils.isValidAmount(v)) return null;
+    return v;
   }
 
   /// Inserts ',' every 3 digits in the integer part of a clean number string

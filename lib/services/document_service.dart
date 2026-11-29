@@ -106,6 +106,8 @@ class DocumentService {
       AccessGuard.require(PermissionRegistry.salesCreate);
     }
 
+    MoneyUtils.requireValid(discount, 'Discount');
+    MoneyUtils.requireValid(paid, 'Paid amount');
     if (discount > 0) {
       AccessGuard.require(PermissionRegistry.salesEditDiscount);
     }
@@ -370,6 +372,8 @@ class DocumentService {
       AccessGuard.require(PermissionRegistry.salesEdit);
     }
 
+    MoneyUtils.requireValid(discount, 'Discount');
+    MoneyUtils.requireValid(paid, 'Paid amount');
     if (discount > 0) {
       AccessGuard.require(PermissionRegistry.salesEditDiscount);
     }
@@ -544,9 +548,11 @@ class DocumentService {
       documentNumber: existing.documentNumber,
       date: documentDate,
       contactId: contact?.id,
-      recipientName: recipientName ??
+      recipientName:
+          recipientName ??
           (contact != null ? contact.name : existing.recipientName),
-      recipientPhone: recipientPhone ??
+      recipientPhone:
+          recipientPhone ??
           (contact != null ? contact.phone : existing.recipientPhone),
       subtotal: subtotal,
       discount: discountApplied,
@@ -609,6 +615,7 @@ class DocumentService {
     String? notes,
   }) async {
     AccessGuard.require(PermissionRegistry.paymentsRecord);
+    MoneyUtils.requireValid(amount, 'Payment amount');
     if (amount <= 0) {
       throw ArgumentError('Payment amount must be greater than zero');
     }
@@ -639,6 +646,7 @@ class DocumentService {
     String? notes,
   }) async {
     AccessGuard.require(PermissionRegistry.paymentsRecord);
+    MoneyUtils.requireValid(amount, 'Payment amount');
     if (amount <= 0) {
       throw ArgumentError('Payment amount must be greater than zero');
     }
@@ -783,6 +791,8 @@ class DocumentService {
       throw ArgumentError('At least one item is required');
     }
     for (final item in items) {
+      MoneyUtils.requireValid(item.quantity, 'Quantity');
+      MoneyUtils.requireValid(item.price, 'Price');
       if (item.quantity <= 0) {
         throw ArgumentError('Quantity must be greater than zero');
       }

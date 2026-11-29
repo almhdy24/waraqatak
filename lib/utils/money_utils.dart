@@ -5,6 +5,25 @@ import 'dart:math' as math;
 /// Follows standard accounting half-up rounding (round half away from zero)
 /// to the currency's decimal precision.
 class MoneyUtils {
+  /// Largest absolute monetary amount / quantity accepted from users or
+  /// callers (1e12). Far beyond any real invoice, far below double precision
+  /// trouble and 64-bit minor-unit overflow.
+  static const double maxAmount = 1e12;
+
+  /// True when [value] is a finite number with |value| <= [maxAmount].
+  static bool isValidAmount(double value) =>
+      value.isFinite && value.abs() <= maxAmount;
+
+  /// Throws [ArgumentError] unless [isValidAmount]. [round] and
+  /// [toMinorUnits] deliberately stay total (NaN/∞ -> 0), so every boundary
+  /// that accepts money must call this first.
+  static double requireValid(double value, String name) {
+    if (!isValidAmount(value)) {
+      throw ArgumentError('$name must be a finite number within limits');
+    }
+    return value;
+  }
+
   /// Rounds a monetary [amount] to [decimalDigits] (default: 2) using
   /// standard financial half-up rounding.
   ///
@@ -38,12 +57,21 @@ class MoneyUtils {
   /// Comparison is performed at integer minor-unit precision, ensuring binary
   /// representation jitter (e.g. 10^-16) never triggers false overpayment exceptions,
   /// while genuine overpayments of 1 minor unit or more are strictly caught.
-  static bool isOverpayment(double payment, double remaining, [int decimalDigits = 2]) {
-    return toMinorUnits(payment, decimalDigits) > toMinorUnits(remaining, decimalDigits);
+  static bool isOverpayment(
+    double payment,
+    double remaining, [
+    int decimalDigits = 2,
+  ]) {
+    return toMinorUnits(payment, decimalDigits) >
+        toMinorUnits(remaining, decimalDigits);
   }
 
   /// Computes remaining balance after [paid] is applied against [total], clamped to >= 0.0.
-  static double calculateRemaining(double total, double paid, [int decimalDigits = 2]) {
+  static double calculateRemaining(
+    double total,
+    double paid, [
+    int decimalDigits = 2,
+  ]) {
     final totalUnits = toMinorUnits(total, decimalDigits);
     final paidUnits = toMinorUnits(paid, decimalDigits);
     final remainingUnits = math.max(0, totalUnits - paidUnits);
@@ -52,7 +80,8 @@ class MoneyUtils {
 
   /// Determines whether [paid] satisfies [total] in full at minor-unit precision.
   static bool isPaidInFull(double paid, double total, [int decimalDigits = 2]) {
-    return toMinorUnits(paid, decimalDigits) >= toMinorUnits(total, decimalDigits);
+    return toMinorUnits(paid, decimalDigits) >=
+        toMinorUnits(total, decimalDigits);
   }
 
   /// Determines whether [amount] is effectively zero at minor-unit precision.
@@ -89,7 +118,10 @@ class MoneyUtils {
     // If discount is non-positive, each line retains its full amount
     if (discountUnits <= 0) {
       return lineAmounts
-          .map((a) => fromMinorUnits(toMinorUnits(a, decimalDigits), decimalDigits))
+          .map(
+            (a) =>
+                fromMinorUnits(toMinorUnits(a, decimalDigits), decimalDigits),
+          )
           .toList();
     }
 

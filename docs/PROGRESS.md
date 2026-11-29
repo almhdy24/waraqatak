@@ -5,7 +5,7 @@
 | S1-01 | No silent journal loss (F-02) | DONE | b77918e | Always rethrow; test journal_writer_test (trigger) fails pre-fix |
 | S1-02 | Hard delete only for drafts/quotations (F-06) | DONE | afbf685 | deleteDocument guard (draft/quotation/custom only); UI canDelete; 3 existing tests adapted to cancel (not weakened: still assert stock restored) |
 | S1-03 | Audit event period_lock_changed (F-07) | DONE | d49a126 | setBooksClosedThrough wraps setting+audit in one txn; test fails pre-fix |
-| S1-04 | Non-finite/magnitude validation (F-08) | TODO | | |
+| S1-04 | Non-finite/magnitude validation (F-08) | DONE | HASH | MoneyUtils.maxAmount=1e12 + requireValid; applied in _validateItems, discount, paid, payments (service+DB), adjustStock; NumberInput.parse returns null for out-of-range |
 | S1-05 | contactsManage guard on auto-insert contact (F-11) | TODO | | |
 | S1-06 | adjustStock reason vs sign (F-12) | TODO | | |
 | S1-07 | Remove standalone recordPayment + durable payment marker (F-23) | TODO | | |
@@ -68,6 +68,8 @@
 | S4-14 | Final closeout | TODO | | |
 
 ## Decisions
+
+- S1-04: MoneyUtils.round/toMinorUnits stay total (NaN/inf -> 0) because many callers rely on it; validation is done at boundaries via requireValid. Cap 1e12.
 
 - S1-02: custom docs also remain deletable (non-posting). Dead stock-reversal code inside deleteDocument left for S1-08.
 - S1-01: chose fail-the-transaction for every posting failure (not repair queue). Risk: a posting bug blocks the sale instead of silently skipping; accepted per task spec. Audit/flag writes dropped because the txn rolls back.
