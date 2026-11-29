@@ -43,7 +43,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 34;
+  static const int dbVersion = 35;
 
   static Database? _database;
 
@@ -67,6 +67,11 @@ class DatabaseHelper {
   /// Runs idempotent post-open schema or permission repairs/migrations.
   /// Guarded so unexpected errors never block database initialization.
   static Future<void> runPostOpenMigrations(DatabaseExecutor db) async {
+    try {
+      await ensureSettlementKindMarker(db);
+    } catch (e) {
+      debugPrint('Settlement-kind marker backfill error: $e');
+    }
     try {
       final appSettingsExists = await db.rawQuery(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='app_settings'",
@@ -674,7 +679,8 @@ class DatabaseHelper {
         revision INTEGER NOT NULL DEFAULT 1,
         memo TEXT,
         reverses_entry_id INTEGER REFERENCES journal_entries(id),
-        origin TEXT NOT NULL DEFAULT 'live'
+        origin TEXT NOT NULL DEFAULT 'live',
+        settlement_kind TEXT
       )
     ''');
     await db.execute(
@@ -1594,6 +1600,45 @@ class DatabaseHelper {
     if (oldVersion < 34 && newVersion >= 34) {
       await _upgradeToCustomerDepositsAccountSchema(db);
     }
+
+    if (oldVersion < 35 && newVersion >= 35) {
+      await ensureSettlementKindMarker(db);
+    }
+  }
+
+  /// S1-07: durable marker distinguishing upfront settlement journal entries
+  /// (keyed by document id) from standalone payment entries (keyed by payment
+  /// row id). Additive column + idempotent backfill; safe to call repeatedly
+  /// (also on every open and after a restore of an older backup).
+  static Future<void> ensureSettlementKindMarker(DatabaseExecutor db) async {
+    final tables = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='journal_entries'",
+    );
+    if (tables.isEmpty) return;
+    final cols = await db.rawQuery('PRAGMA table_info(journal_entries)');
+    if (!cols.any((c) => c['name'] == 'settlement_kind')) {
+      await db.execute(
+        'ALTER TABLE journal_entries ADD COLUMN settlement_kind TEXT',
+      );
+    }
+    // Reversal entries inherit the kind of the entry they reverse.
+    await db.rawUpdate('''
+      UPDATE journal_entries SET settlement_kind = 'upfront'
+      WHERE settlement_kind IS NULL AND source_type = 'payment'
+        AND (origin = 'legacy_backfill' OR memo LIKE 'Settlement for %')
+    ''');
+    await db.rawUpdate('''
+      UPDATE journal_entries SET settlement_kind = 'standalone'
+      WHERE settlement_kind IS NULL AND source_type = 'payment'
+        AND memo LIKE 'Payment on %'
+    ''');
+    await db.rawUpdate('''
+      UPDATE journal_entries SET settlement_kind = (
+        SELECT o.settlement_kind FROM journal_entries o
+        WHERE o.id = journal_entries.reverses_entry_id)
+      WHERE settlement_kind IS NULL AND reverses_entry_id IS NOT NULL
+        AND source_type = 'payment'
+    ''');
   }
 
   static Future<void> _upgradeToCustomerDepositsAccountSchema(
@@ -6575,97 +6620,6 @@ class DatabaseHelper {
     );
 
     await JournalWriter.reverseDocument(txn, receiptId);
-  }
-
-  Future<void> recordPayment({
-    required int documentId,
-    required double amount,
-    String? paymentMethod,
-    String? notes,
-  }) async {
-    AccessGuard.require(PermissionRegistry.paymentsRecord);
-    final db = await database;
-    await db.transaction((txn) async {
-      await assertPeriodOpen(DateTime.now(), txn: txn);
-      final docRows = await txn.query(
-        'documents',
-        where: 'id = ?',
-        whereArgs: [documentId],
-      );
-      if (docRows.isEmpty) throw StateError('Document not found');
-      final doc = Document.fromMap(docRows.first);
-
-      if (doc.type != 'invoice' && doc.type != 'purchase') {
-        throw StateError(
-          'Payment recording is only supported for invoices and purchases',
-        );
-      }
-      if (doc.status == DocumentStatus.cancelled) {
-        throw StateError('Cannot record payment on a cancelled document');
-      }
-      if (doc.status == DocumentStatus.draft) {
-        throw StateError('Cannot record payment on a draft document');
-      }
-      final decimalDigits = Currency.decimalDigitsForCode(doc.currencyCode);
-      final canonicalAmount = MoneyUtils.round(amount, decimalDigits);
-
-      if (canonicalAmount <= 0) {
-        throw ArgumentError('Payment amount must be greater than zero');
-      }
-      if (MoneyUtils.isOverpayment(
-        canonicalAmount,
-        doc.remaining,
-        decimalDigits,
-      )) {
-        throw ArgumentError('Payment cannot exceed remaining amount');
-      }
-
-      final paymentDate = DateTime.now();
-      final paymentId = await _insertDocumentPaymentTxn(txn, {
-        'document_id': documentId,
-        'amount': canonicalAmount,
-        'payment_method': paymentMethod,
-        'date': paymentDate.toIso8601String(),
-        'notes': notes,
-        'payment_origin': PaymentOrigin.receipt,
-      });
-
-      final newPaid = MoneyUtils.round(
-        doc.paid + canonicalAmount,
-        decimalDigits,
-      );
-      final newRemaining = MoneyUtils.calculateRemaining(
-        doc.total,
-        newPaid,
-        decimalDigits,
-      );
-      final newStatus = DocumentStatus.fromPayment(
-        newPaid,
-        doc.total,
-        decimalDigits: decimalDigits,
-      );
-
-      await txn.update(
-        'documents',
-        {'paid': newPaid, 'remaining': newRemaining, 'status': newStatus},
-        where: 'id = ?',
-        whereArgs: [documentId],
-      );
-
-      final payment = DocumentPayment(
-        id: paymentId,
-        documentId: documentId,
-        amount: canonicalAmount,
-        paymentMethod: paymentMethod,
-        date: paymentDate,
-        notes: notes,
-      );
-      await JournalWriter.postPaymentRecorded(
-        txn,
-        payment: payment,
-        parentDoc: doc,
-      );
-    });
   }
 
   /// Records a payment against an invoice and creates a linked payment_receipt document.

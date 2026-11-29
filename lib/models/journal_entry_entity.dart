@@ -12,6 +12,7 @@ class JournalEntryEntity {
   final String? memo;
   final int? reversesEntryId;
   final String origin; // 'live' | 'legacy_backfill'
+  final String? settlementKind;
   final List<JournalLineEntity> lines;
 
   const JournalEntryEntity({
@@ -25,6 +26,7 @@ class JournalEntryEntity {
     this.memo,
     this.reversesEntryId,
     this.origin = 'live',
+    this.settlementKind,
     this.lines = const [],
   });
 
@@ -47,6 +49,7 @@ class JournalEntryEntity {
     'memo': memo,
     'reverses_entry_id': reversesEntryId,
     'origin': origin,
+    'settlement_kind': settlementKind,
   };
 
   factory JournalEntryEntity.fromMap(
@@ -63,6 +66,7 @@ class JournalEntryEntity {
     memo: map['memo'] as String?,
     reversesEntryId: map['reverses_entry_id'] as int?,
     origin: (map['origin'] as String?) ?? 'live',
+    settlementKind: map['settlement_kind'] as String?,
     lines: lines,
   );
 }

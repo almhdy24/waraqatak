@@ -3,7 +3,6 @@ import '../../database/database_helper.dart';
 import '../access/access_context.dart';
 import '../../models/document.dart';
 import '../../models/document_item.dart';
-import '../../models/document_payment.dart';
 import '../../models/document_status.dart';
 import '../../models/journal_entry_entity.dart';
 import '../../models/journal_line_entity.dart';
@@ -283,34 +282,6 @@ class JournalWriter {
     );
   }
 
-  /// Generates and persists a journal entry for an unlinked payment on an issued document.
-  static Future<int?> postPaymentRecorded(
-    DatabaseExecutor txn, {
-    required DocumentPayment payment,
-    required Document parentDoc,
-    DateTime? now,
-    String origin = 'live',
-  }) async {
-    return await _runIsolatedShadow(
-      txn,
-      fallback: null,
-      operation: 'payment_recorded',
-      action: () async {
-        final timestamp = now ?? DateTime.now();
-        final draft = PostingService.postPaymentRecorded(
-          payment: payment,
-          parentDoc: parentDoc,
-          nextEntryNo: (prefix) =>
-              '$prefix-PAY-${payment.id ?? 0}-${timestamp.microsecondsSinceEpoch}',
-          now: timestamp,
-          origin: origin,
-        );
-
-        return await write(txn, draft);
-      },
-    );
-  }
-
   /// Authoritatively reverses all active journal entries for a document (D3).
   /// Reversals are effective-dated at the original entry's effective_date.
   /// When [reverseLinkedPayments] is false (e.g. document item edits), standalone
@@ -333,14 +304,16 @@ class JournalWriter {
         // differs per `source_type`, so a bare `source_id = ?` match reverses
         // an unrelated document's entries whenever ids collide:
         //  - invoice/purchase/receipt/voucher/cogs: keyed by DOCUMENT id.
-        //  - payment, upfront settlement ('Settlement for …') and legacy
-        //    backfill: keyed by DOCUMENT id.
-        //  - payment, standalone ('Payment on …'): keyed by the
-        //    document_payments ROW id.
+        //  - payment, settlement_kind 'upfront': keyed by DOCUMENT id.
+        //  - payment, settlement_kind 'standalone': keyed by the
+        //    document_payments ROW id (no longer written; legacy only).
+        //  Rows predating the marker (NULL) fall back to the old memo/origin
+        //  rule until the idempotent backfill has stamped them.
         final linkedPaymentsClause = reverseLinkedPayments
             ? """
           OR (e.source_type = 'payment'
-              AND e.memo LIKE 'Payment on %'
+              AND (e.settlement_kind = 'standalone'
+                   OR (e.settlement_kind IS NULL AND e.memo LIKE 'Payment on %'))
               AND e.source_id IN (
                 SELECT id FROM document_payments WHERE document_id = ?
               ))"""
@@ -354,7 +327,9 @@ class JournalWriter {
             AND e.source_type IN ('invoice', 'purchase', 'receipt', 'voucher', 'cogs'))
           OR (e.source_id = ?
             AND e.source_type = 'payment'
-            AND (e.origin = 'legacy_backfill' OR e.memo LIKE 'Settlement for %'))
+            AND (e.settlement_kind = 'upfront'
+                 OR (e.settlement_kind IS NULL
+                     AND (e.origin = 'legacy_backfill' OR e.memo LIKE 'Settlement for %'))))
           $linkedPaymentsClause
         )
       ORDER BY e.id ASC

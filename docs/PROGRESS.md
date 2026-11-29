@@ -8,7 +8,7 @@
 | S1-04 | Non-finite/magnitude validation (F-08) | DONE | 18d948d | MoneyUtils.maxAmount=1e12 + requireValid; applied in _validateItems, discount, paid, payments (service+DB), adjustStock; NumberInput.parse returns null for out-of-range |
 | S1-05 | contactsManage guard on auto-insert contact (F-11) | DONE | d6c0077 | guard at both insert sites; sec01 test adapted (supplier pre-created; payment assertions untouched). Salesperson template already has contactsManage |
 | S1-06 | adjustStock reason vs sign (F-12) | DONE | 1876e6c | check in DatabaseHelper.adjustStock; entry_correction/other stay neutral |
-| S1-07 | Remove standalone recordPayment + durable payment marker (F-23) | TODO | | |
+| S1-07 | Remove standalone recordPayment + durable payment marker (F-23) | DONE | HASH | dbVersion 35: journal_entries.settlement_kind (additive) + idempotent ensureSettlementKindMarker (migration, onOpen); removed DatabaseHelper.recordPayment + postPaymentRecorded; reverseDocument uses marker (memo fallback only for unstamped NULL rows). Pre-existing: backup_restore_db_test 'safety-backup filename uniqueness' times out (30s) on this phone, also fails on baseline |
 | S1-08 | Route stock_quantity writes through StockLedger (F-04) | TODO | | |
 | S1-09 | Oversold lines costed provisionally (F-05) | TODO | | |
 | S1-10 | Journal single source of truth for COGS/inventory (F-03a) | TODO | | |
@@ -68,6 +68,8 @@
 | S4-14 | Final closeout | TODO | | |
 
 ## Decisions
+
+- S1-07: kept a NULL-marker memo fallback in reverseDocument for rows not yet stamped (e.g. restored older backup before next open). Restore path not separately hooked; onOpen backfill covers it [not verified for restore without reopen].
 
 - S1-04: MoneyUtils.round/toMinorUnits stay total (NaN/inf -> 0) because many callers rely on it; validation is done at boundaries via requireValid. Cap 1e12.
 

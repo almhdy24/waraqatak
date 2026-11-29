@@ -987,12 +987,12 @@ void main() {
         ],
       );
 
-      // Temporarily clear currency_locked_at to verify recordPayment locks it atomically
+      // Temporarily clear currency_locked_at to verify recordPaymentWithReceipt locks it atomically
       await rawDb.update('businesses', {'currency_locked_at': null});
       await rawDb.delete('document_payments');
 
       // Record a payment via recordPayment
-      await db.recordPayment(
+      await db.recordPaymentWithReceipt(
         documentId: invId,
         amount: 50.0,
         paymentMethod: 'cash',

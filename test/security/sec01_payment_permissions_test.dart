@@ -194,14 +194,7 @@ void main() {
         expect(docBefore.paid, 0.0);
         expect(docBefore.remaining, 1000.0);
 
-        // 1. DatabaseHelper.recordPayment
-        expect(
-          () => DatabaseHelper.instance.recordPayment(
-            documentId: openInvoiceId,
-            amount: 100,
-          ),
-          throwsA(isA<PermissionDeniedException>()),
-        );
+        // 1. (standalone DatabaseHelper.recordPayment removed in S1-07)
 
         // 2. DatabaseHelper.recordPaymentWithReceipt
         expect(

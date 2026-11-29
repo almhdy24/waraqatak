@@ -108,7 +108,11 @@ class JournalBackfillService {
         return 0;
       }
 
-      final count = await runBackfill(db, batchSize: batchSize, onProgress: onProgress);
+      final count = await runBackfill(
+        db,
+        batchSize: batchSize,
+        onProgress: onProgress,
+      );
       completer.complete(count);
       return count;
     } catch (e, st) {
@@ -247,6 +251,7 @@ class JournalBackfillService {
               sourceType: sourceType,
               sourceId: e.documentId,
               origin: 'legacy_backfill',
+              settlementKind: sourceType == 'payment' ? 'upfront' : null,
               memo: e.reference,
               lines: lines,
             );
@@ -419,7 +424,9 @@ class JournalBackfillService {
 
     int count = 0;
     try {
-      final res = await db.rawQuery('SELECT COUNT(*) as c FROM journal_entries');
+      final res = await db.rawQuery(
+        'SELECT COUNT(*) as c FROM journal_entries',
+      );
       if (res.isNotEmpty) {
         count = (res.first['c'] as num?)?.toInt() ?? 0;
       }

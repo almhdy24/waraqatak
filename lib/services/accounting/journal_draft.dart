@@ -46,6 +46,11 @@ class JournalEntryDraft {
   final String? memo;
   final int? reversesEntryId;
   final String origin; // 'live' | 'legacy_backfill'
+
+  /// 'upfront' (keyed by document id) | 'standalone' (keyed by payment row
+  /// id) for source_type 'payment' entries; null otherwise. Durable marker
+  /// used by reversal instead of memo prefixes (S1-07).
+  final String? settlementKind;
   final List<JournalLineDraft> lines;
 
   const JournalEntryDraft({
@@ -58,11 +63,11 @@ class JournalEntryDraft {
     this.memo,
     this.reversesEntryId,
     this.origin = 'live',
+    this.settlementKind,
     required this.lines,
   });
 
-  int get totalDebitMinor =>
-      lines.fold<int>(0, (sum, l) => sum + l.debitMinor);
+  int get totalDebitMinor => lines.fold<int>(0, (sum, l) => sum + l.debitMinor);
 
   int get totalCreditMinor =>
       lines.fold<int>(0, (sum, l) => sum + l.creditMinor);
@@ -77,7 +82,8 @@ class JournalEntryDraft {
   }) {
     return JournalEntryDraft(
       entryNo: reversalEntryNo,
-      effectiveDate: effectiveDate, // Dated at original entry effective date (D3)
+      effectiveDate:
+          effectiveDate, // Dated at original entry effective date (D3)
       postedAt: currentTimestamp,
       sourceType: sourceType,
       sourceId: sourceId,
@@ -99,5 +105,6 @@ class JournalEntryDraft {
     'memo': memo,
     'reverses_entry_id': reversesEntryId,
     'origin': origin,
+    'settlement_kind': settlementKind,
   };
 }

@@ -1,7 +1,6 @@
 import '../../models/currency.dart';
 import '../../models/document.dart';
 import '../../models/document_item.dart';
-import '../../models/document_payment.dart';
 import '../../models/document_status.dart';
 import '../../models/journal_entry_entity.dart';
 import '../../models/product.dart';
@@ -162,7 +161,10 @@ class PostingService {
 
       // Upfront settlement recorded with invoice
       final effectiveUpfrontPaid = upfrontPaid ?? doc.paid;
-      final paidMinor = MoneyUtils.toMinorUnits(effectiveUpfrontPaid, decimalDigits);
+      final paidMinor = MoneyUtils.toMinorUnits(
+        effectiveUpfrontPaid,
+        decimalDigits,
+      );
       if (paidMinor > 0) {
         final moneyAccount = Accounts.forPaymentMethod(doc.paymentMethod);
         out.add(
@@ -171,6 +173,7 @@ class PostingService {
             effectiveDate: doc.date,
             postedAt: timestamp,
             sourceType: sourcePayment,
+            settlementKind: 'upfront',
             sourceId: doc.id,
             memo: 'Settlement for Invoice ${doc.documentNumber}',
             origin: origin,
@@ -194,7 +197,8 @@ class PostingService {
     final cogsLines = <JournalLineDraft>[];
     for (final it in items) {
       final p = it.productId == null ? null : products[it.productId];
-      final isStocked = p != null &&
+      final isStocked =
+          p != null &&
           p.type == Product.typeProduct &&
           it.effectiveBaseQuantity > 0;
       if (!isStocked) continue;
@@ -260,7 +264,8 @@ class PostingService {
     double stockedNet = 0.0;
     for (final it in items) {
       final p = it.productId == null ? null : products[it.productId];
-      final isStocked = p != null &&
+      final isStocked =
+          p != null &&
           p.type == Product.typeProduct &&
           it.effectiveBaseQuantity > 0;
       if (isStocked) {
@@ -292,7 +297,10 @@ class PostingService {
       stockedMinor = netMinor;
       expensedMinor = 0;
     } else {
-      final rawStockedMinor = MoneyUtils.toMinorUnits(stockedNet, decimalDigits);
+      final rawStockedMinor = MoneyUtils.toMinorUnits(
+        stockedNet,
+        decimalDigits,
+      );
       stockedMinor = rawStockedMinor.clamp(0, netMinor);
       expensedMinor = netMinor - stockedMinor;
     }
@@ -337,7 +345,10 @@ class PostingService {
 
     // Upfront settlement recorded with purchase
     final effectiveUpfrontPaid = upfrontPaid ?? doc.paid;
-    final paidMinor = MoneyUtils.toMinorUnits(effectiveUpfrontPaid, decimalDigits);
+    final paidMinor = MoneyUtils.toMinorUnits(
+      effectiveUpfrontPaid,
+      decimalDigits,
+    );
     if (paidMinor > 0) {
       final moneyAccount = Accounts.forPaymentMethod(doc.paymentMethod);
       out.add(
@@ -346,6 +357,7 @@ class PostingService {
           effectiveDate: doc.date,
           postedAt: timestamp,
           sourceType: sourcePayment,
+          settlementKind: 'upfront',
           sourceId: doc.id,
           memo: 'Settlement for Purchase ${doc.documentNumber}',
           origin: origin,
@@ -383,14 +395,16 @@ class PostingService {
     if (parentDoc != null) {
       if (parentDoc.status == DocumentStatus.cancelled ||
           parentDoc.status == DocumentStatus.draft) {
-        creditAccountCode = Accounts.customerDeposits.code; // Customer advance liability (2130)
+        creditAccountCode =
+            Accounts.customerDeposits.code; // Customer advance liability (2130)
       } else {
         creditAccountCode = Accounts.receivables.code;
       }
     } else if (isAllocated) {
       creditAccountCode = Accounts.receivables.code;
     } else if (doc.contactId != null) {
-      creditAccountCode = Accounts.customerDeposits.code; // Customer advance liability (2130)
+      creditAccountCode =
+          Accounts.customerDeposits.code; // Customer advance liability (2130)
     } else {
       creditAccountCode = Accounts.otherIncome.code;
     }
@@ -437,7 +451,8 @@ class PostingService {
     if (parentDoc != null) {
       if (parentDoc.status == DocumentStatus.cancelled ||
           parentDoc.status == DocumentStatus.draft) {
-        debitAccountCode = Accounts.receivables.code; // Supplier advance receivable
+        debitAccountCode =
+            Accounts.receivables.code; // Supplier advance receivable
       } else {
         debitAccountCode = Accounts.payables.code;
       }
@@ -468,56 +483,6 @@ class PostingService {
           ),
         ],
       ),
-    );
-  }
-
-  /// Generates a journal entry for a subsequent payment recorded on an existing document.
-  static JournalEntryDraft postPaymentRecorded({
-    required DocumentPayment payment,
-    required Document parentDoc,
-    required String Function(String prefix) nextEntryNo,
-    DateTime? now,
-    String origin = 'live',
-  }) {
-    final timestamp = now ?? DateTime.now();
-    final decimalDigits =
-        Currency.decimalDigitsForCode(parentDoc.currencyCode);
-    final amountMinor =
-        MoneyUtils.toMinorUnits(payment.amount, decimalDigits);
-    final moneyAccount = Accounts.forPaymentMethod(payment.paymentMethod);
-
-    final isSale = parentDoc.type == 'invoice';
-    return JournalEntryDraft(
-      entryNo: nextEntryNo('JE-PAY'),
-      effectiveDate: payment.date,
-      postedAt: timestamp,
-      sourceType: sourcePayment,
-      sourceId: payment.id ?? parentDoc.id,
-      memo: 'Payment on ${parentDoc.type} ${parentDoc.documentNumber}',
-      origin: origin,
-      lines: isSale
-          ? [
-              JournalLineDraft(
-                accountCode: moneyAccount.code,
-                debitMinor: amountMinor,
-              ),
-              JournalLineDraft(
-                accountCode: Accounts.receivables.code,
-                creditMinor: amountMinor,
-                contactId: parentDoc.contactId,
-              ),
-            ]
-          : [
-              JournalLineDraft(
-                accountCode: Accounts.payables.code,
-                debitMinor: amountMinor,
-                contactId: parentDoc.contactId,
-              ),
-              JournalLineDraft(
-                accountCode: moneyAccount.code,
-                creditMinor: amountMinor,
-              ),
-            ],
     );
   }
 
@@ -562,7 +527,8 @@ class PostingService {
           sourceType: e.sourceType,
           sourceId: e.sourceId,
           revision: e.revision + 1,
-          memo: 'Reversal of entry ${e.entryNo} (Cancelled ${doc.documentNumber})',
+          memo:
+              'Reversal of entry ${e.entryNo} (Cancelled ${doc.documentNumber})',
           reversesEntryId: e.id,
           origin: 'live',
           lines: revLines,
