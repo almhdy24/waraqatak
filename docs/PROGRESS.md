@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | S1-01 | No silent journal loss (F-02) | DONE | b77918e | Always rethrow; test journal_writer_test (trigger) fails pre-fix |
 | S1-02 | Hard delete only for drafts/quotations (F-06) | DONE | afbf685 | deleteDocument guard (draft/quotation/custom only); UI canDelete; 3 existing tests adapted to cancel (not weakened: still assert stock restored) |
-| S1-03 | Audit event period_lock_changed (F-07) | TODO | | |
+| S1-03 | Audit event period_lock_changed (F-07) | DONE | HASH | setBooksClosedThrough wraps setting+audit in one txn; test fails pre-fix |
 | S1-04 | Non-finite/magnitude validation (F-08) | TODO | | |
 | S1-05 | contactsManage guard on auto-insert contact (F-11) | TODO | | |
 | S1-06 | adjustStock reason vs sign (F-12) | TODO | | |

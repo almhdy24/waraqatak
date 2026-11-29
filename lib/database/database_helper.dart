@@ -1997,11 +1997,25 @@ class DatabaseHelper {
     DatabaseExecutor? txn,
   }) async {
     AccessGuard.require(PermissionRegistry.accountingPeriodLock);
-    await setSetting(
-      'books_closed_through',
-      date?.toIso8601String().substring(0, 10),
-      txn: txn,
-    );
+    Future<void> apply(DatabaseExecutor exec) async {
+      final oldValue = await getSetting('books_closed_through', txn: exec);
+      final newValue = date?.toIso8601String().substring(0, 10);
+      await setSetting('books_closed_through', newValue, txn: exec);
+      // S1-03: every change of the lock is audited atomically with the change.
+      await logAuditEvent(
+        'period_lock_changed',
+        entityType: 'accounting_period',
+        details: jsonEncode({'old': oldValue, 'new': newValue}),
+        txn: exec,
+      );
+    }
+
+    if (txn != null) {
+      await apply(txn);
+    } else {
+      final db = await database;
+      await db.transaction(apply);
+    }
   }
 
   /// Checks if a given transaction date is closed by the period lock.
@@ -5622,7 +5636,8 @@ class DatabaseHelper {
       // F-06: only drafts, quotations and custom (non-posting) documents may
       // be hard-deleted. Issued/paid/cancelled financial documents keep their
       // number and audit trail and are cancelled (reversal) instead.
-      final isHardDeletable = doc.status == DocumentStatus.draft ||
+      final isHardDeletable =
+          doc.status == DocumentStatus.draft ||
           doc.type == 'quotation' ||
           doc.type == 'custom';
       if (!isHardDeletable) {
