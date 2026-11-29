@@ -231,7 +231,6 @@ class JournalWriter {
             WHERE document_id = ?
               AND (payment_origin IS NULL OR payment_origin != 'reversal')
           ''', [doc.id]);
-
           if (rows.isNotEmpty) {
             final linkedAmount =
                 (rows.first['linked_amount'] as num?)?.toDouble() ?? 0.0;
@@ -358,30 +357,55 @@ class JournalWriter {
       action: () async {
         final timestamp = now ?? DateTime.now();
 
-        final String sql;
-        if (reverseLinkedPayments) {
-          sql = '''
+        // Ownership rules. Entries are keyed by `source_id`, but the key space
+        // differs per `source_type`, so a bare `source_id = ?` match reverses
+        // an unrelated document's entries whenever ids collide:
+        //  - invoice/purchase/receipt/voucher/cogs: keyed by DOCUMENT id.
+        //  - payment, upfront settlement ('Settlement for …') and legacy
+        //    backfill: keyed by DOCUMENT id.
+        //  - payment, standalone ('Payment on …'): keyed by the
+        //    document_payments ROW id.
+        final linkedPaymentsClause = reverseLinkedPayments
+            ? """
+          OR (e.source_type = 'payment'
+              AND e.memo LIKE 'Payment on %'
+              AND e.source_id IN (
+                SELECT id FROM document_payments WHERE document_id = ?
+              ))"""
+            : '';
+        final sql = """
       SELECT e.* FROM journal_entries e
-      WHERE (e.source_id = ? AND e.source_type IN ('invoice', 'purchase', 'receipt', 'voucher', 'cogs', 'payment'))
-         OR (e.source_type = 'payment' AND e.source_id IN (
-              SELECT id FROM document_payments WHERE document_id = ?
-            ))
+      WHERE e.reverses_entry_id IS NULL
+        AND (
+          (e.source_id = ?
+            AND e.source_type IN ('invoice', 'purchase', 'receipt', 'voucher', 'cogs'))
+          OR (e.source_id = ?
+            AND e.source_type = 'payment'
+            AND (e.origin = 'legacy_backfill' OR e.memo LIKE 'Settlement for %'))
+          $linkedPaymentsClause
+        )
       ORDER BY e.id ASC
-    ''';
-        } else {
-          sql = '''
-      SELECT e.* FROM journal_entries e
-      WHERE (e.source_id = ? AND e.source_type IN ('invoice', 'purchase', 'receipt', 'voucher', 'cogs', 'payment'))
-      ORDER BY e.id ASC
-    ''';
-        }
+    """;
 
         final entryRows = await txn.rawQuery(
           sql,
-          reverseLinkedPayments ? [documentId, documentId] : [documentId],
+          reverseLinkedPayments
+              ? [documentId, documentId, documentId]
+              : [documentId, documentId],
         );
 
         if (entryRows.isEmpty) return const <int>[];
+
+        // Reversals already posted against the matched originals.
+        final originalIds = entryRows.map((r) => r['id'] as int).toList();
+        final reversedRows = await txn.rawQuery(
+          'SELECT reverses_entry_id AS rid FROM journal_entries '
+          'WHERE reverses_entry_id IN '
+          '(${List.filled(originalIds.length, '?').join(',')})',
+          originalIds,
+        );
+        final alreadyReversed =
+            reversedRows.map((r) => r['rid'] as int).toSet();
 
         final existingEntries = <JournalEntryEntity>[];
         for (final r in entryRows) {
@@ -397,16 +421,10 @@ class JournalWriter {
           existingEntries.add(JournalEntryEntity.fromMap(r, lines: lines));
         }
 
-        final reversedIds = existingEntries
-            .where((e) => e.reversesEntryId != null)
-            .map((e) => e.reversesEntryId!)
-            .toSet();
-
         final reversalIds = <int>[];
         var seq = 1;
         for (final e in existingEntries) {
-          if (reversedIds.contains(e.id)) continue;
-          if (e.reversesEntryId != null) continue;
+          if (alreadyReversed.contains(e.id)) continue;
 
           final revLines = e.lines
               .map(

@@ -1,0 +1,136 @@
+// Regression: JournalWriter.reverseDocument must only reverse the journal
+// entries that belong to the cancelled document. 'payment' journal entries
+// are keyed by DOCUMENT id (upfront settlement) or by document_payments row id
+// (standalone payment); matching on a bare id used to reverse an unrelated
+// document's upfront settlement when ids collided.
+import 'dart:io';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:warqatek/database/database_helper.dart';
+import 'package:warqatek/models/business.dart';
+import 'package:warqatek/services/accounting/ledger.dart';
+import 'package:warqatek/services/accounting/ledger_service.dart';
+import 'package:warqatek/services/document_service.dart';
+import 'package:warqatek/services/product_service.dart';
+import 'package:warqatek/utils/money_utils.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory tempDir;
+  late Business business;
+  late int pid;
+  final db = DatabaseHelper.instance;
+
+  Future<Map<String, int>> journalBalances() async {
+    final raw = await db.database;
+    final rows = await raw.rawQuery(
+      'SELECT account_code c, SUM(debit_minor) d, SUM(credit_minor) k '
+      'FROM journal_lines GROUP BY account_code',
+    );
+    final out = <String, int>{};
+    for (final r in rows) {
+      final a = Accounts.byCode(r['c'] as String);
+      final dr = (r['d'] as num).toInt(), cr = (r['k'] as num).toInt();
+      out[a.code] = a.debitNormal ? dr - cr : cr - dr;
+    }
+    return out;
+  }
+
+  Future<void> expectParityWithDerivedLedger() async {
+    final book = await LedgerService.load(currencyCode: 'SDG');
+    final tb = AccountingReports.trialBalance(book.entries);
+    final j = await journalBalances();
+    for (final code in ['1110', '1120', '1130', '2110', '2120', '4100']) {
+      final derived = tb.rows
+          .where((r) => r.account.code == code)
+          .map((r) => r.balance)
+          .fold(0.0, (s, v) => s + v);
+      expect(
+        j[code] ?? 0,
+        MoneyUtils.toMinorUnits(derived),
+        reason: 'journal vs derived ledger mismatch on $code',
+      );
+    }
+  }
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    await db.closeDatabase();
+    tempDir = Directory.systemTemp.createTempSync('p0_collision');
+    await databaseFactory.setDatabasesPath(tempDir.path);
+    await db.insertBusiness(const Business(
+      name: 'x', ownerName: 'y', phone: '0912345678', address: 'a',
+      taxRate: 0, currencyCode: 'SDG',
+    ));
+    business = (await db.getFirstBusiness())!;
+    pid = await ProductService.createProduct(
+      name: 'p', salePrice: 100, purchasePrice: 60, stockQuantity: 100,
+    );
+  });
+
+  tearDown(() async {
+    await db.closeDatabase();
+    try {
+      tempDir.deleteSync(recursive: true);
+    } catch (_) {}
+  });
+
+  DocumentItemInput item(int q) => DocumentItemInput(
+        description: 'p', quantity: q.toDouble(), price: 100, productId: pid);
+
+  test(
+    'cancelling invoice 1 (after a cancelled receipt) does not reverse the '
+    'upfront payment of unrelated invoice 2',
+    () async {
+      final inv1 = await DocumentService.createDocument(
+          type: 'invoice', business: business, items: [item(1)]);
+      final inv2 = await DocumentService.createDocument(
+          type: 'invoice', business: business, items: [item(2)],
+          paid: 50, paymentMethod: 'cash');
+      final receipt = await DocumentService.recordPayment(
+          documentId: inv1, amount: 40, paymentMethod: 'cash');
+      await DocumentService.cancelDocument(receipt);
+      await expectParityWithDerivedLedger();
+
+      await DocumentService.cancelDocument(inv1);
+
+      // inv2 is untouched: still paid 50 in cash on the books.
+      final d2 = (await db.getDocumentById(inv2))!;
+      expect(d2.paid, 50.0);
+      final j = await journalBalances();
+      expect(j['1110'], 5000, reason: 'inv2 upfront cash must remain');
+      expect(j['1130'], 15000, reason: 'inv2 receivable 200-50 must remain');
+      await expectParityWithDerivedLedger();
+    },
+  );
+
+  test(
+    'cancelling invoice 1 does not reverse the standalone payment (row id 1) '
+    'of invoice 2, but cancelling invoice 2 does reverse it',
+    () async {
+      final inv1 = await DocumentService.createDocument(
+          type: 'invoice', business: business, items: [item(1)]);
+      final inv2 = await DocumentService.createDocument(
+          type: 'invoice', business: business, items: [item(2)]);
+      // Standalone payment path: journal entry is keyed by payment row id (1).
+      await db.recordPayment(
+          documentId: inv2, amount: 50, paymentMethod: 'cash');
+      await expectParityWithDerivedLedger();
+
+      await DocumentService.cancelDocument(inv1);
+      var j = await journalBalances();
+      expect(j['1110'], 5000, reason: 'inv2 standalone payment must remain');
+      await expectParityWithDerivedLedger();
+
+      await DocumentService.cancelDocument(inv2);
+      j = await journalBalances();
+      expect(j['1110'] ?? 0, 0, reason: 'own payment is reversed on cancel');
+      expect(j['1130'] ?? 0, 0);
+    },
+  );
+}
