@@ -43,7 +43,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 35;
+  static const int dbVersion = 36;
 
   static Database? _database;
 
@@ -504,6 +504,7 @@ class DatabaseHelper {
         sale_unit TEXT,
         unit_conversion_factor REAL DEFAULT 1.0,
         base_quantity REAL,
+        provisional_unit_cost REAL,
         FOREIGN KEY (document_id) REFERENCES documents (id) ON DELETE CASCADE,
         FOREIGN KEY (product_id) REFERENCES products (id)
       )
@@ -1603,6 +1604,24 @@ class DatabaseHelper {
 
     if (oldVersion < 35 && newVersion >= 35) {
       await ensureSettlementKindMarker(db);
+    }
+
+    if (oldVersion < 36 && newVersion >= 36) {
+      await ensureProvisionalUnitCostColumn(db);
+    }
+  }
+
+  /// S1-09/S1-10: additive column holding the estimated unit cost of lines
+  /// sold beyond stock. Idempotent.
+  static Future<void> ensureProvisionalUnitCostColumn(
+    DatabaseExecutor db,
+  ) async {
+    final cols = await db.rawQuery('PRAGMA table_info(document_items)');
+    if (cols.isEmpty) return;
+    if (!cols.any((c) => c['name'] == 'provisional_unit_cost')) {
+      await db.execute(
+        'ALTER TABLE document_items ADD COLUMN provisional_unit_cost REAL',
+      );
     }
   }
 
@@ -4215,6 +4234,7 @@ class DatabaseHelper {
 
       for (final item in items) {
         double? itemUnitCost;
+        double? itemProvisionalUnitCost;
         double? itemTotalCost;
 
         if (item.productId != null && item.quantity > 0) {
@@ -4252,6 +4272,25 @@ class DatabaseHelper {
                     : 0.0;
               }
               final bool isFullyBacked = deductQty >= effectiveBaseQty;
+              if (isCostKnown && !isFullyBacked) {
+                itemProvisionalUnitCost = avgCost;
+              }
+              if (deductQty <= 0) {
+                // Fully oversold line: nothing leaves physical stock, but a zero-quantity
+                // marker movement records that this document HAS been processed by the
+                // movement-tracked flow, so cancelling it never takes the legacy
+                // 'restore item quantities' path and inflates stock.
+                await _insertStockMovement(
+                  txn,
+                  productId: item.productId!,
+                  type: StockMovement.typeSale,
+                  quantity: 0,
+                  costStatus: StockMovement.costStatusUnknown,
+                  provenance: 'sales_invoice_oversold',
+                  referenceDocumentId: docId,
+                  date: doc.date,
+                );
+              }
               if (deductQty > 0) {
                 // If stock was partially oversold, cost for the whole line is incomplete
                 // and must NOT be marked as fully trusted on document_items.
@@ -4266,7 +4305,7 @@ class DatabaseHelper {
 
                 await _insertStockMovement(
                   txn,
-                applyToProduct: true,
+                  applyToProduct: true,
                   productId: item.productId!,
                   type: StockMovement.typeSale,
                   quantity: -deductQty,
@@ -4358,7 +4397,6 @@ class DatabaseHelper {
                 newCostStatus = Product.costStatusUnknown;
               }
 
-
               await _insertStockMovement(
                 txn,
                 applyToProduct: true,
@@ -4391,6 +4429,7 @@ class DatabaseHelper {
           'tax_rate': item.taxRate,
           'unit_cost': itemUnitCost,
           'total_cost': itemTotalCost,
+          'provisional_unit_cost': itemProvisionalUnitCost,
           'pricing_category': item.pricingCategory,
           'sale_unit': item.saleUnit,
           'unit_conversion_factor': item.unitConversionFactor,
@@ -4575,11 +4614,11 @@ class DatabaseHelper {
 
           await _insertStockMovement(
             txn,
-                applyToProduct: true,
-                newStockQuantity: newStock,
-                updateAverageCost: true,
-                newAverageCost: newAvgCost,
-                newCostStatus: newCostStatus,
+            applyToProduct: true,
+            newStockQuantity: newStock,
+            updateAverageCost: true,
+            newAverageCost: newAvgCost,
+            newCostStatus: newCostStatus,
             productId: pid,
             type: StockMovement.typePurchase,
             quantity: incomingQty,
@@ -4626,17 +4665,16 @@ class DatabaseHelper {
                 : Product.costStatusUnknown;
           }
 
-
           final avgUnitCost = removedQty > 0
               ? (removedCost / removedQty)
               : null;
           await _insertStockMovement(
             txn,
-                applyToProduct: true,
-                newStockQuantity: newStock,
-                updateAverageCost: true,
-                newAverageCost: newAvgCost,
-                newCostStatus: newCostStatus,
+            applyToProduct: true,
+            newStockQuantity: newStock,
+            updateAverageCost: true,
+            newAverageCost: newAvgCost,
+            newCostStatus: newCostStatus,
             productId: pid,
             type: StockMovement.typeCancellation,
             quantity: -removedQty,
@@ -4725,7 +4763,7 @@ class DatabaseHelper {
 
             await _insertStockMovement(
               txn,
-                applyToProduct: true,
+              applyToProduct: true,
               productId: pid,
               type: StockMovement.typeSale,
               quantity: -deductQty,
@@ -4753,7 +4791,7 @@ class DatabaseHelper {
 
           await _insertStockMovement(
             txn,
-                applyToProduct: true,
+            applyToProduct: true,
             productId: pid,
             type: StockMovement.typeCancellation,
             quantity: restoreQty,
@@ -5249,6 +5287,7 @@ class DatabaseHelper {
 
       for (final item in newItems) {
         double? itemUnitCost;
+        double? itemProvisionalUnitCost;
         double? itemTotalCost;
 
         if (item.productId != null && item.quantity > 0) {
@@ -5288,6 +5327,25 @@ class DatabaseHelper {
                       : 0.0;
                 }
                 final bool isFullyBacked = deductQty >= effectiveBaseQty;
+                if (isCostKnown && !isFullyBacked) {
+                  itemProvisionalUnitCost = avgCost;
+                }
+                if (deductQty <= 0) {
+                  // Fully oversold line: nothing leaves physical stock, but a zero-quantity
+                  // marker movement records that this document HAS been processed by the
+                  // movement-tracked flow, so cancelling it never takes the legacy
+                  // 'restore item quantities' path and inflates stock.
+                  await _insertStockMovement(
+                    txn,
+                    productId: item.productId!,
+                    type: StockMovement.typeSale,
+                    quantity: 0,
+                    costStatus: StockMovement.costStatusUnknown,
+                    provenance: 'sales_invoice_oversold',
+                    referenceDocumentId: doc.id,
+                    date: doc.date,
+                  );
+                }
                 if (deductQty > 0) {
                   // If stock was partially oversold, cost for the whole line is incomplete
                   // and must NOT be marked as fully trusted on document_items.
@@ -5304,7 +5362,7 @@ class DatabaseHelper {
 
                   await _insertStockMovement(
                     txn,
-                applyToProduct: true,
+                    applyToProduct: true,
                     productId: item.productId!,
                     type: StockMovement.typeSale,
                     quantity: -deductQty,
@@ -5396,14 +5454,13 @@ class DatabaseHelper {
                   newCostStatus = Product.costStatusUnknown;
                 }
 
-
                 await _insertStockMovement(
                   txn,
-                applyToProduct: true,
-                newStockQuantity: currentStock + incomingQty,
-                updateAverageCost: true,
-                newAverageCost: newAvgCost,
-                newCostStatus: newCostStatus,
+                  applyToProduct: true,
+                  newStockQuantity: currentStock + incomingQty,
+                  updateAverageCost: true,
+                  newAverageCost: newAvgCost,
+                  newCostStatus: newCostStatus,
                   productId: item.productId!,
                   type: StockMovement.typePurchase,
                   quantity: incomingQty,
@@ -5470,6 +5527,7 @@ class DatabaseHelper {
           'tax_rate': item.taxRate,
           'unit_cost': itemUnitCost,
           'total_cost': itemTotalCost,
+          'provisional_unit_cost': itemProvisionalUnitCost,
           'pricing_category': item.pricingCategory,
           'sale_unit': item.saleUnit,
           'unit_conversion_factor': item.unitConversionFactor,
@@ -5915,7 +5973,6 @@ class DatabaseHelper {
                     : Product.costStatusUnknown;
               }
 
-
               final avgUnitCost = (removedCost != null && netQty > 0)
                   ? removedCost / netQty
                   : null;
@@ -5982,7 +6039,7 @@ class DatabaseHelper {
 
                 await _insertStockMovement(
                   txn,
-                applyToProduct: true,
+                  applyToProduct: true,
                   productId: productId,
                   type: StockMovement.typeCancellation,
                   quantity: revertQty,
@@ -6006,7 +6063,7 @@ class DatabaseHelper {
               if (productId != null && baseQty > 0) {
                 await _insertStockMovement(
                   txn,
-                applyToProduct: true,
+                  applyToProduct: true,
                   productId: productId,
                   type: StockMovement.typeCancellation,
                   quantity: baseQty,
@@ -6994,6 +7051,30 @@ class DatabaseHelper {
                   : 0.0;
             }
             final bool isFullyBacked = deductQty >= effectiveQty;
+            if (isCostKnown && !isFullyBacked) {
+              await txn.update(
+                'document_items',
+                {'provisional_unit_cost': avgCost},
+                where: 'id = ?',
+                whereArgs: [item['id']],
+              );
+            }
+            if (deductQty <= 0) {
+              // Fully oversold line: nothing leaves physical stock, but a zero-quantity
+              // marker movement records that this document HAS been processed by the
+              // movement-tracked flow, so cancelling it never takes the legacy
+              // 'restore item quantities' path and inflates stock.
+              await _insertStockMovement(
+                txn,
+                productId: productId,
+                type: StockMovement.typeSale,
+                quantity: 0,
+                costStatus: StockMovement.costStatusUnknown,
+                provenance: 'sales_invoice_oversold',
+                referenceDocumentId: id,
+                date: doc.date,
+              );
+            }
             if (deductQty > 0) {
               final unitCost = (isCostKnown && isFullyBacked) ? avgCost : null;
               final totalCost = (isCostKnown && isFullyBacked)
@@ -7105,14 +7186,13 @@ class DatabaseHelper {
               newCostStatus = Product.costStatusUnknown;
             }
 
-
             await _insertStockMovement(
               txn,
-                applyToProduct: true,
-                newStockQuantity: currentStock + incomingQty,
-                updateAverageCost: true,
-                newAverageCost: newAvgCost,
-                newCostStatus: newCostStatus,
+              applyToProduct: true,
+              newStockQuantity: currentStock + incomingQty,
+              updateAverageCost: true,
+              newAverageCost: newAvgCost,
+              newCostStatus: newCostStatus,
               productId: productId,
               type: StockMovement.typePurchase,
               quantity: incomingQty,

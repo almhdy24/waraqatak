@@ -33,7 +33,7 @@
 | **INV-15** | **Journal Immutability & Append-Only Corrections** | Journal rows are immutable: no `UPDATE` or `DELETE` on `journal_entries` or `journal_lines` except on rollback. Corrections are append-only via paired reversal entries (`reverses_entry_id` pointing to original entry) and subsequent reposts. Reversals inherit the original `effective_date`. |
 | **INV-16** | **Single Stock Writer Authoritativeness** | All physical stock mutations and `stock_movements` rows MUST route exclusively through `StockLedger.record(txn, ...)`. Direct inserts into `stock_movements` or direct writes to `products.stock_quantity` / `products.average_cost` outside `StockLedger` are strictly prohibited. |
 | **INV-17** | **Accounting Period Lock Gate** | If `books_closed_through` is set, any document issuance, revision, cancellation, deletion, payment, receipt, voucher, or stock adjustment dated on or before `books_closed_through` is strictly rejected with a localized error before any database mutation. |
-| **INV-18** | **Persisted-to-Derived Parity Invariance** | When `journal_shadow_write` is active, the balances of all base monetary accounts in the persisted journal match the on-the-fly derived ledger with zero tolerance on 1110, 1120, 1130, 2110, 2120, 4100, and 1150. |
+| **INV-18** | **Persisted-to-Derived Parity Invariance** | When `journal_shadow_write` is active, the balances of all base monetary accounts in the persisted journal match the on-the-fly derived ledger with zero tolerance on 1110, 1120, 1130, 1140, 1150, 2110, 2120, 2130, 3100, 4100, 5100 and 5200 (S1-10/S1-11; `JournalBackfillService.verifyParity` checks every account). |
 
 ---
 

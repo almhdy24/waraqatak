@@ -4,11 +4,13 @@
 // (INV-18), physical stock must equal the sum of movements, and
 // documents.paid must equal the sum of document_payments.
 //
+// S1-10/S1-11: cost accounts 1140/5100/5200/3100 are asserted too (journal ==
+// derived ledger, zero minor-unit tolerance), in strict and non-strict
+// (oversell) modes.
+//
 // Seeds 2, 3 and 8 are the ones that exposed the upfront-settlement loss after
 // an edit (journal_writer postDocumentIssued) and are kept as regressions.
 //
-// NOT asserted here (known open finding F-03 in docs/AUDIT_REPORT.md): cost
-// accounts 1140/5100/5200/3100 between journal and derived ledger.
 import 'dart:io';
 import 'dart:math';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -37,6 +39,10 @@ void main() {
     '4100',
     '1150',
     '2130',
+    '1140',
+    '5100',
+    '5200',
+    '3100',
   ];
 
   Future<(List<String>, List<String>)> check() async {
@@ -102,7 +108,18 @@ void main() {
     business = (await db.getFirstBusiness())!;
   });
 
-  for (final cfg in [(2, true), (3, true), (8, true), (5, false), (6, false)]) {
+  for (final cfg in [
+    (1, true),
+    (2, true),
+    (3, true),
+    (4, true),
+    (8, true),
+    (5, false),
+    (6, false),
+    (7, false),
+    (9, false),
+    (10, false),
+  ]) {
     final seed = cfg.$1;
     final strictStock = cfg.$2;
     test('fuzz seed $seed strict=$strictStock', () async {

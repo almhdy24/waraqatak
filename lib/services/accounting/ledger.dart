@@ -4,6 +4,7 @@ import '../../models/document_payment.dart';
 import '../../models/document_status.dart';
 import '../../models/product.dart';
 import '../../models/stock_movement.dart';
+import '../../utils/money_utils.dart';
 
 /// Account classes of the chart of accounts.
 enum AccountType { asset, liability, equity, revenue, expense }
@@ -470,6 +471,21 @@ class LedgerBuilder {
     List<JournalEntry> out,
   ) {
     final events = <_StockEvent>[];
+    // Cost recorded on the sale movement of a (document, product): the
+    // average at the time of sale. Used for lines whose document item has no
+    // cost (partially oversold), exactly like the journal's provisional cost.
+    final saleMovementCost = <(int, int), double>{};
+    for (final m in input.stockMovements) {
+      if (m.type == StockMovement.typeSale &&
+          m.referenceDocumentId != null &&
+          m.unitCost != null &&
+          m.unitCost! > _eps) {
+        saleMovementCost.putIfAbsent(
+          (m.referenceDocumentId!, m.productId),
+          () => m.unitCost!,
+        );
+      }
+    }
     for (final d in postedDocs) {
       if (d.type != 'invoice' && d.type != 'purchase') continue;
       for (final it in input.itemsByDocument[d.id] ?? const <DocumentItem>[]) {
@@ -491,7 +507,12 @@ class LedgerBuilder {
               it.productId!,
               -it.effectiveBaseQuantity,
               doc: d,
-              unitCost: it.unitCost,
+              unitCost:
+                  it.unitCost ??
+                  it.provisionalUnitCost ??
+                  (d.id == null
+                      ? null
+                      : saleMovementCost[(d.id!, it.productId!)]),
             ),
           );
         }
@@ -546,10 +567,60 @@ class LedgerBuilder {
       final f = first[e.productId];
       if (f == null || e.date.isBefore(f)) first[e.productId] = e.date;
     }
+    // Units sold beyond physical stock (non-strict mode) have a sale event
+    // (full document quantity, costed provisionally like the journal does) but
+    // no stock movement; they are NOT unexplained opening stock.
+    // Only documents processed by the movement-tracked flow (they own at
+    // least one sale/cancellation movement, including the zero-quantity
+    // oversold marker) qualify; legacy documents without any movement stay
+    // on the "unexplained stock = opening stock" path.
+    final trackedDocIds = {
+      for (final m in input.stockMovements)
+        if (m.referenceDocumentId != null &&
+            (m.type == StockMovement.typeSale ||
+                m.type == StockMovement.typeCancellation))
+          m.referenceDocumentId!,
+    };
+    final postedIds = {
+      for (final d in postedDocs)
+        if (d.id != null &&
+            d.type == 'invoice' &&
+            trackedDocIds.contains(d.id))
+          d.id!,
+    };
+    final docSold = <int, double>{};
+    for (final d in postedDocs) {
+      if (d.type != 'invoice' || !postedIds.contains(d.id)) continue;
+      for (final it in input.itemsByDocument[d.id] ?? const <DocumentItem>[]) {
+        if (!_isStocked(it, input.products)) continue;
+        docSold.update(
+          it.productId!,
+          (v) => v + it.effectiveBaseQuantity,
+          ifAbsent: () => it.effectiveBaseQuantity,
+        );
+      }
+    }
+    final backedSold = <int, double>{};
+    for (final m in input.stockMovements) {
+      if (m.referenceDocumentId == null ||
+          !postedIds.contains(m.referenceDocumentId)) {
+        continue;
+      }
+      if (m.type == StockMovement.typeSale ||
+          m.type == StockMovement.typeCancellation) {
+        backedSold.update(
+          m.productId,
+          (v) => v - m.quantity,
+          ifAbsent: () => -m.quantity,
+        );
+      }
+    }
     for (final p in input.products.values) {
       if (!input.productPricesApply) break;
       if (p.id == null || p.type != Product.typeProduct) continue;
-      final unexplained = p.stockQuantity - (net[p.id] ?? 0);
+      final oversold = ((docSold[p.id] ?? 0) - (backedSold[p.id] ?? 0));
+      final unexplained =
+          p.stockQuantity - (net[p.id] ?? 0) - (oversold > _eps ? oversold : 0);
       if (unexplained <= _eps) continue;
       final date =
           first[p.id]?.subtract(const Duration(milliseconds: 1)) ??
@@ -623,8 +694,15 @@ class LedgerBuilder {
         continue;
       }
 
-      // Sale or adjustment: moves at the running average cost.
-      final cost = e.quantity.abs() * avg;
+      // Sale or adjustment: S1-10 — the RECORDED cost (document line /
+      // movement unit cost, the same figure the persisted journal posts) is
+      // authoritative; the running average is only a fallback for events
+      // that carry no recorded cost. Replaying averages here made reports
+      // drift from the journal after purchase edits/cancellations.
+      final recorded = e.unitCost;
+      final cost = (recorded != null && recorded > _eps)
+          ? MoneyUtils.round(e.quantity.abs() * recorded)
+          : MoneyUtils.round(e.quantity.abs() * avg);
       final newQty = q + e.quantity;
       qty[e.productId] = newQty;
       value[e.productId] = newQty.abs() <= _eps

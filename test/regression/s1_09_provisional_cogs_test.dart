@@ -129,4 +129,93 @@ void main() {
       expect(memo, isNot(contains('provisional')));
     },
   );
+
+  test(
+    'provisional cost is frozen at sale time (later purchase does not change it)',
+    () async {
+      final id = await DocumentService.createDocument(
+        type: 'invoice',
+        business: business,
+        strictStock: false,
+        items: [
+          DocumentItemInput(
+            description: 'p',
+            quantity: 5,
+            price: 100,
+            productId: pid,
+          ),
+        ],
+      );
+      final row = (await (await db.database).query(
+        'document_items',
+        where: 'document_id = ?',
+        whereArgs: [id],
+      )).single;
+      expect(row['provisional_unit_cost'], 60.0);
+      expect(row['unit_cost'], isNull);
+      // purchase at a very different price changes the product average
+      await DocumentService.createDocument(
+        type: 'purchase',
+        business: business,
+        items: [
+          DocumentItemInput(
+            description: 'p',
+            quantity: 10,
+            price: 200,
+            productId: pid,
+          ),
+        ],
+      );
+      // editing metadata-free: cancel reverses exactly the frozen 5 x 60
+      await DocumentService.cancelDocument(id);
+      expect(await balance('5100'), 0);
+    },
+  );
+
+  test(
+    'cancelling a FULLY oversold invoice does not inflate physical stock',
+    () async {
+      // stock 2: first sale consumes it, second sale is entirely oversold
+      await DocumentService.createDocument(
+        type: 'invoice',
+        business: business,
+        strictStock: false,
+        items: [
+          DocumentItemInput(
+            description: 'p',
+            quantity: 2,
+            price: 100,
+            productId: pid,
+          ),
+        ],
+      );
+      final over = await DocumentService.createDocument(
+        type: 'invoice',
+        business: business,
+        strictStock: false,
+        items: [
+          DocumentItemInput(
+            description: 'p',
+            quantity: 4,
+            price: 100,
+            productId: pid,
+          ),
+        ],
+      );
+      expect((await db.getProductById(pid))!.stockQuantity, 0);
+      await DocumentService.cancelDocument(over);
+      expect(
+        (await db.getProductById(pid))!.stockQuantity,
+        0,
+        reason: 'nothing was deducted, so nothing may be restored',
+      );
+      final sum =
+          (await (await db.database).rawQuery(
+                'SELECT SUM(quantity) s FROM stock_movements WHERE product_id = ?',
+                [pid],
+              )).first['s']
+              as num;
+      expect(sum, 0, reason: 'stock must equal the sum of movements (INV-11)');
+    },
+  );
 }

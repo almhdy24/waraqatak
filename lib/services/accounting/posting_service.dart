@@ -211,11 +211,13 @@ class PostingService {
       // unreliable); only the journal carries the estimate.
       var unitCost = it.unitCost;
       var provisional = false;
-      if ((unitCost == null || unitCost <= 0.000000001) &&
-          p.costStatus == Product.costStatusKnown &&
-          (p.averageCost ?? 0) > 0.000000001) {
-        unitCost = p.averageCost;
-        provisional = true;
+      if (unitCost == null || unitCost <= 0.000000001) {
+        final est = it.provisionalUnitCost ??
+            (p.costStatus == Product.costStatusKnown ? p.averageCost : null);
+        if (est != null && est > 0.000000001) {
+          unitCost = est;
+          provisional = true;
+        }
       }
       if (provisional) hasProvisionalCogs = true;
       if (unitCost != null && unitCost > 0.000000001) {

@@ -11,8 +11,8 @@
 | S1-07 | Remove standalone recordPayment + durable payment marker (F-23) | DONE | b3b17bd | dbVersion 35: journal_entries.settlement_kind (additive) + idempotent ensureSettlementKindMarker (migration, onOpen); removed DatabaseHelper.recordPayment + postPaymentRecorded; reverseDocument uses marker (memo fallback only for unstamped NULL rows). Pre-existing: backup_restore_db_test 'safety-backup filename uniqueness' times out (30s) on this phone, also fails on baseline |
 | S1-08 | Route stock_quantity writes through StockLedger (F-04) | DONE | f80a190 | 13 direct sites now call _insertStockMovement(applyToProduct:true,...) -> StockLedger; dead stock-revert block in deleteDocument removed; guard test forbids stock_quantity SQL/map writes outside stock_ledger.dart (+backup restore). Note: average_cost-only writes (price-change branch) still direct, not covered by guard |
 | S1-09 | Oversold lines costed provisionally (F-05) | DONE | c7941ec | PostingService costs uncosted stocked lines at product average (known cost) and memo-marks the COGS entry '(provisional cost)'. document_items stay uncosted so reports keep flagging them unreliable. Fuzz now includes 2 non-strict seeds. NOT done: re-costing on next purchase (see Decisions) |
-| S1-10 | Journal single source of truth for COGS/inventory (F-03a) | TODO | | |
-| S1-11 | Parity on 1140/5100/5200/3100 + fuzz (F-03b) | TODO | | |
+| S1-10 | Journal single source of truth for COGS/inventory (F-03a) | DONE | HASH | docs/DECISIONS.md D-S1-10; derived ledger uses recorded costs; v36 document_items.provisional_unit_cost (additive, idempotent, migration test); FOUND+FIXED real bug: cancelling a fully oversold invoice inflated stock (legacy restore branch) -> zero-qty marker movement. Committed together with S1-11 (inseparable) |
+| S1-11 | Parity on 1140/5100/5200/3100 + fuzz (F-03b) | DONE | HASH | fuzz asserts cost accounts, 10 seeds x 100 ops (5 strict, 5 non-strict), ~60s; verifyParity already covered all accounts; INV-18 doc updated. Same commit as S1-10 |
 | S1-12 | Backfill carries contact_id, explicit rounding line (F-14) | TODO | | |
 | S1-13 | Journal repair tool | TODO | | |
 | S1-14 | Reports switch to journal + diff report | TODO | | |
@@ -79,6 +79,8 @@
 - S1-01: chose fail-the-transaction for every posting failure (not repair queue). Risk: a posting bug blocks the sale instead of silently skipping; accepted per task spec. Audit/flag writes dropped because the txn rolls back.
 
 ## Handoff
+
+- TEST RUNNER: use `tool/run_test.sh <files...>` with the Bash timeout param 600000 (foreground). It prints `RESULT <file> :: <summary> (exit N)` and `ALL DONE`. Do NOT use background jobs/Monitor (unreliable here).
 
 - Baseline: commits cd095cf, 59b67e2 (P0 fixes F-01/F-01b), 4c90309 (docs). 25 related test files green at baseline.
 - Gotcha: shell `find`/`grep` are broken shell functions; run `unset -f find grep rg` first in every Bash call.
