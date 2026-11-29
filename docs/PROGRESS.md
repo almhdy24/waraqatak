@@ -1,0 +1,78 @@
+# PROGRESS
+
+| TaskID | Title | Status | Commit | Notes |
+|---|---|---|---|---|
+| S1-01 | No silent journal loss (F-02) | TODO | | |
+| S1-02 | Hard delete only for drafts/quotations (F-06) | TODO | | |
+| S1-03 | Audit event period_lock_changed (F-07) | TODO | | |
+| S1-04 | Non-finite/magnitude validation (F-08) | TODO | | |
+| S1-05 | contactsManage guard on auto-insert contact (F-11) | TODO | | |
+| S1-06 | adjustStock reason vs sign (F-12) | TODO | | |
+| S1-07 | Remove standalone recordPayment + durable payment marker (F-23) | TODO | | |
+| S1-08 | Route stock_quantity writes through StockLedger (F-04) | TODO | | |
+| S1-09 | Oversold lines costed provisionally (F-05) | TODO | | |
+| S1-10 | Journal single source of truth for COGS/inventory (F-03a) | TODO | | |
+| S1-11 | Parity on 1140/5100/5200/3100 + fuzz (F-03b) | TODO | | |
+| S1-12 | Backfill carries contact_id, explicit rounding line (F-14) | TODO | | |
+| S1-13 | Journal repair tool | TODO | | |
+| S1-14 | Reports switch to journal + diff report | TODO | | |
+| S1-15 | Money rounding discipline (F-13) | TODO | | |
+| S1-16 | Payment reference field | TODO | | |
+| S1-17 | Replace swallowed catches (F-16) | TODO | | |
+| S1-18 | Hard-coded strings / toStringAsFixed (F-17/F-18) | TODO | | |
+| S1-19 | Stage 1 closeout | TODO | | |
+| S2-01 | Returns foundation | TODO | | |
+| S2-02 | Returns posting rules | TODO | | |
+| S2-03 | Returns UI | TODO | | |
+| S2-04 | Credit limit | TODO | | |
+| S2-05 | Expense categories | TODO | | |
+| S2-06 | Customer deposits apply flow | TODO | | |
+| S2-07 | Supplier statements | TODO | | |
+| S2-08 | Cash shifts | TODO | | |
+| S2-09 | Stocktake maker/checker | TODO | | |
+| S2-10 | Business alerts | TODO | | |
+| S2-11 | Bluetooth thermal printing | TODO | | |
+| S2-12 | Installments | TODO | | |
+| S2-13 | Price/cost history | TODO | | |
+| S2-14 | Post-dated cheques | TODO | | |
+| S2-15 | Stage 2 closeout | TODO | | |
+| S3-01 | Table-driven chart of accounts | TODO | | |
+| S3-02 | CoA management UI | TODO | | |
+| S3-03 | Account per payment method | TODO | | |
+| S3-04 | Bank/wallet reconciliation | TODO | | |
+| S3-05 | General ledger drill-down | TODO | | |
+| S3-06 | Manual journal entries | TODO | | |
+| S3-07 | Owner equity & drawings | TODO | | |
+| S3-08 | Opening-balances wizard | TODO | | |
+| S3-09 | Year-end closing | TODO | | |
+| S3-10 | VAT return view | TODO | | |
+| S3-11 | Statement of cash flows | TODO | | |
+| S3-12 | Fixed assets & depreciation | TODO | | |
+| S3-13 | Budgets | TODO | | |
+| S3-14 | Accountant export pack | TODO | | |
+| S3-15 | Settings IA cleanup | TODO | | |
+| S3-16 | Stage 3 closeout | TODO | | |
+| S4-01 | Performance / pagination | TODO | | |
+| S4-02 | Split god objects | TODO | | |
+| S4-03 | Warehouses/branches | TODO | | |
+| S4-04 | Batch/lot/expiry | TODO | | |
+| S4-05 | FIFO costing option | TODO | | |
+| S4-06 | Variants and bundles | TODO | | |
+| S4-07 | Document attachments | TODO | | |
+| S4-08 | Orders / delivery notes / POs / GRN | TODO | | |
+| S4-09 | Employees light | TODO | | |
+| S4-10 | Multi-business | TODO | | |
+| S4-11 | Sync design only | TODO | | |
+| S4-12 | Import helpers | TODO | | |
+| S4-13 | Labels, onboarding, forecasting-lite | TODO | | |
+| S4-14 | Final closeout | TODO | | |
+
+## Decisions
+
+- (none yet)
+
+## Handoff
+
+- Baseline: commits cd095cf, 59b67e2 (P0 fixes F-01/F-01b), 4c90309 (docs). 25 related test files green at baseline.
+- Gotcha: shell `find`/`grep` are broken shell functions; run `unset -f find grep rg` first in every Bash call.
+- DB tests run with `flutter test <file>` (sqflite FFI works in Termux).
