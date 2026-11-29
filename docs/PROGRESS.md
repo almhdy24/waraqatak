@@ -9,7 +9,7 @@
 | S1-05 | contactsManage guard on auto-insert contact (F-11) | DONE | d6c0077 | guard at both insert sites; sec01 test adapted (supplier pre-created; payment assertions untouched). Salesperson template already has contactsManage |
 | S1-06 | adjustStock reason vs sign (F-12) | DONE | 1876e6c | check in DatabaseHelper.adjustStock; entry_correction/other stay neutral |
 | S1-07 | Remove standalone recordPayment + durable payment marker (F-23) | DONE | b3b17bd | dbVersion 35: journal_entries.settlement_kind (additive) + idempotent ensureSettlementKindMarker (migration, onOpen); removed DatabaseHelper.recordPayment + postPaymentRecorded; reverseDocument uses marker (memo fallback only for unstamped NULL rows). Pre-existing: backup_restore_db_test 'safety-backup filename uniqueness' times out (30s) on this phone, also fails on baseline |
-| S1-08 | Route stock_quantity writes through StockLedger (F-04) | TODO | | |
+| S1-08 | Route stock_quantity writes through StockLedger (F-04) | DONE | HASH | 13 direct sites now call _insertStockMovement(applyToProduct:true,...) -> StockLedger; dead stock-revert block in deleteDocument removed; guard test forbids stock_quantity SQL/map writes outside stock_ledger.dart (+backup restore). Note: average_cost-only writes (price-change branch) still direct, not covered by guard |
 | S1-09 | Oversold lines costed provisionally (F-05) | TODO | | |
 | S1-10 | Journal single source of truth for COGS/inventory (F-03a) | TODO | | |
 | S1-11 | Parity on 1140/5100/5200/3100 + fuzz (F-03b) | TODO | | |

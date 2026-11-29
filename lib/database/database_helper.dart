@@ -3952,11 +3952,20 @@ class DatabaseHelper {
     DateTime? date,
     String? reason,
     int? targetMovementId,
+    bool applyToProduct = false,
+    double? newStockQuantity,
+    bool updateAverageCost = false,
+    double? newAverageCost,
+    String? newCostStatus,
   }) async {
     await StockLedger.record(
       txn,
       productId: productId,
       deltaQuantity: quantity,
+      newStockQuantity: newStockQuantity,
+      updateAverageCost: updateAverageCost,
+      newAverageCost: newAverageCost,
+      newCostStatus: newCostStatus,
       type: type,
       referenceDocumentId: referenceDocumentId,
       notes: notes,
@@ -3967,7 +3976,7 @@ class DatabaseHelper {
       date: date,
       reason: reason,
       targetMovementId: targetMovementId,
-      skipProductUpdate: true, // Product row managed by calling context
+      skipProductUpdate: !applyToProduct, // S1-08: ledger owns the product row
     );
   }
 
@@ -4255,12 +4264,9 @@ class DatabaseHelper {
                     ? StockMovement.costStatusKnown
                     : StockMovement.costStatusUnknown;
 
-                await txn.rawUpdate(
-                  'UPDATE products SET stock_quantity = stock_quantity - ? WHERE id = ?',
-                  [deductQty, item.productId],
-                );
                 await _insertStockMovement(
                   txn,
+                applyToProduct: true,
                   productId: item.productId!,
                   type: StockMovement.typeSale,
                   quantity: -deductQty,
@@ -4352,19 +4358,14 @@ class DatabaseHelper {
                 newCostStatus = Product.costStatusUnknown;
               }
 
-              await txn.update(
-                'products',
-                {
-                  'stock_quantity': currentStock + incomingQty,
-                  'average_cost': newAvgCost,
-                  'cost_status': newCostStatus,
-                },
-                where: 'id = ?',
-                whereArgs: [item.productId],
-              );
 
               await _insertStockMovement(
                 txn,
+                applyToProduct: true,
+                newStockQuantity: currentStock + incomingQty,
+                updateAverageCost: true,
+                newAverageCost: newAvgCost,
+                newCostStatus: newCostStatus,
                 productId: item.productId!,
                 type: StockMovement.typePurchase,
                 quantity: incomingQty,
@@ -4571,19 +4572,14 @@ class DatabaseHelper {
           }
 
           final newStock = currentStock + incomingQty;
-          await txn.update(
-            'products',
-            {
-              'stock_quantity': newStock,
-              'average_cost': newAvgCost,
-              'cost_status': newCostStatus,
-            },
-            where: 'id = ?',
-            whereArgs: [pid],
-          );
 
           await _insertStockMovement(
             txn,
+                applyToProduct: true,
+                newStockQuantity: newStock,
+                updateAverageCost: true,
+                newAverageCost: newAvgCost,
+                newCostStatus: newCostStatus,
             productId: pid,
             type: StockMovement.typePurchase,
             quantity: incomingQty,
@@ -4630,22 +4626,17 @@ class DatabaseHelper {
                 : Product.costStatusUnknown;
           }
 
-          await txn.update(
-            'products',
-            {
-              'stock_quantity': newStock,
-              'average_cost': newAvgCost,
-              'cost_status': newCostStatus,
-            },
-            where: 'id = ?',
-            whereArgs: [pid],
-          );
 
           final avgUnitCost = removedQty > 0
               ? (removedCost / removedQty)
               : null;
           await _insertStockMovement(
             txn,
+                applyToProduct: true,
+                newStockQuantity: newStock,
+                updateAverageCost: true,
+                newAverageCost: newAvgCost,
+                newCostStatus: newCostStatus,
             productId: pid,
             type: StockMovement.typeCancellation,
             quantity: -removedQty,
@@ -4732,12 +4723,9 @@ class DatabaseHelper {
                 ? StockMovement.costStatusKnown
                 : StockMovement.costStatusUnknown;
 
-            await txn.rawUpdate(
-              'UPDATE products SET stock_quantity = stock_quantity - ? WHERE id = ?',
-              [deductQty, pid],
-            );
             await _insertStockMovement(
               txn,
+                applyToProduct: true,
               productId: pid,
               type: StockMovement.typeSale,
               quantity: -deductQty,
@@ -4763,12 +4751,9 @@ class DatabaseHelper {
               ? StockMovement.costStatusKnown
               : StockMovement.costStatusUnknown;
 
-          await txn.rawUpdate(
-            'UPDATE products SET stock_quantity = stock_quantity + ? WHERE id = ?',
-            [restoreQty, pid],
-          );
           await _insertStockMovement(
             txn,
+                applyToProduct: true,
             productId: pid,
             type: StockMovement.typeCancellation,
             quantity: restoreQty,
@@ -5317,12 +5302,9 @@ class DatabaseHelper {
                       ? StockMovement.costStatusKnown
                       : StockMovement.costStatusUnknown;
 
-                  await txn.rawUpdate(
-                    'UPDATE products SET stock_quantity = stock_quantity - ? WHERE id = ?',
-                    [deductQty, item.productId],
-                  );
                   await _insertStockMovement(
                     txn,
+                applyToProduct: true,
                     productId: item.productId!,
                     type: StockMovement.typeSale,
                     quantity: -deductQty,
@@ -5414,19 +5396,14 @@ class DatabaseHelper {
                   newCostStatus = Product.costStatusUnknown;
                 }
 
-                await txn.update(
-                  'products',
-                  {
-                    'stock_quantity': currentStock + incomingQty,
-                    'average_cost': newAvgCost,
-                    'cost_status': newCostStatus,
-                  },
-                  where: 'id = ?',
-                  whereArgs: [item.productId],
-                );
 
                 await _insertStockMovement(
                   txn,
+                applyToProduct: true,
+                newStockQuantity: currentStock + incomingQty,
+                updateAverageCost: true,
+                newAverageCost: newAvgCost,
+                newCostStatus: newCostStatus,
                   productId: item.productId!,
                   type: StockMovement.typePurchase,
                   quantity: incomingQty,
@@ -5710,191 +5687,9 @@ class DatabaseHelper {
         );
       }
 
-      // Stock reversion for non-draft, non-cancelled invoices and purchases
-      final needsStockReversal =
-          (doc.type == 'invoice' || doc.type == 'purchase') &&
-          doc.status != DocumentStatus.draft &&
-          doc.status != DocumentStatus.cancelled;
-      if (needsStockReversal) {
-        final movements = await txn.query(
-          'stock_movements',
-          where: 'reference_document_id = ?',
-          whereArgs: [id],
-        );
-        if (doc.type == 'purchase') {
-          final netPurchaseQtyByProduct = <int, double>{};
-          final netPurchaseCostByProduct = <int, double?>{};
-          if (movements.isNotEmpty) {
-            for (final m in movements) {
-              final productId = m['product_id'] as int;
-              final mType = m['type'] as String;
-              final mQty = (m['quantity'] as num).toDouble();
-              final uCost = (m['unit_cost'] as num?)?.toDouble();
-              final tCost =
-                  (m['total_cost'] as num?)?.toDouble() ??
-                  (uCost != null ? mQty * uCost : null);
-              if (mType == StockMovement.typePurchase) {
-                netPurchaseQtyByProduct[productId] =
-                    (netPurchaseQtyByProduct[productId] ?? 0.0) + mQty;
-                if (tCost != null) {
-                  netPurchaseCostByProduct[productId] =
-                      (netPurchaseCostByProduct[productId] ?? 0.0) + tCost;
-                }
-              } else if (mType == StockMovement.typeCancellation && mQty < 0) {
-                netPurchaseQtyByProduct[productId] =
-                    (netPurchaseQtyByProduct[productId] ?? 0.0) + mQty;
-                if (tCost != null) {
-                  netPurchaseCostByProduct[productId] =
-                      (netPurchaseCostByProduct[productId] ?? 0.0) + tCost;
-                }
-              }
-            }
-          } else {
-            final items = await txn.query(
-              'document_items',
-              where: 'document_id = ?',
-              whereArgs: [id],
-            );
-            for (final item in items) {
-              final productId = item['product_id'] as int?;
-              final qty = (item['quantity'] as num?)?.toDouble() ?? 0;
-              final price = (item['price'] as num?)?.toDouble();
-              if (productId == null || qty <= 0) continue;
-              netPurchaseQtyByProduct[productId] =
-                  (netPurchaseQtyByProduct[productId] ?? 0.0) + qty;
-              if (price != null) {
-                netPurchaseCostByProduct[productId] =
-                    (netPurchaseCostByProduct[productId] ?? 0.0) +
-                    (qty * price);
-              }
-            }
-          }
-
-          for (final entry in netPurchaseQtyByProduct.entries) {
-            final productId = entry.key;
-            final netQty = entry.value;
-            if (netQty <= 0) continue;
-            final pRows = await txn.query(
-              'products',
-              columns: [
-                'name',
-                'type',
-                'stock_quantity',
-                'average_cost',
-                'cost_status',
-              ],
-              where: 'id = ?',
-              whereArgs: [productId],
-            );
-            if (pRows.isNotEmpty &&
-                (pRows.first['type'] as String? ?? 'product') == 'product') {
-              final name = pRows.first['name'] as String? ?? '';
-              final stock =
-                  (pRows.first['stock_quantity'] as num?)?.toDouble() ?? 0.0;
-              if (stock < netQty) {
-                throw StateError(
-                  'Insufficient stock to reverse purchase for "$name": available ${FormatUtils.formatQuantity(stock)}, required ${FormatUtils.formatQuantity(netQty)}',
-                );
-              }
-
-              final currentAvg = (pRows.first['average_cost'] as num?)
-                  ?.toDouble();
-              final currentStatus =
-                  pRows.first['cost_status'] as String? ??
-                  Product.costStatusUnknown;
-              final removedCost = netPurchaseCostByProduct[productId];
-              final newStock = stock - netQty;
-
-              double? newAvgCost = currentAvg;
-              String newCostStatus = currentStatus;
-
-              if (newStock <= 0) {
-                newAvgCost = null;
-                newCostStatus = Product.costStatusUnknown;
-              } else if (currentAvg != null && removedCost != null) {
-                final prevVal = stock * currentAvg;
-                if (prevVal - removedCost < -0.001) {
-                  throw StateError(
-                    'Cannot delete purchase for "$name" because subsequent sales or movements consumed this stock',
-                  );
-                }
-                final remainVal = (prevVal - removedCost).clamp(
-                  0.0,
-                  double.infinity,
-                );
-                newAvgCost = remainVal / newStock;
-                newCostStatus = (newAvgCost > 0)
-                    ? Product.costStatusKnown
-                    : Product.costStatusUnknown;
-              }
-
-              await txn.update(
-                'products',
-                {
-                  'stock_quantity': newStock,
-                  'average_cost': newAvgCost,
-                  'cost_status': newCostStatus,
-                },
-                where: 'id = ?',
-                whereArgs: [productId],
-              );
-            }
-          }
-        } else if (doc.type == 'invoice') {
-          if (movements.isNotEmpty) {
-            final netSalesQtyByProduct = <int, double>{};
-            for (final m in movements) {
-              final productId = m['product_id'] as int;
-              final mType = m['type'] as String;
-              final mQty = (m['quantity'] as num).toDouble();
-              if (mType == StockMovement.typeSale ||
-                  mType == StockMovement.typeCancellation) {
-                netSalesQtyByProduct[productId] =
-                    (netSalesQtyByProduct[productId] ?? 0.0) + mQty;
-              }
-            }
-            for (final entry in netSalesQtyByProduct.entries) {
-              final productId = entry.key;
-              final netQty = entry.value;
-              final revertQty = -netQty;
-              if (revertQty > 0) {
-                await txn.rawUpdate(
-                  'UPDATE products SET stock_quantity = stock_quantity + ? WHERE id = ?',
-                  [revertQty, productId],
-                );
-              }
-            }
-          } else {
-            final items = await txn.query(
-              'document_items',
-              where: 'document_id = ?',
-              whereArgs: [id],
-            );
-            for (final item in items) {
-              final productId = item['product_id'] as int?;
-              final qty = (item['quantity'] as num?)?.toDouble() ?? 0;
-              final factor =
-                  (item['unit_conversion_factor'] as num?)?.toDouble() ?? 1.0;
-              final baseQty =
-                  (item['base_quantity'] as num?)?.toDouble() ?? (qty * factor);
-              if (productId != null && baseQty > 0) {
-                await txn.rawUpdate(
-                  'UPDATE products SET stock_quantity = stock_quantity + ? WHERE id = ?',
-                  [baseQty, productId],
-                );
-              }
-            }
-          }
-        }
-      }
-
-      // Remove only the stock movements belonging to this deleted document
-      // so no orphaned movements with reference_document_id = NULL remain.
-      await txn.delete(
-        'stock_movements',
-        where: 'reference_document_id = ?',
-        whereArgs: [id],
-      );
+      // S1-08: only drafts/quotations/custom docs reach this point (see the
+      // hard-delete guard above); they never moved stock, so there is nothing
+      // to revert and no stock_movements row to remove.
 
       // Guard against deleting an invoice or purchase with active payment receipts/vouchers
       if (doc.type == 'invoice' || doc.type == 'purchase') {
@@ -6120,22 +5915,17 @@ class DatabaseHelper {
                     : Product.costStatusUnknown;
               }
 
-              await txn.update(
-                'products',
-                {
-                  'stock_quantity': newStock,
-                  'average_cost': newAvgCost,
-                  'cost_status': newCostStatus,
-                },
-                where: 'id = ?',
-                whereArgs: [productId],
-              );
 
               final avgUnitCost = (removedCost != null && netQty > 0)
                   ? removedCost / netQty
                   : null;
               await _insertStockMovement(
                 txn,
+                applyToProduct: true,
+                newStockQuantity: newStock,
+                updateAverageCost: true,
+                newAverageCost: newAvgCost,
+                newCostStatus: newCostStatus,
                 productId: productId,
                 type: StockMovement.typeCancellation,
                 quantity: -netQty,
@@ -6190,12 +5980,9 @@ class DatabaseHelper {
                     lastStatusByProduct[productId] ??
                     StockMovement.costStatusUnknown;
 
-                await txn.rawUpdate(
-                  'UPDATE products SET stock_quantity = stock_quantity + ? WHERE id = ?',
-                  [revertQty, productId],
-                );
                 await _insertStockMovement(
                   txn,
+                applyToProduct: true,
                   productId: productId,
                   type: StockMovement.typeCancellation,
                   quantity: revertQty,
@@ -6217,12 +6004,9 @@ class DatabaseHelper {
               final baseQty =
                   (item['base_quantity'] as num?)?.toDouble() ?? (qty * factor);
               if (productId != null && baseQty > 0) {
-                await txn.rawUpdate(
-                  'UPDATE products SET stock_quantity = stock_quantity + ? WHERE id = ?',
-                  [baseQty, productId],
-                );
                 await _insertStockMovement(
                   txn,
+                applyToProduct: true,
                   productId: productId,
                   type: StockMovement.typeCancellation,
                   quantity: baseQty,
@@ -7220,12 +7004,9 @@ class DatabaseHelper {
                   ? StockMovement.costStatusKnown
                   : StockMovement.costStatusUnknown;
 
-              await txn.rawUpdate(
-                'UPDATE products SET stock_quantity = stock_quantity - ? WHERE id = ?',
-                [deductQty, productId],
-              );
               await _insertStockMovement(
                 txn,
+                applyToProduct: true,
                 productId: productId,
                 type: StockMovement.typeSale,
                 quantity: -deductQty,
@@ -7324,19 +7105,14 @@ class DatabaseHelper {
               newCostStatus = Product.costStatusUnknown;
             }
 
-            await txn.update(
-              'products',
-              {
-                'stock_quantity': currentStock + incomingQty,
-                'average_cost': newAvgCost,
-                'cost_status': newCostStatus,
-              },
-              where: 'id = ?',
-              whereArgs: [productId],
-            );
 
             await _insertStockMovement(
               txn,
+                applyToProduct: true,
+                newStockQuantity: currentStock + incomingQty,
+                updateAverageCost: true,
+                newAverageCost: newAvgCost,
+                newCostStatus: newCostStatus,
               productId: productId,
               type: StockMovement.typePurchase,
               quantity: incomingQty,
