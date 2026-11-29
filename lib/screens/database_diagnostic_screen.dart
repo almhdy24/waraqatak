@@ -8,6 +8,9 @@ import '../localization/app_localizations.dart';
 import '../models/database_diagnostic.dart';
 import '../models/product.dart';
 import '../services/accounting/journal_backfill_service.dart';
+import '../services/accounting/journal_repair_service.dart';
+import '../services/access/access_guard.dart';
+import '../services/access/permission_registry.dart';
 import '../services/accounting/ledger_service.dart';
 import '../services/database_diagnostic_service.dart';
 import '../services/database_repair_service.dart';
@@ -110,8 +113,9 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
 
     // Filter by Category
     if (_selectedCategory != null) {
-      filtered =
-          filtered.where((i) => i.category == _selectedCategory).toList();
+      filtered = filtered
+          .where((i) => i.category == _selectedCategory)
+          .toList();
     }
 
     return filtered;
@@ -151,7 +155,10 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
             children: [
               Text(
                 issue.title,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
               ),
               const SizedBox(height: 12),
               Container(
@@ -172,7 +179,10 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(issue.plannedChange, style: const TextStyle(fontSize: 13)),
+                    Text(
+                      issue.plannedChange,
+                      style: const TextStyle(fontSize: 13),
+                    ),
                   ],
                 ),
               ),
@@ -415,7 +425,9 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
               decoration: BoxDecoration(
                 color: AppStatusColors.bg(ctx, AppStatus.warning),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppStatusColors.border(ctx, AppStatus.warning)),
+                border: Border.all(
+                  color: AppStatusColors.border(ctx, AppStatus.warning),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -544,13 +556,16 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
       } else if (issue.finding.code == 'ledger_movement_inventory_mismatch' &&
           issue.affectedIds.isNotEmpty) {
         prodId = issue.affectedIds.first;
-        final docs = await db.rawQuery('''
+        final docs = await db.rawQuery(
+          '''
           SELECT di.document_id
           FROM document_items di
           JOIN documents d ON di.document_id = d.id
           WHERE di.product_id = ? AND d.type = 'purchase'
           ORDER BY d.id DESC LIMIT 1
-        ''', [prodId]);
+        ''',
+          [prodId],
+        );
         if (docs.isNotEmpty) {
           docId = docs.first['document_id'] as int?;
         }
@@ -703,13 +718,12 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
                       onChanged: (val) async {
                         if (val == null) return;
                         final updated =
-                            await DatabaseRepairService
-                                .previewPurchaseMovementRepair(
-                          db: db,
-                          documentId: docId!,
-                          productId: prodId!,
-                          option: val,
-                        );
+                            await DatabaseRepairService.previewPurchaseMovementRepair(
+                              db: db,
+                              documentId: docId!,
+                              productId: prodId!,
+                              option: val,
+                            );
                         setDialogState(() {
                           chosenOption = val;
                           preview = updated;
@@ -731,13 +745,12 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
                       onChanged: (val) async {
                         if (val == null) return;
                         final updated =
-                            await DatabaseRepairService
-                                .previewPurchaseMovementRepair(
-                          db: db,
-                          documentId: docId!,
-                          productId: prodId!,
-                          option: val,
-                        );
+                            await DatabaseRepairService.previewPurchaseMovementRepair(
+                              db: db,
+                              documentId: docId!,
+                              productId: prodId!,
+                              option: val,
+                            );
                         setDialogState(() {
                           chosenOption = val;
                           preview = updated;
@@ -765,8 +778,7 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment.spaceBetween,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
                               'ID #${m['id']} • ${m['type']}',
@@ -793,9 +805,7 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
                 TextButton(
                   key: const Key('repairPreviewCancelButton'),
                   onPressed: () => Navigator.pop(ctx, false),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(80, 48),
-                  ),
+                  style: TextButton.styleFrom(minimumSize: const Size(80, 48)),
                   child: Text(l10n.cancel),
                 ),
                 FilledButton(
@@ -829,8 +839,7 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
     // Execute repair with confirmation token
     setState(() => _isRepairing = true);
     try {
-      final result =
-          await DatabaseRepairService.executePurchaseMovementRepair(
+      final result = await DatabaseRepairService.executePurchaseMovementRepair(
         db: db,
         preview: preview,
         confirmationToken: preview.confirmationToken,
@@ -887,10 +896,17 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
     };
   }
 
-  Color _severityColor(BuildContext context, DiagnosticSeverity severity, ColorScheme cs) {
+  Color _severityColor(
+    BuildContext context,
+    DiagnosticSeverity severity,
+    ColorScheme cs,
+  ) {
     return switch (severity) {
       DiagnosticSeverity.error => cs.error,
-      DiagnosticSeverity.warning => AppStatusColors.fg(context, AppStatus.warning),
+      DiagnosticSeverity.warning => AppStatusColors.fg(
+        context,
+        AppStatus.warning,
+      ),
       DiagnosticSeverity.info => cs.primary,
     };
   }
@@ -1326,17 +1342,14 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
       child: Row(
         children: [
           FilterChip(
-            label: Text(
-              '${l10n.diagnosticsCategoryAll} (${_issues.length})',
-            ),
+            label: Text('${l10n.diagnosticsCategoryAll} (${_issues.length})'),
             selected: _selectedCategory == null,
             onSelected: (selected) {
               if (selected) setState(() => _selectedCategory = null);
             },
           ),
           ...availableCategories.map((cat) {
-            final count =
-                _issues.where((i) => i.category == cat).length;
+            final count = _issues.where((i) => i.category == cat).length;
             final isSelected = _selectedCategory == cat;
             return Padding(
               padding: const EdgeInsetsDirectional.only(start: 6.0),
@@ -1565,7 +1578,9 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
                 ? FilledButton.icon(
                     icon: const Icon(Icons.build_outlined, size: 18),
                     label: Text(l10n.repairActionFix),
-                    onPressed: _isRepairing ? null : () => _fixSingleIssue(issue),
+                    onPressed: _isRepairing
+                        ? null
+                        : () => _fixSingleIssue(issue),
                   )
                 : OutlinedButton.icon(
                     icon: const Icon(Icons.rate_review_outlined, size: 18),
@@ -1617,10 +1632,9 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
         if (mounted) _runDiagnostics();
 
       case 'products':
-        final rows = await db.rawQuery(
-          'SELECT * FROM products WHERE id = ?',
-          [id],
-        );
+        final rows = await db.rawQuery('SELECT * FROM products WHERE id = ?', [
+          id,
+        ]);
         if (!mounted) return;
         if (rows.isEmpty) {
           _showRecordNotFoundDialog(context, l10n, id, entityType);
@@ -1636,11 +1650,14 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
         if (mounted) _runDiagnostics();
 
       case 'stock_movements':
-        final rows = await db.rawQuery('''
+        final rows = await db.rawQuery(
+          '''
           SELECT sm.id, sm.product_id, sm.reference_document_id
           FROM stock_movements sm
           WHERE sm.id = ?
-        ''', [id]);
+        ''',
+          [id],
+        );
         if (!mounted) return;
         if (rows.isEmpty) {
           _showRecordNotFoundDialog(context, l10n, id, entityType);
@@ -1686,11 +1703,14 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
         }
 
       case 'document_payments':
-        final rows = await db.rawQuery('''
+        final rows = await db.rawQuery(
+          '''
           SELECT dp.id, dp.document_id, dp.receipt_document_id
           FROM document_payments dp
           WHERE dp.id = ?
-        ''', [id]);
+        ''',
+          [id],
+        );
         if (!mounted) return;
         if (rows.isEmpty) {
           _showRecordNotFoundDialog(context, l10n, id, entityType);
@@ -1747,7 +1767,13 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
           }
         }
         if (mounted) {
-          _showRecordNotFoundDialog(context, l10n, id, entityType, isOrphaned: true);
+          _showRecordNotFoundDialog(
+            context,
+            l10n,
+            id,
+            entityType,
+            isOrphaned: true,
+          );
         }
 
       case 'stocktake_items':
@@ -1773,7 +1799,11 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        icon: Icon(Icons.info_outline, color: AppStatusColors.fg(context, AppStatus.warning), size: 36),
+        icon: Icon(
+          Icons.info_outline,
+          color: AppStatusColors.fg(context, AppStatus.warning),
+          size: 36,
+        ),
         title: Text(l10n.diagnosticsRecordUnavailable),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1885,7 +1915,9 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
                           : AppStatusColors.bg(context, AppStatus.warning),
                       child: Icon(
                         rec.icon,
-                        color: rec.exists ? cs.primary : AppStatusColors.fg(context, AppStatus.warning),
+                        color: rec.exists
+                            ? cs.primary
+                            : AppStatusColors.fg(context, AppStatus.warning),
                         size: 20,
                       ),
                     ),
@@ -2025,7 +2057,9 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
             final qtyStr = qty > 0 ? '+$qty' : '$qty';
             final docNum = r['document_number'] as String?;
             final docType = _docTypeLabel(r['document_type'] as String?, l10n);
-            final sub = docNum != null ? '${l10n.relatedDocument}: $docType: $docNum' : null;
+            final sub = docNum != null
+                ? '${l10n.relatedDocument}: $docType: $docNum'
+                : null;
             list.add(
               _DiagnosticRecordDetails(
                 id: id,
@@ -2062,11 +2096,14 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
             final amt = (r['amount'] as num?)?.toDouble() ?? 0.0;
             final method = r['payment_method'] as String? ?? '';
             final docNum = r['document_number'] as String?;
-            final sub = docNum != null ? '${l10n.parentDocument}: $docNum' : null;
+            final sub = docNum != null
+                ? '${l10n.parentDocument}: $docNum'
+                : null;
             list.add(
               _DiagnosticRecordDetails(
                 id: id,
-                title: '${l10n.paymentMethod}: $method (${amt.toStringAsFixed(2)})',
+                title:
+                    '${l10n.paymentMethod}: $method (${amt.toStringAsFixed(2)})',
                 subtitle: sub,
                 icon: Icons.payments_outlined,
                 exists: true,
@@ -2106,7 +2143,9 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
                 id: id,
                 title: '${l10n.item}: $pName',
                 subtitle: sub,
-                icon: docNum != null ? Icons.receipt_long_outlined : Icons.link_off_outlined,
+                icon: docNum != null
+                    ? Icons.receipt_long_outlined
+                    : Icons.link_off_outlined,
                 exists: docNum != null,
               ),
             );
@@ -2164,7 +2203,10 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
                   onTap: () => _openSingleRecord(entityType, id),
                   borderRadius: BorderRadius.circular(6),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -2195,7 +2237,10 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
                   onTap: () => _showAffectedRecordsSheet(issue),
                   borderRadius: BorderRadius.circular(6),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     child: Text(
                       '+$remainingCount ${l10n.diagnosticsMoreIds}',
                       style: theme.textTheme.labelSmall?.copyWith(
@@ -2330,7 +2375,9 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
                       ? Icons.verified_outlined
                       : Icons.sync_problem_outlined,
                   size: 18,
-                  color: isParity ? AppStatusColors.fg(context, AppStatus.success) : cs.error,
+                  color: isParity
+                      ? AppStatusColors.fg(context, AppStatus.success)
+                      : cs.error,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -2415,6 +2462,17 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
                 onPressed: _triggerBackfill,
               ),
             ),
+            if (AccessGuard.can(PermissionRegistry.systemRepair)) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.rule_folder_outlined, size: 18),
+                  label: Text(l10n.journalRepairButton),
+                  onPressed: _repairJournal,
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -2440,6 +2498,61 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
       enabled ? l10n.journalSourcePersisted : l10n.journalSourceDerived,
       severity: AppSnackBarSeverity.success,
     );
+  }
+
+  Future<void> _repairJournal() async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final db = (widget.db is Database)
+          ? (widget.db as Database)
+          : await DatabaseHelper.instance.database;
+      final preview = await JournalRepairService.dryRun(db);
+      if (!mounted) return;
+      final fix = preview.correctable.length;
+      if (fix == 0) {
+        AppSnackBar.show(
+          context,
+          l10n.journalRepairNothing,
+          severity: AppSnackBarSeverity.success,
+        );
+        return;
+      }
+      final confirmed = await AppConfirmDialog.show(
+        context,
+        title: l10n.journalRepairButton,
+        message: l10n.journalRepairPreview(fix, preview.diffs.length - fix),
+        confirmLabel: l10n.confirm,
+        isDestructive: false,
+      );
+      if (!confirmed || !mounted) return;
+      final authed = await SensitiveActionGate.reauthenticate(
+        context,
+        title: l10n.journalRepairButton,
+        message: l10n.journalRepairButton,
+        requireOwner: true,
+      );
+      if (!authed || !mounted) return;
+      setState(() => _loading = true);
+      final result = await JournalRepairService.apply(db);
+      await _runDiagnostics();
+      if (!mounted) return;
+      AppSnackBar.show(
+        context,
+        l10n.journalRepairDone(
+          result.appliedDocumentIds.length,
+          result.blockedByPeriodLock.length,
+        ),
+        severity: AppSnackBarSeverity.success,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      AppSnackBar.show(
+        context,
+        ErrorUtils.getFriendlyErrorMessage(e, l10n: l10n),
+        severity: AppSnackBarSeverity.error,
+      );
+    }
   }
 
   Future<void> _triggerBackfill() async {

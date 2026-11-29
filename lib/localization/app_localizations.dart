@@ -2732,6 +2732,20 @@ class AppLocalizations {
       _t('الدفتر المشتق (افتراضي)', 'Derived Ledger (Default)');
   String get journalSourcePersisted =>
       _t('دفتر اليومية المحفوظ (مفعّل)', 'Persisted Journal (Active)');
+  String get journalRepairButton =>
+      _t('فحص وتصحيح قيود اليومية', 'Check & repair journal entries');
+  String get journalRepairNothing => _t(
+    'دفتر اليومية مطابق للمستندات، لا يلزم أي تصحيح.',
+    'The journal matches the documents. No repair needed.',
+  );
+  String journalRepairPreview(int fix, int costOnly) => _t(
+    'تم العثور على $fix مستند بقيود غير مطابقة. سيتم إضافة قيد تصحيحي واحد لكل مستند (لا يُعدَّل أو يُحذف أي قيد سابق). فروق التكلفة فقط (للعلم، لن تُصحَّح): $costOnly',
+    'Found $fix document(s) with mismatching entries. One correcting entry will be appended per document (no existing entry is changed or deleted). Cost-only differences (informational, not corrected): $costOnly',
+  );
+  String journalRepairDone(int applied, int blocked) => _t(
+    'تم تصحيح $applied مستند. مستندات في فترة مغلقة لم تُصحَّح: $blocked',
+    'Corrected $applied document(s). Documents in a closed period not corrected: $blocked',
+  );
   String get triggerJournalBackfill =>
       _t('إعادة إنشاء دفتر اليومية', 'Rebuild Journal (Backfill)');
   String get journalBackfillSuccess => _t(

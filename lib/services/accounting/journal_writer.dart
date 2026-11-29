@@ -152,6 +152,124 @@ class JournalWriter {
     );
   }
 
+  /// Builds (does not write) the journal drafts a document produces under the
+  /// live posting rules. Used by [postDocumentIssued] and by the journal
+  /// repair tool so both always agree.
+  static Future<List<JournalEntryDraft>> buildDocumentDrafts(
+    DatabaseExecutor txn,
+    Document doc,
+    List<DocumentItem> items, {
+    Document? parentDoc,
+    DateTime? now,
+    String origin = 'live',
+    double? upfrontPaid,
+  }) async {
+    if (doc.status == DocumentStatus.draft ||
+        doc.status == DocumentStatus.cancelled ||
+        doc.type == 'quotation') {
+      return const <JournalEntryDraft>[];
+    }
+
+    double? effectiveUpfrontPaid = upfrontPaid;
+    if (effectiveUpfrontPaid == null &&
+        doc.id != null &&
+        (doc.type == 'invoice' || doc.type == 'purchase')) {
+      final rows = await txn.rawQuery(
+        '''
+        SELECT 
+          COALESCE(SUM(CASE 
+            WHEN receipt_document_id IS NOT NULL 
+              OR payment_origin = 'receipt' 
+            THEN amount ELSE 0 END), 0.0) AS linked_amount,
+          COALESCE(SUM(CASE 
+            WHEN receipt_document_id IS NULL 
+              AND payment_origin != 'upfront' 
+              AND payment_origin != 'reversal'
+            THEN amount ELSE 0 END), 0.0) AS standalone_amount
+        FROM document_payments
+        WHERE document_id = ?
+      ''',
+        [doc.id],
+      );
+      // NOTE: reversal rows (negative amounts of cancelled receipts) must
+      // stay in linked_amount so cancelled receipts net to zero; excluding
+      // them subtracted cancelled receipts from `paid` and dropped the
+      // upfront settlement when the document was re-posted after an edit.
+      // `standalone_amount` still ignores reversal rows explicitly.
+
+      if (rows.isNotEmpty) {
+        final linkedAmount =
+            (rows.first['linked_amount'] as num?)?.toDouble() ?? 0.0;
+        final standaloneAmount =
+            (rows.first['standalone_amount'] as num?)?.toDouble() ?? 0.0;
+        final nonUpfront = linkedAmount + standaloneAmount;
+        effectiveUpfrontPaid = (doc.paid - nonUpfront).clamp(0.0, doc.paid);
+      }
+    }
+
+    final productIds = items.map((i) => i.productId).whereType<int>().toSet();
+    final products = <int, Product>{};
+    if (productIds.isNotEmpty) {
+      final placeholders = List.filled(productIds.length, '?').join(',');
+      final pRows = await txn.query(
+        'products',
+        where: 'id IN ($placeholders)',
+        whereArgs: productIds.toList(),
+      );
+      for (final r in pRows) {
+        final p = Product.fromMap(r);
+        if (p.id != null) products[p.id!] = p;
+      }
+    }
+
+    Document? effectiveParentDoc = parentDoc;
+    if (effectiveParentDoc == null && doc.relatedDocumentId != null) {
+      final pDocRows = await txn.query(
+        'documents',
+        where: 'id = ?',
+        whereArgs: [doc.relatedDocumentId],
+      );
+      if (pDocRows.isNotEmpty) {
+        effectiveParentDoc = Document.fromMap(pDocRows.first);
+      }
+    }
+
+    bool isAllocated = false;
+    if (effectiveParentDoc != null) {
+      isAllocated = true;
+    } else if (doc.id != null &&
+        (doc.type == 'payment_receipt' || doc.type == 'expense_voucher')) {
+      final allocRows = await txn.rawQuery(
+        '''
+        SELECT 1 FROM document_payments
+        WHERE receipt_document_id = ?
+          AND (payment_origin IS NULL OR payment_origin != 'reversal')
+          AND amount > 0
+        LIMIT 1
+      ''',
+        [doc.id],
+      );
+      if (allocRows.isNotEmpty) {
+        isAllocated = true;
+      }
+    }
+
+    var entrySeq = 1;
+    final drafts = PostingService.postDocumentIssued(
+      doc: doc,
+      items: items,
+      products: products,
+      parentDoc: effectiveParentDoc,
+      isAllocated: isAllocated,
+      upfrontPaid: effectiveUpfrontPaid,
+      nextEntryNo: (prefix) =>
+          '$prefix-${doc.id ?? 0}-${DateTime.now().microsecondsSinceEpoch}-${entrySeq++}',
+      now: now,
+      origin: origin,
+    );
+    return drafts;
+  }
+
   /// Generates and persists journal entries for an issued document (invoice, purchase, receipt, voucher).
   static Future<List<int>> postDocumentIssued(
     DatabaseExecutor txn,
@@ -167,113 +285,15 @@ class JournalWriter {
       fallback: const <int>[],
       operation: 'document_issued',
       action: () async {
-        if (doc.status == DocumentStatus.draft ||
-            doc.status == DocumentStatus.cancelled ||
-            doc.type == 'quotation') {
-          return const <int>[];
-        }
-
-        double? effectiveUpfrontPaid = upfrontPaid;
-        if (effectiveUpfrontPaid == null &&
-            doc.id != null &&
-            (doc.type == 'invoice' || doc.type == 'purchase')) {
-          final rows = await txn.rawQuery(
-            '''
-            SELECT 
-              COALESCE(SUM(CASE 
-                WHEN receipt_document_id IS NOT NULL 
-                  OR payment_origin = 'receipt' 
-                THEN amount ELSE 0 END), 0.0) AS linked_amount,
-              COALESCE(SUM(CASE 
-                WHEN receipt_document_id IS NULL 
-                  AND payment_origin != 'upfront' 
-                  AND payment_origin != 'reversal'
-                THEN amount ELSE 0 END), 0.0) AS standalone_amount
-            FROM document_payments
-            WHERE document_id = ?
-          ''',
-            [doc.id],
-          );
-          // NOTE: reversal rows (negative amounts of cancelled receipts) must
-          // stay in linked_amount so cancelled receipts net to zero; excluding
-          // them subtracted cancelled receipts from `paid` and dropped the
-          // upfront settlement when the document was re-posted after an edit.
-          // `standalone_amount` still ignores reversal rows explicitly.
-
-          if (rows.isNotEmpty) {
-            final linkedAmount =
-                (rows.first['linked_amount'] as num?)?.toDouble() ?? 0.0;
-            final standaloneAmount =
-                (rows.first['standalone_amount'] as num?)?.toDouble() ?? 0.0;
-            final nonUpfront = linkedAmount + standaloneAmount;
-            effectiveUpfrontPaid = (doc.paid - nonUpfront).clamp(0.0, doc.paid);
-          }
-        }
-
-        final productIds = items
-            .map((i) => i.productId)
-            .whereType<int>()
-            .toSet();
-        final products = <int, Product>{};
-        if (productIds.isNotEmpty) {
-          final placeholders = List.filled(productIds.length, '?').join(',');
-          final pRows = await txn.query(
-            'products',
-            where: 'id IN ($placeholders)',
-            whereArgs: productIds.toList(),
-          );
-          for (final r in pRows) {
-            final p = Product.fromMap(r);
-            if (p.id != null) products[p.id!] = p;
-          }
-        }
-
-        Document? effectiveParentDoc = parentDoc;
-        if (effectiveParentDoc == null && doc.relatedDocumentId != null) {
-          final pDocRows = await txn.query(
-            'documents',
-            where: 'id = ?',
-            whereArgs: [doc.relatedDocumentId],
-          );
-          if (pDocRows.isNotEmpty) {
-            effectiveParentDoc = Document.fromMap(pDocRows.first);
-          }
-        }
-
-        bool isAllocated = false;
-        if (effectiveParentDoc != null) {
-          isAllocated = true;
-        } else if (doc.id != null &&
-            (doc.type == 'payment_receipt' || doc.type == 'expense_voucher')) {
-          final allocRows = await txn.rawQuery(
-            '''
-            SELECT 1 FROM document_payments
-            WHERE receipt_document_id = ?
-              AND (payment_origin IS NULL OR payment_origin != 'reversal')
-              AND amount > 0
-            LIMIT 1
-          ''',
-            [doc.id],
-          );
-          if (allocRows.isNotEmpty) {
-            isAllocated = true;
-          }
-        }
-
-        var entrySeq = 1;
-        final drafts = PostingService.postDocumentIssued(
-          doc: doc,
-          items: items,
-          products: products,
-          parentDoc: effectiveParentDoc,
-          isAllocated: isAllocated,
-          upfrontPaid: effectiveUpfrontPaid,
-          nextEntryNo: (prefix) =>
-              '$prefix-${doc.id ?? 0}-${DateTime.now().microsecondsSinceEpoch}-${entrySeq++}',
+        final drafts = await buildDocumentDrafts(
+          txn,
+          doc,
+          items,
+          parentDoc: parentDoc,
           now: now,
           origin: origin,
+          upfrontPaid: upfrontPaid,
         );
-
         final ids = <int>[];
         for (final draft in drafts) {
           final id = await write(txn, draft);
@@ -326,7 +346,7 @@ class JournalWriter {
       WHERE e.reverses_entry_id IS NULL
         AND (
           (e.source_id = ?
-            AND e.source_type IN ('invoice', 'purchase', 'receipt', 'voucher', 'cogs'))
+            AND e.source_type IN ('invoice', 'purchase', 'receipt', 'voucher', 'cogs', 'repair'))
           OR (e.source_id = ?
             AND e.source_type = 'payment'
             AND (e.settlement_kind = 'upfront'
