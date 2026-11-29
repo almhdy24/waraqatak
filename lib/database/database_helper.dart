@@ -4003,6 +4003,16 @@ class DatabaseHelper {
   }) async {
     AccessGuard.require(PermissionRegistry.stockAdjust);
     MoneyUtils.requireValid(delta, 'Stock adjustment');
+    // F-12: the reason must agree with the direction of the adjustment,
+    // otherwise the journal posts the inventory leg on the wrong side.
+    const gainOnly = {'count_gain', 'opening_stock'};
+    const lossOnly = {'count_loss', 'damage_loss', 'expiry_loss'};
+    if ((gainOnly.contains(reason) && delta <= 0) ||
+        (lossOnly.contains(reason) && delta >= 0)) {
+      throw ArgumentError(
+        'Adjustment reason "$reason" does not match the sign of the quantity ($delta)',
+      );
+    }
     final adjDate = date ?? DateTime.now();
     final db = await database;
     await db.transaction((txn) async {
