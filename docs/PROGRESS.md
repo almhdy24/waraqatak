@@ -6,7 +6,7 @@
 | S1-02 | Hard delete only for drafts/quotations (F-06) | DONE | afbf685 | deleteDocument guard (draft/quotation/custom only); UI canDelete; 3 existing tests adapted to cancel (not weakened: still assert stock restored) |
 | S1-03 | Audit event period_lock_changed (F-07) | DONE | d49a126 | setBooksClosedThrough wraps setting+audit in one txn; test fails pre-fix |
 | S1-04 | Non-finite/magnitude validation (F-08) | DONE | 18d948d | MoneyUtils.maxAmount=1e12 + requireValid; applied in _validateItems, discount, paid, payments (service+DB), adjustStock; NumberInput.parse returns null for out-of-range |
-| S1-05 | contactsManage guard on auto-insert contact (F-11) | DONE | HASH | guard at both insert sites; sec01 test adapted (supplier pre-created; payment assertions untouched). Salesperson template already has contactsManage |
+| S1-05 | contactsManage guard on auto-insert contact (F-11) | DONE | d6c0077 | guard at both insert sites; sec01 test adapted (supplier pre-created; payment assertions untouched). Salesperson template already has contactsManage |
 | S1-06 | adjustStock reason vs sign (F-12) | TODO | | |
 | S1-07 | Remove standalone recordPayment + durable payment marker (F-23) | TODO | | |
 | S1-08 | Route stock_quantity writes through StockLedger (F-04) | TODO | | |
