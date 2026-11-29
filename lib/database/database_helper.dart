@@ -4088,6 +4088,10 @@ class DatabaseHelper {
 
       int? contactId = doc.contactId;
       if (contact != null) {
+        if (contact.id == null) {
+          // F-11: auto-creating a contact is a contacts.manage action.
+          AccessGuard.require(PermissionRegistry.contactsManage);
+        }
         contactId = contact.id ?? await txn.insert('contacts', contact.toMap());
       }
 
@@ -4741,6 +4745,10 @@ class DatabaseHelper {
 
       int? contactId = doc.contactId;
       if (contact != null) {
+        if (contact.id == null) {
+          // F-11: auto-creating a contact is a contacts.manage action.
+          AccessGuard.require(PermissionRegistry.contactsManage);
+        }
         contactId = contact.id ?? await txn.insert('contacts', contact.toMap());
       }
 

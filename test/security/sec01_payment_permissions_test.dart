@@ -321,7 +321,14 @@ void main() {
 
         // Purchase with upfront payment (has purchasesCreate, no paymentsRecord)
         expect(AccessGuard.can(PermissionRegistry.purchasesCreate), isTrue);
-        final supplier = Contact(name: 'Supplier X', type: 'supplier');
+        // S1-05: inline contact creation now needs contacts.manage, so the
+        // supplier is created up-front by the system; payment rules unchanged.
+        final supplierId = await AccessGuard.runAsSystem(
+          () => DatabaseHelper.instance.insertContact(
+            const Contact(name: 'Supplier X', type: 'supplier'),
+          ),
+        );
+        final supplier = (await DatabaseHelper.instance.getContactById(supplierId))!;
         final purchaseId = await DocumentService.createDocument(
           type: 'purchase',
           business: testBusiness,
