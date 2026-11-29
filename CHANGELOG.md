@@ -5,6 +5,14 @@ All notable changes to the Waraqatak (ورقتك) project will be documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Accounting fixes (audit 2026-11-29, see `docs/AUDIT_REPORT.md`)
+- **Journal reversal ownership (F-01):** `JournalWriter.reverseDocument` matched `payment` journal entries by a bare `source_id` (a document id for upfront settlements, a payment-row id for standalone payments). Cancelling or deleting one document could reverse another document's upfront settlement. Entries are now matched by ownership and existing reversals via `reverses_entry_id`.
+- **Upfront settlement lost on edit (F-01b):** editing an invoice/purchase that had an upfront payment and a cancelled receipt/voucher re-posted the document without its settlement entry (cancelled receipts were subtracted from `paid`). Reversal rows now net cancelled receipts to zero.
+- Tests: `test/regression/audit_p0_journal_reverse_collision_test.dart`, `test/accounting/journal_fuzz_parity_test.dart`.
+- Reports added: `docs/AUDIT_REPORT.md`, `docs/ERP_GAP_ANALYSIS.md`. No schema change.
+
 ## [1.3.0] - 2026-11-23
 
 ### ما الجديد في الإصدار 1.3.0:
