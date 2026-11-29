@@ -43,7 +43,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 36;
+  static const int dbVersion = 37;
 
   static Database? _database;
 
@@ -1609,6 +1609,29 @@ class DatabaseHelper {
     if (oldVersion < 36 && newVersion >= 36) {
       await ensureProvisionalUnitCostColumn(db);
     }
+
+    if (oldVersion < 37 && newVersion >= 37) {
+      await ensureRoundingDifferenceAccount(db);
+    }
+  }
+
+  /// S1-12: system account 5900 receiving explicit rounding differences.
+  /// Additive and idempotent (INSERT OR IGNORE).
+  static Future<void> ensureRoundingDifferenceAccount(
+    DatabaseExecutor db,
+  ) async {
+    final t = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='accounts'",
+    );
+    if (t.isEmpty) return;
+    await db.insert('accounts', {
+      'code': '5900',
+      'name_ar': 'فروقات التقريب',
+      'name_en': 'Rounding differences',
+      'type': 'expense',
+      'normal_side': 'debit',
+      'is_system': 1,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
   /// S1-09/S1-10: additive column holding the estimated unit cost of lines
@@ -1980,6 +2003,14 @@ class DatabaseHelper {
         'code': '6100',
         'name_ar': 'المصروفات التشغيلية',
         'name_en': 'Operating expenses',
+        'type': 'expense',
+        'normal_side': 'debit',
+        'is_system': 1,
+      },
+      {
+        'code': '5900',
+        'name_ar': 'فروقات التقريب',
+        'name_en': 'Rounding differences',
         'type': 'expense',
         'normal_side': 'debit',
         'is_system': 1,

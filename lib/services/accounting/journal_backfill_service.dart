@@ -184,6 +184,9 @@ class JournalBackfillService {
       final total = derivedEntries.length;
 
       var backfilledCount = 0;
+      var roundingEntries = 0;
+      var roundingNetMinor = 0;
+      await DatabaseHelper.ensureRoundingDifferenceAccount(db);
 
       // Process in bounded, atomic, checkpointed batches
       while (cursor < total) {
@@ -212,35 +215,25 @@ class JournalBackfillService {
                   accountCode: l.account.code,
                   debitMinor: drMinor,
                   creditMinor: crMinor,
+                  contactId: l.contactId,
                 ),
               );
             }
 
-            // Guarantee exact integer minor unit balance
+            // S1-12: converting double amounts to integer minor units can leave
+            // a sub-unit imbalance. Never hide it inside a business line:
+            // book it on the dedicated rounding account (5900) and record it.
             final diff = totalDebit - totalCredit;
-            if (diff != 0 && lines.isNotEmpty) {
-              final firstCredit = lines.firstWhere(
-                (l) => l.creditMinor > 0,
-                orElse: () => lines.first,
+            if (diff != 0) {
+              lines.add(
+                JournalLineDraft(
+                  accountCode: Accounts.roundingDifference.code,
+                  debitMinor: diff < 0 ? -diff : 0,
+                  creditMinor: diff > 0 ? diff : 0,
+                ),
               );
-              final idx = lines.indexOf(firstCredit);
-              if (firstCredit.creditMinor > 0) {
-                lines[idx] = JournalLineDraft(
-                  accountCode: firstCredit.accountCode,
-                  debitMinor: firstCredit.debitMinor,
-                  creditMinor: firstCredit.creditMinor + diff,
-                  productId: firstCredit.productId,
-                  contactId: firstCredit.contactId,
-                );
-              } else {
-                lines[0] = JournalLineDraft(
-                  accountCode: lines[0].accountCode,
-                  debitMinor: lines[0].debitMinor - diff,
-                  creditMinor: lines[0].creditMinor,
-                  productId: lines[0].productId,
-                  contactId: lines[0].contactId,
-                );
-              }
+              roundingEntries++;
+              roundingNetMinor += diff;
             }
 
             final sourceType = _mapSourceType(e.source);
@@ -295,7 +288,8 @@ class JournalBackfillService {
 
       await DatabaseHelper.instance.logAuditEvent(
         'backfill_completed',
-        details: 'entries=$total',
+        details:
+            'entries=$total rounding_entries=$roundingEntries rounding_net_minor=$roundingNetMinor',
       );
 
       return backfilledCount;
@@ -396,6 +390,9 @@ class JournalBackfillService {
     }
 
     for (final acct in Accounts.all) {
+      // 5900 only exists in the persisted journal (explicit, audited rounding
+      // lines from the backfill); the derived ledger never produces it.
+      if (acct.code == Accounts.roundingDifference.code) continue;
       final dBal = derivedTB.rows
           .firstWhere(
             (r) => r.account.code == acct.code,

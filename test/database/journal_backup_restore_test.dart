@@ -165,7 +165,7 @@ void main() {
 
     // Verify system accounts were seeded
     final accounts = await rawDb.query('accounts');
-    expect(accounts.length, 14);
+    expect(accounts.length, 15);
 
     // Verify default settings were seeded
     final shadowWrite = await db.isJournalShadowWriteEnabled();

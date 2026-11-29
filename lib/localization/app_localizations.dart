@@ -1705,6 +1705,7 @@ class AppLocalizations {
     '5100' => _t('تكلفة البضاعة المباعة', 'Cost of Goods Sold'),
     '5200' => _t('عجز وتسويات المخزون', 'Inventory Adjustments'),
     '6100' => _t('المصروفات التشغيلية', 'Operating Expenses'),
+    '5900' => _t('فروقات التقريب', 'Rounding differences'),
     _ => code,
   };
 

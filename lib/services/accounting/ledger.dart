@@ -40,6 +40,11 @@ class Accounts {
   static const inventoryAdjustments = Account('5200', AccountType.expense);
   static const operatingExpenses = Account('6100', AccountType.expense);
 
+  /// Explicit sink for sub-minor-unit rounding differences created when
+  /// derived (double) amounts are converted to balanced integer entries
+  /// (journal backfill). Reported with operating expenses.
+  static const roundingDifference = Account('5900', AccountType.expense);
+
   static const all = [
     cash,
     bank,
@@ -55,6 +60,7 @@ class Accounts {
     cogs,
     inventoryAdjustments,
     operatingExpenses,
+    roundingDifference,
   ];
 
   static Account byCode(String code) => all.firstWhere((a) => a.code == code);
@@ -270,7 +276,7 @@ class LedgerBuilder {
         documentId: d.id,
         reference: d.documentNumber,
         lines: [
-          JournalLine(Accounts.receivables, debit: d.total),
+          JournalLine(Accounts.receivables, debit: d.total, contactId: d.contactId),
           if (net.abs() > _eps) JournalLine(Accounts.salesRevenue, credit: net),
           if (d.taxAmount.abs() > _eps)
             JournalLine(Accounts.vatOutput, credit: d.taxAmount),
@@ -319,10 +325,10 @@ class LedgerBuilder {
       lines: isSale
           ? [
               JournalLine(money, debit: amount),
-              JournalLine(Accounts.receivables, credit: amount),
+              JournalLine(Accounts.receivables, credit: amount, contactId: d.contactId),
             ]
           : [
-              JournalLine(Accounts.payables, debit: amount),
+              JournalLine(Accounts.payables, debit: amount, contactId: d.contactId),
               JournalLine(money, credit: amount),
             ],
     );
@@ -349,7 +355,7 @@ class LedgerBuilder {
             JournalLine(Accounts.operatingExpenses, debit: expensed),
           if (d.taxAmount.abs() > _eps)
             JournalLine(Accounts.vatInput, debit: d.taxAmount),
-          JournalLine(Accounts.payables, credit: d.total),
+          JournalLine(Accounts.payables, credit: d.total, contactId: d.contactId),
         ],
       ),
     );
@@ -442,6 +448,7 @@ class LedgerBuilder {
           JournalLine(
             debitAccount,
             debit: d.total,
+            contactId: d.contactId,
           ),
           JournalLine(
             Accounts.forPaymentMethod(d.paymentMethod),
@@ -925,7 +932,8 @@ class AccountingReports {
       otherIncome: bal(Accounts.otherIncome),
       costOfSales: bal(Accounts.cogs),
       inventoryAdjustments: bal(Accounts.inventoryAdjustments),
-      operatingExpenses: bal(Accounts.operatingExpenses),
+      operatingExpenses:
+          bal(Accounts.operatingExpenses) + bal(Accounts.roundingDifference),
       hasIncompleteCostOfSales: uncosted > 0,
       uncostedSalesCount: uncosted,
     );

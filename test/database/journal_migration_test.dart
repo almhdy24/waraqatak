@@ -44,9 +44,9 @@ void main() {
       expect(tableNames.contains('journal_lines'), isTrue);
       expect(tableNames.contains('app_settings'), isTrue);
 
-      // 2. Verify 14 standard accounts seeded
+      // 2. Verify 15 standard accounts seeded (incl. 5900 rounding differences, S1-12)
       final accounts = await db.query('accounts');
-      expect(accounts.length, 14);
+      expect(accounts.length, 15);
       final accountCodes = accounts.map((a) => a['code'] as String).toSet();
       expect(accountCodes, containsAll([
         '1110', '1120', '1130', '1140', '1150',
@@ -163,7 +163,7 @@ void main() {
 
       // Verify accounts and settings seeded
       final accounts = await db.query('accounts');
-      expect(accounts.length, 14);
+      expect(accounts.length, 15);
 
       final shadowWrite = await DatabaseHelper.instance.isJournalShadowWriteEnabled(txn: db);
       expect(shadowWrite, isTrue);
@@ -182,7 +182,7 @@ void main() {
 
       // Verify counts still match exactly
       final accountsAfter = await db.query('accounts');
-      expect(accountsAfter.length, 14);
+      expect(accountsAfter.length, 15);
       final prodsAfter = await db.query('products');
       expect(prodsAfter.length, 1);
     } finally {
