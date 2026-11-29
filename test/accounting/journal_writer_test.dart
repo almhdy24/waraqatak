@@ -35,40 +35,45 @@ void main() {
   });
 
   group('JournalWriter Invariants & Validations', () {
-    test('Balanced entry writes successfully and inserts headers and lines', () async {
-      await db.transaction((txn) async {
-        final draft = JournalEntryDraft(
-          entryNo: 'JE-TEST-001',
-          effectiveDate: DateTime(2026, 5, 10),
-          postedAt: DateTime(2026, 5, 10, 12, 0),
-          sourceType: 'invoice',
-          sourceId: 101,
-          memo: 'Test Invoice',
-          lines: const [
-            JournalLineDraft(
-              accountCode: '1130',
-              debitMinor: 25000,
-            ),
-            JournalLineDraft(
-              accountCode: '4100',
-              creditMinor: 25000,
-            ),
-          ],
-        );
+    test(
+      'Balanced entry writes successfully and inserts headers and lines',
+      () async {
+        await db.transaction((txn) async {
+          final draft = JournalEntryDraft(
+            entryNo: 'JE-TEST-001',
+            effectiveDate: DateTime(2026, 5, 10),
+            postedAt: DateTime(2026, 5, 10, 12, 0),
+            sourceType: 'invoice',
+            sourceId: 101,
+            memo: 'Test Invoice',
+            lines: const [
+              JournalLineDraft(accountCode: '1130', debitMinor: 25000),
+              JournalLineDraft(accountCode: '4100', creditMinor: 25000),
+            ],
+          );
 
-        final entryId = await JournalWriter.write(txn, draft);
-        expect(entryId, isPositive);
+          final entryId = await JournalWriter.write(txn, draft);
+          expect(entryId, isPositive);
 
-        final entries = await txn.query('journal_entries', where: 'id = ?', whereArgs: [entryId]);
-        expect(entries.length, 1);
-        expect(entries.first['entry_no'], 'JE-TEST-001');
+          final entries = await txn.query(
+            'journal_entries',
+            where: 'id = ?',
+            whereArgs: [entryId],
+          );
+          expect(entries.length, 1);
+          expect(entries.first['entry_no'], 'JE-TEST-001');
 
-        final lines = await txn.query('journal_lines', where: 'entry_id = ?', whereArgs: [entryId]);
-        expect(lines.length, 2);
-        expect(lines[0]['debit_minor'], 25000);
-        expect(lines[1]['credit_minor'], 25000);
-      });
-    });
+          final lines = await txn.query(
+            'journal_lines',
+            where: 'entry_id = ?',
+            whereArgs: [entryId],
+          );
+          expect(lines.length, 2);
+          expect(lines[0]['debit_minor'], 25000);
+          expect(lines[1]['credit_minor'], 25000);
+        });
+      },
+    );
 
     test('Unbalanced entry throws StateError and aborts write', () async {
       final draft = JournalEntryDraft(
@@ -79,10 +84,7 @@ void main() {
         sourceId: 102,
         memo: 'Unbalanced',
         lines: const [
-          JournalLineDraft(
-            accountCode: '1130',
-            debitMinor: 25000,
-          ),
+          JournalLineDraft(accountCode: '1130', debitMinor: 25000),
           JournalLineDraft(
             accountCode: '4100',
             creditMinor: 24000, // 1000 minor disparity!
@@ -94,14 +96,20 @@ void main() {
         () => db.transaction((txn) async {
           await JournalWriter.write(txn, draft);
         }),
-        throwsA(isA<StateError>().having(
-          (e) => e.message,
-          'message',
-          contains('Unbalanced journal entry'),
-        )),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('Unbalanced journal entry'),
+          ),
+        ),
       );
 
-      final check = await db.query('journal_entries', where: 'entry_no = ?', whereArgs: ['JE-UNBALANCED-001']);
+      final check = await db.query(
+        'journal_entries',
+        where: 'entry_no = ?',
+        whereArgs: ['JE-UNBALANCED-001'],
+      );
       expect(check, isEmpty);
     });
 
@@ -118,11 +126,13 @@ void main() {
         () => db.transaction((txn) async {
           await JournalWriter.write(txn, draft);
         }),
-        throwsA(isA<StateError>().having(
-          (e) => e.message,
-          'message',
-          contains('zero lines'),
-        )),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('zero lines'),
+          ),
+        ),
       );
     });
 
@@ -143,7 +153,11 @@ void main() {
 
       await expectLater(
         () => db.transaction((txn) async {
-          await JournalWriter.write(txn, lockedDraft, lockDateOverride: lockDate);
+          await JournalWriter.write(
+            txn,
+            lockedDraft,
+            lockDateOverride: lockDate,
+          );
         }),
         throwsA(isA<PeriodClosedException>()),
       );
@@ -162,7 +176,11 @@ void main() {
 
       await expectLater(
         () => db.transaction((txn) async {
-          await JournalWriter.write(txn, priorDraft, lockDateOverride: lockDate);
+          await JournalWriter.write(
+            txn,
+            priorDraft,
+            lockDateOverride: lockDate,
+          );
         }),
         throwsA(isA<PeriodClosedException>()),
       );
@@ -180,7 +198,11 @@ void main() {
       );
 
       final openId = await db.transaction((txn) async {
-        return await JournalWriter.write(txn, openDraft, lockDateOverride: lockDate);
+        return await JournalWriter.write(
+          txn,
+          openDraft,
+          lockDateOverride: lockDate,
+        );
       });
       expect(openId, isPositive);
 
@@ -198,57 +220,80 @@ void main() {
       );
 
       final backfillId = await db.transaction((txn) async {
-        return await JournalWriter.write(txn, backfillDraft, lockDateOverride: lockDate);
+        return await JournalWriter.write(
+          txn,
+          backfillDraft,
+          lockDateOverride: lockDate,
+        );
       });
       expect(backfillId, isPositive);
     });
 
-    test('Shadow isolation savepoint catches journal crash and allows transaction commit when reports are OFF', () async {
-      final db = DatabaseHelper.instance;
-      final rawDb = await db.database;
+    test(
+      'Journal posting failure aborts the whole transaction (no document without its journal)',
+      () async {
+        final db = DatabaseHelper.instance;
+        final rawDb = await db.database;
 
-      final doc = Document(
-        id: 777,
-        type: 'invoice',
-        documentNumber: 'INV-ISOLATE-001',
-        date: DateTime(2026, 4, 1),
-        subtotal: 100.0,
-        discount: 0.0,
-        taxRate: 0.0,
-        taxAmount: 0.0,
-        total: 100.0,
-        paid: 0.0,
-        remaining: 100.0,
-        currencyCode: 'SDG',
-      );
+        final doc = Document(
+          id: 777,
+          type: 'invoice',
+          documentNumber: 'INV-ISOLATE-001',
+          date: DateTime(2026, 4, 1),
+          subtotal: 100.0,
+          discount: 0.0,
+          taxRate: 0.0,
+          taxAmount: 0.0,
+          total: 100.0,
+          paid: 0.0,
+          remaining: 100.0,
+          currencyCode: 'SDG',
+        );
 
-      // Force journal entries table to fail on insert
-      await rawDb.execute('''
+        // Force journal entries table to fail on insert
+        await rawDb.execute('''
         CREATE TRIGGER fail_shadow_entries BEFORE INSERT ON journal_entries
         BEGIN
           SELECT RAISE(ABORT, 'Simulated shadow engine crash');
         END;
       ''');
 
-      try {
-        final result = await rawDb.transaction((txn) async {
-          // Shadow posting should isolate the error, rollback to savepoint, log audit, and return empty list
-          final ids = await JournalWriter.postDocumentIssued(
-            txn,
-            doc,
-            const [],
+        try {
+          Object? caught;
+          try {
+            await rawDb.transaction((txn) async {
+              await txn.insert('documents', {
+                'id': 777,
+                'type': 'invoice',
+                'document_number': 'INV-ISOLATE-001',
+                'date': DateTime(2026, 4, 1).toIso8601String(),
+                'total': 100.0,
+                'remaining': 100.0,
+                'status': 'issued',
+                'currency_code': 'SDG',
+              });
+              await JournalWriter.postDocumentIssued(txn, doc, const []);
+            });
+          } catch (e) {
+            caught = e;
+          }
+          expect(
+            caught,
+            isNotNull,
+            reason: 'Failed journal write must fail the transaction',
           );
-          return ids;
-        });
-
-        expect(result, isEmpty, reason: 'Failed shadow write must return fallback empty list');
-
-        // Verify parity failure was flagged in settings
-        final failureReason = await db.getSetting('journal_parity_failure_reason');
-        expect(failureReason, contains('Shadow posting failed on document_issued'));
-      } finally {
-        await rawDb.execute('DROP TRIGGER fail_shadow_entries');
-      }
-    });
+          final rows = await rawDb.rawQuery(
+            "SELECT id FROM documents WHERE document_number='INV-ISOLATE-001'",
+          );
+          expect(
+            rows,
+            isEmpty,
+            reason: 'Document must not commit without its journal entries',
+          );
+        } finally {
+          await rawDb.execute('DROP TRIGGER fail_shadow_entries');
+        }
+      },
+    );
   });
 }

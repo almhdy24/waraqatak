@@ -21,8 +21,9 @@ class PeriodClosedException implements Exception {
     required this.date,
     required this.lockDate,
     String? message,
-  }) : message = message ??
-            'Cannot record transactions on or before closed period date (${lockDate.toIso8601String().substring(0, 10)})';
+  }) : message =
+           message ??
+           'Cannot record transactions on or before closed period date (${lockDate.toIso8601String().substring(0, 10)})';
 
   @override
   String toString() => message;
@@ -63,11 +64,7 @@ class JournalWriter {
           draft.effectiveDate.month,
           draft.effectiveDate.day,
         );
-        final lockDay = DateTime(
-          lockDate.year,
-          lockDate.month,
-          lockDate.day,
-        );
+        final lockDay = DateTime(lockDate.year, lockDate.month, lockDate.day);
 
         if (!entryDay.isAfter(lockDay)) {
           throw PeriodClosedException(
@@ -80,7 +77,9 @@ class JournalWriter {
 
     // 2. Double-entry balance validation in integer minor units
     if (draft.lines.isEmpty) {
-      throw StateError('Cannot write journal entry with zero lines: ${draft.entryNo}');
+      throw StateError(
+        'Cannot write journal entry with zero lines: ${draft.entryNo}',
+      );
     }
 
     if (!draft.isBalanced) {
@@ -93,17 +92,11 @@ class JournalWriter {
     final header = Map<String, dynamic>.from(draft.toHeaderMap());
     header['created_by'] ??= AccessContext.currentUserId;
     header['origin_device_id'] ??= AccessContext.currentDeviceId;
-    final entryId = await txn.insert(
-      'journal_entries',
-      header,
-    );
+    final entryId = await txn.insert('journal_entries', header);
 
     // 4. Batch insert journal lines
     for (final line in draft.lines) {
-      await txn.insert(
-        'journal_lines',
-        line.toMap(entryId),
-      );
+      await txn.insert('journal_lines', line.toMap(entryId));
     }
 
     return entryId;
@@ -117,8 +110,8 @@ class JournalWriter {
     required T fallback,
     required String operation,
   }) async {
-    final shadowEnabled =
-        await DatabaseHelper.instance.isJournalShadowWriteEnabled(txn: txn);
+    final shadowEnabled = await DatabaseHelper.instance
+        .isJournalShadowWriteEnabled(txn: txn);
     if (!shadowEnabled) return fallback;
 
     final spName =
@@ -130,47 +123,14 @@ class JournalWriter {
       await txn.execute('RELEASE SAVEPOINT $spName');
       return result;
     } catch (e) {
-      if (e is PeriodClosedException) {
-        try {
-          await txn.execute('ROLLBACK TO SAVEPOINT $spName');
-          await txn.execute('RELEASE SAVEPOINT $spName');
-        } catch (_) {}
-        rethrow;
-      }
-
+      // A document must never commit without its journal entries (F-02):
+      // undo the partial writes of this posting and fail the whole
+      // transaction so the caller's document write rolls back too.
       try {
         await txn.execute('ROLLBACK TO SAVEPOINT $spName');
         await txn.execute('RELEASE SAVEPOINT $spName');
       } catch (_) {}
-
-      try {
-        await DatabaseHelper.instance.logAuditEvent(
-          'shadow_posting_failure',
-          details: 'op=$operation error=$e',
-          txn: txn,
-        );
-      } catch (_) {}
-
-      try {
-        await DatabaseHelper.instance.setSetting(
-          'journal_parity_failed_at',
-          DateTime.now().toIso8601String(),
-          txn: txn,
-        );
-        await DatabaseHelper.instance.setSetting(
-          'journal_parity_failure_reason',
-          'Shadow posting failed on $operation: $e',
-          txn: txn,
-        );
-      } catch (_) {}
-
-      final reportsEnabled =
-          await DatabaseHelper.instance.isJournalReportsEnabled(txn: txn);
-      if (reportsEnabled) {
-        rethrow;
-      }
-
-      return fallback;
+      rethrow;
     }
   }
 
@@ -216,7 +176,8 @@ class JournalWriter {
         if (effectiveUpfrontPaid == null &&
             doc.id != null &&
             (doc.type == 'invoice' || doc.type == 'purchase')) {
-          final rows = await txn.rawQuery('''
+          final rows = await txn.rawQuery(
+            '''
             SELECT 
               COALESCE(SUM(CASE 
                 WHEN receipt_document_id IS NOT NULL 
@@ -229,7 +190,9 @@ class JournalWriter {
                 THEN amount ELSE 0 END), 0.0) AS standalone_amount
             FROM document_payments
             WHERE document_id = ?
-          ''', [doc.id]);
+          ''',
+            [doc.id],
+          );
           // NOTE: reversal rows (negative amounts of cancelled receipts) must
           // stay in linked_amount so cancelled receipts net to zero; excluding
           // them subtracted cancelled receipts from `paid` and dropped the
@@ -242,13 +205,14 @@ class JournalWriter {
             final standaloneAmount =
                 (rows.first['standalone_amount'] as num?)?.toDouble() ?? 0.0;
             final nonUpfront = linkedAmount + standaloneAmount;
-            effectiveUpfrontPaid =
-                (doc.paid - nonUpfront).clamp(0.0, doc.paid);
+            effectiveUpfrontPaid = (doc.paid - nonUpfront).clamp(0.0, doc.paid);
           }
         }
 
-        final productIds =
-            items.map((i) => i.productId).whereType<int>().toSet();
+        final productIds = items
+            .map((i) => i.productId)
+            .whereType<int>()
+            .toSet();
         final products = <int, Product>{};
         if (productIds.isNotEmpty) {
           final placeholders = List.filled(productIds.length, '?').join(',');
@@ -280,13 +244,16 @@ class JournalWriter {
           isAllocated = true;
         } else if (doc.id != null &&
             (doc.type == 'payment_receipt' || doc.type == 'expense_voucher')) {
-          final allocRows = await txn.rawQuery('''
+          final allocRows = await txn.rawQuery(
+            '''
             SELECT 1 FROM document_payments
             WHERE receipt_document_id = ?
               AND (payment_origin IS NULL OR payment_origin != 'reversal')
               AND amount > 0
             LIMIT 1
-          ''', [doc.id]);
+          ''',
+            [doc.id],
+          );
           if (allocRows.isNotEmpty) {
             isAllocated = true;
           }
@@ -378,7 +345,8 @@ class JournalWriter {
                 SELECT id FROM document_payments WHERE document_id = ?
               ))"""
             : '';
-        final sql = """
+        final sql =
+            """
       SELECT e.* FROM journal_entries e
       WHERE e.reverses_entry_id IS NULL
         AND (
@@ -409,8 +377,9 @@ class JournalWriter {
           '(${List.filled(originalIds.length, '?').join(',')})',
           originalIds,
         );
-        final alreadyReversed =
-            reversedRows.map((r) => r['rid'] as int).toSet();
+        final alreadyReversed = reversedRows
+            .map((r) => r['rid'] as int)
+            .toSet();
 
         final existingEntries = <JournalEntryEntity>[];
         for (final r in entryRows) {
@@ -421,8 +390,9 @@ class JournalWriter {
             whereArgs: [eId],
             orderBy: 'id ASC',
           );
-          final lines =
-              lineRows.map((lr) => JournalLineEntity.fromMap(lr)).toList();
+          final lines = lineRows
+              .map((lr) => JournalLineEntity.fromMap(lr))
+              .toList();
           existingEntries.add(JournalEntryEntity.fromMap(r, lines: lines));
         }
 

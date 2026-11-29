@@ -2,7 +2,7 @@
 
 | TaskID | Title | Status | Commit | Notes |
 |---|---|---|---|---|
-| S1-01 | No silent journal loss (F-02) | TODO | | |
+| S1-01 | No silent journal loss (F-02) | DONE | 2ed1680 | Always rethrow; test journal_writer_test (trigger) fails pre-fix |
 | S1-02 | Hard delete only for drafts/quotations (F-06) | TODO | | |
 | S1-03 | Audit event period_lock_changed (F-07) | TODO | | |
 | S1-04 | Non-finite/magnitude validation (F-08) | TODO | | |
@@ -69,7 +69,7 @@
 
 ## Decisions
 
-- (none yet)
+- S1-01: chose fail-the-transaction for every posting failure (not repair queue). Risk: a posting bug blocks the sale instead of silently skipping; accepted per task spec. Audit/flag writes dropped because the txn rolls back.
 
 ## Handoff
 
