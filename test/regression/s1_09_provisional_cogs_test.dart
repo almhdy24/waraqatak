@@ -218,4 +218,103 @@ void main() {
       expect(sum, 0, reason: 'stock must equal the sum of movements (INV-11)');
     },
   );
+
+  test(
+    'editing an oversold line DOWN does not create phantom stock (S1-R1 A-02)',
+    () async {
+      final id = await DocumentService.createDocument(
+        type: 'invoice',
+        business: business,
+        strictStock: false,
+        items: [
+          DocumentItemInput(
+            description: 'p',
+            quantity: 5,
+            price: 100,
+            productId: pid,
+          ),
+        ],
+      );
+      expect(
+        (await db.getProductById(pid))!.stockQuantity,
+        0,
+        reason: '2 in stock, 3 oversold',
+      );
+      await DocumentService.updateDocument(
+        documentId: id,
+        type: 'invoice',
+        business: business,
+        strictStock: false,
+        items: [
+          DocumentItemInput(
+            description: 'p',
+            quantity: 1,
+            price: 100,
+            productId: pid,
+          ),
+        ],
+      );
+      // only 2 units ever left stock; selling 1 now means 1 unit is back, not 4
+      final stock = (await db.getProductById(pid))!.stockQuantity;
+      expect(stock, lessThanOrEqualTo(1), reason: 'stock was $stock');
+      final sum =
+          (await (await db.database).rawQuery(
+                'SELECT SUM(quantity) s FROM stock_movements WHERE product_id = ?',
+                [pid],
+              )).first['s']
+              as num;
+      expect(stock, sum, reason: 'stock must equal sum of movements');
+    },
+  );
+
+  test(
+    'oversold sale after the average cost was reset still gets a provisional cost (S1-R1 A-07)',
+    () async {
+      await DocumentService.createDocument(
+        type: 'invoice',
+        business: business,
+        items: [
+          DocumentItemInput(
+            description: 'p',
+            quantity: 2,
+            price: 100,
+            productId: pid,
+          ),
+        ],
+      );
+      final raw = await db.database;
+      // what a purchase cancellation does when stock reaches zero
+      await raw.update(
+        'products',
+        {'average_cost': null, 'cost_status': 'unknown'},
+        where: 'id = ?',
+        whereArgs: [pid],
+      );
+      final before = await balance('5100');
+      final id = await DocumentService.createDocument(
+        type: 'invoice',
+        business: business,
+        strictStock: false,
+        items: [
+          DocumentItemInput(
+            description: 'p',
+            quantity: 3,
+            price: 100,
+            productId: pid,
+          ),
+        ],
+      );
+      final row = (await raw.query(
+        'document_items',
+        where: 'document_id = ?',
+        whereArgs: [id],
+      )).single;
+      expect(
+        row['provisional_unit_cost'],
+        60.0,
+        reason: 'last known movement cost',
+      );
+      expect(await balance('5100') - before, 3 * 60 * 100);
+    },
+  );
 }

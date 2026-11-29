@@ -131,6 +131,10 @@ class LedgerInput {
   /// unrecorded stock is not brought in.
   final bool productPricesApply;
 
+  /// Minor-unit precision of these books' currency (2 for SDG/USD, 3 for
+  /// KWD/BHD/…); costs are rounded per event exactly like the journal does.
+  final int decimalDigits;
+
   const LedgerInput({
     required this.documents,
     required this.itemsByDocument,
@@ -138,6 +142,7 @@ class LedgerInput {
     required this.stockMovements,
     this.payments = const [],
     this.productPricesApply = true,
+    this.decimalDigits = 2,
   });
 }
 
@@ -708,8 +713,8 @@ class LedgerBuilder {
       // drift from the journal after purchase edits/cancellations.
       final recorded = e.unitCost;
       final cost = (recorded != null && recorded > _eps)
-          ? MoneyUtils.round(e.quantity.abs() * recorded)
-          : MoneyUtils.round(e.quantity.abs() * avg);
+          ? MoneyUtils.round(e.quantity.abs() * recorded, input.decimalDigits)
+          : MoneyUtils.round(e.quantity.abs() * avg, input.decimalDigits);
       final newQty = q + e.quantity;
       qty[e.productId] = newQty;
       value[e.productId] = newQty.abs() <= _eps

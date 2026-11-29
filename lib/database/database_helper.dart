@@ -3988,6 +3988,23 @@ class DatabaseHelper {
     }
   }
 
+  /// Last positive-quantity movement cost of [productId]; used as the
+  /// provisional cost of an oversold sale when the product average was reset
+  /// (stock reached zero) so the sale is still costed instead of left out.
+  Future<double?> _lastKnownUnitCost(
+    DatabaseExecutor txn,
+    int productId,
+  ) async {
+    final rows = await txn.rawQuery(
+      'SELECT unit_cost FROM stock_movements WHERE product_id = ? '
+      'AND quantity > 0 AND unit_cost IS NOT NULL AND unit_cost > 0 '
+      'ORDER BY id DESC LIMIT 1',
+      [productId],
+    );
+    if (rows.isEmpty) return null;
+    return (rows.first['unit_cost'] as num?)?.toDouble();
+  }
+
   Future<void> _insertStockMovement(
     DatabaseExecutor txn, {
     required int productId,
@@ -4303,8 +4320,10 @@ class DatabaseHelper {
                     : 0.0;
               }
               final bool isFullyBacked = deductQty >= effectiveBaseQty;
-              if (isCostKnown && !isFullyBacked) {
-                itemProvisionalUnitCost = avgCost;
+              if (!isFullyBacked) {
+                itemProvisionalUnitCost = isCostKnown
+                    ? avgCost
+                    : await _lastKnownUnitCost(txn, item.productId!);
               }
               if (deductQty <= 0) {
                 // Fully oversold line: nothing leaves physical stock, but a zero-quantity
@@ -4809,7 +4828,37 @@ class DatabaseHelper {
             );
           }
         } else if (deltaQty < -0.0001) {
-          final restoreQty = -deltaQty;
+          // Only units that physically left stock for THIS document/product
+          // can come back; lines sold beyond stock (non-strict mode) never
+          // deducted the oversold part, so restoring the full delta would
+          // create phantom stock.
+          final netOutRows = await txn.rawQuery(
+            'SELECT COALESCE(SUM(quantity), 0) AS q FROM stock_movements '
+            'WHERE reference_document_id = ? AND product_id = ? AND type IN (?, ?)',
+            [
+              newDoc.id,
+              pid,
+              StockMovement.typeSale,
+              StockMovement.typeCancellation,
+            ],
+          );
+          final netOut = -((netOutRows.first['q'] as num?)?.toDouble() ?? 0.0);
+          // Documents issued before movement tracking have no sale movements
+          // at all: keep the historical behaviour (restore the full delta).
+          final trackedRows = await txn.rawQuery(
+            'SELECT COUNT(*) AS c FROM stock_movements '
+            'WHERE reference_document_id = ? AND type IN (?, ?)',
+            [newDoc.id, StockMovement.typeSale, StockMovement.typeCancellation],
+          );
+          final isTracked =
+              ((trackedRows.first['c'] as num?)?.toInt() ?? 0) > 0;
+          // After the edit the line needs `newQty` units; whatever already
+          // left stock beyond that comes back, never more than the delta.
+          final newQtyForProduct = newQtyByProduct[pid] ?? 0.0;
+          final restoreQty = isTracked
+              ? math.max(0.0, math.min(-deltaQty, netOut - newQtyForProduct))
+              : -deltaQty;
+          if (restoreQty <= 0.0001) continue;
           final snapshotUnitCost =
               oldUnitCostByProduct[pid] ?? (isCostKnown ? avgCost : null);
           final isRestoredCostKnown = snapshotUnitCost != null;
@@ -4867,10 +4916,15 @@ class DatabaseHelper {
         whereArgs: [doc.id],
       );
       final oldUnitCostByProduct = <int, double?>{};
+      final oldProvisionalByProduct = <int, double>{};
       for (final old in oldItems) {
         final pid = old['product_id'] as int?;
         if (pid != null && old['unit_cost'] != null) {
           oldUnitCostByProduct[pid] = (old['unit_cost'] as num).toDouble();
+        }
+        if (pid != null && old['provisional_unit_cost'] != null) {
+          oldProvisionalByProduct[pid] = (old['provisional_unit_cost'] as num)
+              .toDouble();
         }
       }
       final existingRows = await txn.query(
@@ -5358,8 +5412,10 @@ class DatabaseHelper {
                       : 0.0;
                 }
                 final bool isFullyBacked = deductQty >= effectiveBaseQty;
-                if (isCostKnown && !isFullyBacked) {
-                  itemProvisionalUnitCost = avgCost;
+                if (!isFullyBacked) {
+                  itemProvisionalUnitCost = isCostKnown
+                      ? avgCost
+                      : await _lastKnownUnitCost(txn, item.productId!);
                 }
                 if (deductQty <= 0) {
                   // Fully oversold line: nothing leaves physical stock, but a zero-quantity
@@ -5526,6 +5582,10 @@ class DatabaseHelper {
                 if (effectiveCost != null) {
                   itemUnitCost = effectiveCost;
                   itemTotalCost = item.effectiveBaseQuantity * effectiveCost;
+                } else {
+                  // keep the sale-time estimate of a formerly oversold line
+                  itemProvisionalUnitCost =
+                      oldProvisionalByProduct[item.productId];
                 }
               }
             } else if (doc.type == 'purchase') {
@@ -5772,7 +5832,9 @@ class DatabaseHelper {
           doc.type == 'custom';
       if (!isHardDeletable) {
         throw StateError(
-          'Cannot delete an issued ${doc.type}. Please cancel the document instead to preserve accounting records.',
+          doc.status == DocumentStatus.cancelled
+              ? 'Cancelled documents are kept for the accounting record and cannot be deleted (${doc.type}).'
+              : 'Cannot delete an issued ${doc.type}. Please cancel the document instead to preserve accounting records.',
         );
       }
 
@@ -7082,13 +7144,18 @@ class DatabaseHelper {
                   : 0.0;
             }
             final bool isFullyBacked = deductQty >= effectiveQty;
-            if (isCostKnown && !isFullyBacked) {
-              await txn.update(
-                'document_items',
-                {'provisional_unit_cost': avgCost},
-                where: 'id = ?',
-                whereArgs: [item['id']],
-              );
+            if (!isFullyBacked) {
+              final est = isCostKnown
+                  ? avgCost
+                  : await _lastKnownUnitCost(txn, productId);
+              if (est != null) {
+                await txn.update(
+                  'document_items',
+                  {'provisional_unit_cost': est},
+                  where: 'id = ?',
+                  whereArgs: [item['id']],
+                );
+              }
             }
             if (deductQty <= 0) {
               // Fully oversold line: nothing leaves physical stock, but a zero-quantity

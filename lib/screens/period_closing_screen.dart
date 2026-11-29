@@ -78,7 +78,17 @@ class _PeriodClosingScreenState extends State<PeriodClosingScreen> {
     );
     if (!confirmed || !mounted) return;
 
-    await DatabaseHelper.instance.setBooksClosedThrough(picked);
+    try {
+      await DatabaseHelper.instance.setBooksClosedThrough(picked);
+    } catch (e) {
+      if (!mounted) return;
+      AppSnackBar.show(
+        context,
+        ErrorUtils.toFriendlyMessage(e, l10n),
+        severity: AppSnackBarSeverity.error,
+      );
+      return;
+    }
     await _load();
     if (!mounted) return;
     AppSnackBar.show(
@@ -99,7 +109,17 @@ class _PeriodClosingScreenState extends State<PeriodClosingScreen> {
     );
     if (!confirmed || !mounted) return;
 
-    await DatabaseHelper.instance.setBooksClosedThrough(null);
+    try {
+      await DatabaseHelper.instance.setBooksClosedThrough(null);
+    } catch (e) {
+      if (!mounted) return;
+      AppSnackBar.show(
+        context,
+        ErrorUtils.toFriendlyMessage(e, l10n),
+        severity: AppSnackBarSeverity.error,
+      );
+      return;
+    }
     await _load();
     if (!mounted) return;
     AppSnackBar.show(

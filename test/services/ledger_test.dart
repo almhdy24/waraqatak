@@ -564,7 +564,13 @@ void main() {
       final entries = LedgerBuilder.build(
         LedgerInput(
           documents: [
-            doc(1, 'invoice', day(1), subtotal: 1000, status: DocumentStatus.cancelled),
+            doc(
+              1,
+              'invoice',
+              day(1),
+              subtotal: 1000,
+              status: DocumentStatus.cancelled,
+            ),
           ],
           itemsByDocument: const {},
           products: const {},
@@ -579,104 +585,215 @@ void main() {
       expectBalanced(entries);
     });
 
-    test('2. A fully paid invoice that is cancelled retains cash and credits customer advance in payables', () {
-      final entries = LedgerBuilder.build(
-        LedgerInput(
-          documents: [
-            doc(1, 'invoice', day(1), subtotal: 1000, paid: 1000, status: DocumentStatus.cancelled),
-            doc(2, 'payment_receipt', day(1), subtotal: 1000, paid: 1000, related: 1, method: 'cash'),
-          ],
-          itemsByDocument: const {},
-          products: const {},
-          stockMovements: const [],
-        ),
-      );
+    test(
+      '2. A fully paid invoice that is cancelled retains cash and credits customer advance in payables',
+      () {
+        final entries = LedgerBuilder.build(
+          LedgerInput(
+            documents: [
+              doc(
+                1,
+                'invoice',
+                day(1),
+                subtotal: 1000,
+                paid: 1000,
+                status: DocumentStatus.cancelled,
+              ),
+              doc(
+                2,
+                'payment_receipt',
+                day(1),
+                subtotal: 1000,
+                paid: 1000,
+                related: 1,
+                method: 'cash',
+              ),
+            ],
+            itemsByDocument: const {},
+            products: const {},
+            stockMovements: const [],
+          ),
+        );
 
-      expectBalanced(entries);
-      expect(entries.length, 1);
-      final receiptEntry = entries.first;
-      expect(receiptEntry.source, EntrySource.receipt);
-      // Real cash was received
-      expect(balanceOf(entries, Accounts.cash), 1000.0);
-      // Accounts Receivable is NOT credited into negative
-      expect(balanceOf(entries, Accounts.receivables), 0.0);
-      // No sales revenue recognized for cancelled invoice
-      expect(balanceOf(entries, Accounts.salesRevenue), 0.0);
-      // Funds held are classified as customer advance / refund liability in customerDeposits
-      expect(balanceOf(entries, Accounts.customerDeposits), 1000.0);
-    });
+        expectBalanced(entries);
+        expect(entries.length, 1);
+        final receiptEntry = entries.first;
+        expect(receiptEntry.source, EntrySource.receipt);
+        // Real cash was received
+        expect(balanceOf(entries, Accounts.cash), 1000.0);
+        // Accounts Receivable is NOT credited into negative
+        expect(balanceOf(entries, Accounts.receivables), 0.0);
+        // No sales revenue recognized for cancelled invoice
+        expect(balanceOf(entries, Accounts.salesRevenue), 0.0);
+        // Funds held are classified as customer advance / refund liability in customerDeposits
+        expect(balanceOf(entries, Accounts.customerDeposits), 1000.0);
+      },
+    );
 
-    test('3. A partially paid invoice that is cancelled keeps AR at zero and records paid amount as payables', () {
-      final entries = LedgerBuilder.build(
-        LedgerInput(
-          documents: [
-            doc(1, 'invoice', day(1), subtotal: 1000, paid: 400, status: DocumentStatus.cancelled),
-            doc(2, 'payment_receipt', day(1), subtotal: 400, paid: 400, related: 1, method: 'bank'),
-          ],
-          itemsByDocument: const {},
-          products: const {},
-          stockMovements: const [],
-        ),
-      );
+    test(
+      '3. A partially paid invoice that is cancelled keeps AR at zero and records paid amount as payables',
+      () {
+        final entries = LedgerBuilder.build(
+          LedgerInput(
+            documents: [
+              doc(
+                1,
+                'invoice',
+                day(1),
+                subtotal: 1000,
+                paid: 400,
+                status: DocumentStatus.cancelled,
+              ),
+              doc(
+                2,
+                'payment_receipt',
+                day(1),
+                subtotal: 400,
+                paid: 400,
+                related: 1,
+                method: 'bank',
+              ),
+            ],
+            itemsByDocument: const {},
+            products: const {},
+            stockMovements: const [],
+          ),
+        );
 
-      expectBalanced(entries);
-      expect(balanceOf(entries, Accounts.bank), 400.0);
-      expect(balanceOf(entries, Accounts.receivables), 0.0);
-      expect(balanceOf(entries, Accounts.salesRevenue), 0.0);
-      expect(balanceOf(entries, Accounts.customerDeposits), 400.0);
-    });
+        expectBalanced(entries);
+        expect(balanceOf(entries, Accounts.bank), 400.0);
+        expect(balanceOf(entries, Accounts.receivables), 0.0);
+        expect(balanceOf(entries, Accounts.salesRevenue), 0.0);
+        expect(balanceOf(entries, Accounts.customerDeposits), 400.0);
+      },
+    );
 
-    test('4. Multiple receipts against one invoice followed by cancellation record full cash and payables', () {
-      final entries = LedgerBuilder.build(
-        LedgerInput(
-          documents: [
-            doc(1, 'invoice', day(1), subtotal: 1000, paid: 600, status: DocumentStatus.cancelled),
-            doc(2, 'payment_receipt', day(2), subtotal: 350, paid: 350, related: 1, method: 'cash'),
-            doc(3, 'payment_receipt', day(3), subtotal: 250, paid: 250, related: 1, method: 'bank'),
-          ],
-          itemsByDocument: const {},
-          products: const {},
-          stockMovements: const [],
-        ),
-      );
+    test(
+      '4. Multiple receipts against one invoice followed by cancellation record full cash and payables',
+      () {
+        final entries = LedgerBuilder.build(
+          LedgerInput(
+            documents: [
+              doc(
+                1,
+                'invoice',
+                day(1),
+                subtotal: 1000,
+                paid: 600,
+                status: DocumentStatus.cancelled,
+              ),
+              doc(
+                2,
+                'payment_receipt',
+                day(2),
+                subtotal: 350,
+                paid: 350,
+                related: 1,
+                method: 'cash',
+              ),
+              doc(
+                3,
+                'payment_receipt',
+                day(3),
+                subtotal: 250,
+                paid: 250,
+                related: 1,
+                method: 'bank',
+              ),
+            ],
+            itemsByDocument: const {},
+            products: const {},
+            stockMovements: const [],
+          ),
+        );
 
-      expectBalanced(entries);
-      expect(entries.length, 2);
-      expect(balanceOf(entries, Accounts.cash), 350.0);
-      expect(balanceOf(entries, Accounts.bank), 250.0);
-      expect(balanceOf(entries, Accounts.receivables), 0.0);
-      expect(balanceOf(entries, Accounts.customerDeposits), 600.0);
-    });
+        expectBalanced(entries);
+        expect(entries.length, 2);
+        expect(balanceOf(entries, Accounts.cash), 350.0);
+        expect(balanceOf(entries, Accounts.bank), 250.0);
+        expect(balanceOf(entries, Accounts.receivables), 0.0);
+        expect(balanceOf(entries, Accounts.customerDeposits), 600.0);
+      },
+    );
 
-    test('5. Cancellation followed by receipt reversal clears customer advance and cash', () {
-      final entries = LedgerBuilder.build(
-        LedgerInput(
-          documents: [
-            doc(1, 'invoice', day(1), subtotal: 1000, paid: 400, status: DocumentStatus.cancelled),
-            doc(2, 'payment_receipt', day(2), subtotal: 400, paid: 400, related: 1, method: 'cash', status: DocumentStatus.cancelled),
-          ],
-          itemsByDocument: const {},
-          products: const {},
-          stockMovements: const [],
-        ),
-      );
+    test(
+      '5. Cancellation followed by receipt reversal clears customer advance and cash',
+      () {
+        final entries = LedgerBuilder.build(
+          LedgerInput(
+            documents: [
+              doc(
+                1,
+                'invoice',
+                day(1),
+                subtotal: 1000,
+                paid: 400,
+                status: DocumentStatus.cancelled,
+              ),
+              doc(
+                2,
+                'payment_receipt',
+                day(2),
+                subtotal: 400,
+                paid: 400,
+                related: 1,
+                method: 'cash',
+                status: DocumentStatus.cancelled,
+              ),
+            ],
+            itemsByDocument: const {},
+            products: const {},
+            stockMovements: const [],
+          ),
+        );
 
-      expect(entries, isEmpty);
-      expect(balanceOf(entries, Accounts.cash), 0.0);
-      expect(balanceOf(entries, Accounts.payables), 0.0);
-      expect(balanceOf(entries, Accounts.receivables), 0.0);
-      expectBalanced(entries);
-    });
+        expect(entries, isEmpty);
+        expect(balanceOf(entries, Accounts.cash), 0.0);
+        expect(balanceOf(entries, Accounts.payables), 0.0);
+        expect(balanceOf(entries, Accounts.receivables), 0.0);
+        expectBalanced(entries);
+      },
+    );
 
     test('6. Customer statement versus general-ledger reconciliation', () {
       const customer = Contact(id: 1, name: 'Customer Test', type: 'customer');
       final docs = [
         // Invoice 1 (cancelled) with Receipt 2 (400)
-        doc(1, 'invoice', day(1), subtotal: 1000, paid: 400, status: DocumentStatus.cancelled),
-        doc(2, 'payment_receipt', day(2), subtotal: 400, paid: 400, related: 1, method: 'cash'),
+        doc(
+          1,
+          'invoice',
+          day(1),
+          subtotal: 1000,
+          paid: 400,
+          status: DocumentStatus.cancelled,
+        ),
+        doc(
+          2,
+          'payment_receipt',
+          day(2),
+          subtotal: 400,
+          paid: 400,
+          related: 1,
+          method: 'cash',
+        ),
         // Invoice 3 (active) with Receipt 4 (250)
-        doc(3, 'invoice', day(3), subtotal: 750, paid: 250, status: DocumentStatus.issued),
-        doc(4, 'payment_receipt', day(4), subtotal: 250, paid: 250, related: 3, method: 'bank'),
+        doc(
+          3,
+          'invoice',
+          day(3),
+          subtotal: 750,
+          paid: 250,
+          status: DocumentStatus.issued,
+        ),
+        doc(
+          4,
+          'payment_receipt',
+          day(4),
+          subtotal: 250,
+          paid: 250,
+          related: 3,
+          method: 'bank',
+        ),
       ];
 
       // 1. Customer statement computation
@@ -706,11 +823,17 @@ void main() {
 
       expectBalanced(entries);
       // General ledger Accounts Receivable exactly matches Customer Statement closing balance!
-      expect(balanceOf(entries, Accounts.receivables), statement.closingBalance);
+      expect(
+        balanceOf(entries, Accounts.receivables),
+        statement.closingBalance,
+      );
       expect(balanceOf(entries, Accounts.receivables), 500.0);
 
       // Customer credit from cancelled invoice is held in customerDeposits (liability), matching explanatory section
-      expect(balanceOf(entries, Accounts.customerDeposits), statement.cancelledInvoiceReceipts[0].amount);
+      expect(
+        balanceOf(entries, Accounts.customerDeposits),
+        statement.cancelledInvoiceReceipts[0].amount,
+      );
       expect(balanceOf(entries, Accounts.customerDeposits), 400.0);
 
       // Cash and Bank reflect the actual funds received
@@ -724,8 +847,23 @@ void main() {
       final beforeEntries = LedgerBuilder.build(
         LedgerInput(
           documents: [
-            doc(1, 'invoice', day(1), subtotal: 1000, paid: 400, status: DocumentStatus.issued),
-            doc(2, 'payment_receipt', day(2), subtotal: 400, paid: 400, related: 1, method: 'cash'),
+            doc(
+              1,
+              'invoice',
+              day(1),
+              subtotal: 1000,
+              paid: 400,
+              status: DocumentStatus.issued,
+            ),
+            doc(
+              2,
+              'payment_receipt',
+              day(2),
+              subtotal: 400,
+              paid: 400,
+              related: 1,
+              method: 'cash',
+            ),
           ],
           itemsByDocument: const {},
           products: const {},
@@ -743,8 +881,23 @@ void main() {
       final afterEntries = LedgerBuilder.build(
         LedgerInput(
           documents: [
-            doc(1, 'invoice', day(1), subtotal: 1000, paid: 400, status: DocumentStatus.cancelled),
-            doc(2, 'payment_receipt', day(2), subtotal: 400, paid: 400, related: 1, method: 'cash'),
+            doc(
+              1,
+              'invoice',
+              day(1),
+              subtotal: 1000,
+              paid: 400,
+              status: DocumentStatus.cancelled,
+            ),
+            doc(
+              2,
+              'payment_receipt',
+              day(2),
+              subtotal: 400,
+              paid: 400,
+              related: 1,
+              method: 'cash',
+            ),
           ],
           itemsByDocument: const {},
           products: const {},
@@ -762,47 +915,83 @@ void main() {
       expect(balanceOf(afterEntries, Accounts.customerDeposits), 400.0);
     });
 
-    test('8. Cancelled purchase with expense voucher debits refund receivable and credits cash', () {
-      final entries = LedgerBuilder.build(
-        LedgerInput(
-          documents: [
-            doc(1, 'purchase', day(1), subtotal: 500, paid: 300, status: DocumentStatus.cancelled),
-            doc(2, 'expense_voucher', day(2), subtotal: 300, paid: 300, related: 1, method: 'cash'),
-          ],
-          itemsByDocument: const {},
-          products: const {},
-          stockMovements: const [],
-        ),
-      );
+    test(
+      '8. Cancelled purchase with expense voucher debits refund receivable and credits cash',
+      () {
+        final entries = LedgerBuilder.build(
+          LedgerInput(
+            documents: [
+              doc(
+                1,
+                'purchase',
+                day(1),
+                subtotal: 500,
+                paid: 300,
+                status: DocumentStatus.cancelled,
+              ),
+              doc(
+                2,
+                'expense_voucher',
+                day(2),
+                subtotal: 300,
+                paid: 300,
+                related: 1,
+                method: 'cash',
+              ),
+            ],
+            itemsByDocument: const {},
+            products: const {},
+            stockMovements: const [],
+          ),
+        );
 
-      expectBalanced(entries);
-      // Cash paid to supplier is recorded
-      expect(balanceOf(entries, Accounts.cash), -300.0);
-      // Since purchase was cancelled, the money paid is a refund receivable owed by supplier
-      expect(balanceOf(entries, Accounts.receivables), 300.0);
-      expect(balanceOf(entries, Accounts.payables), 0.0);
-      expect(balanceOf(entries, Accounts.operatingExpenses), 0.0);
-    });
+        expectBalanced(entries);
+        // Cash paid to supplier is recorded
+        expect(balanceOf(entries, Accounts.cash), -300.0);
+        // Since purchase was cancelled, the money paid is a refund receivable owed by supplier
+        expect(balanceOf(entries, Accounts.receivables), 300.0);
+        expect(balanceOf(entries, Accounts.payables), 0.0);
+        expect(balanceOf(entries, Accounts.operatingExpenses), 0.0);
+      },
+    );
 
-    test('9. Normal non-cancelled invoice payment regression credits receivables as expected', () {
-      final entries = LedgerBuilder.build(
-        LedgerInput(
-          documents: [
-            doc(1, 'invoice', day(1), subtotal: 500, paid: 500, status: DocumentStatus.paid),
-            doc(2, 'payment_receipt', day(2), subtotal: 500, paid: 500, related: 1, method: 'cash'),
-          ],
-          itemsByDocument: const {},
-          products: const {},
-          stockMovements: const [],
-        ),
-      );
+    test(
+      '9. Normal non-cancelled invoice payment regression credits receivables as expected',
+      () {
+        final entries = LedgerBuilder.build(
+          LedgerInput(
+            documents: [
+              doc(
+                1,
+                'invoice',
+                day(1),
+                subtotal: 500,
+                paid: 500,
+                status: DocumentStatus.paid,
+              ),
+              doc(
+                2,
+                'payment_receipt',
+                day(2),
+                subtotal: 500,
+                paid: 500,
+                related: 1,
+                method: 'cash',
+              ),
+            ],
+            itemsByDocument: const {},
+            products: const {},
+            stockMovements: const [],
+          ),
+        );
 
-      expectBalanced(entries);
-      expect(balanceOf(entries, Accounts.receivables), 0.0);
-      expect(balanceOf(entries, Accounts.salesRevenue), 500.0);
-      expect(balanceOf(entries, Accounts.cash), 500.0);
-      expect(balanceOf(entries, Accounts.payables), 0.0);
-    });
+        expectBalanced(entries);
+        expect(balanceOf(entries, Accounts.receivables), 0.0);
+        expect(balanceOf(entries, Accounts.salesRevenue), 500.0);
+        expect(balanceOf(entries, Accounts.cash), 500.0);
+        expect(balanceOf(entries, Accounts.payables), 0.0);
+      },
+    );
 
     test('10. Multi-currency ledger isolation with cancelled documents', () {
       final docs = [
@@ -906,6 +1095,49 @@ void main() {
       expect(balanceOf(sdgEntries, Accounts.receivables), 0.0);
       expect(balanceOf(sdgEntries, Accounts.salesRevenue), 50000.0);
       expect(balanceOf(sdgEntries, Accounts.payables), 0.0);
+    });
+  });
+
+  group('S1-R1: derived cost rounding follows the currency precision', () {
+    test('3-decimal currency keeps the third digit on recorded COGS', () {
+      const p = Product(
+        id: 1,
+        name: 'P',
+        salePrice: 10,
+        purchasePrice: 1,
+        stockQuantity: 0,
+      );
+      final sale = DocumentItem(
+        documentId: 1,
+        productId: 1,
+        description: 'x',
+        quantity: 1,
+        price: 10,
+        total: 10,
+        unitCost: 1.2345,
+        totalCost: 1.2345,
+      );
+      List<JournalEntry> build(int digits) => LedgerBuilder.build(
+        LedgerInput(
+          decimalDigits: digits,
+          documents: [doc(1, 'invoice', day(10), subtotal: 10)],
+          itemsByDocument: {
+            1: [sale],
+          },
+          products: const {1: p},
+          stockMovements: [
+            StockMovement(
+              productId: 1,
+              type: StockMovement.typeOpening,
+              quantity: 1,
+              date: day(1),
+              unitCost: 1.2345,
+            ),
+          ],
+        ),
+      );
+      expect(balanceOf(build(3), Accounts.cogs), closeTo(1.235, 1e-9));
+      expect(balanceOf(build(2), Accounts.cogs), closeTo(1.23, 1e-9));
     });
   });
 }

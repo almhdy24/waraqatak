@@ -185,6 +185,22 @@ class AppLocalizations {
     'An error occurred while performing the operation',
   );
   String get confirmDelete => _t('تأكيد الحذف', 'Confirm Deletion');
+  String get errorIssuedDocumentCannotBeDeleted => _t(
+    'لا يمكن حذف مستند صادر أو ملغى. يُحفظ للسجل المحاسبي؛ استخدم الإلغاء بدلاً من الحذف.',
+    'An issued or cancelled document cannot be deleted; it is kept for the accounting record. Use cancel instead.',
+  );
+  String get errorAdjustmentReasonMismatch => _t(
+    'سبب التسوية لا يتوافق مع اتجاه الكمية (زيادة أو نقص).',
+    'The adjustment reason does not match the direction of the quantity (increase or decrease).',
+  );
+  String get errorInvalidAmountOrQuantity => _t(
+    'قيمة أو كمية غير صالحة. أدخل رقماً صحيحاً ضمن الحدود المسموحة.',
+    'Invalid amount or quantity. Enter a valid number within the allowed limits.',
+  );
+  String get errorJournalPostingFailed => _t(
+    'تعذّر تسجيل القيد المحاسبي لهذه العملية، لم يتم حفظ أي تغيير. حاول مرة أخرى أو تواصل مع الدعم.',
+    'The accounting entry for this operation could not be recorded, so nothing was saved. Try again or contact support.',
+  );
   String get deleteDocumentMessage =>
       _t('هل تريد حذف هذا المستند؟', 'Delete this document?');
   String get deleteCustomerMessage =>

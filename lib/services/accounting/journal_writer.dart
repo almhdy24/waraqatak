@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import '../../database/database_helper.dart';
 import '../access/access_context.dart';
@@ -122,6 +123,7 @@ class JournalWriter {
       await txn.execute('RELEASE SAVEPOINT $spName');
       return result;
     } catch (e) {
+      debugPrint('[Waraqatak] journal posting failed during $operation: $e');
       // A document must never commit without its journal entries (F-02):
       // undo the partial writes of this posting and fail the whole
       // transaction so the caller's document write rolls back too.
@@ -400,6 +402,7 @@ class JournalWriter {
             memo: memo ?? 'Reversal of entry ${e.entryNo}',
             reversesEntryId: e.id,
             origin: 'live',
+            settlementKind: e.settlementKind,
             lines: revLines,
           );
 

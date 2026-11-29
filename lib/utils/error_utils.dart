@@ -69,6 +69,22 @@ class ErrorUtils {
       );
     }
 
+    // S1 hardening errors
+    if (lower.contains('cannot delete an issued') ||
+        lower.contains('cancelled documents are kept')) {
+      return l10n.errorIssuedDocumentCannotBeDeleted;
+    }
+    if (lower.contains('does not match the sign of the quantity')) {
+      return l10n.errorAdjustmentReasonMismatch;
+    }
+    if (lower.contains('must be a finite number within limits')) {
+      return l10n.errorInvalidAmountOrQuantity;
+    }
+    if (lower.contains('unbalanced journal entry') ||
+        lower.contains('cannot write journal entry with zero lines')) {
+      return l10n.errorJournalPostingFailed;
+    }
+
     // Barcode duplicate
     if (lower.contains('unique constraint failed: products.barcode') ||
         lower.contains('barcode is already in use') ||

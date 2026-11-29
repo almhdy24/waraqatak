@@ -81,6 +81,7 @@ class LedgerService {
     }
 
     final input = LedgerInput(
+      decimalDigits: Currency.decimalDigitsForCode(selected),
       documents: docs,
       itemsByDocument: itemsByDocument,
       products: {

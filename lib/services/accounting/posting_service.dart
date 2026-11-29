@@ -549,6 +549,7 @@ class PostingService {
               'Reversal of entry ${e.entryNo} (Cancelled ${doc.documentNumber})',
           reversesEntryId: e.id,
           origin: 'live',
+          settlementKind: e.settlementKind,
           lines: revLines,
         ),
       );
