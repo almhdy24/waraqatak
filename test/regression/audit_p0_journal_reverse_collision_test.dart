@@ -133,4 +133,37 @@ void main() {
       expect(j['1130'] ?? 0, 0);
     },
   );
+
+  for (final type in ['invoice', 'purchase']) {
+    test(
+      '$type with upfront payment keeps its settlement in the journal when '
+      'edited after a receipt/voucher was cancelled',
+      () async {
+        final id = await DocumentService.createDocument(
+            type: type, business: business, items: [item(2)],
+            paid: 100, paymentMethod: 'cash');
+        final linked = await DocumentService.recordPayment(
+            documentId: id, amount: 50, paymentMethod: 'cash');
+        await DocumentService.cancelDocument(linked);
+        await expectParityWithDerivedLedger();
+
+        final d = (await db.getDocumentById(id))!;
+        await DocumentService.updateDocument(
+          documentId: id, type: type, business: business,
+          items: [item(3)], paid: d.paid, paymentMethod: d.paymentMethod,
+        );
+
+        final j = await journalBalances();
+        // Upfront 100 must still be settled in cash after the edit.
+        if (type == 'invoice') {
+          expect(j['1110'], 10000);
+          expect(j['1130'], 20000); // 300 - 100
+        } else {
+          expect(j['1110'], -10000);
+          expect(j['2110'], 20000);
+        }
+        await expectParityWithDerivedLedger();
+      },
+    );
+  }
 }

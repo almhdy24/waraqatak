@@ -229,8 +229,13 @@ class JournalWriter {
                 THEN amount ELSE 0 END), 0.0) AS standalone_amount
             FROM document_payments
             WHERE document_id = ?
-              AND (payment_origin IS NULL OR payment_origin != 'reversal')
           ''', [doc.id]);
+          // NOTE: reversal rows (negative amounts of cancelled receipts) must
+          // stay in linked_amount so cancelled receipts net to zero; excluding
+          // them subtracted cancelled receipts from `paid` and dropped the
+          // upfront settlement when the document was re-posted after an edit.
+          // `standalone_amount` still ignores reversal rows explicitly.
+
           if (rows.isNotEmpty) {
             final linkedAmount =
                 (rows.first['linked_amount'] as num?)?.toDouble() ?? 0.0;
