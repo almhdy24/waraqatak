@@ -195,6 +195,7 @@ class PostingService {
 
     // Cost of Goods Sold for stocked items with known cost
     final cogsLines = <JournalLineDraft>[];
+    var hasProvisionalCogs = false;
     for (final it in items) {
       final p = it.productId == null ? null : products[it.productId];
       final isStocked =
@@ -203,7 +204,20 @@ class PostingService {
           it.effectiveBaseQuantity > 0;
       if (!isStocked) continue;
 
-      final unitCost = it.unitCost;
+      // F-05: a stocked line without a recorded cost (oversold in non-strict
+      // mode) is costed provisionally at the product's last known average
+      // cost instead of being silently left out of cost of sales. The
+      // document line itself stays uncosted (reports keep flagging it as
+      // unreliable); only the journal carries the estimate.
+      var unitCost = it.unitCost;
+      var provisional = false;
+      if ((unitCost == null || unitCost <= 0.000000001) &&
+          p.costStatus == Product.costStatusKnown &&
+          (p.averageCost ?? 0) > 0.000000001) {
+        unitCost = p.averageCost;
+        provisional = true;
+      }
+      if (provisional) hasProvisionalCogs = true;
       if (unitCost != null && unitCost > 0.000000001) {
         final lineCost = it.effectiveBaseQuantity * unitCost;
         final costMinor = MoneyUtils.toMinorUnits(lineCost, decimalDigits);
@@ -234,7 +248,9 @@ class PostingService {
           postedAt: timestamp,
           sourceType: sourceCogs,
           sourceId: doc.id,
-          memo: 'COGS for Invoice ${doc.documentNumber}',
+          memo: hasProvisionalCogs
+              ? 'COGS for Invoice ${doc.documentNumber} (provisional cost)'
+              : 'COGS for Invoice ${doc.documentNumber}',
           origin: origin,
           lines: cogsLines,
         ),

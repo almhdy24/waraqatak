@@ -10,7 +10,7 @@
 | S1-06 | adjustStock reason vs sign (F-12) | DONE | 1876e6c | check in DatabaseHelper.adjustStock; entry_correction/other stay neutral |
 | S1-07 | Remove standalone recordPayment + durable payment marker (F-23) | DONE | b3b17bd | dbVersion 35: journal_entries.settlement_kind (additive) + idempotent ensureSettlementKindMarker (migration, onOpen); removed DatabaseHelper.recordPayment + postPaymentRecorded; reverseDocument uses marker (memo fallback only for unstamped NULL rows). Pre-existing: backup_restore_db_test 'safety-backup filename uniqueness' times out (30s) on this phone, also fails on baseline |
 | S1-08 | Route stock_quantity writes through StockLedger (F-04) | DONE | f80a190 | 13 direct sites now call _insertStockMovement(applyToProduct:true,...) -> StockLedger; dead stock-revert block in deleteDocument removed; guard test forbids stock_quantity SQL/map writes outside stock_ledger.dart (+backup restore). Note: average_cost-only writes (price-change branch) still direct, not covered by guard |
-| S1-09 | Oversold lines costed provisionally (F-05) | TODO | | |
+| S1-09 | Oversold lines costed provisionally (F-05) | DONE | HASH | PostingService costs uncosted stocked lines at product average (known cost) and memo-marks the COGS entry '(provisional cost)'. document_items stay uncosted so reports keep flagging them unreliable. Fuzz now includes 2 non-strict seeds. NOT done: re-costing on next purchase (see Decisions) |
 | S1-10 | Journal single source of truth for COGS/inventory (F-03a) | TODO | | |
 | S1-11 | Parity on 1140/5100/5200/3100 + fuzz (F-03b) | TODO | | |
 | S1-12 | Backfill carries contact_id, explicit rounding line (F-14) | TODO | | |
@@ -68,6 +68,8 @@
 | S4-14 | Final closeout | TODO | | |
 
 ## Decisions
+
+- S1-09: provisional cost lives only in the journal (no new document_items column, no change to report reliability semantics: 3 cost sites + several SQL rely on total_cost IS NULL). Re-costing when the next purchase arrives is NOT implemented: the estimate stands (cancel/edit reverse it exactly). Book inventory can go below physical until the purchase is recorded; true-up needs reversal+repost per affected invoice, left for a later task. Edits of legacy null-cost invoices now also get COGS at current average.
 
 - S1-07: kept a NULL-marker memo fallback in reverseDocument for rows not yet stamped (e.g. restored older backup before next open). Restore path not separately hooked; onOpen backfill covers it [not verified for restore without reopen].
 
