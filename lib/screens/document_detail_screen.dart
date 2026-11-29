@@ -462,9 +462,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => DocumentDetailScreen(
-                      documentId: receiptId,
-                    ),
+                    builder: (_) => DocumentDetailScreen(documentId: receiptId),
                   ),
                 );
               },
@@ -543,8 +541,9 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         (doc.paid <= 0 || AccessGuard.can(PermissionRegistry.paymentsRecord));
     final canConvert = isQuotation && !isCancelled && _convertedInvoice == null;
     final canCancel = !isCancelled && !isDraft;
-    final canDelete = isDraft || isCancelled;
-    final canEdit = !isCancelled &&
+    final canDelete = isDraft || isQuotation || doc.type == 'custom';
+    final canEdit =
+        !isCancelled &&
         !_isAllocatedVoucher &&
         (isPurchase
             ? AccessGuard.can(PermissionRegistry.purchasesEdit)
@@ -1331,7 +1330,6 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   }
 }
 
-
 class _RecordPaymentSheet extends StatefulWidget {
   const _RecordPaymentSheet({
     required this.document,
@@ -1357,7 +1355,10 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
   void initState() {
     super.initState();
     _amountController = TextEditingController(
-      text: NumberInput.formatForInput(widget.document.remaining, maxDecimals: 4),
+      text: NumberInput.formatForInput(
+        widget.document.remaining,
+        maxDecimals: 4,
+      ),
     );
     _selectedMethod = widget.enabledMethods.isNotEmpty
         ? widget.enabledMethods.first.key

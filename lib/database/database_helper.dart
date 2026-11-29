@@ -5619,6 +5619,18 @@ class DatabaseHelper {
         }
       }
 
+      // F-06: only drafts, quotations and custom (non-posting) documents may
+      // be hard-deleted. Issued/paid/cancelled financial documents keep their
+      // number and audit trail and are cancelled (reversal) instead.
+      final isHardDeletable = doc.status == DocumentStatus.draft ||
+          doc.type == 'quotation' ||
+          doc.type == 'custom';
+      if (!isHardDeletable) {
+        throw StateError(
+          'Cannot delete an issued ${doc.type}. Please cancel the document instead to preserve accounting records.',
+        );
+      }
+
       // Stock reversion for non-draft, non-cancelled invoices and purchases
       final needsStockReversal =
           (doc.type == 'invoice' || doc.type == 'purchase') &&

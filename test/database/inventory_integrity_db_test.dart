@@ -152,7 +152,7 @@ void main() {
   });
 
   // 5. Deleting a stock-affecting document leaves stock balances and movements consistent
-  test('5. Deleting a stock-affecting document restores stock and removes movements', () async {
+  test('5. Cancelling a stock-affecting document restores stock; hard delete is refused', () async {
     final db = DatabaseHelper.instance;
     final pid = await ProductService.createProduct(
       name: 'منتج مستند 5',
@@ -171,13 +171,16 @@ void main() {
 
     expect((await db.getProductById(pid))!.stockQuantity, 6);
 
-    await db.deleteDocument(docId);
+    await expectLater(() => db.deleteDocument(docId), throwsA(isA<StateError>()));
+    expect((await db.getProductById(pid))!.stockQuantity, 6);
 
-    // Stock must be restored to 10
+    await DocumentService.cancelDocument(docId);
+
+    // Stock must be restored to 10 and the history stays auditable
     expect((await db.getProductById(pid))!.stockQuantity, 10);
-    // Movements belonging to docId must be removed, leaving opening movement
     final movements = await db.getStockMovements(pid);
-    expect(movements.where((m) => m.referenceDocumentId == docId), isEmpty);
+    expect(movements.where((m) => m.referenceDocumentId == docId), isNotEmpty);
+    expect(movements.fold<double>(0, (s, m) => s + m.quantity), 10);
   });
 
   // 6. Cancelling a purchase whose stock has already been consumed is rejected safely without partial changes
@@ -434,7 +437,7 @@ void main() {
   });
 
   // 14. Deleting an edited purchase document safely reverses only the net stock
-  test('14. Deleting an edited purchase reverses net stock accurately', () async {
+  test('14. Cancelling an edited purchase reverses net stock accurately', () async {
     final db = DatabaseHelper.instance;
     final pid = await ProductService.createProduct(
       name: 'منتج حذف مشتريات معدلة 14',
@@ -463,14 +466,14 @@ void main() {
     );
     expect((await db.getProductById(pid))!.stockQuantity, 14.0);
 
-    // 3. Delete the purchase document
-    await db.deleteDocument(purchaseId);
+    // 3. Cancel the purchase document (hard delete is refused for issued docs)
+    await DocumentService.cancelDocument(purchaseId);
 
     // Stock should be completely restored to 0, not negative or double-decremented
     expect((await db.getProductById(pid))!.stockQuantity, 0.0);
-    expect(await db.getDocumentById(purchaseId), isNull);
+    expect((await db.getDocumentById(purchaseId))!.status, 'cancelled');
     final movements = await db.getStockMovements(pid);
-    expect(movements.where((m) => m.referenceDocumentId == purchaseId), isEmpty);
+    expect(movements.fold<double>(0, (s, m) => s + m.quantity), 0.0);
   });
 
   // B2-4: product with no movements/documents can still be deleted (zero-stock service workaround)

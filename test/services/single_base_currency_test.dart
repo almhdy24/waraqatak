@@ -12,6 +12,7 @@ import 'package:warqatek/models/document_status.dart';
 import 'package:warqatek/models/product.dart';
 import 'package:warqatek/models/stock_movement.dart';
 import 'package:warqatek/services/backup_service.dart';
+import 'package:warqatek/services/document_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -218,12 +219,11 @@ void main() {
       var business = await db.getFirstBusiness();
       expect(business!.currencyLockedAt, isNotNull);
 
-      // Delete the document
-      await db.deleteDocument(docId);
-
-      // Verify documents table is empty
+      // Issued documents cannot be hard-deleted; cancelling must not unlock currency either
+      await expectLater(() => db.deleteDocument(docId), throwsA(isA<StateError>()));
+      await DocumentService.cancelDocument(docId);
       final allDocs = await db.getAllDocuments();
-      expect(allDocs, isEmpty);
+      expect(allDocs.single.status, DocumentStatus.cancelled);
 
       // Currency MUST remain locked
       expect(await db.isCurrencyLocked(), isTrue);
