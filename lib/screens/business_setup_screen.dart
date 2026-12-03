@@ -188,7 +188,11 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
         // S1-14: a genuinely fresh install (no documents yet) reads its
         // reports from the persisted journal from day one. Existing installs
         // keep the derived ledger until the user accepts the switch prompt.
-        await LedgerService.enableForFreshInstall();
+        try {
+          await LedgerService.enableForFreshInstall();
+        } catch (_) {
+          // advisory default only; reports stay on the derived ledger
+        }
       } else {
         await DatabaseHelper.instance.updateBusiness(business);
       }

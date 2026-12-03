@@ -30,20 +30,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final db = DatabaseHelper.instance;
   late Business business;
-  const strict = [
-    '1110',
-    '1120',
-    '1130',
-    '2110',
-    '2120',
-    '4100',
-    '1150',
-    '2130',
-    '1140',
-    '5100',
-    '5200',
-    '3100',
-  ];
+  final strict = Accounts.all.map((a) => a.code).where((c) => c != '5900').toList();
 
   Future<(List<String>, List<String>)> check() async {
     final hard = <String>[], soft = <String>[];

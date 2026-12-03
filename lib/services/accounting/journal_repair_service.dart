@@ -191,7 +191,9 @@ class JournalRepairService {
 
   /// Net (debit - credit) per `account|contact` of every entry the document
   /// owns, reversals included. Same ownership rules as
-  /// [JournalWriter.reverseDocument].
+  /// [JournalWriter.reverseDocument], EXCEPT legacy standalone payment entries:
+  /// the live rules never regenerate them (they are subtracted from the upfront
+  /// amount), so they are left out of both sides and never touched by repair.
   static Future<Map<String, int>> _actualNet(
     DatabaseExecutor txn,
     int documentId,
@@ -207,13 +209,9 @@ class JournalRepairService {
               AND (e.settlement_kind = 'upfront'
                    OR (e.settlement_kind IS NULL
                        AND (e.origin = 'legacy_backfill' OR e.memo LIKE 'Settlement for %'))))
-          OR (e.source_type = 'payment'
-              AND (e.settlement_kind = 'standalone'
-                   OR (e.settlement_kind IS NULL AND e.memo LIKE 'Payment on %'))
-              AND e.source_id IN (SELECT id FROM document_payments WHERE document_id = ?))
         )
       ''',
-      [documentId, documentId, documentId],
+      [documentId, documentId],
     );
     if (originals.isEmpty) return {};
     final ids = originals.map((r) => r['id'] as int).toList();

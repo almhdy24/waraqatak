@@ -197,4 +197,50 @@ void main() {
       expect(r.appliedDocumentIds, isEmpty);
     },
   );
+
+  test(
+    'legacy standalone payment entries are never undone by repair (review R1)',
+    () async {
+      final inv = await DocumentService.createDocument(
+        type: 'invoice',
+        business: business,
+        items: [item(2)],
+      );
+      final raw = await db.database;
+      final pay = await raw.insert('document_payments', {
+        'document_id': inv,
+        'amount': 50.0,
+        'payment_method': 'cash',
+        'date': DateTime.now().toIso8601String(),
+        'payment_origin': 'receipt',
+      });
+      final e = await raw.insert('journal_entries', {
+        'entry_no': 'JE-PAY-LEGACY',
+        'effective_date': DateTime.now().toIso8601String(),
+        'posted_at': DateTime.now().toIso8601String(),
+        'source_type': 'payment',
+        'source_id': pay,
+        'revision': 1,
+        'memo': 'Payment on invoice X',
+        'origin': 'live',
+        'settlement_kind': 'standalone',
+      });
+      await raw.insert('journal_lines', {
+        'entry_id': e,
+        'account_code': '1110',
+        'debit_minor': 5000,
+        'credit_minor': 0,
+      });
+      await raw.insert('journal_lines', {
+        'entry_id': e,
+        'account_code': '1130',
+        'debit_minor': 0,
+        'credit_minor': 5000,
+      });
+      final before = await balances();
+      final r = await JournalRepairService.apply(raw);
+      expect(r.appliedDocumentIds, isEmpty);
+      expect(await balances(), before);
+    },
+  );
 }
