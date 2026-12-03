@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import '../database/database_helper.dart';
+import '../services/accounting/ledger_service.dart';
 import '../localization/app_localizations.dart';
 import '../models/business.dart';
 import '../models/currency.dart';
@@ -184,6 +185,10 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
     try {
       if (business.id == null) {
         await DatabaseHelper.instance.insertBusiness(business);
+        // S1-14: a genuinely fresh install (no documents yet) reads its
+        // reports from the persisted journal from day one. Existing installs
+        // keep the derived ledger until the user accepts the switch prompt.
+        await LedgerService.enableForFreshInstall();
       } else {
         await DatabaseHelper.instance.updateBusiness(business);
       }

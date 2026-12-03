@@ -42,6 +42,28 @@ class LedgerService {
     return val == 'true';
   }
 
+  static const settingKeySwitchPromptDone = 'journal_switch_prompt_done';
+
+  /// The one-time "switch reports to the journal" prompt was answered.
+  static Future<bool> isSwitchPromptDone() async =>
+      (await DatabaseHelper.instance.getSetting(settingKeySwitchPromptDone)) ==
+      'true';
+
+  static Future<void> markSwitchPromptDone() => DatabaseHelper.instance
+      .setSetting(settingKeySwitchPromptDone, 'true');
+
+  /// Turns journal-sourced reports ON for a fresh install: only when the
+  /// database holds no document yet. Never changes an existing install.
+  static Future<bool> enableForFreshInstall() async {
+    final raw = await DatabaseHelper.instance.database;
+    final n = (await raw.rawQuery('SELECT COUNT(*) AS c FROM documents'))
+        .first['c'] as num;
+    if (n.toInt() != 0) return false;
+    await setJournalReportsEnabled(true);
+    await markSwitchPromptDone();
+    return true;
+  }
+
   /// Sets the report source flag.
   static Future<void> setJournalReportsEnabled(bool enabled) async {
     await DatabaseHelper.instance.setSetting(
@@ -118,6 +140,10 @@ class LedgerService {
   static Future<LedgerBook> load({
     String? currencyCode,
     bool forceDerived = false,
+
+    /// Load the persisted journal regardless of the report-source setting
+    /// (used by the derived-vs-journal diff report).
+    bool forcePersisted = false,
   }) async {
     final db = DatabaseHelper.instance;
     final business = await db.getFirstBusiness();
@@ -140,7 +166,7 @@ class LedgerService {
 
     final reportsEnabled = forceDerived
         ? false
-        : (await isJournalReportsEnabled(txn: rawDb));
+        : (forcePersisted || await isJournalReportsEnabled(txn: rawDb));
 
     // Foreign currencies and non-journal mode always use derived ledger
     if (!reportsEnabled || !isBase) {

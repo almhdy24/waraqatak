@@ -2732,6 +2732,32 @@ class AppLocalizations {
       _t('الدفتر المشتق (افتراضي)', 'Derived Ledger (Default)');
   String get journalSourcePersisted =>
       _t('دفتر اليومية المحفوظ (مفعّل)', 'Persisted Journal (Active)');
+  String get journalDiffTitle =>
+      _t('مقارنة التقارير الحالية بدفتر اليومية', 'Current reports vs journal');
+  String get journalDiffButton =>
+      _t('مقارنة التقارير بدفتر اليومية', 'Compare reports with the journal');
+  String get journalDiffIdentical => _t(
+    'لن يتغير أي رقم عند التحويل إلى دفتر اليومية.',
+    'No figure changes if reports switch to the journal.',
+  );
+  String journalDiffDifferent(int n) => _t(
+    'ستتغير أرصدة $n حساب عند التحويل إلى دفتر اليومية.',
+    '$n account balance(s) would change if reports switch to the journal.',
+  );
+  String get journalDiffShare => _t('مشاركة المقارنة', 'Share comparison');
+  String get journalDiffCurrent => _t('التقارير الحالية', 'Current reports');
+  String get journalDiffJournal => _t('دفتر اليومية', 'Journal');
+  String get journalDiffNetProfit => _t('صافي الربح', 'Net profit');
+  String get journalSwitchNow =>
+      _t('التحويل إلى دفتر اليومية', 'Switch to the journal');
+  String get journalSwitchLater => _t('لاحقاً', 'Later');
+  String get journalSwitchDontAsk => _t('لا تسأل مرة أخرى', "Don't ask again");
+  String get journalPromptTitle =>
+      _t('تحسين دقة التقارير', 'More reliable reports');
+  String get journalPromptBody => _t(
+    'يمكن إنتاج التقارير المالية من دفتر اليومية المحفوظ بدلاً من إعادة حسابها. ',
+    'Financial reports can be produced from the stored journal instead of being recomputed. ',
+  );
   String get journalRepairButton =>
       _t('فحص وتصحيح قيود اليومية', 'Check & repair journal entries');
   String get journalRepairNothing => _t(

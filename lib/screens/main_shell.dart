@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../localization/app_localizations.dart';
+import '../widgets/journal_switch_prompt.dart';
 import '../services/access/session_manager.dart';
 import '../services/access/user_session_scope.dart';
 import '../services/analytics/analytics_service.dart';
@@ -73,6 +74,7 @@ class _MainShellState extends State<MainShell> {
           context: context,
           manual: false,
         );
+        JournalSwitchPrompt.maybeShow(context);
         try {
           final lang = Localizations.localeOf(context).languageCode == 'ar'
               ? 'ar'

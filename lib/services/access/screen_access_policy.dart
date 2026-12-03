@@ -55,6 +55,7 @@ import '../../screens/bulk_pricing_screen.dart';
 import '../../screens/csv_import_export_screen.dart';
 import '../../screens/audit_history_screen.dart';
 import '../../screens/database_diagnostic_screen.dart';
+import '../../screens/journal_diff_screen.dart';
 import '../../screens/google_drive_backup_screen.dart';
 import '../../screens/exchange_rates_screen.dart';
 import '../../screens/period_closing_screen.dart';
@@ -114,6 +115,7 @@ abstract final class ScreenAccessPolicy {
     LicenseScreen: const ScreenPolicy.ownerOnly(),
     ActivationScreen: const ScreenPolicy.ownerOnly(),
     DatabaseDiagnosticScreen: const ScreenPolicy.ownerOnly(),
+    JournalDiffScreen: const ScreenPolicy.ownerOnly(),
     GoogleDriveBackupScreen: const ScreenPolicy.ownerOnly(),
 
     // 3. Admin & Audit

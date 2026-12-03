@@ -23,6 +23,7 @@ import '../widgets/app_snackbar.dart';
 import '../widgets/app_status_colors.dart';
 import '../widgets/responsive.dart';
 import 'document_detail_screen.dart';
+import 'journal_diff_screen.dart';
 import 'product_form_screen.dart';
 import 'stock_movements_screen.dart';
 import 'stocktake/stocktake_screen.dart';
@@ -2460,6 +2461,18 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
                 icon: const Icon(Icons.history_edu_rounded, size: 18),
                 label: Text(l10n.triggerJournalBackfill),
                 onPressed: _triggerBackfill,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.compare_arrows_rounded, size: 18),
+                label: Text(l10n.journalDiffButton),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const JournalDiffScreen()),
+                ),
               ),
             ),
             if (AccessGuard.can(PermissionRegistry.systemRepair)) ...[
