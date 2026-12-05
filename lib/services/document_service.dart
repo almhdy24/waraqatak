@@ -97,6 +97,7 @@ class DocumentService {
     bool isDraft = false,
     String? payNowMethod,
     bool? strictStock,
+    String? reference,
   }) async {
     if (type == 'purchase') {
       AccessGuard.require(PermissionRegistry.purchasesCreate);
@@ -280,6 +281,9 @@ class DocumentService {
       contactId: contact?.id,
       recipientName: recipientName ?? contact?.name,
       recipientPhone: recipientPhone ?? contact?.phone,
+      reference: isFinancial
+          ? DatabaseHelper.normalizeReference(reference)
+          : null,
       subtotal: subtotal,
       discount: discountApplied,
       taxRate: isFinancial || isCustom ? 0 : taxRate,
@@ -365,6 +369,7 @@ class DocumentService {
     bool isDraft = false,
     String? payNowMethod,
     bool? strictStock,
+    String? reference,
   }) async {
     if (type == 'purchase') {
       AccessGuard.require(PermissionRegistry.purchasesEdit);
@@ -613,6 +618,7 @@ class DocumentService {
     required double amount,
     String? paymentMethod,
     String? notes,
+    String? reference,
   }) async {
     AccessGuard.require(PermissionRegistry.paymentsRecord);
     MoneyUtils.requireValid(amount, 'Payment amount');
@@ -624,6 +630,7 @@ class DocumentService {
       amount: amount,
       paymentMethod: paymentMethod,
       notes: notes,
+      reference: reference,
     );
 
     try {
@@ -644,6 +651,7 @@ class DocumentService {
     required double amount,
     String? paymentMethod,
     String? notes,
+    String? reference,
   }) async {
     AccessGuard.require(PermissionRegistry.paymentsRecord);
     MoneyUtils.requireValid(amount, 'Payment amount');
@@ -657,6 +665,7 @@ class DocumentService {
       amount: amount,
       paymentMethod: paymentMethod,
       notes: notes,
+      reference: reference,
     );
     await DatabaseHelper.instance.logAuditEvent(
       'payment_allocated',

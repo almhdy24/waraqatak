@@ -19,7 +19,7 @@
 | S1-13 | Journal repair tool | DONE | 1d2b713 | JournalRepairService.dryRun/apply (per-document expected-vs-actual net via JournalWriter.buildDocumentDrafts; appends one balanced 'repair' entry per drifted doc; cost-only diffs informational; closed periods reported, not corrected; audit events; permission system.repair; idempotent); 'repair' added to reverseDocument ownership; Diagnostics screen button (preview, confirm, owner re-auth, apply). Foreign-currency legacy docs out of scope |
 | S1-14 | Reports switch to journal + diff report | DONE | 717ffff | JournalDiffReport (derived vs persisted, per account + net profit), owner-only JournalDiffScreen (share, switch), one-time launch prompt for owners when flag OFF, Diagnostics button; flag stays OFF for existing installs; ON only for fresh installs (LedgerService.enableForFreshInstall from business setup, only when no documents). Both modes tested |
 | S1-15 | Money rounding discipline (F-13) | DONE | c43b6c5 | fuzz now asserts ALL accounts (except 5900) at zero minor-unit drift, 10 seeds; derived ledger rounds per event with currency digits (S1-R1 A-01). No further code change needed |
-| S1-16 | Payment reference field | TODO | | |
+| S1-16 | Payment reference field | IN_PROGRESS | | |
 | S1-17 | Replace swallowed catches (F-16) | TODO | | |
 | S1-18 | Hard-coded strings / toStringAsFixed (F-17/F-18) | TODO | | |
 | S1-19 | Stage 1 closeout | TODO | | |

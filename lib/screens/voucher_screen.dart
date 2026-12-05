@@ -34,6 +34,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _reasonController = TextEditingController();
+  final _referenceController = TextEditingController();
   DateTime _voucherDate = DateTime.now();
   String _paymentMethod = 'cash';
   List<PaymentMethod> _enabledMethods = [];
@@ -79,6 +80,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
   void dispose() {
     _amountController.dispose();
     _reasonController.dispose();
+    _referenceController.dispose();
     super.dispose();
   }
 
@@ -224,6 +226,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
           amount: amount,
           paymentMethod: _paymentMethod,
           notes: _reasonController.text.trim(),
+          reference: _referenceController.text,
         );
         if (!mounted) return;
         if (receiptIds.length == 1) {
@@ -260,6 +263,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
           notes: effectiveNotes,
           date: _voucherDate,
           paymentMethod: _paymentMethod,
+          reference: _referenceController.text,
         );
         if (!mounted) return;
         Navigator.pushReplacement(
@@ -728,6 +732,17 @@ class _VoucherScreenState extends State<VoucherScreen> {
                             ],
                           ),
                         ],
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _referenceController,
+                          decoration: InputDecoration(
+                            labelText: l10n.paymentReference,
+                            hintText: l10n.paymentReferenceHint,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: _reasonController,

@@ -13,6 +13,7 @@ class DocumentPayment {
   final String? notes;
   final int? receiptDocumentId;
   final String? paymentOrigin;
+  final String? reference; // transfer / cheque / wallet reference number
 
   const DocumentPayment({
     this.id,
@@ -23,6 +24,7 @@ class DocumentPayment {
     this.notes,
     this.receiptDocumentId,
     this.paymentOrigin,
+    this.reference,
   });
 
   Map<String, dynamic> toMap() => {
@@ -34,6 +36,7 @@ class DocumentPayment {
         'notes': notes,
         'receipt_document_id': receiptDocumentId,
         'payment_origin': paymentOrigin,
+        'reference': reference,
       };
 
   factory DocumentPayment.fromMap(Map<String, dynamic> map) => DocumentPayment(
@@ -45,5 +48,6 @@ class DocumentPayment {
         notes: map['notes'] as String?,
         receiptDocumentId: map['receipt_document_id'] as int?,
         paymentOrigin: map['payment_origin'] as String?,
+        reference: map['reference'] as String?,
       );
 }

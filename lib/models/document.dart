@@ -8,6 +8,7 @@ class Document {
   final int? contactId;
   final String? recipientName;
   final String? recipientPhone;
+  final String? reference; // receipts/vouchers: transfer / cheque reference
   final double subtotal;
   final double discount;
   final double taxRate;
@@ -30,6 +31,7 @@ class Document {
     this.contactId,
     this.recipientName,
     this.recipientPhone,
+    this.reference,
     required this.subtotal,
     required this.discount,
     required this.taxRate,
@@ -55,6 +57,7 @@ class Document {
         'contact_id': contactId,
         'recipient_name': recipientName,
         'recipient_phone': recipientPhone,
+        'reference': reference,
         'subtotal': subtotal,
         'discount': discount,
         'tax_rate': taxRate,
@@ -78,6 +81,7 @@ class Document {
         contactId: map['contact_id'] as int?,
         recipientName: map['recipient_name'] as String?,
         recipientPhone: map['recipient_phone'] as String?,
+        reference: map['reference'] as String?,
         subtotal: (map['subtotal'] as num?)?.toDouble() ?? 0,
         discount: (map['discount'] as num?)?.toDouble() ?? 0,
         taxRate: (map['tax_rate'] as num?)?.toDouble() ?? 0,
@@ -103,6 +107,7 @@ class Document {
     int? contactId,
     String? recipientName,
     String? recipientPhone,
+    String? reference,
     double? subtotal,
     double? discount,
     double? taxRate,
@@ -125,6 +130,7 @@ class Document {
         contactId: contactId ?? this.contactId,
         recipientName: recipientName ?? this.recipientName,
         recipientPhone: recipientPhone ?? this.recipientPhone,
+        reference: reference ?? this.reference,
         subtotal: subtotal ?? this.subtotal,
         discount: discount ?? this.discount,
         taxRate: taxRate ?? this.taxRate,
