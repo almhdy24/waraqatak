@@ -203,3 +203,8 @@
 ## MERGE-1 (2026-12-14)
 - release/merge-all (ux/polish incl. l10n/arabic-unify + ux/*, fix/share-pdf, plan/db-structure) fast-forwarded into main at b7d86b7 after run 49161716960 "Analyze & Test" passed (APK build intentionally not awaited, see D-CI-1).
 - Not merged: feat/analytics-sdk (other session's uncommitted edits), feat/analytics-v2 (app side not started), api-analytics (API repo, unpushed).
+## Analytics SDK phase (feat/analytics-sdk)
+- Phase 0 recon DONE: see docs/RECON_ANALYTICS.md. Next: Phase 5 after API/SDK changes.
+
+## Analytics SDK phase (feat/analytics-sdk)
+- Phase 0 recon DONE: see docs/RECON_ANALYTICS.md. Next: Phase 5 after API/SDK changes.

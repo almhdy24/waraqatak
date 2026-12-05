@@ -363,3 +363,5 @@ A document never commits without its journal entries. A posting bug blocks the s
 
 ## D-CI-1 CI runs tests only (2026-12-14)
 Owner decision: push/PR CI (`ci.yml`) runs analyze + tests only. The APK/AAB build job runs only on manual dispatch; official builds stay in `release.yml` (tag `v*`). Merges to main wait for "Analyze & Test" only. Also: DB work split — Codex (cx2) may do guard fixes, safety-net tests, verbatim migration moves, read-only query extraction; Claude does all document/payment/stock/journal write-path work and reviews every Codex diff.
+- Waraqatak checkpoint made on new branch feat/analytics-sdk (tree was dirty on main) — keeps main untouched.
+- Waraqatak checkpoint made on new branch feat/analytics-sdk (tree was dirty on main) — keeps main untouched.
