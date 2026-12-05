@@ -87,3 +87,9 @@
 - Baseline: commits cd095cf, 59b67e2 (P0 fixes F-01/F-01b), 4c90309 (docs). 25 related test files green at baseline.
 - Gotcha: shell `find`/`grep` are broken shell functions; run `unset -f find grep rg` first in every Bash call.
 - DB tests run with `flutter test <file>` (sqflite FFI works in Termux).
+
+## Analytics SDK phase (feat/analytics-sdk)
+- Phase 0 recon DONE: see docs/RECON_ANALYTICS.md. Next: Phase 5 after API/SDK changes.
+
+## Analytics SDK phase (feat/analytics-sdk)
+- Phase 0 recon DONE: see docs/RECON_ANALYTICS.md. Next: Phase 5 after API/SDK changes.

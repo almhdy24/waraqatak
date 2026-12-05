@@ -18,3 +18,5 @@ A document never commits without its journal entries. A posting bug blocks the s
 
 ## D-S1-04 — Validation at boundaries
 `MoneyUtils.round/toMinorUnits` stay total (NaN/∞ → 0); `MoneyUtils.requireValid` (finite, |x| ≤ 1e12) is called at every money/quantity boundary.
+- Waraqatak checkpoint made on new branch feat/analytics-sdk (tree was dirty on main) — keeps main untouched.
+- Waraqatak checkpoint made on new branch feat/analytics-sdk (tree was dirty on main) — keeps main untouched.
