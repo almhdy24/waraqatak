@@ -143,7 +143,7 @@ class _AdvancedInventoryAnalyticsScreenState
         item.product.name,
         item.product.category ?? '—',
         FormatUtils.formatQuantity(item.stockQuantity),
-        item.salesVelocity.toStringAsFixed(2),
+        FormatUtils.formatDecimal(item.salesVelocity),
         item.estimatedDaysRemaining != null
             ? '~${item.estimatedDaysRemaining}'
             : '—',
@@ -159,7 +159,7 @@ class _AdvancedInventoryAnalyticsScreenState
       summaryCards: [
         PdfReportSummaryCard(
           label: l10n.inventoryTurnover,
-          value: _metrics!.inventoryTurnoverRatio.toStringAsFixed(2),
+          value: FormatUtils.formatDecimal(_metrics!.inventoryTurnoverRatio),
         ),
         PdfReportSummaryCard(
           label: l10n.tiedUpCapital,
@@ -208,7 +208,7 @@ class _AdvancedInventoryAnalyticsScreenState
     if (metrics == null) return;
     final text =
         '${l10n.advancedInventoryAnalytics} · ${_range.label(l10n)}\n'
-        '${l10n.inventoryTurnover}: ${metrics.inventoryTurnoverRatio.toStringAsFixed(2)}\n'
+        '${l10n.inventoryTurnover}: ${FormatUtils.formatDecimal(metrics.inventoryTurnoverRatio)}\n'
         '${l10n.tiedUpCapital}: ${_numFmt.format(metrics.totalTiedUpCapitalInSlowMoving)}\n'
         '${l10n.reorderRecommendations}: ${metrics.reorderCount}';
     await PdfService.shareText(text: text);
@@ -370,7 +370,7 @@ class _AdvancedInventoryAnalyticsScreenState
                     children: [
                       _chip(
                         l10n.inventoryTurnover,
-                        _metrics!.inventoryTurnoverRatio.toStringAsFixed(2),
+                        FormatUtils.formatDecimal(_metrics!.inventoryTurnoverRatio),
                         AppStatusColors.fg(context, AppStatus.info),
                       ),
                       const SizedBox(width: 8),
@@ -485,7 +485,7 @@ class _AdvancedInventoryAnalyticsScreenState
           ),
           subtitle: Text(
             '${l10n.stock}: ${FormatUtils.formatQuantity(it.stockQuantity)} • '
-            '${l10n.salesVelocity}: ${it.salesVelocity.toStringAsFixed(2)}${l10n.perDaySuffix} • '
+            '${l10n.salesVelocity}: ${FormatUtils.formatDecimal(it.salesVelocity)}${l10n.perDaySuffix} • '
             '${l10n.estimatedDaysRemaining}: ${it.estimatedDaysRemaining != null ? l10n.daysRemainingCount(it.estimatedDaysRemaining!) : "—"}',
             style: const TextStyle(fontSize: 11),
           ),
@@ -636,7 +636,7 @@ class _AdvancedInventoryAnalyticsScreenState
           leading: CircleAvatar(
             backgroundColor: cs.primaryContainer,
             child: Text(
-              '${cat.sharePercentage.toStringAsFixed(0)}%',
+              FormatUtils.formatPercent(cat.sharePercentage, decimals: 0),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,

@@ -1,3 +1,4 @@
+import '../utils/format_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' hide TextDirection;
@@ -318,9 +319,7 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
     final authed = await SensitiveActionGate.reauthenticate(
       context,
       title: l10n.repairActionFix,
-      message: l10n.isArabic
-          ? 'إصلاح جميع المشكلات الآمنة (${safeIssues.length})'
-          : 'Repair all safe issues (${safeIssues.length})',
+      message: l10n.repairAllSafeIssuesMessage(safeIssues.length),
       requireOwner: true,
     );
     if (!authed || !mounted) return;
@@ -1981,7 +1980,7 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
             final subParts = [
               if (recipient != null && recipient.isNotEmpty) recipient,
               if (date != null) date.split('T').first,
-              total.toStringAsFixed(2),
+              FormatUtils.formatMoney(total),
             ];
             list.add(
               _DiagnosticRecordDetails(
@@ -2104,7 +2103,7 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
               _DiagnosticRecordDetails(
                 id: id,
                 title:
-                    '${l10n.paymentMethod}: $method (${amt.toStringAsFixed(2)})',
+                    '${l10n.paymentMethod}: $method (${FormatUtils.formatMoney(amt)})',
                 subtitle: sub,
                 icon: Icons.payments_outlined,
                 exists: true,

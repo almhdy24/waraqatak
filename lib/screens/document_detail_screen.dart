@@ -695,9 +695,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        l10n.isArabic
-                            ? 'لا يمكن تعديل سند تم تخصيصه. لتعديله، يرجى إلغاء السند وإصدار سند جديد.'
-                            : 'Allocated vouchers cannot be edited. Cancel and re-issue to modify.',
+                        l10n.allocatedVoucherEditHint,
                         style: const TextStyle(fontSize: 13),
                       ),
                     ),

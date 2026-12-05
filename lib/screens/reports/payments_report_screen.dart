@@ -285,7 +285,7 @@ class _PaymentsReportScreenState extends State<PaymentsReportScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final baseCurrency = _business?.currencyCode ?? 'SDG';
-    final baseSymbol = _business?.currencySymbol ?? 'ج.س';
+    final baseSymbol = _business?.currencySymbol ?? '';
 
     final totalsByCurrency = <String, ({double inAmount, double outAmount})>{};
     if (_rows != null) {

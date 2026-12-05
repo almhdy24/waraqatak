@@ -187,6 +187,20 @@ class AppLocalizations {
     'تعذّر تحميل وحدات البيع لهذا المنتج. أعد فتح الشاشة قبل الحفظ حتى لا تُفقد الوحدات.',
     'The selling units of this product could not be loaded. Reopen the screen before saving so no units are lost.',
   );
+  String get errorAllocatedVoucherCannotBeEdited => _t(
+    'لا يمكن تعديل سند تم تخصيصه. يرجى إلغاء السند وإصدار سند جديد.',
+    'Allocated vouchers cannot be edited. Cancel and re-issue.',
+  );
+  String get allocatedVoucherEditHint => _t(
+    'لا يمكن تعديل سند تم تخصيصه. لتعديله، يرجى إلغاء السند وإصدار سند جديد.',
+    'Allocated vouchers cannot be edited. Cancel and re-issue to modify.',
+  );
+  String repairAllSafeIssuesMessage(int n) =>
+      _t('إصلاح جميع المشكلات الآمنة ($n)', 'Repair all safe issues ($n)');
+  String statementBaseCurrencyNote(String code) => _t(
+    'كشف الحساب يعرض العملة الأساسية ($code). الوثائق القديمة بعملات أخرى مستبعدة.',
+    'Statement shows base currency ($code). Legacy foreign currency documents are excluded.',
+  );
   String get operationFailed => _t(
     'حدث خطأ أثناء تنفيذ العملية',
     'An error occurred while performing the operation',

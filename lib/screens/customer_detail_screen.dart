@@ -166,7 +166,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final cs = Theme.of(context).colorScheme;
-    final currency = _business?.currencySymbol ?? 'ج.س';
+    final currency = _business?.currencySymbol ?? '';
 
     return Scaffold(
       appBar: AppBar(

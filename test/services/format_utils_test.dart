@@ -82,4 +82,23 @@ void main() {
       expect(FormatUtils.formatTimestamp(null, fallback: 'N/A'), 'N/A');
     });
   });
+
+  group('S1-18 money / decimal / percent formatting', () {
+    test('formatMoney groups, fixes decimals and tolerates non-finite', () {
+      expect(FormatUtils.formatMoney(1234567.891), '1,234,567.89');
+      expect(FormatUtils.formatMoney(0), '0.00');
+      expect(FormatUtils.formatMoney(12.5, decimals: 3), '12.500');
+      expect(FormatUtils.formatMoney(1500, decimals: 0), '1,500');
+      expect(FormatUtils.formatMoney(double.nan), '0.00');
+      expect(FormatUtils.formatMoney(null), '0.00');
+    });
+    test('formatDecimal and formatPercent', () {
+      expect(FormatUtils.formatDecimal(2.456), '2.46');
+      expect(FormatUtils.formatPercent(12.34), '12.3%');
+      expect(FormatUtils.formatPercent(5, decimals: 0), '5%');
+      expect(FormatUtils.formatPercent(3.25, signed: true), '+3.3%');
+      expect(FormatUtils.formatPercent(-3.25, signed: true), '-3.3%');
+      expect(FormatUtils.formatPercent(double.infinity), '0.0%');
+    });
+  });
 }

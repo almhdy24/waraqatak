@@ -1113,7 +1113,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         final marginPercent = sale > 0 ? (profit / sale) * 100 : 0.0;
         final formattedProfit = FormatUtils.formatQuantity(profit);
         final formattedMargin =
-            '${marginPercent >= 0 ? '+' : ''}${marginPercent.toStringAsFixed(1)}%';
+            FormatUtils.formatPercent(marginPercent, signed: true);
 
         final Color bgColor = isBelowCost
             ? cs.errorContainer

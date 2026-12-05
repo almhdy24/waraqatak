@@ -1,3 +1,4 @@
+import '../utils/format_utils.dart';
 import 'package:flutter/material.dart';
 
 class PercentageSegment {
@@ -45,7 +46,7 @@ class AppPercentageBar extends StatelessWidget {
           spacing: 12,
           runSpacing: 4,
           children: segments.where((s) => s.value > 0).map((s) {
-            final pct = (s.value / total * 100).toStringAsFixed(1);
+            final pct = FormatUtils.formatDecimal(s.value / total * 100, decimals: 1);
             return Row(
               mainAxisSize: MainAxisSize.min,
               children: [

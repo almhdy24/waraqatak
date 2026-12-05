@@ -580,14 +580,14 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
           const SizedBox(height: 3),
           _previewRow(
             _pricesIncludeTax ? l10n.netTaxableBase : l10n.taxSampleNetBase,
-            '${netBase.toStringAsFixed(2)} $sym',
+            '${FormatUtils.formatMoney(netBase)} $sym',
           ),
           const SizedBox(height: 3),
           _previewRow(
             _pricesIncludeTax
                 ? '${l10n.taxIncluded} (${FormatUtils.formatTaxRate(rate)})'
                 : '${l10n.tax} (${FormatUtils.formatTaxRate(rate)})',
-            '${totals.taxAmount.toStringAsFixed(2)} $sym',
+            '${FormatUtils.formatMoney(totals.taxAmount)} $sym',
           ),
           const Divider(height: 14),
           Row(
@@ -601,7 +601,7 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
                 ),
               ),
               Text(
-                '${totals.total.toStringAsFixed(2)} $sym',
+                '${FormatUtils.formatMoney(totals.total)} $sym',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 14,

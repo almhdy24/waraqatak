@@ -352,7 +352,7 @@ class _PurchasesReportScreenState extends State<PurchasesReportScreen> {
                       l10n,
                       summary.totalPurchases,
                       summary.totalRemaining,
-                      _business?.currencySymbol ?? 'ج.س',
+                      _business?.currencySymbol ?? '',
                     )
                   : null,
             ),
@@ -529,7 +529,7 @@ class _PurchasesReportScreenState extends State<PurchasesReportScreen> {
               if (summary != null && summary.items.isNotEmpty) ...[
                 () {
                   final baseCurrency = _business?.currencyCode ?? 'SDG';
-                  final baseSymbol = _business?.currencySymbol ?? 'ج.س';
+                  final baseSymbol = _business?.currencySymbol ?? '';
                   final baseTotals =
                       summary.totalsByCurrency[baseCurrency] ??
                       (

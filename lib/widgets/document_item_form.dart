@@ -708,7 +708,7 @@ class _DocumentItemFormState extends State<DocumentItemForm>
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Text(
-                      '${l10n.lineTotal}: ${lineTotal.toStringAsFixed(2)}',
+                      '${l10n.lineTotal}: ${FormatUtils.formatMoney(lineTotal)}',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,

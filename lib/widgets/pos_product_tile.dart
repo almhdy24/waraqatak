@@ -58,7 +58,7 @@ class PosProductTile extends StatelessWidget {
     final blocked = isBlocked;
     final displayPrice =
         price ??
-        (product.salePrice > 0 ? product.salePrice.toStringAsFixed(2) : '');
+        (product.salePrice > 0 ? FormatUtils.formatMoney(product.salePrice) : '');
 
     final stockText = !tracks
         ? l10n.posService

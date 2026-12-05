@@ -165,7 +165,7 @@ class _ProductReportScreenState extends State<ProductReportScreen>
       ];
       rows = summary.items.map((i) {
         final marginStr = i.isCostReliable && i.salesRevenue > 0
-            ? '${i.profitMargin.toStringAsFixed(1)}%'
+            ? FormatUtils.formatPercent(i.profitMargin)
             : '—';
         final profitStr = i.isCostReliable
             ? _numFmt.format(i.grossProfit)
@@ -872,7 +872,7 @@ class _ProductReportScreenState extends State<ProductReportScreen>
                           _statCell(
                             l10n.profitMargin,
                             item.isCostReliable && item.salesRevenue > 0
-                                ? '${item.profitMargin.toStringAsFixed(1)}%'
+                                ? FormatUtils.formatPercent(item.profitMargin)
                                 : '—',
                             AppStatusColors.fg(context, AppStatus.info),
                           ),

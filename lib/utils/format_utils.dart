@@ -53,6 +53,36 @@ class FormatUtils {
     return NumberInput.parse(text);
   }
 
+  /// Money with thousands separators and exactly [decimals] fraction digits
+  /// (Western digits, same convention as [formatQuantity]). Non-finite -> '0'.
+  static String formatMoney(num? amount, {int decimals = 2}) {
+    final v = amount?.toDouble() ?? 0.0;
+    if (!v.isFinite) return decimals > 0 ? '0.${'0' * decimals}' : '0';
+    final pattern = decimals > 0 ? '#,##0.${'0' * decimals}' : '#,##0';
+    return NumberFormat(pattern, 'en_US').format(v);
+  }
+
+  /// Plain decimal (ratio/velocity), no grouping.
+  static String formatDecimal(num? value, {int decimals = 2}) {
+    final v = value?.toDouble() ?? 0.0;
+    if (!v.isFinite) return decimals > 0 ? '0.${'0' * decimals}' : '0';
+    return NumberFormat(
+      decimals > 0 ? '0.${'0' * decimals}' : '0',
+      'en_US',
+    ).format(v);
+  }
+
+  /// Percentage such as "12.5%"; [signed] prefixes '+' for positive values.
+  static String formatPercent(
+    num? value, {
+    int decimals = 1,
+    bool signed = false,
+  }) {
+    final v = value?.toDouble() ?? 0.0;
+    final body = formatDecimal(v, decimals: decimals);
+    return '${signed && v >= 0 ? '+' : ''}$body%';
+  }
+
   /// Formats a tax rate cleanly, preserving decimal precision without showing
   /// trailing zeros (e.g. 15.0 -> "15%", 15.5 -> "15.5%", 5.25 -> "5.25%").
   static String formatTaxRate(double rate) {

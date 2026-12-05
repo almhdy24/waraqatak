@@ -148,9 +148,7 @@ class _EditDocumentScreenState extends State<EditDocumentScreen> {
             final l10n = AppLocalizations.of(context);
             AppSnackBar.show(
               context,
-              l10n.isArabic
-                  ? 'لا يمكن تعديل سند تم تخصيصه. يرجى إلغاء السند وإصدار سند جديد.'
-                  : 'Allocated vouchers cannot be edited. Cancel and re-issue.',
+              l10n.errorAllocatedVoucherCannotBeEdited,
               severity: AppSnackBarSeverity.error,
             );
             Navigator.pop(context);

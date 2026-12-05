@@ -1,3 +1,4 @@
+import '../../utils/format_utils.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -424,7 +425,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
     final l10n = AppLocalizations.of(context);
     final cs = Theme.of(context).colorScheme;
     final baseCurrency = _business?.currencyCode ?? 'SDG';
-    final baseSymbol = _business?.currencySymbol ?? 'ج.س';
+    final baseSymbol = _business?.currencySymbol ?? '';
 
     final finalized =
         _sales
@@ -947,7 +948,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                             item.recognizedRevenue > 0) ...[
                           const SizedBox(width: 8),
                           Text(
-                            '(${item.profitMargin.toStringAsFixed(1)}%)',
+                            '(${FormatUtils.formatPercent(item.profitMargin)})',
                             style: TextStyle(
                               fontSize: 11,
                               color: Theme.of(

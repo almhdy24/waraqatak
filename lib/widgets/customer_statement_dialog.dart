@@ -337,9 +337,7 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          l10n.langCode == 'ar'
-                              ? 'كشف الحساب يعرض العملة الأساسية ($_selectedCurrency). الوثائق القديمة بعملات أخرى مستبعدة.'
-                              : 'Statement shows base currency ($_selectedCurrency). Legacy foreign currency documents are excluded.',
+                          l10n.statementBaseCurrencyNote(_selectedCurrency),
                           style: const TextStyle(fontSize: 11),
                         ),
                       ),
