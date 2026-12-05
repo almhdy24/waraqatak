@@ -7,6 +7,7 @@ import 'access/permission_registry.dart';
 import 'license_key.dart';
 import 'license_notification_service.dart';
 import 'license_service.dart';
+import 'analytics/analytics_service.dart';
 
 /// Deterministic result of an activation attempt.
 ///
@@ -202,6 +203,7 @@ class ActivationService {
           deviceName: deviceModel,
           deviceModel: deviceModel,
           product: AppConstants.appId,
+          installId: AnalyticsService.instance.installIdForJoin,
         ),
       );
     } on ElmahdiPayRateLimitException catch (e) {
@@ -417,6 +419,7 @@ class ActivationService {
           machineId: deviceId,
           deviceName: deviceModel,
           deviceModel: deviceModel,
+          installId: AnalyticsService.instance.installIdForJoin,
         ),
       );
     } catch (_) {
