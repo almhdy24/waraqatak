@@ -15,6 +15,10 @@ class AlmHdyEvent {
   final String? userPseudoId;
   final Map<String, dynamic> properties;
   final String timestamp;
+  final String? locale;
+  final int? tzOffsetMin;
+  final String? deviceClass;
+  final bool debug;
 
   AlmHdyEvent({
     this.eventId,
@@ -30,6 +34,10 @@ class AlmHdyEvent {
     this.userPseudoId,
     Map<String, dynamic>? properties,
     String? timestamp,
+    this.locale,
+    this.tzOffsetMin,
+    this.deviceClass,
+    this.debug = false,
   })  : properties =
             properties != null ? Map<String, dynamic>.from(properties) : {},
         timestamp = timestamp ?? DateTime.now().toUtc().toIso8601String();
@@ -49,6 +57,10 @@ class AlmHdyEvent {
       if (userPseudoId != null) 'user_pseudo_id': userPseudoId,
       'properties': properties,
       'timestamp': timestamp,
+      if (locale != null) 'locale': locale,
+      if (tzOffsetMin != null) 'tz_offset_min': tzOffsetMin,
+      if (deviceClass != null) 'device_class': deviceClass,
+      if (debug) 'debug': true,
     };
   }
 
@@ -69,6 +81,10 @@ class AlmHdyEvent {
           ? Map<String, dynamic>.from(map['properties'] as Map)
           : {},
       timestamp: map['timestamp'] as String?,
+      locale: map['locale'] as String?,
+      tzOffsetMin: map['tz_offset_min'] as int?,
+      deviceClass: map['device_class'] as String?,
+      debug: map['debug'] as bool? ?? false,
     );
   }
 

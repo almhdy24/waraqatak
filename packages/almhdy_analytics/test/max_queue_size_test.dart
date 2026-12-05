@@ -99,7 +99,7 @@ void main() {
     client1.track('event_D'); // evicts event_A
 
     // Give asynchronous file write a moment
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await Future<void>.delayed(const Duration(milliseconds: 1000)); // persistence is debounced (800 ms) since 1.3.0
 
     // Verify on-disk content directly
     final file = File(bufferPath);

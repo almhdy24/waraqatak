@@ -20,3 +20,7 @@ A document never commits without its journal entries. A posting bug blocks the s
 `MoneyUtils.round/toMinorUnits` stay total (NaN/∞ → 0); `MoneyUtils.requireValid` (finite, |x| ≤ 1e12) is called at every money/quantity boundary.
 - Waraqatak checkpoint made on new branch feat/analytics-sdk (tree was dirty on main) — keeps main untouched.
 - Waraqatak checkpoint made on new branch feat/analytics-sdk (tree was dirty on main) — keeps main untouched.
+- Analytics was already integrated (consent-gated, allowlisted); review result: kept architecture, upgraded vendored SDK to 1.3.0, added first_open+Play referrer, trial_started, feature_used, feature_gate_shown (neutral name; paywall_viewed kept for compat).
+- install_id (analytics installation id) is sent on activation/trial requests ONLY when analytics consent is granted and initialized — no id without consent.
+- Play Install Referrer: official com.android.installreferrer:2.2 behind a MethodChannel in MainActivity; every failure resolves to null so first_open still fires.
+- Existing Settings toggle (diagnosticsConsent, Arabic strings) is the opt-out; no second toggle added.

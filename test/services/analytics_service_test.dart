@@ -33,6 +33,7 @@ class FakeAnalyticsSink implements AnalyticsSink {
     String? storagePath,
     int? maxQueueSize,
     bool debug = false,
+    bool autoFirstOpen = false,
   }) async {
     if (shouldThrowOnInit) {
       throw Exception('Simulated network/disk crash during init');

@@ -1,3 +1,4 @@
+import 'analytics/analytics_service.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -463,6 +464,13 @@ class LicenseService {
       );
 
       if (result == null || !result.success) return;
+
+      if (result.eligible) {
+        // First successful trial claim on this device (names/outcomes only, no identifiers).
+        try {
+          AnalyticsService.instance.track(AnalyticsEvent.trialStarted);
+        } catch (_) {}
+      }
 
       if (result.startedAt != null) {
         await _store.write(

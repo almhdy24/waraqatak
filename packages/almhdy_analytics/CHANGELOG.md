@@ -2,6 +2,24 @@
 
 All notable changes to the AlmHdy Analytics Flutter SDK will be documented in this file.
 
+## [1.3.0] - 2026-12-05
+
+### Added
+- `trackFirstOpen()` / `initialize(autoFirstOpen: true)`: `first_open` fires exactly once per install (persisted flag) with the raw Play **install referrer** string, read through the optional `almhdy_analytics/install_referrer` MethodChannel (Google's official Install Referrer client; absent/failed => event still fires without it).
+- `sent_at` on every flushed event (server corrects clock skew); `locale`, `tz_offset_min`, `device_class`, and a `debug` flag for debug builds (excluded from reports server-side).
+- Flush on app background (`WidgetsBindingObserver`), `navigatorObserver` (screen_view), `setSuperProperties`/`setUserProperties`, `startTiming`/`endTiming`.
+- `maxEventAge` (default 7 days) drops events older than the server's late-event window.
+
+### Fixed
+- Disk queue is written **atomically** (temp file + rename), reads fall back to the temp file, a corrupt file or a single bad record no longer loses the queue.
+- Persistence is debounced (800 ms) instead of rewriting the whole file on every event.
+- Exponential backoff is now actually honoured (was computed but unused), with jitter and a 15-minute cap.
+- Non-retryable responses (400/413/422) drop the batch instead of retrying forever.
+- Request timeout (20 s) so a stalled network never wedges the flush loop.
+
+### Compatibility
+- Public API unchanged; all new parameters are optional with backward-compatible defaults (`autoFirstOpen: false`).
+
 ## [1.2.0] - 2026-11-15
 
 ### Added

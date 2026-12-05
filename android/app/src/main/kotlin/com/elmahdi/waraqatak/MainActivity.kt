@@ -2,6 +2,8 @@ package com.elmahdi.waraqatak
 
 import android.os.Build
 import android.provider.Settings
+import com.android.installreferrer.api.InstallReferrerClient
+import com.android.installreferrer.api.InstallReferrerStateListener
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -20,6 +22,45 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        // Optional: Google Play Install Referrer for campaign attribution (analytics SDK).
+        // Any failure resolves to null; the SDK then fires first_open without a referrer.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, REFERRER_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method == "getInstallReferrer") readInstallReferrer(result) else result.notImplemented()
+            }
+    }
+
+    private fun readInstallReferrer(result: MethodChannel.Result) {
+        var answered = false
+        fun reply(value: String?) {
+            if (!answered) {
+                answered = true
+                result.success(value)
+            }
+        }
+        try {
+            val client = InstallReferrerClient.newBuilder(this).build()
+            client.startConnection(object : InstallReferrerStateListener {
+                override fun onInstallReferrerSetupFinished(responseCode: Int) {
+                    try {
+                        if (responseCode == InstallReferrerClient.InstallReferrerResponse.OK) {
+                            reply(client.installReferrer.installReferrer)
+                        } else {
+                            reply(null)
+                        }
+                    } catch (e: Exception) {
+                        reply(null)
+                    } finally {
+                        try { client.endConnection() } catch (_: Exception) {}
+                    }
+                }
+
+                override fun onInstallReferrerServiceDisconnected() = reply(null)
+            })
+        } catch (e: Exception) {
+            reply(null)
+        }
     }
 
     /**
@@ -70,6 +111,7 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val DEVICE_CHANNEL = "com.elmahdi.waraqatak/device"
+        const val REFERRER_CHANNEL = "almhdy_analytics/install_referrer"
         const val BROKEN_ANDROID_ID = "9774d56d682e549c"
     }
 }
