@@ -445,13 +445,14 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       builder: (sheetCtx) => _RecordPaymentSheet(
         document: doc,
         enabledMethods: _enabledMethods,
-        onSubmit: (amount, selectedMethod) async {
+        onSubmit: (amount, selectedMethod, reference) async {
           Navigator.pop(sheetCtx);
           try {
             final receiptId = await DocumentService.recordPayment(
               documentId: doc.id!,
               amount: amount,
               paymentMethod: selectedMethod,
+              reference: reference,
             );
             if (!mounted) return;
             AppSnackBar.show(
@@ -1050,6 +1051,17 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                           ).colorScheme.onSurfaceVariant,
                                         ),
                                       ),
+                                    if (p.reference != null &&
+                                        p.reference!.isNotEmpty)
+                                      Text(
+                                        '${l10n.paymentReference}: ${p.reference}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),
@@ -1339,7 +1351,8 @@ class _RecordPaymentSheet extends StatefulWidget {
 
   final Document document;
   final List<PaymentMethod> enabledMethods;
-  final Future<void> Function(double amount, String? method) onSubmit;
+  final Future<void> Function(double amount, String? method, String? reference)
+  onSubmit;
 
   @override
   State<_RecordPaymentSheet> createState() => _RecordPaymentSheetState();
@@ -1348,6 +1361,7 @@ class _RecordPaymentSheet extends StatefulWidget {
 class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
   static final _fmt = NumberFormat('#,##0.00');
   late final TextEditingController _amountController;
+  final TextEditingController _referenceController = TextEditingController();
   String? _selectedMethod;
   bool _isSubmitting = false;
 
@@ -1368,6 +1382,7 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
   @override
   void dispose() {
     _amountController.dispose();
+    _referenceController.dispose();
     super.dispose();
   }
 
@@ -1467,6 +1482,18 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
                   }).toList(),
                 ),
               ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: _referenceController,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  labelText: l10n.paymentReference,
+                  hintText: l10n.paymentReferenceHint,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
               const SizedBox(height: 20),
               FilledButton(
                 onPressed: _isSubmitting
@@ -1501,7 +1528,11 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
                           return;
                         }
                         setState(() => _isSubmitting = true);
-                        await widget.onSubmit(amount, _selectedMethod);
+                        await widget.onSubmit(
+                          amount,
+                          _selectedMethod,
+                          _referenceController.text,
+                        );
                       },
                 child: Text(l10n.recordPayment),
               ),

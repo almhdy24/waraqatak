@@ -126,6 +126,9 @@ class AppLocalizations {
   // ========== PAYMENT ==========
   String get receivedFrom => _t('استلمنا من', 'Received From');
   String get paidTo => _t('دفعنا إلى', 'Paid To');
+  String get paymentReference => _t('رقم المرجع', 'Reference No.');
+  String get paymentReferenceHint =>
+      _t('رقم الحوالة / الشيك (اختياري)', 'Transfer / cheque no. (optional)');
   String get paymentMethod => _t('طريقة الدفع', 'Payment Method');
   String get cash => _t('نقداً', 'Cash');
   String get bankTransfer => _t('تحويل بنكي', 'Bank Transfer');

@@ -7,6 +7,12 @@ import '../models/document_payment.dart';
 import '../models/document_status.dart';
 
 class CustomerStatementService {
+  /// Appends a payment reference number to a statement line description.
+  static String _withReference(String base, String? reference) {
+    final r = reference?.trim();
+    return (r == null || r.isEmpty) ? base : '$base · $r';
+  }
+
   CustomerStatementService._();
 
   static const double _eps = 1e-6;
@@ -317,7 +323,7 @@ class CustomerStatementService {
             StatementEntry(
               date: doc.date,
               documentNumber: doc.documentNumber,
-              description: doc.documentNumber,
+              description: _withReference(doc.documentNumber, doc.reference),
               type: StatementEntryType.receipt,
               debit: 0.0,
               credit: unallocated,
@@ -456,7 +462,10 @@ class CustomerStatementService {
           StatementEntry(
             date: r.date,
             documentNumber: r.documentNumber,
-            description: parentNum.isNotEmpty ? parentNum : r.documentNumber,
+            description: _withReference(
+              parentNum.isNotEmpty ? parentNum : r.documentNumber,
+              r.reference,
+            ),
             type: StatementEntryType.receipt,
             debit: 0.0,
             credit: r.total,

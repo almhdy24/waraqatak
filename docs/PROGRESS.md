@@ -19,7 +19,7 @@
 | S1-13 | Journal repair tool | DONE | 1d2b713 | JournalRepairService.dryRun/apply (per-document expected-vs-actual net via JournalWriter.buildDocumentDrafts; appends one balanced 'repair' entry per drifted doc; cost-only diffs informational; closed periods reported, not corrected; audit events; permission system.repair; idempotent); 'repair' added to reverseDocument ownership; Diagnostics screen button (preview, confirm, owner re-auth, apply). Foreign-currency legacy docs out of scope |
 | S1-14 | Reports switch to journal + diff report | DONE | 717ffff | JournalDiffReport (derived vs persisted, per account + net profit), owner-only JournalDiffScreen (share, switch), one-time launch prompt for owners when flag OFF, Diagnostics button; flag stays OFF for existing installs; ON only for fresh installs (LedgerService.enableForFreshInstall from business setup, only when no documents). Both modes tested |
 | S1-15 | Money rounding discipline (F-13) | DONE | c43b6c5 | fuzz now asserts ALL accounts (except 5900) at zero minor-unit drift, 10 seeds; derived ledger rounds per event with currency digits (S1-R1 A-01). No further code change needed |
-| S1-16 | Payment reference field | TODO | | |
+| S1-16 | Payment reference field | DONE | HASH | v38 additive document_payments.reference + documents.reference (idempotent ensureReferenceColumns); trimmed/null-if-blank; receipts, FIFO, voucher screen, record-payment sheet fields; shown in payment list, receipt/voucher PDF, statement lines; searchable via searchDocuments |
 | S1-17 | Replace swallowed catches (F-16) | TODO | | |
 | S1-18 | Hard-coded strings / toStringAsFixed (F-17/F-18) | TODO | | |
 | S1-19 | Stage 1 closeout | TODO | | |
@@ -81,6 +81,8 @@
 - S1-01: chose fail-the-transaction for every posting failure (not repair queue). Risk: a posting bug blocks the sale instead of silently skipping; accepted per task spec. Audit/flag writes dropped because the txn rolls back.
 
 ## Handoff
+
+- WORKTREE: another session switched ~/projects/waraqatak to branch feat/analytics-sdk. Stage work continues on `main` in the git worktree ~/projects/waraqatak-main (needs build/native_assets + .dart_tool/{hooks_runner,native_assets,native_assets.yaml} copied from the main checkout to run sqlite tests). S1-16 was swept into 12485bb on feat/analytics-sdk and cherry-picked here.
 
 - TEST RUNNER: use `tool/run_test.sh <files...>` with the Bash timeout param 600000 (foreground). It prints `RESULT <file> :: <summary> (exit N)` and `ALL DONE`. Do NOT use background jobs/Monitor (unreliable here).
 

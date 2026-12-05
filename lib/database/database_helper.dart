@@ -43,7 +43,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 37;
+  static const int dbVersion = 38;
 
   static Database? _database;
 
@@ -455,6 +455,7 @@ class DatabaseHelper {
         contact_id INTEGER,
         recipient_name TEXT,
         recipient_phone TEXT,
+        reference TEXT,
         subtotal REAL DEFAULT 0,
         discount REAL DEFAULT 0,
         tax_rate REAL DEFAULT 0,
@@ -533,6 +534,7 @@ class DatabaseHelper {
         notes TEXT,
         receipt_document_id INTEGER,
         payment_origin TEXT,
+        reference TEXT,
         FOREIGN KEY (document_id) REFERENCES documents (id) ON DELETE CASCADE,
         FOREIGN KEY (receipt_document_id) REFERENCES documents (id)
       )
@@ -1613,6 +1615,21 @@ class DatabaseHelper {
     if (oldVersion < 37 && newVersion >= 37) {
       await ensureRoundingDifferenceAccount(db);
     }
+
+    if (oldVersion < 38 && newVersion >= 38) {
+      await ensureReferenceColumns(db);
+    }
+  }
+
+  /// S1-16: additive payment/receipt reference number columns. Idempotent.
+  static Future<void> ensureReferenceColumns(DatabaseExecutor db) async {
+    for (final table in ['document_payments', 'documents']) {
+      final cols = await db.rawQuery('PRAGMA table_info($table)');
+      if (cols.isEmpty) continue;
+      if (!cols.any((c) => c['name'] == 'reference')) {
+        await db.execute('ALTER TABLE $table ADD COLUMN reference TEXT');
+      }
+    }
   }
 
   /// S1-12: system account 5900 receiving explicit rounding differences.
@@ -2139,6 +2156,12 @@ class DatabaseHelper {
       'UPDATE businesses SET currency_locked_at = ? WHERE currency_locked_at IS NULL',
       [now],
     );
+  }
+
+  /// Trims a user-typed reference number; blank becomes null.
+  static String? normalizeReference(String? value) {
+    final v = value?.trim();
+    return (v == null || v.isEmpty) ? null : v;
   }
 
   static Future<int> _insertDocumentPaymentTxn(
@@ -6419,6 +6442,7 @@ class DatabaseHelper {
         'date': voucher.date.toIso8601String(),
         'notes': voucher.notes,
         'receipt_document_id': voucher.id,
+        'reference': voucher.reference,
         'payment_origin': PaymentOrigin.receipt,
       });
 
@@ -6563,6 +6587,7 @@ class DatabaseHelper {
     required double amount,
     String? paymentMethod,
     String? notes,
+    String? reference,
   }) async {
     AccessGuard.require(PermissionRegistry.paymentsRecord);
     final db = await database;
@@ -6573,6 +6598,7 @@ class DatabaseHelper {
         amount: amount,
         paymentMethod: paymentMethod,
         notes: notes,
+        reference: reference,
       ),
     );
   }
@@ -6585,7 +6611,9 @@ class DatabaseHelper {
     required double amount,
     String? paymentMethod,
     String? notes,
+    String? reference,
   }) async {
+    final ref = normalizeReference(reference);
     final docRows = await txn.query(
       'documents',
       where: 'id = ?',
@@ -6650,6 +6678,7 @@ class DatabaseHelper {
         'payment_method': paymentMethod,
         'valid_until': null,
         'notes': doc.documentNumber,
+        'reference': ref,
         'related_document_id': documentId,
         'status': DocumentStatus.issued,
         'currency_code': doc.currencyCode,
@@ -6676,6 +6705,7 @@ class DatabaseHelper {
           'payment_method': paymentMethod,
           'valid_until': null,
           'notes': doc.documentNumber,
+          'reference': ref,
           'related_document_id': documentId,
           'status': DocumentStatus.issued,
           'currency_code': doc.currencyCode,
@@ -6692,6 +6722,7 @@ class DatabaseHelper {
       'payment_method': paymentMethod,
       'date': now.toIso8601String(),
       'notes': notes,
+      'reference': ref,
       'receipt_document_id': receiptId,
       'payment_origin': PaymentOrigin.receipt,
     });
@@ -6734,6 +6765,7 @@ class DatabaseHelper {
       paymentMethod: paymentMethod,
       validUntil: null,
       notes: doc.documentNumber,
+      reference: ref,
       relatedDocumentId: documentId,
       status: DocumentStatus.issued,
       currencyCode: doc.currencyCode,
@@ -6797,6 +6829,7 @@ class DatabaseHelper {
     required double amount,
     String? paymentMethod,
     String? notes,
+    String? reference,
   }) async {
     AccessGuard.require(PermissionRegistry.paymentsRecord);
     MoneyUtils.requireValid(amount, 'Payment amount');
@@ -6836,6 +6869,7 @@ class DatabaseHelper {
           amount: alloc.amount,
           paymentMethod: paymentMethod,
           notes: notes,
+          reference: reference,
         );
         receiptIds.add(receiptId);
       }
@@ -7612,8 +7646,10 @@ class DatabaseHelper {
     final normRecip = ArabicSearchUtils.sqlNormalize('recipient_name');
     final normContactName = ArabicSearchUtils.sqlNormalize('name');
     String where =
-        '(document_number LIKE ? OR $normNotes LIKE ? OR $normRecip LIKE ? OR recipient_phone LIKE ? OR contact_id IN (SELECT id FROM contacts WHERE $normContactName LIKE ? OR phone LIKE ?))';
+        '(document_number LIKE ? OR $normNotes LIKE ? OR $normRecip LIKE ? OR recipient_phone LIKE ? OR reference LIKE ? OR id IN (SELECT document_id FROM document_payments WHERE reference LIKE ?) OR contact_id IN (SELECT id FROM contacts WHERE $normContactName LIKE ? OR phone LIKE ?))';
     final args = [
+      '%$normalizedQuery%',
+      '%$normalizedQuery%',
       '%$normalizedQuery%',
       '%$normalizedQuery%',
       '%$normalizedQuery%',

@@ -319,6 +319,19 @@ class PdfDocumentBuilder {
               isArabic: isArabic,
               fontSize: theme.fs(12),
             ),
+          if ((doc.type == 'payment_receipt' ||
+                  doc.type == 'expense_voucher') &&
+              (doc.reference ?? '').isNotEmpty)
+            _buildInfoRow(
+              label: l10n.paymentReference,
+              value: doc.reference!,
+              bold: bold,
+              regular: regular,
+              textColor: theme.textColor,
+              isArabic: isArabic,
+              fontSize: theme.fs(12),
+              valueDirection: pw.TextDirection.ltr,
+            ),
           if (doc.type == 'payment_receipt' && relatedDocument != null)
             _buildInfoRow(
               label: l10n.relatedInvoice,
@@ -834,6 +847,12 @@ class PdfDocumentBuilder {
         paymentMethodLabel.isNotEmpty) {
       widgets.add(
         txt('${l10n.paymentMethod}: $paymentMethodLabel', size: smallSize),
+      );
+    }
+    if ((doc.type == 'payment_receipt' || doc.type == 'expense_voucher') &&
+        (doc.reference ?? '').isNotEmpty) {
+      widgets.add(
+        txt('${l10n.paymentReference}: ${doc.reference}', size: smallSize),
       );
     }
     if (doc.type == 'payment_receipt' && relatedDocument != null) {
