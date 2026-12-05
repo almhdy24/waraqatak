@@ -183,6 +183,10 @@ class AppLocalizations {
   // ========== OPERATION MESSAGES ==========
   String get operationSuccessful =>
       _t('تمت العملية بنجاح', 'Operation completed successfully');
+  String get errorUnitsLoadFailed => _t(
+    'تعذّر تحميل وحدات البيع لهذا المنتج. أعد فتح الشاشة قبل الحفظ حتى لا تُفقد الوحدات.',
+    'The selling units of this product could not be loaded. Reopen the screen before saving so no units are lost.',
+  );
   String get operationFailed => _t(
     'حدث خطأ أثناء تنفيذ العملية',
     'An error occurred while performing the operation',

@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show visibleForTesting, debugPrint;
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -60,7 +60,9 @@ class SecureLicenseStorage implements LicenseStorage {
   Future<void> delete({required String key}) async {
     try {
       await _store.delete(key: key);
-    } on Object catch (_) {}
+    } on Object catch (e) {
+      debugPrint('[Waraqatak] secure storage delete failed for $key: $e');
+    }
   }
 }
 

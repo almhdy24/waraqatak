@@ -20,7 +20,7 @@
 | S1-14 | Reports switch to journal + diff report | DONE | 717ffff | JournalDiffReport (derived vs persisted, per account + net profit), owner-only JournalDiffScreen (share, switch), one-time launch prompt for owners when flag OFF, Diagnostics button; flag stays OFF for existing installs; ON only for fresh installs (LedgerService.enableForFreshInstall from business setup, only when no documents). Both modes tested |
 | S1-15 | Money rounding discipline (F-13) | DONE | c43b6c5 | fuzz now asserts ALL accounts (except 5900) at zero minor-unit drift, 10 seeds; derived ledger rounds per event with currency digits (S1-R1 A-01). No further code change needed |
 | S1-16 | Payment reference field | DONE | 5193d80 | v38 additive document_payments.reference + documents.reference (idempotent ensureReferenceColumns); trimmed/null-if-blank; receipts, FIFO, voucher screen, record-payment sheet fields; shown in payment list, receipt/voucher PDF, statement lines; searchable via searchDocuments |
-| S1-17 | Replace swallowed catches (F-16) | TODO | | |
+| S1-17 | Replace swallowed catches (F-16) | DONE | HASH | Fixed: legacy-restore journal rebuild failure now flagged (journal_parity_failed_at + log); backfill safety-backup/failure-marker/cleanup/count catches log (audit event for missing safety backup); repair safety-backup logs; payment-method 'in use' check treats unknown errors as IN USE (only missing-table = not used); product form no longer saves with an empty units list after a units load failure; last-backup writes, permission-decision audit, secure-storage delete log. Guard test caps remaining empty catches in lib/services/accounting. Left (harmless best-effort cleanup/UI, ~17 in backup_service temp/prune, image storage, analytics, license cosmetic) - license_service.dart:500/553 invalidateCache-inside-notification catch reported, not changed (licensing off-limits unless proven bug) |
 | S1-18 | Hard-coded strings / toStringAsFixed (F-17/F-18) | TODO | | |
 | S1-19 | Stage 1 closeout | TODO | | |
 | S2-01 | Returns foundation | TODO | | |
@@ -70,6 +70,8 @@
 | S4-14 | Final closeout | TODO | | |
 
 ## Decisions
+
+- RELEASE (user request, end of run): prepare version bump, AR/EN notes (<=500 chars), CHANGELOG, local git tag. Building/uploading to Google Play is NOT possible from this phone (no flutter build, no signing keys): left for CI/PC.
 
 - S1-09: provisional cost lives only in the journal (no new document_items column, no change to report reliability semantics: 3 cost sites + several SQL rely on total_cost IS NULL). Re-costing when the next purchase arrives is NOT implemented: the estimate stands (cancel/edit reverse it exactly). Book inventory can go below physical until the purchase is recorded; true-up needs reversal+repost per affected invoice, left for a later task. Edits of legacy null-cost invoices now also get COGS at current average.
 

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import '../../database/access_dao.dart';
@@ -1210,6 +1211,8 @@ class AccessAdminService {
           'reason': policy.debugReason,
         }),
       );
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[Waraqatak] permission-decision audit failed: $e');
+    }
   }
 }

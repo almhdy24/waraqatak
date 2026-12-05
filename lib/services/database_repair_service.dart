@@ -1513,7 +1513,10 @@ class DatabaseRepairService {
       safetyBackupPath = safetyBackupOverride != null
           ? await safetyBackupOverride!()
           : await BackupService.createSafetyBackup();
-    } catch (_) {}
+    } catch (e) {
+      // Journal rebuild is derived data; continue, but never silently.
+      debugPrint('[Waraqatak] journal rebuild safety backup failed: $e');
+    }
 
     try {
       final count = await JournalBackfillService.rebuildJournal(dbOverride: targetDb);

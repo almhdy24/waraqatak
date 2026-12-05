@@ -68,6 +68,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   List<String> _existingCategories = [];
   double _currentStock = 0;
   List<ProductUnit> _productUnits = [];
+  bool _unitsLoadFailed = false;
   bool _unitsDirty = false;
   bool _wholesalePricingEnabled = false;
 
@@ -215,7 +216,18 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     try {
       final units = await DatabaseHelper.instance.getProductUnits(productId);
       if (mounted) setState(() => _productUnits = units);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[Waraqatak] product units load failed: $e');
+      // Saving now would sync an empty list and drop the stored units.
+      _unitsLoadFailed = true;
+      if (mounted) {
+        AppSnackBar.show(
+          context,
+          AppLocalizations.of(context).errorUnitsLoadFailed,
+          severity: AppSnackBarSeverity.warning,
+        );
+      }
+    }
   }
 
   Future<void> _loadWholesaleStatus() async {
@@ -606,6 +618,15 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             : null,
         imagePath: _imagePath,
       );
+    }
+
+    if (_unitsLoadFailed && widget.product != null && mounted) {
+      AppSnackBar.show(
+        context,
+        AppLocalizations.of(context).errorUnitsLoadFailed,
+        severity: AppSnackBarSeverity.error,
+      );
+      return;
     }
 
     try {

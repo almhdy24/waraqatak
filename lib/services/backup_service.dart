@@ -1,7 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
@@ -730,14 +730,18 @@ class BackupService {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(settingLastBackupAt, nowIso);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[Waraqatak] last-backup prefs write failed: $e');
+    }
     try {
       final db = await DatabaseHelper.instance.database;
       await db.insert('app_settings', {
         'key': settingLastBackupAt,
         'value': nowIso,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[Waraqatak] last-backup db write failed: $e');
+    }
   }
 
   /// Returns the DateTime of the latest successful backup, if any.
@@ -1255,7 +1259,23 @@ class BackupService {
         if (onLegacyBackupRestored != null) {
           try {
             await onLegacyBackupRestored!();
-          } catch (_) {}
+          } catch (e) {
+            // The restore itself succeeded, but the journal could not be
+            // rebuilt: flag it so diagnostics / the repair tool surface it.
+            debugPrint('[Waraqatak] legacy-restore journal backfill failed: $e');
+            try {
+              await DatabaseHelper.instance.setSetting(
+                'journal_parity_failed_at',
+                DateTime.now().toIso8601String(),
+              );
+              await DatabaseHelper.instance.setSetting(
+                'journal_parity_failure_reason',
+                'Legacy restore journal rebuild failed: $e',
+              );
+            } catch (_) {
+              // the debugPrint above is the last resort
+            }
+          }
         } else {
           await JournalBackfillService.backfillIfNeeded();
         }

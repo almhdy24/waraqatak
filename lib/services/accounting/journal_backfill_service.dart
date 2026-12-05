@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'package:sqflite/sqflite.dart';
 import '../../database/database_helper.dart';
@@ -133,7 +134,11 @@ class JournalBackfillService {
           'backfill_failed',
           details: 'error=$e',
         );
-      } catch (_) {}
+      } catch (markerError) {
+        debugPrint(
+          '[Waraqatak] could not record backfill failure ($e): $markerError',
+        );
+      }
       rethrow;
     } finally {
       _activeRun = null;
@@ -163,7 +168,17 @@ class JournalBackfillService {
       if (cursor == 0) {
         try {
           await BackupService.createSafetyBackup();
-        } catch (_) {}
+        } catch (e) {
+          // The journal is rebuilt from documents, so the backfill may still
+          // proceed, but the missing safety backup must not vanish silently.
+          debugPrint('[Waraqatak] backfill safety backup failed: $e');
+          try {
+            await DatabaseHelper.instance.logAuditEvent(
+              'backfill_safety_backup_failed',
+              details: 'error=$e',
+            );
+          } catch (_) {}
+        }
 
         // When starting fresh (cursor == 0), purge ALL journal lines and journal entries completely
         await db.delete('journal_lines');
@@ -304,7 +319,11 @@ class JournalBackfillService {
           null,
           txn: db,
         );
-      } catch (_) {}
+      } catch (cleanupError) {
+        debugPrint(
+          '[Waraqatak] backfill cleanup failed after error ($e): $cleanupError',
+        );
+      }
       rethrow;
     }
   }
@@ -427,7 +446,9 @@ class JournalBackfillService {
       if (res.isNotEmpty) {
         count = (res.first['c'] as num?)?.toInt() ?? 0;
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[Waraqatak] journal entry count failed: $e');
+    }
 
     try {
       await verifyParity(executor: db, currencyCode: currencyCode);

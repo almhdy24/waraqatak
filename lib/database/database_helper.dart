@@ -167,15 +167,33 @@ class DatabaseHelper {
         [key],
       );
       if (d.isNotEmpty) return true;
-    } catch (_) {}
+    } catch (e) {
+      if (!_isMissingTableError(e)) {
+        // Unknown failure: assume the payment method IS referenced so it can
+        // never be deleted/replaced on a guess.
+        debugPrint('[Waraqatak] payment method usage check failed: $e');
+        return true;
+      }
+    }
     try {
       final dp = await db.rawQuery(
         'SELECT 1 FROM document_payments WHERE payment_method = ? LIMIT 1',
         [key],
       );
       if (dp.isNotEmpty) return true;
-    } catch (_) {}
+    } catch (e) {
+      if (!_isMissingTableError(e)) {
+        debugPrint('[Waraqatak] payment method usage check failed: $e');
+        return true;
+      }
+    }
     return false;
+  }
+
+  /// True for "no such table/column" (legacy schemas during migration).
+  static bool _isMissingTableError(Object e) {
+    final m = e.toString().toLowerCase();
+    return m.contains('no such table') || m.contains('no such column');
   }
 
   /// Seeds or replaces the default payment methods:
