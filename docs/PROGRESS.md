@@ -111,7 +111,9 @@
 - DB tests run with `flutter test <file>` (sqflite FFI works in Termux).
 
 ## Analytics SDK phase (feat/analytics-sdk)
-- Phase 0 recon DONE: see docs/RECON_ANALYTICS.md. Next: Phase 5 after API/SDK changes.
+- Phase 0 recon DONE: see docs/RECON_ANALYTICS.md.
+- Phase 5 DONE: vendored SDK 1.3.0, first_open + install referrer (Kotlin channel + gradle dep), install_id on trial/activation (consent-gated), new events; dart analyze clean on changed files; Play guard OK. CI must run flutter tests (guards + fakes updated).
 
 ## Analytics SDK phase (feat/analytics-sdk)
-- Phase 0 recon DONE: see docs/RECON_ANALYTICS.md. Next: Phase 5 after API/SDK changes.
+- Phase 0 recon DONE: see docs/RECON_ANALYTICS.md.
+- Phase 5 DONE: vendored SDK 1.3.0, first_open + install referrer (Kotlin channel + gradle dep), install_id on trial/activation (consent-gated), new events; dart analyze clean on changed files; Play guard OK. CI must run flutter tests (guards + fakes updated).

@@ -29,6 +29,9 @@ enum AnalyticsEvent {
   paywallViewed('paywall_viewed'),
   activationStarted('activation_started'),
   activationResult('activation_result'),
+  trialStarted('trial_started'),
+  featureUsed('feature_used'),
+  featureGateShown('feature_gate_shown'),
   multiUserEnabled('multi_user_enabled'),
   migrationResult('migration_result'),
   errorCaught('error_caught'),
@@ -51,6 +54,7 @@ abstract class AnalyticsSink {
     String? storagePath,
     int? maxQueueSize,
     bool debug = false,
+    bool autoFirstOpen = false,
   });
 
   void track(String event, {Map<String, dynamic>? properties});
@@ -76,6 +80,7 @@ class AlmHdyAnalyticsSink implements AnalyticsSink {
     String? storagePath,
     int? maxQueueSize,
     bool debug = false,
+    bool autoFirstOpen = false,
   }) async {
     await AlmHdyAnalytics.instance.initialize(
       projectKey: projectKey,
@@ -88,6 +93,7 @@ class AlmHdyAnalyticsSink implements AnalyticsSink {
       storagePath: storagePath,
       maxQueueSize: maxQueueSize,
       debug: debug,
+      autoFirstOpen: autoFirstOpen,
     );
   }
 
@@ -218,6 +224,16 @@ class AnalyticsService {
     'cloud_backup',
     'advanced_reports',
     'bulk_pricing',
+    'general',
+  };
+  static const Set<String> _allowedFeatureNames = {
+    'multi_user',
+    'cloud_backup',
+    'advanced_reports',
+    'bulk_pricing',
+    'pdf_share',
+    'csv_export',
+    'stocktake',
     'general',
   };
   static const Set<String> _allowedActivationReasons = {
@@ -452,6 +468,7 @@ class AnalyticsService {
         storagePath: storagePath,
         maxQueueSize: maxQueueSize ?? AnalyticsConfig.defaultMaxQueueSize,
         debug: kDebugMode,
+        autoFirstOpen: true, // exactly once per install; carries the Play install referrer
       );
 
       _isInitialized = true;
@@ -462,6 +479,18 @@ class AnalyticsService {
     } catch (_) {
       // Silent error boundary: failure must never impact app startup
       _isInitialized = false;
+    }
+  }
+
+  /// Anonymous analytics install id for joining install -> trial -> activation server-side.
+  /// Null unless analytics is initialized AND the user consented (privacy: no id without consent).
+  String? get installIdForJoin {
+    try {
+      if (!_isInitialized || !_isDiagnosticsConsentGranted) return null;
+      final id = AlmHdyAnalytics.instance.installationId;
+      return id.isEmpty ? null : id;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -688,6 +717,8 @@ class AnalyticsService {
       case AnalyticsEvent.backupCreated:
       case AnalyticsEvent.backupRestored:
       case AnalyticsEvent.paywallViewed:
+      case AnalyticsEvent.featureGateShown:
+      case AnalyticsEvent.featureUsed:
       case AnalyticsEvent.activationResult:
       case AnalyticsEvent.multiUserEnabled:
       case AnalyticsEvent.migrationResult:
@@ -696,6 +727,7 @@ class AnalyticsService {
         return true;
       case AnalyticsEvent.stocktakeFinalized:
       case AnalyticsEvent.activationStarted:
+      case AnalyticsEvent.trialStarted:
         return false;
     }
   }
@@ -769,8 +801,17 @@ class AnalyticsService {
         break;
 
       case AnalyticsEvent.paywallViewed:
+      case AnalyticsEvent.featureGateShown:
         if (key == 'feature' && _allowedPaywallFeatures.contains(val)) return;
         break;
+
+      case AnalyticsEvent.featureUsed:
+        // Feature NAMES only (allowlisted) — never amounts, customers or products.
+        if (key == 'feature' && _allowedFeatureNames.contains(val)) return;
+        break;
+
+      case AnalyticsEvent.trialStarted:
+        throw ArgumentError('trial_started accepts no properties.');
 
       case AnalyticsEvent.activationStarted:
         throw ArgumentError('activation_started accepts no properties.');

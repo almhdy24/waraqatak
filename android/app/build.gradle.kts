@@ -96,3 +96,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Google Play Install Referrer (analytics attribution). Used behind try/catch; safe to fail.
+    implementation("com.android.installreferrer:installreferrer:2.2")
+}
