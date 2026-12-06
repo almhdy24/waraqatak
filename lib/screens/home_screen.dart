@@ -6,6 +6,7 @@ import '../models/business.dart';
 import '../models/date_range_filter.dart';
 import '../models/document.dart';
 import '../models/entitlement.dart';
+import '../services/business_alerts_service.dart';
 import '../services/feature_access.dart';
 import '../services/license_service.dart';
 import '../services/access/permission_registry.dart';
@@ -22,6 +23,7 @@ import '../widgets/app_status_colors.dart';
 import '../widgets/pro_upgrade_sheet.dart';
 import '../widgets/status_badge.dart';
 import 'activation_screen.dart';
+import 'business_alerts_screen.dart';
 import 'cash_shift_screen.dart';
 import 'business_setup_screen.dart';
 import 'custom_document_screen.dart';
@@ -53,6 +55,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String? _error;
   EntitlementState? _entitlement;
   bool _freeModeBannerDismissed = false;
+  List<BusinessAlert> _alerts = const []; // S2-10
 
   static final _numFmt = NumberFormat('#,##0');
   static final _dateFmt = DateFormat('dd/MM/yyyy');
@@ -118,6 +121,17 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             if (mounted) setState(() => _entitlement = e);
           })
           .catchError((_) {});
+
+      // S2-10: local alerts, loaded after the dashboard; a failure here must
+      // not break it.
+      BusinessAlertsService.instance
+          .compute()
+          .then((alerts) {
+            if (mounted) setState(() => _alerts = alerts);
+          })
+          .catchError((Object e) {
+            debugPrint('Business alerts failed: $e');
+          });
 
       if (!mounted) return;
       setState(() {
@@ -653,6 +667,34 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ],
 
                 const SizedBox(height: 16),
+
+                // S2-10: business alerts
+                if (_alerts.isNotEmpty) ...[
+                  Card(
+                    child: ListTile(
+                      leading: Icon(
+                        Icons.notifications_active_outlined,
+                        color: AppStatusColors.fg(context, AppStatus.warning),
+                      ),
+                      title: Text(l10n.businessAlerts),
+                      subtitle: Text(
+                        _alerts
+                            .map((a) => l10n.alertTypeLabel(a.type.name))
+                            .join(' · '),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: _badge(
+                        _numFmt.format(
+                          _alerts.fold<int>(0, (s, a) => s + a.count),
+                        ),
+                        AppStatusColors.fg(context, AppStatus.warning),
+                      ),
+                      onTap: () => _openScreen(const BusinessAlertsScreen()),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
 
                 // Reports shortcut
                 OutlinedButton.icon(

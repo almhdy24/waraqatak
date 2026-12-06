@@ -171,6 +171,51 @@ class AppLocalizations {
     _ => _t('تعذر تنفيذ العملية على الوردية', 'Shift operation failed'),
   };
 
+  // ========== BUSINESS ALERTS (S2-10) ==========
+  String get businessAlerts => _t('التنبيهات', 'Alerts');
+  String get noBusinessAlerts =>
+      _t('لا توجد تنبيهات حالياً', 'No alerts right now');
+  String get alertSettings => _t('إعدادات التنبيهات', 'Alert settings');
+  String get alertOverdueDays => _t(
+    'تُعد الفاتورة متأخرة بعد (يوم)',
+    'An invoice is overdue after (days)',
+  );
+  String alertTypeLabel(String type) => switch (type) {
+    'overdueReceivables' => _t('فواتير متأخرة السداد', 'Overdue invoices'),
+    'lowStock' => _t('منتجات تحت الحد الأدنى', 'Low stock products'),
+    'creditLimitExceeded' => _t(
+      'عملاء تجاوزوا حد الائتمان',
+      'Customers over credit limit',
+    ),
+    'shiftLeftOpen' => _t('ورديات لم تُغلق', 'Shifts left open'),
+    'booksNotClosed' => _t('إقفال الفترة', 'Period closing'),
+    _ => type,
+  };
+  String alertMessage(String type, String count, String date) =>
+      switch (type) {
+        'overdueReceivables' => _t(
+          '$count فاتورة غير مسددة تجاوزت المدة',
+          '$count unpaid invoices are past the overdue period',
+        ),
+        'lowStock' => _t(
+          '$count منتج وصل للحد الأدنى أو أقل',
+          '$count products are at or below their minimum stock',
+        ),
+        'creditLimitExceeded' => _t(
+          '$count عميل رصيده المفتوح أعلى من حد الائتمان',
+          '$count customers have an open balance above their credit limit',
+        ),
+        'shiftLeftOpen' => _t(
+          '$count وردية مفتوحة منذ يوم سابق',
+          '$count shifts have been open since an earlier day',
+        ),
+        'booksNotClosed' => _t(
+          'لم تُقفل الدفاتر حتى $date بعد',
+          'The books are not closed through $date yet',
+        ),
+        _ => count,
+      };
+
   // S2-03: returns UI
   String get creditNote => _t('إشعار دائن', 'Credit Note');
   String get debitNote => _t('إشعار مدين', 'Debit Note');

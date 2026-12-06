@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../database/database_helper.dart';
 import '../localization/app_localizations.dart';
 import '../models/business.dart';
+import 'business_alerts_screen.dart';
 import '../models/currency.dart';
 import '../models/tax_profile.dart';
 import '../services/document_service.dart';
@@ -534,6 +535,19 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
                 contentPadding: EdgeInsets.zero,
                 onChanged: (v) => setState(() => _stocktakeSelfApproval = v),
               ),
+            const SizedBox(height: 24),
+
+            // ── Section 7: Business alerts (S2-10) ──
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.notifications_outlined),
+              title: Text(l10n.businessAlerts),
+              subtitle: Text(l10n.alertSettings),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const BusinessAlertsScreen()),
+              ),
+            ),
             const SizedBox(height: 24),
           ],
         ),

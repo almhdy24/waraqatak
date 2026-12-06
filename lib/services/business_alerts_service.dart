@@ -1,0 +1,220 @@
+import 'package:sqflite/sqflite.dart' show DatabaseExecutor;
+
+import '../database/database_helper.dart';
+import '../models/currency.dart';
+import '../models/document_status.dart';
+import '../utils/money_utils.dart';
+import 'access/access_context.dart';
+import 'access/access_guard.dart';
+import 'access/audit_service.dart';
+import 'access/permission_registry.dart';
+
+/// S2-10: kinds of local business alerts.
+enum BusinessAlertType {
+  overdueReceivables,
+  lowStock,
+  creditLimitExceeded,
+  shiftLeftOpen,
+  booksNotClosed,
+}
+
+/// One computed alert with the number of affected records.
+class BusinessAlert {
+  final BusinessAlertType type;
+  final int count;
+
+  /// For [BusinessAlertType.booksNotClosed]: the month end that should be
+  /// closed. Otherwise null.
+  final DateTime? date;
+
+  const BusinessAlert(this.type, this.count, {this.date});
+}
+
+/// S2-10: alerts computed locally from the database on demand. No network,
+/// no stored state besides the toggles in app_settings. Each alert is only
+/// computed for users holding the permission of the data it reveals.
+class BusinessAlertsService {
+  BusinessAlertsService._();
+  static final BusinessAlertsService instance = BusinessAlertsService._();
+
+  /// Days after the invoice date an unpaid invoice counts as overdue
+  /// (invoices have no due date). Setting `alert_overdue_days`.
+  static const int defaultOverdueDays = 30;
+  static const String overdueDaysSetting = 'alert_overdue_days';
+
+  static String enabledSetting(BusinessAlertType t) =>
+      'alert_${t.name}_enabled';
+
+  /// Permission needed to see [t].
+  static String permissionFor(BusinessAlertType t) => switch (t) {
+    BusinessAlertType.overdueReceivables =>
+      PermissionRegistry.reportsViewReceivables,
+    BusinessAlertType.lowStock => PermissionRegistry.productsView,
+    BusinessAlertType.creditLimitExceeded =>
+      PermissionRegistry.contactsViewBalances,
+    BusinessAlertType.shiftLeftOpen => PermissionRegistry.shiftsOpen,
+    BusinessAlertType.booksNotClosed => PermissionRegistry.accountingPeriodLock,
+  };
+
+  Future<bool> isEnabled(BusinessAlertType t, {DatabaseExecutor? txn}) async =>
+      (await DatabaseHelper.instance.getSetting(enabledSetting(t), txn: txn)) !=
+      'false';
+
+  Future<int> overdueDays() async {
+    final v = await DatabaseHelper.instance.getSetting(overdueDaysSetting);
+    final n = int.tryParse(v ?? '');
+    return (n == null || n < 1) ? defaultOverdueDays : n;
+  }
+
+  /// Turns one alert on/off. Requires `settings.manage`; audited.
+  Future<void> setEnabled(BusinessAlertType t, bool enabled) async {
+    AccessGuard.require(PermissionRegistry.settingsManage);
+    final db = await DatabaseHelper.instance.database;
+    await db.transaction((txn) async {
+      final old = await isEnabled(t, txn: txn);
+      if (old == enabled) return;
+      await DatabaseHelper.instance.setSetting(
+        enabledSetting(t),
+        enabled ? 'true' : 'false',
+        txn: txn,
+      );
+      await AuditService.instance.logEvent(
+        txn,
+        'business_alert_toggled',
+        entityType: 'setting',
+        details: '${t.name}=$old->$enabled',
+      );
+    });
+  }
+
+  /// Sets the overdue threshold (1..3650 days). Requires `settings.manage`;
+  /// audited.
+  Future<void> setOverdueDays(int days) async {
+    AccessGuard.require(PermissionRegistry.settingsManage);
+    if (days < 1 || days > 3650) {
+      throw ArgumentError.value(days, 'days');
+    }
+    final old = await overdueDays();
+    if (old == days) return;
+    final db = await DatabaseHelper.instance.database;
+    await db.transaction((txn) async {
+      await DatabaseHelper.instance.setSetting(
+        overdueDaysSetting,
+        '$days',
+        txn: txn,
+      );
+      await AuditService.instance.logEvent(
+        txn,
+        'business_alert_overdue_days_changed',
+        entityType: 'setting',
+        details: 'days=$old->$days',
+      );
+    });
+  }
+
+  /// Alerts with a count > 0 the current user may see, in enum order.
+  Future<List<BusinessAlert>> compute({DateTime? now}) async {
+    final at = now ?? DateTime.now();
+    final out = <BusinessAlert>[];
+    for (final t in BusinessAlertType.values) {
+      if (!AccessGuard.can(permissionFor(t))) continue;
+      if (!await isEnabled(t)) continue;
+      final a = await _compute(t, at);
+      if (a != null && a.count > 0) out.add(a);
+    }
+    return out;
+  }
+
+  Future<BusinessAlert?> _compute(BusinessAlertType t, DateTime now) async {
+    final helper = DatabaseHelper.instance;
+    final db = await helper.database;
+    switch (t) {
+      case BusinessAlertType.overdueReceivables:
+        final days = await overdueDays();
+        final cutoff = DateTime(
+          now.year,
+          now.month,
+          now.day,
+        ).subtract(Duration(days: days));
+        final r = await db.rawQuery(
+          '''
+          SELECT COUNT(*) AS n FROM documents
+          WHERE type = 'invoice'
+            AND status NOT IN ('${DocumentStatus.draft}', '${DocumentStatus.cancelled}')
+            AND remaining > 0.0001
+            AND date < ?
+          ''',
+          [cutoff.toIso8601String()],
+        );
+        return BusinessAlert(t, (r.first['n'] as num?)?.toInt() ?? 0);
+      case BusinessAlertType.lowStock:
+        final r = await db.rawQuery('''
+          SELECT COUNT(*) AS n FROM products
+          WHERE type = 'product' AND is_active = 1
+            AND min_stock > 0 AND stock_quantity <= min_stock
+        ''');
+        return BusinessAlert(t, (r.first['n'] as num?)?.toInt() ?? 0);
+      case BusinessAlertType.creditLimitExceeded:
+        final rows = await db.query(
+          'contacts',
+          columns: ['id', 'credit_limit'],
+          where: 'credit_limit IS NOT NULL',
+        );
+        final b = await db.query(
+          'businesses',
+          columns: ['currency_code'],
+          limit: 1,
+        );
+        final digits = Currency.decimalDigitsForCode(
+          b.isNotEmpty ? b.first['currency_code'] as String? : null,
+        );
+        var n = 0;
+        for (final c in rows) {
+          final st = await helper.checkCreditLimit(c['id'] as int, 0);
+          final limit = st.limit;
+          if (limit != null &&
+              MoneyUtils.toMinorUnits(st.openBalance, digits) >
+                  MoneyUtils.toMinorUnits(limit, digits)) {
+            n++;
+          }
+        }
+        return BusinessAlert(t, n);
+      case BusinessAlertType.shiftLeftOpen:
+        // Open shifts started before today: the current user's, or everyone's
+        // with shifts.view_all.
+        final startOfDay = DateTime(now.year, now.month, now.day);
+        final all = AccessGuard.can(PermissionRegistry.shiftsViewAll);
+        final r = await db.rawQuery(
+          'SELECT COUNT(*) AS n FROM cash_shifts '
+          'WHERE closed_at IS NULL AND opened_at < ?'
+          '${all ? '' : ' AND opened_by = ?'}',
+          [startOfDay.toIso8601String(), if (!all) AccessContext.currentUserId],
+        );
+        return BusinessAlert(t, (r.first['n'] as num?)?.toInt() ?? 0);
+      case BusinessAlertType.booksNotClosed:
+        // Remind to close the previous month once it has documents and the
+        // period lock is still before its last day.
+        final monthEnd = DateTime(now.year, now.month, 0);
+        final closed = await helper.getBooksClosedThrough();
+        if (closed != null && !closed.isBefore(monthEnd)) {
+          return BusinessAlert(t, 0);
+        }
+        final from = closed?.add(const Duration(days: 1)).toIso8601String();
+        final r = await db.rawQuery(
+          '''
+          SELECT COUNT(*) AS n FROM documents
+          WHERE status NOT IN ('${DocumentStatus.draft}', '${DocumentStatus.cancelled}')
+            AND type NOT IN ('quotation', 'custom')
+            AND date < ?
+            ${from == null ? '' : 'AND date >= ?'}
+          ''',
+          [
+            monthEnd.add(const Duration(days: 1)).toIso8601String(),
+            if (from != null) from,
+          ],
+        );
+        final docs = (r.first['n'] as num?)?.toInt() ?? 0;
+        return BusinessAlert(t, docs > 0 ? 1 : 0, date: monthEnd);
+    }
+  }
+}
