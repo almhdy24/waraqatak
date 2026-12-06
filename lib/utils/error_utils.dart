@@ -6,6 +6,7 @@ import '../models/document.dart';
 import '../models/document_payment.dart';
 import 'format_utils.dart';
 import '../models/reference_pricing_types.dart';
+import '../models/stocktake.dart';
 import '../services/access/access_error.dart';
 import '../services/access/access_messages.dart';
 
@@ -36,6 +37,10 @@ class ErrorUtils {
     if (error is CreditLimitExceededException) {
       return '${l10n.creditLimitBlockedNoOverride}\n'
           '${l10n.creditLimitExceededMessage(FormatUtils.formatMoney(error.limit), FormatUtils.formatMoney(error.openBalance), FormatUtils.formatMoney(error.addedCredit))}';
+    }
+
+    if (error is StocktakeApprovalException) {
+      return l10n.stocktakeApprovalErrorMessage(error.code);
     }
 
     if (error is CashShiftException) {

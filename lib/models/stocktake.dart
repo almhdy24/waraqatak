@@ -3,6 +3,8 @@ class StocktakeSession {
   static const String statusInProgress = 'in_progress';
   static const String statusCompleted = 'completed';
   static const String statusCancelled = 'cancelled';
+  // S2-09: counts handed in by the maker, waiting for the checker.
+  static const String statusSubmitted = 'submitted';
 
   final int? id;
   final String sessionNumber;
@@ -16,6 +18,10 @@ class StocktakeSession {
   final int discrepantItems;
   final DateTime createdAt;
   final DateTime updatedAt;
+  // S2-09 maker/checker (v44, read-only here; written by DatabaseHelper).
+  final String? submittedBy;
+  final DateTime? submittedAt;
+  final String? approvedBy;
 
   const StocktakeSession({
     this.id,
@@ -30,8 +36,12 @@ class StocktakeSession {
     this.discrepantItems = 0,
     required this.createdAt,
     required this.updatedAt,
+    this.submittedBy,
+    this.submittedAt,
+    this.approvedBy,
   });
 
+  bool get isSubmitted => status == statusSubmitted;
   bool get isCompleted => status == statusCompleted;
   bool get isCancelled => status == statusCancelled;
   bool get isActive => status == statusInProgress || status == statusDraft;
@@ -66,6 +76,11 @@ class StocktakeSession {
         discrepantItems: (map['discrepant_items'] as num?)?.toInt() ?? 0,
         createdAt: DateTime.parse(map['created_at'] as String),
         updatedAt: DateTime.parse(map['updated_at'] as String),
+        submittedBy: map['submitted_by'] as String?,
+        submittedAt: map['submitted_at'] != null
+            ? DateTime.parse(map['submitted_at'] as String)
+            : null,
+        approvedBy: map['approved_by'] as String?,
       );
 
   StocktakeSession copyWith({
@@ -212,4 +227,19 @@ class StocktakeItem {
         productCode: productCode ?? this.productCode,
         productCategory: productCategory ?? this.productCategory,
       );
+}
+
+/// S2-09: refused maker/checker step. [code] is localized by
+/// `AppLocalizations.stocktakeApprovalErrorMessage`.
+class StocktakeApprovalException implements Exception {
+  static const String approvalRequired = 'approval_required';
+  static const String notSubmitted = 'not_submitted';
+  static const String notActive = 'not_active';
+  static const String selfApproval = 'self_approval';
+
+  final String code;
+  const StocktakeApprovalException(this.code);
+
+  @override
+  String toString() => 'StocktakeApprovalException($code)';
 }

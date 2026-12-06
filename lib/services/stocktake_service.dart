@@ -222,6 +222,42 @@ class StocktakeService {
     return result;
   }
 
+  /// S2-09 maker: submit counts for approval.
+  Future<void> submitSession(int sessionId) async {
+    AccessGuard.require(PermissionRegistry.stocktakeManage);
+    return DatabaseHelper.instance.submitStocktakeSession(sessionId);
+  }
+
+  /// S2-09 checker: approve and apply (StockLedger path of finalize).
+  Future<Map<String, dynamic>> approveSession(
+    int sessionId, {
+    String? notes,
+    required bool confirmed,
+  }) async {
+    if (!confirmed) {
+      throw ArgumentError('Confirmation is required to approve stocktake');
+    }
+    AccessGuard.require(PermissionRegistry.stocktakeFinalize);
+    AccessGuard.require(PermissionRegistry.stockAdjust);
+    final result = await DatabaseHelper.instance.approveStocktakeSession(
+      sessionId,
+      notes: notes,
+    );
+    try {
+      AnalyticsService.instance.track(AnalyticsEvent.stocktakeFinalized);
+    } catch (_) {}
+    return result;
+  }
+
+  /// S2-09 checker: send back for recount.
+  Future<void> rejectSession(int sessionId, {String? reason}) async {
+    AccessGuard.require(PermissionRegistry.stocktakeFinalize);
+    return DatabaseHelper.instance.rejectStocktakeSession(
+      sessionId,
+      reason: reason,
+    );
+  }
+
   Future<void> cancelSession(int sessionId) async {
     AccessGuard.require(PermissionRegistry.stocktakeManage);
     return DatabaseHelper.instance.cancelStocktakeSession(sessionId);

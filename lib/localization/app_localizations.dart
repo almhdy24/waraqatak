@@ -2216,6 +2216,52 @@ class AppLocalizations {
   String get noStocktakeSessions =>
       _t('لا توجد جلسات جرد سابقة', 'No stocktake sessions yet');
   String get sessionStatusInProgress => _t('قيد الجرد', 'In Progress');
+  // S2-09: stocktake maker/checker
+  String get sessionStatusSubmitted =>
+      _t('بانتظار الاعتماد', 'Awaiting approval');
+  String get submitStocktakeForApproval =>
+      _t('إرسال الجرد للاعتماد', 'Submit for approval');
+  String get approveStocktake => _t('اعتماد الجرد', 'Approve stocktake');
+  String get rejectStocktake => _t('إعادة للعدّ', 'Send back for recount');
+  String get stocktakeSubmittedSuccess =>
+      _t('تم إرسال الجرد للاعتماد', 'Stocktake submitted for approval');
+  String get stocktakeAwaitingApprovalHint => _t(
+    'العدّ مقفل حتى يعتمده مستخدم آخر أو يعيده للعدّ',
+    'Counts are locked until another user approves or sends it back',
+  );
+  String get stocktakeApprovalSettings =>
+      _t('اعتماد الجرد', 'Stocktake approval');
+  String get stocktakeApprovalRequiredTitle =>
+      _t('يتطلب الجرد اعتماداً', 'Stocktake needs approval');
+  String get stocktakeApprovalRequiredDesc => _t(
+    'يرسل القائم بالعدّ الجرد، ويعتمده مستخدم لديه صلاحية اعتماد الجرد قبل تسوية المخزون',
+    'The counter submits; a user with the finalize permission approves before stock is adjusted',
+  );
+  String get stocktakeSelfApprovalTitle =>
+      _t('السماح باعتماد الجرد لنفس المستخدم', 'Allow self-approval');
+  String get stocktakeSelfApprovalDesc => _t(
+    'في وضع تعدد المستخدمين، يمكن لمن أرسل الجرد أن يعتمده بنفسه',
+    'In multi-user mode, the user who submitted may approve it too',
+  );
+  String stocktakeApprovalErrorMessage(String code) => switch (code) {
+    'approval_required' => _t(
+      'يجب إرسال الجرد للاعتماد أولاً',
+      'Submit the stocktake for approval first',
+    ),
+    'not_submitted' => _t(
+      'الجرد غير مرسل للاعتماد',
+      'This stocktake is not awaiting approval',
+    ),
+    'not_active' => _t(
+      'لا يمكن تعديل العدّ في هذه المرحلة',
+      'Counts cannot be changed at this stage',
+    ),
+    'self_approval' => _t(
+      'يجب أن يعتمد الجرد مستخدم آخر غير من أرسله',
+      'Another user must approve the stocktake',
+    ),
+    _ => _t('تعذر تنفيذ العملية', 'Operation failed'),
+  };
   String get sessionStatusCompleted => _t('مكتمل', 'Completed');
   String get sessionStatusCancelled => _t('ملغي', 'Cancelled');
   String get cancelStocktakeSession => _t('إلغاء جلسة الجرد', 'Cancel Session');

@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import '../../database/database_helper.dart';
 import '../../localization/app_localizations.dart';
 import '../../models/stocktake.dart';
+import '../../services/access/access_guard.dart';
+import '../../services/access/permission_registry.dart';
 import '../../services/feature_access.dart';
 import '../../services/license_service.dart';
 import '../../services/stocktake_service.dart';
 import '../../utils/arabic_search_utils.dart';
+import '../../utils/error_utils.dart';
 import '../../utils/format_utils.dart';
 import '../../utils/number_input.dart';
 import '../../widgets/amount_field.dart';
@@ -34,6 +37,7 @@ class _StocktakeScreenState extends State<StocktakeScreen> {
   String _filterTab = 'all'; // all, uncounted, counted, discrepant
   bool _loading = true;
   String? _error;
+  bool _approvalRequired = false; // S2-09
 
   @override
   void initState() {
@@ -79,6 +83,8 @@ class _StocktakeScreenState extends State<StocktakeScreen> {
         "SELECT DISTINCT category FROM products WHERE category IS NOT NULL AND category != '' ORDER BY category ASC",
       );
       _categories = catRows.map((r) => r['category'] as String).toList();
+      _approvalRequired = await DatabaseHelper.instance
+          .isStocktakeApprovalRequired();
 
       if (widget.existingSessionId != null) {
         _session = await StocktakeService.instance.getSession(
@@ -89,7 +95,9 @@ class _StocktakeScreenState extends State<StocktakeScreen> {
         final sessions = await StocktakeService.instance.getAllSessions(
           limit: 5,
         );
-        final active = sessions.where((s) => s.isActive).toList();
+        final active = sessions
+            .where((s) => s.isActive || s.isSubmitted)
+            .toList();
         if (active.isNotEmpty) {
           _session = active.first;
         }
@@ -195,7 +203,7 @@ class _StocktakeScreenState extends State<StocktakeScreen> {
   }
 
   Future<void> _editItemCount(StocktakeItem item) async {
-    if (_session?.isCompleted == true || _session?.isCancelled == true) return;
+    if (_session?.isActive != true) return;
     final l10n = AppLocalizations.of(context);
     final countController = TextEditingController(
       text: item.countedQuantity != null
@@ -280,7 +288,53 @@ class _StocktakeScreenState extends State<StocktakeScreen> {
     }
   }
 
-  Future<void> _reviewAndFinalize() async {
+  /// S2-09 maker: submit the counts for approval.
+  Future<void> _submitForApproval() async {
+    if (_session == null) return;
+    final l10n = AppLocalizations.of(context);
+    try {
+      await StocktakeService.instance.submitSession(_session!.id!);
+      if (!mounted) return;
+      AppSnackBar.show(
+        context,
+        l10n.stocktakeSubmittedSuccess,
+        severity: AppSnackBarSeverity.success,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      AppSnackBar.show(
+        context,
+        ErrorUtils.getFriendlyErrorMessage(e, l10n: l10n),
+        severity: AppSnackBarSeverity.error,
+      );
+    }
+    await _load();
+  }
+
+  /// S2-09 checker: send back for recount.
+  Future<void> _rejectSubmission() async {
+    if (_session == null) return;
+    final l10n = AppLocalizations.of(context);
+    try {
+      await StocktakeService.instance.rejectSession(_session!.id!);
+      if (!mounted) return;
+      AppSnackBar.show(
+        context,
+        l10n.operationSuccessful,
+        severity: AppSnackBarSeverity.success,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      AppSnackBar.show(
+        context,
+        ErrorUtils.getFriendlyErrorMessage(e, l10n: l10n),
+        severity: AppSnackBarSeverity.error,
+      );
+    }
+    await _load();
+  }
+
+  Future<void> _reviewAndFinalize({bool approve = false}) async {
     if (_session == null) return;
     final l10n = AppLocalizations.of(context);
 
@@ -413,10 +467,17 @@ class _StocktakeScreenState extends State<StocktakeScreen> {
       if (!mounted) return;
       if (result == true) {
         setState(() => _loading = true);
-        await StocktakeService.instance.finalizeSession(
-          _session!.id!,
-          confirmed: true,
-        );
+        if (approve) {
+          await StocktakeService.instance.approveSession(
+            _session!.id!,
+            confirmed: true,
+          );
+        } else {
+          await StocktakeService.instance.finalizeSession(
+            _session!.id!,
+            confirmed: true,
+          );
+        }
         if (!mounted) return;
         AppSnackBar.show(
           context,
@@ -430,7 +491,7 @@ class _StocktakeScreenState extends State<StocktakeScreen> {
       if (!mounted) return;
       AppSnackBar.show(
         context,
-        e.toString(),
+        ErrorUtils.getFriendlyErrorMessage(e, l10n: l10n),
         severity: AppSnackBarSeverity.error,
       );
       setState(() => _loading = false);
@@ -845,12 +906,64 @@ class _StocktakeScreenState extends State<StocktakeScreen> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: FilledButton.icon(
-                        onPressed: _reviewAndFinalize,
-                        icon: const Icon(Icons.check_circle_outline),
-                        label: Text(l10n.reviewAndFinalize),
+                      child: _approvalRequired
+                          ? FilledButton.icon(
+                              onPressed: _submitForApproval,
+                              icon: const Icon(Icons.send_outlined),
+                              label: Text(l10n.submitStocktakeForApproval),
+                            )
+                          : FilledButton.icon(
+                              onPressed: _reviewAndFinalize,
+                              icon: const Icon(Icons.check_circle_outline),
+                              label: Text(l10n.reviewAndFinalize),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            // S2-09: submitted counts wait for the checker.
+            if (_session!.isSubmitted)
+              Container(
+                padding: const EdgeInsets.all(12),
+                color: cs.surface,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      l10n.sessionStatusSubmitted,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      l10n.stocktakeAwaitingApprovalHint,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: cs.onSurfaceVariant,
                       ),
                     ),
+                    if (AccessGuard.can(
+                      PermissionRegistry.stocktakeFinalize,
+                    )) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: _rejectSubmission,
+                              child: Text(l10n.rejectStocktake),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: () =>
+                                  _reviewAndFinalize(approve: true),
+                              icon: const Icon(Icons.verified_outlined),
+                              label: Text(l10n.approveStocktake),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),

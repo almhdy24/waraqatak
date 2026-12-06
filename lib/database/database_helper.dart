@@ -39,6 +39,7 @@ import '../services/access/access_guard.dart';
 import '../services/access/access_seeder.dart';
 import '../services/access/audit_service.dart';
 import '../services/access/permission_registry.dart';
+import '../services/access/session_manager.dart';
 import '../models/digital_seal.dart';
 import '../services/digital_seal_storage_service.dart';
 
@@ -46,7 +47,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 43;
+  static const int dbVersion = 44;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -671,6 +672,7 @@ class DatabaseHelper {
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_stocktake_sessions_status ON stocktake_sessions(status)',
     );
+    await ensureStocktakeApprovalColumns(db); // S2-09
 
     await db.execute('''
       CREATE TABLE IF NOT EXISTS stocktake_items (
@@ -1682,6 +1684,30 @@ class DatabaseHelper {
 
     if (oldVersion < 43 && newVersion >= 43) {
       await ensureCashShifts(db);
+    }
+
+    if (oldVersion < 44 && newVersion >= 44) {
+      await ensureStocktakeApprovalColumns(db);
+    }
+  }
+
+  /// S2-09: additive maker/checker columns on `stocktake_sessions`
+  /// (`submitted_by/at`, `approved_by/at`). Status 'submitted' is a new
+  /// value, no DDL. Idempotent; skipped when the table does not exist.
+  static Future<void> ensureStocktakeApprovalColumns(
+    DatabaseExecutor db,
+  ) async {
+    final cols = await db.rawQuery('PRAGMA table_info(stocktake_sessions)');
+    if (cols.isEmpty) return;
+    for (final c in const [
+      'submitted_by',
+      'submitted_at',
+      'approved_by',
+      'approved_at',
+    ]) {
+      if (!cols.any((x) => x['name'] == c)) {
+        await db.execute('ALTER TABLE stocktake_sessions ADD COLUMN $c TEXT');
+      }
     }
   }
 
@@ -10851,6 +10877,19 @@ class DatabaseHelper {
   }) async {
     AccessGuard.require(PermissionRegistry.stocktakeManage);
     final db = await database;
+    // S2-09: counts are frozen once submitted (and after completion).
+    final st = await db.rawQuery(
+      'SELECT s.status FROM stocktake_items i '
+      'JOIN stocktake_sessions s ON s.id = i.session_id WHERE i.id = ?',
+      [itemId],
+    );
+    if (st.isNotEmpty &&
+        st.first['status'] != StocktakeSession.statusInProgress &&
+        st.first['status'] != StocktakeSession.statusDraft) {
+      throw const StocktakeApprovalException(
+        StocktakeApprovalException.notActive,
+      );
+    }
     return db.update(
       'stocktake_items',
       {
@@ -10865,9 +10904,154 @@ class DatabaseHelper {
     );
   }
 
+  // ---------- S2-09: stocktake maker/checker ----------
+  /// app_settings key: 'true' = a stocktake must be submitted (maker) and
+  /// approved (checker) before adjustments apply. Default off: finalize
+  /// applies directly as before.
+  static const String stocktakeApprovalSetting = 'stocktake_approval_required';
+
+  /// app_settings key: 'true' = the submitter may approve their own count in
+  /// multi-user mode. Single-user installs always may (one user).
+  static const String stocktakeSelfApprovalSetting =
+      'stocktake_self_approval';
+
+  Future<bool> isStocktakeApprovalRequired({DatabaseExecutor? txn}) async =>
+      (await getSetting(stocktakeApprovalSetting, txn: txn)) == 'true';
+
+  Future<bool> isStocktakeSelfApprovalAllowed({DatabaseExecutor? txn}) async =>
+      (await getSetting(stocktakeSelfApprovalSetting, txn: txn)) == 'true';
+
+  Future<void> setStocktakeApprovalSettings({
+    required bool required,
+    required bool allowSelfApproval,
+  }) async {
+    AccessGuard.require(PermissionRegistry.settingsManage);
+    final db = await database;
+    await db.transaction((txn) async {
+      final oldReq = await isStocktakeApprovalRequired(txn: txn);
+      final oldSelf = await isStocktakeSelfApprovalAllowed(txn: txn);
+      if (oldReq == required && oldSelf == allowSelfApproval) return;
+      await setSetting(
+        stocktakeApprovalSetting,
+        required ? 'true' : 'false',
+        txn: txn,
+      );
+      await setSetting(
+        stocktakeSelfApprovalSetting,
+        allowSelfApproval ? 'true' : 'false',
+        txn: txn,
+      );
+      await AuditService.instance.logEvent(
+        txn,
+        'stocktake_approval_settings_changed',
+        entityType: 'setting',
+        details:
+            'required=$oldReq->$required self_approval=$oldSelf->$allowSelfApproval',
+      );
+    });
+  }
+
+  Future<StocktakeSession> _stocktakeSessionTxn(
+    DatabaseExecutor txn,
+    int sessionId,
+  ) async {
+    final rows = await txn.query(
+      'stocktake_sessions',
+      where: 'id = ?',
+      whereArgs: [sessionId],
+      limit: 1,
+    );
+    if (rows.isEmpty) throw StateError('Stocktake session not found');
+    return StocktakeSession.fromMap(rows.first);
+  }
+
+  /// Maker: hands the counts in for approval (counts are frozen). Requires
+  /// `stocktake.manage`; audited. No stock change.
+  Future<void> submitStocktakeSession(int sessionId) async {
+    AccessGuard.require(PermissionRegistry.stocktakeManage);
+    final db = await database;
+    await db.transaction((txn) async {
+      final session = await _stocktakeSessionTxn(txn, sessionId);
+      if (!session.isActive) {
+        throw const StocktakeApprovalException(
+          StocktakeApprovalException.notActive,
+        );
+      }
+      final now = DateTime.now().toIso8601String();
+      await txn.update(
+        'stocktake_sessions',
+        {
+          'status': StocktakeSession.statusSubmitted,
+          'submitted_by': AccessContext.currentUserId,
+          'submitted_at': now,
+          'updated_at': now,
+        },
+        where: 'id = ?',
+        whereArgs: [sessionId],
+      );
+      await AuditService.instance.logEvent(
+        txn,
+        'stocktake_submitted',
+        entityType: 'stocktake_session',
+        entityId: sessionId,
+        details: 'session="${session.sessionNumber}"',
+      );
+    });
+  }
+
+  /// Checker: sends a submitted count back for recounting. Requires
+  /// `stocktake.finalize`; audited. No stock change.
+  Future<void> rejectStocktakeSession(int sessionId, {String? reason}) async {
+    AccessGuard.require(PermissionRegistry.stocktakeFinalize);
+    final db = await database;
+    await db.transaction((txn) async {
+      final session = await _stocktakeSessionTxn(txn, sessionId);
+      if (!session.isSubmitted) {
+        throw const StocktakeApprovalException(
+          StocktakeApprovalException.notSubmitted,
+        );
+      }
+      await txn.update(
+        'stocktake_sessions',
+        {
+          'status': StocktakeSession.statusInProgress,
+          'submitted_by': null,
+          'submitted_at': null,
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: [sessionId],
+      );
+      await AuditService.instance.logEvent(
+        txn,
+        'stocktake_rejected',
+        entityType: 'stocktake_session',
+        entityId: sessionId,
+        details:
+            'session="${session.sessionNumber}" submitted_by=${session.submittedBy}'
+            '${(reason ?? '').trim().isEmpty ? '' : ' reason="${reason!.trim()}"'}',
+      );
+    });
+  }
+
+  /// Checker: approves a submitted count and applies its adjustments through
+  /// the same path as [finalizeStocktakeSession] (StockLedger only). The
+  /// checker must differ from the submitter unless self-approval is allowed
+  /// (always in single-user mode).
+  Future<Map<String, dynamic>> approveStocktakeSession(
+    int sessionId, {
+    String? notes,
+  }) => _finalizeStocktakeSession(sessionId, notes: notes, approval: true);
+
   Future<Map<String, dynamic>> finalizeStocktakeSession(
     int sessionId, {
     String? notes,
+  }) => _finalizeStocktakeSession(sessionId, notes: notes, approval: false);
+
+  Future<Map<String, dynamic>> _finalizeStocktakeSession(
+    int sessionId, {
+    String? notes,
+    required bool approval,
   }) async {
     AccessGuard.require(PermissionRegistry.stocktakeFinalize);
     AccessGuard.require(PermissionRegistry.stockAdjust);
@@ -10889,6 +11073,26 @@ class DatabaseHelper {
       }
       if (session.isCancelled) {
         throw StateError('Stocktake session is cancelled');
+      }
+      final me = AccessContext.currentUserId;
+      if (approval) {
+        if (!session.isSubmitted) {
+          throw const StocktakeApprovalException(
+            StocktakeApprovalException.notSubmitted,
+          );
+        }
+        final selfOk =
+            !SessionManager.instance.isMultiUserEnabled ||
+            await isStocktakeSelfApprovalAllowed(txn: txn);
+        if (session.submittedBy == me && !selfOk) {
+          throw const StocktakeApprovalException(
+            StocktakeApprovalException.selfApproval,
+          );
+        }
+      } else if (await isStocktakeApprovalRequired(txn: txn)) {
+        throw const StocktakeApprovalException(
+          StocktakeApprovalException.approvalRequired,
+        );
       }
 
       final items = await txn.rawQuery(
@@ -11010,10 +11214,23 @@ class DatabaseHelper {
           'discrepant_items': discrepantCount,
           'notes': notes ?? session.notes,
           'updated_at': now.toIso8601String(),
+          if (approval) 'approved_by': me,
+          if (approval) 'approved_at': now.toIso8601String(),
         },
         where: 'id = ?',
         whereArgs: [sessionId],
       );
+
+      if (approval) {
+        await AuditService.instance.logEvent(
+          txn,
+          'stocktake_approved',
+          entityType: 'stocktake_session',
+          entityId: sessionId,
+          details:
+              'session="${session.sessionNumber}" submitted_by=${session.submittedBy} approved_by=$me',
+        );
+      }
 
       // Audit log
       await logAuditEvent(

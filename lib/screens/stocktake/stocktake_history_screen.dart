@@ -77,6 +77,9 @@ class _StocktakeHistoryScreenState extends State<StocktakeHistoryScreen> {
                           } else if (s.isCancelled) {
                             statusColor = cs.error;
                             statusText = l10n.sessionStatusCancelled;
+                          } else if (s.isSubmitted) {
+                            statusColor = AppStatusColors.fg(context, AppStatus.info);
+                            statusText = l10n.sessionStatusSubmitted;
                           } else if (s.isActive) {
                             statusColor = AppStatusColors.fg(context, AppStatus.warning);
                             statusText = l10n.sessionStatusInProgress;

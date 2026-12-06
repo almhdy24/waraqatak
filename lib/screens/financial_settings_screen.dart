@@ -47,6 +47,12 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
   bool _requireOpenShift = false;
   bool _requireOpenShiftLoaded = false;
 
+  // S2-09: stocktake maker/checker (default off).
+  bool _stocktakeApproval = false;
+  bool _stocktakeSelfApproval = false;
+  bool _stocktakeApprovalLoaded = false;
+  bool _stocktakeSelfApprovalLoaded = false;
+
   @override
   void initState() {
     super.initState();
@@ -74,8 +80,14 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
         .isCreditLimitBlocking();
     final requireOpenShift = await DatabaseHelper.instance
         .isOpenShiftRequired();
+    final stocktakeApproval = await DatabaseHelper.instance
+        .isStocktakeApprovalRequired();
+    final stocktakeSelf = await DatabaseHelper.instance
+        .isStocktakeSelfApprovalAllowed();
     if (!mounted) return;
     setState(() {
+      _stocktakeApproval = _stocktakeApprovalLoaded = stocktakeApproval;
+      _stocktakeSelfApproval = _stocktakeSelfApprovalLoaded = stocktakeSelf;
       _requireOpenShift = requireOpenShift;
       _requireOpenShiftLoaded = requireOpenShift;
       _creditLimitBlock = creditLimitBlock;
@@ -148,6 +160,15 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
       if (_requireOpenShift != _requireOpenShiftLoaded) {
         await DatabaseHelper.instance.setRequireOpenShift(_requireOpenShift);
         _requireOpenShiftLoaded = _requireOpenShift;
+      }
+      if (_stocktakeApproval != _stocktakeApprovalLoaded ||
+          _stocktakeSelfApproval != _stocktakeSelfApprovalLoaded) {
+        await DatabaseHelper.instance.setStocktakeApprovalSettings(
+          required: _stocktakeApproval,
+          allowSelfApproval: _stocktakeSelfApproval,
+        );
+        _stocktakeApprovalLoaded = _stocktakeApproval;
+        _stocktakeSelfApprovalLoaded = _stocktakeSelfApproval;
       }
       if (!mounted) return;
       setState(() {
@@ -491,6 +512,28 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
               contentPadding: EdgeInsets.zero,
               onChanged: (v) => setState(() => _requireOpenShift = v),
             ),
+            const SizedBox(height: 24),
+
+            // ── Section 6: Stocktake approval (S2-09) ──
+            _sectionHeader(
+              l10n.stocktakeApprovalSettings,
+              Icons.fact_check_outlined,
+            ),
+            SwitchListTile(
+              value: _stocktakeApproval,
+              title: Text(l10n.stocktakeApprovalRequiredTitle),
+              subtitle: Text(l10n.stocktakeApprovalRequiredDesc),
+              contentPadding: EdgeInsets.zero,
+              onChanged: (v) => setState(() => _stocktakeApproval = v),
+            ),
+            if (_stocktakeApproval)
+              SwitchListTile(
+                value: _stocktakeSelfApproval,
+                title: Text(l10n.stocktakeSelfApprovalTitle),
+                subtitle: Text(l10n.stocktakeSelfApprovalDesc),
+                contentPadding: EdgeInsets.zero,
+                onChanged: (v) => setState(() => _stocktakeSelfApproval = v),
+              ),
             const SizedBox(height: 24),
           ],
         ),
