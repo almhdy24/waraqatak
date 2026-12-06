@@ -5,6 +5,11 @@ All notable changes to the Waraqatak (ورقتك) project will be documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Stage 2 — returns
+- **Returns foundation (S2-01, schema v39 additive):** new `sales_return` / `purchase_return` documents (SRT-/PRT- numbers) linked to the original invoice/purchase and line; returned quantity capped per line, unit snapshots kept, period lock honoured, stock back in/out at the original cost via `StockLedger`; new `sales.return` / `purchases.return` permissions; audit-logged. Journal posting (S2-02) and UI (S2-03) to follow.
+
 ## [1.4.0] - 2026-12-06
 
 ### Accounting fixes (audit 2026-11-29, see `docs/AUDIT_REPORT.md`)
