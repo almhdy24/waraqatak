@@ -143,24 +143,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     }
   }
 
-  Future<void> _openStatement() async {
-    final entitlement = await LicenseService.instance.checkEntitlement(
-      force: true,
-    );
-    if (!mounted) return;
-    if (!FeatureAccess.canAccess(Feature.advancedReports, entitlement)) {
-      final result = await ProUpgradeSheet.show(
-        context,
-        feature: Feature.advancedReports,
-      );
-      if (result == true && mounted) {
-        _openStatement();
-      }
-      return;
-    }
-    if (!mounted) return;
-    CustomerStatementDialog.show(context, contact: _contact);
-  }
+  Future<void> _openStatement() =>
+      CustomerStatementDialog.showGated(context, contact: _contact);
 
   @override
   Widget build(BuildContext context) {
@@ -518,17 +502,18 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
             label: Text(_isSupplier ? l10n.newPurchase : l10n.createInvoice),
           ),
         ),
-        if (!_isSupplier) ...[
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 48,
-            child: OutlinedButton.icon(
-              onPressed: _openStatement,
-              icon: const Icon(Icons.assignment_outlined),
-              label: Text(l10n.customerStatement),
+        // S2-07: suppliers get the mirror statement.
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 48,
+          child: OutlinedButton.icon(
+            onPressed: _openStatement,
+            icon: const Icon(Icons.assignment_outlined),
+            label: Text(
+              _isSupplier ? l10n.supplierStatement : l10n.customerStatement,
             ),
           ),
-        ],
+        ),
         const SizedBox(height: 24),
 
         // ── Documents ─────────────────────────────────────────────────────

@@ -1994,6 +1994,8 @@ class AppLocalizations {
       _t('توقيع المحاسب / الإدارة', 'Authorized Signature');
   String get customerSignature =>
       _t('توقيع العميل المستلم', 'Customer Signature');
+  String get supplierSignature => _t('توقيع المورد', 'Supplier Signature');
+  String get supplierPayment => _t('دفعة للمورد', 'Supplier Payment');
   String get generatedAt => _t('تاريخ ووقت الإصدار', 'Generated At');
   String get page => _t('صفحة', 'Page');
   String get allTime => _t('كل المعاملات', 'All Transactions');

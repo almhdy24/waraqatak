@@ -92,6 +92,10 @@ class CustomerStatement {
   final List<StatementWarning> warnings;
   final List<CancelledInvoiceReceipt> cancelledInvoiceReceipts;
 
+  /// S2-07: supplier statement (purchases / supplier payments / purchase
+  /// returns; balance = owed to the supplier). Labels only; same columns.
+  final bool isSupplier;
+
   const CustomerStatement({
     required this.contact,
     required this.currencyCode,
@@ -106,6 +110,7 @@ class CustomerStatement {
     required this.closingBalance,
     this.warnings = const [],
     this.cancelledInvoiceReceipts = const [],
+    this.isSupplier = false,
   });
 
   bool get hasDiscrepancy => warnings.isNotEmpty;

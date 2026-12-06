@@ -52,12 +52,44 @@ class CustomerStatementService {
     final allDocs = await db.getDocumentsByContact(contactId);
     final targetCurrency = currencyCode ?? fallbackCurrency;
 
-    final invoiceIds = allDocs
-        .where((d) => d.type == 'invoice' && d.id != null)
+    final payments = await loadPayments(
+      allDocs,
+      isSupplier: isSupplierContact(contact),
+    );
+
+    return generateStatement(
+      contact: contact,
+      documents: allDocs,
+      payments: payments,
+      from: from,
+      to: to,
+      currencyCode: targetCurrency,
+      businessCurrencyCode: fallbackCurrency,
+    );
+  }
+
+  /// S2-07: suppliers get the mirror statement (purchases, supplier
+  /// payments, purchase returns); everyone else the customer one.
+  static bool isSupplierContact(Contact contact) => contact.type == 'supplier';
+
+  /// Payment rows needed by [generateStatement] for the contact's
+  /// [documents]: rows on its invoices (purchases) and allocations of its
+  /// receipts (vouchers). Without them the statement falls back to the
+  /// legacy single-link path, which mislabels return credits and counts an
+  /// applied customer deposit twice (S2-06).
+  static Future<List<DocumentPayment>> loadPayments(
+    List<Document> documents, {
+    required bool isSupplier,
+  }) async {
+    final db = DatabaseHelper.instance;
+    final mainType = isSupplier ? 'purchase' : 'invoice';
+    final payType = isSupplier ? 'expense_voucher' : 'payment_receipt';
+    final invoiceIds = documents
+        .where((d) => d.type == mainType && d.id != null)
         .map((d) => d.id!)
         .toList();
-    final receiptIds = allDocs
-        .where((d) => d.type == 'payment_receipt' && d.id != null)
+    final receiptIds = documents
+        .where((d) => d.type == payType && d.id != null)
         .map((d) => d.id!)
         .toList();
 
@@ -86,16 +118,7 @@ class CustomerStatementService {
       );
       payments = rows.map(DocumentPayment.fromMap).toList();
     }
-
-    return generateStatement(
-      contact: contact,
-      documents: allDocs,
-      payments: payments,
-      from: from,
-      to: to,
-      currencyCode: targetCurrency,
-      businessCurrencyCode: fallbackCurrency,
-    );
+    return payments;
   }
 
   /// Pure deterministic accounting statement generator.
@@ -107,7 +130,17 @@ class CustomerStatementService {
     required DateTime to,
     String? currencyCode,
     String businessCurrencyCode = 'SDG',
+    bool? isSupplier,
   }) {
+    // S2-07: supplier statement = the same rules on purchases, supplier
+    // payments (expense vouchers) and purchase returns; the balance is
+    // what the business owes the supplier.
+    final supplier = isSupplier ?? isSupplierContact(contact);
+    final mainType = supplier ? 'purchase' : 'invoice';
+    final payType = supplier ? 'expense_voucher' : 'payment_receipt';
+    final returnType = supplier
+        ? DocumentTypes.purchaseReturn
+        : DocumentTypes.salesReturn;
     final targetCurrency = currencyCode?.trim().isNotEmpty == true
         ? currencyCode!
         : businessCurrencyCode;
@@ -122,7 +155,7 @@ class CustomerStatementService {
     // Non-draft, non-cancelled invoices with matching currency.
     final eligibleInvoices = <Document>[];
     for (final doc in documents) {
-      if (doc.type != 'invoice') continue;
+      if (doc.type != mainType) continue;
       if (doc.status == DocumentStatus.draft ||
           doc.status == DocumentStatus.cancelled) {
         continue;
@@ -232,7 +265,7 @@ class CustomerStatementService {
                     ? voucherNum
                     : inv.documentNumber,
                 description: inv.documentNumber,
-                type: voucher?.type == DocumentTypes.salesReturn
+                type: voucher?.type == returnType
                     ? StatementEntryType.salesReturn
                     : StatementEntryType.receipt,
                 debit: 0.0,
@@ -319,7 +352,7 @@ class CustomerStatementService {
       }
 
       for (final doc in documents) {
-        if (doc.type != 'payment_receipt') continue;
+        if (doc.type != payType) continue;
         if (doc.status == DocumentStatus.cancelled ||
             doc.status == DocumentStatus.draft) {
           continue;
@@ -354,7 +387,7 @@ class CustomerStatementService {
       final activeLinkedReceipts = <Document>[];
 
       for (final doc in documents) {
-        if (doc.type != 'payment_receipt') continue;
+        if (doc.type != payType) continue;
         if (doc.status == DocumentStatus.cancelled ||
             doc.status == DocumentStatus.draft) {
           continue;
@@ -381,7 +414,7 @@ class CustomerStatementService {
         }
 
         final parent = byId[doc.relatedDocumentId];
-        if (parent == null || parent.type != 'invoice') continue;
+        if (parent == null || parent.type != mainType) continue;
 
         final parentCurrency = parent.currencyCode.trim().isNotEmpty
             ? parent.currencyCode
@@ -573,6 +606,7 @@ class CustomerStatementService {
       closingBalance: currentBalance,
       warnings: warnings,
       cancelledInvoiceReceipts: cancelledInvoiceReceipts,
+      isSupplier: supplier,
     );
   }
 }

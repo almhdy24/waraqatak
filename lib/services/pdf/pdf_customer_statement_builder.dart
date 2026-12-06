@@ -59,6 +59,7 @@ class PdfCustomerStatementBuilder {
         theme: _pageTheme(regular, bold, rtl: isArabic),
         textDirection: textDir,
         header: (context) => _buildHeader(
+          isSupplier: statement.isSupplier,
           business: business,
           logoImage: logoImage,
           theme: theme,
@@ -138,6 +139,7 @@ class PdfCustomerStatementBuilder {
 
           pw.SizedBox(height: 24),
           _buildSignatureBox(
+            isSupplier: statement.isSupplier,
             theme: theme,
             regular: regular,
             isArabic: isArabic,
@@ -165,6 +167,7 @@ class PdfCustomerStatementBuilder {
   }
 
   static pw.Widget _buildHeader({
+    required bool isSupplier,
     required Business business,
     required pw.MemoryImage? logoImage,
     required PdfTheme theme,
@@ -241,7 +244,7 @@ class PdfCustomerStatementBuilder {
                   ),
                 ),
                 child: PdfTextUtils.directionalText(
-                  l10n.customerStatement,
+                  isSupplier ? l10n.supplierStatement : l10n.customerStatement,
                   font: bold,
                   fontSize: theme.fs(13),
                   color: PdfColors.white,
@@ -282,7 +285,7 @@ class PdfCustomerStatementBuilder {
                 pw.Row(
                   children: [
                     PdfTextUtils.directionalText(
-                      '${l10n.customer}: ',
+                      '${statement.isSupplier ? l10n.supplier : l10n.customer}: ',
                       font: bold,
                       fontSize: theme.fs(10),
                       color: theme.primaryColor,
@@ -428,7 +431,9 @@ class PdfCustomerStatementBuilder {
         ),
         pw.SizedBox(width: 6),
         _buildStatCard(
-          label: l10n.totalInvoiced,
+          label: statement.isSupplier
+              ? l10n.totalPurchasesAmt
+              : l10n.totalInvoiced,
           value: _numFmt.format(statement.totalInvoiced),
           symbol: sym,
           theme: theme,
@@ -525,8 +530,9 @@ class PdfCustomerStatementBuilder {
     final headers = [
       l10n.date,
       l10n.transactionDetails,
-      '${l10n.debit} (+)',
-      '${l10n.credit} (-)',
+      // S2-07: a supplier's account grows on the credit side (purchases).
+      statement.isSupplier ? '${l10n.credit} (+)' : '${l10n.debit} (+)',
+      statement.isSupplier ? '${l10n.debit} (-)' : '${l10n.credit} (-)',
       l10n.runningBalance,
     ];
 
@@ -580,7 +586,7 @@ class PdfCustomerStatementBuilder {
     rows.add(idx.map((cIdx) => openingCells[cIdx]).toList());
 
     for (final e in statement.entries) {
-      final desc = _formatEntryDescription(e, l10n);
+      final desc = _formatEntryDescription(e, l10n, statement.isSupplier);
       final debitStr = e.debit > 0 ? _numFmt.format(e.debit) : '-';
       final creditStr = e.credit > 0 ? _numFmt.format(e.credit) : '-';
       final balanceStr = '${_numFmt.format(e.runningBalance)} $sym';
@@ -714,21 +720,36 @@ class PdfCustomerStatementBuilder {
 
   static String _formatEntryDescription(
     StatementEntry e,
-    AppLocalizations l10n,
-  ) {
+    AppLocalizations l10n, [
+    bool isSupplier = false,
+  ]) {
     switch (e.type) {
       case StatementEntryType.invoice:
-        return '${l10n.invoice} #${e.documentNumber}';
+        return isSupplier
+            ? '${l10n.purchase} #${e.documentNumber}'
+            : '${l10n.invoice} #${e.documentNumber}';
       case StatementEntryType.initialPayment:
         return '${l10n.initialPayment} (#${e.documentNumber})';
       case StatementEntryType.receipt:
-        return '${l10n.paymentReceipt} #${e.documentNumber}';
+        return isSupplier
+            ? '${l10n.supplierPayment} #${e.documentNumber}'
+            : '${l10n.paymentReceipt} #${e.documentNumber}';
       case StatementEntryType.reconciliationAdjustment:
         return '${l10n.statementAdjustment} (#${e.documentNumber})';
       case StatementEntryType.salesReturn:
-        return '${l10n.salesReturn} #${e.documentNumber}';
+        // S2-R3 for customers; S2-07 mirror for suppliers.
+        return isSupplier
+            ? '${l10n.purchaseReturn} #${e.documentNumber}'
+            : '${l10n.salesReturn} #${e.documentNumber}';
     }
   }
+
+  /// S2-07: visible for tests (row labels of either statement kind).
+  static String describeEntry(
+    StatementEntry e,
+    AppLocalizations l10n, {
+    bool isSupplier = false,
+  }) => _formatEntryDescription(e, l10n, isSupplier);
 
   static pw.Widget _buildCancelledReceiptsSection({
     required List<CancelledInvoiceReceipt> receipts,
@@ -849,6 +870,7 @@ class PdfCustomerStatementBuilder {
   }
 
   static pw.Widget _buildSignatureBox({
+    required bool isSupplier,
     required PdfTheme theme,
     required pw.Font regular,
     required bool isArabic,
@@ -890,7 +912,7 @@ class PdfCustomerStatementBuilder {
             ),
             pw.SizedBox(height: 4),
             PdfTextUtils.directionalText(
-              l10n.customerSignature,
+              isSupplier ? l10n.supplierSignature : l10n.customerSignature,
               font: regular,
               fontSize: theme.fs(8.5),
               color: theme.mutedTextColor,

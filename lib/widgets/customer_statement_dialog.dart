@@ -8,12 +8,16 @@ import '../models/business.dart';
 import '../models/contact.dart';
 import '../models/customer_statement.dart';
 import '../models/document.dart';
+import '../models/document_payment.dart';
 import '../services/customer_statement_service.dart';
+import '../services/feature_access.dart';
+import '../services/license_service.dart';
 import '../services/pdf_service.dart';
 import '../utils/format_utils.dart';
 import 'app_date_picker.dart';
 import 'app_snackbar.dart';
 import 'app_status_colors.dart';
+import 'pro_upgrade_sheet.dart';
 
 enum StatementPeriodPreset { thisMonth, last7Days, allTime, custom }
 
@@ -31,6 +35,31 @@ class CustomerStatementDialog extends StatefulWidget {
     );
   }
 
+  /// Opens the statement behind the same gate everywhere (customer detail,
+  /// supplier report): the advanced-reports entitlement, else the upgrade
+  /// sheet. Screens reaching it are already permission-gated.
+  static Future<void> showGated(
+    BuildContext context, {
+    required Contact contact,
+  }) async {
+    final entitlement = await LicenseService.instance.checkEntitlement(
+      force: true,
+    );
+    if (!context.mounted) return;
+    if (!FeatureAccess.canAccess(Feature.advancedReports, entitlement)) {
+      final result = await ProUpgradeSheet.show(
+        context,
+        feature: Feature.advancedReports,
+      );
+      if (result == true && context.mounted) {
+        await showGated(context, contact: contact);
+      }
+      return;
+    }
+    if (!context.mounted) return;
+    await show(context, contact: contact);
+  }
+
   @override
   State<CustomerStatementDialog> createState() =>
       _CustomerStatementDialogState();
@@ -39,6 +68,7 @@ class CustomerStatementDialog extends StatefulWidget {
 class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
   Business? _business;
   List<Document>? _allDocuments;
+  List<DocumentPayment> _payments = const [];
   List<String> _availableCurrencies = [];
   String _selectedCurrency = 'SDG';
 
@@ -52,6 +82,9 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
   String? _error;
 
   static final _numFmt = NumberFormat('#,##0.##');
+
+  bool get _isSupplier =>
+      CustomerStatementService.isSupplierContact(widget.contact);
   static final _dateFmt = DateFormat('dd/MM/yyyy');
 
   @override
@@ -81,6 +114,12 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
 
       _business = results[0] as Business?;
       _allDocuments = results[1] as List<Document>;
+      // Payment rows make the statement use the allocation path (FIFO
+      // receipts, return credits, deposits) instead of the legacy one.
+      _payments = await CustomerStatementService.loadPayments(
+        _allDocuments!,
+        isSupplier: _isSupplier,
+      );
 
       final fallback = _business?.currencyCode ?? 'SDG';
       _availableCurrencies = CustomerStatementService.getAvailableCurrencies(
@@ -104,6 +143,8 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
     _statement = CustomerStatementService.generateStatement(
       contact: widget.contact,
       documents: _allDocuments!,
+      payments: _payments,
+      isSupplier: _isSupplier,
       from: _from,
       to: _to,
       currencyCode: _selectedCurrency,
@@ -250,7 +291,7 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '${l10n.customerStatement} — ${widget.contact.name}',
+                    '${_isSupplier ? l10n.supplierStatement : l10n.customerStatement} — ${widget.contact.name}',
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
@@ -400,7 +441,9 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
                             color: cs.onSurface,
                           ),
                           _statItem(
-                            label: l10n.totalInvoiced,
+                            label: _isSupplier
+                                ? l10n.totalPurchasesAmt
+                                : l10n.totalInvoiced,
                             value: _numFmt.format(_statement!.totalInvoiced),
                             symbol: _statement!.currencySymbol,
                             color: cs.primary,

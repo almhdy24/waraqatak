@@ -17,6 +17,7 @@ import '../../widgets/app_loading_view.dart';
 import '../../widgets/app_metric_card.dart';
 import '../../widgets/app_snackbar.dart';
 import '../../widgets/app_status_colors.dart';
+import '../../widgets/customer_statement_dialog.dart';
 import '../../widgets/report_export_menu.dart';
 import '../../widgets/responsive.dart';
 
@@ -508,13 +509,31 @@ class _SupplierReportScreenState extends State<SupplierReportScreen> {
                 '${l10n.purchaseCount}: $docCount · ${l10n.totalPurchasesAmt}: ${_numFmt.format(total)}',
                 style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
               ),
-              trailing: hasDebt
-                  ? null
-                  : Icon(
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!hasDebt)
+                    Icon(
                       Icons.check_circle_outline,
                       color: AppStatusColors.fg(context, AppStatus.success),
                       size: 18,
                     ),
+                  // S2-07: supplier statement straight from the report.
+                  IconButton(
+                    icon: const Icon(Icons.assignment_outlined),
+                    tooltip: l10n.supplierStatement,
+                    onPressed: () async {
+                      final contact = await DatabaseHelper.instance
+                          .getContactById(row['contact_id'] as int);
+                      if (contact == null || !ctx.mounted) return;
+                      await CustomerStatementDialog.showGated(
+                        ctx,
+                        contact: contact,
+                      );
+                    },
+                  ),
+                ],
+              ),
               onTap: () async {
                 final contactId = row['contact_id'] as int;
                 final contact = await DatabaseHelper.instance.getContactById(
