@@ -13,6 +13,7 @@ import '../../services/business_reporting_service.dart';
 import '../../services/csv_service.dart';
 import '../../services/pdf/pdf_report_builder.dart';
 import '../../services/pdf_service.dart';
+import '../../utils/format_utils.dart';
 import '../../widgets/access/screen_access_gate.dart';
 import '../../widgets/app_design_tokens.dart';
 import '../../widgets/app_empty_state.dart';
@@ -960,6 +961,63 @@ class _DailyClosingReportScreenState extends State<DailyClosingReportScreen> {
                         '${_numFmt.format(e.value)} $baseCurrency',
                         theme,
                       ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          // S2-08: cash shifts of the period.
+          if (s.shifts.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.shiftsInPeriod,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    for (final sh in s.shifts) ...[
+                      const Divider(),
+                      _buildSummaryRow(
+                        '${sh.openedByName ?? sh.openedBy} · '
+                            '${FormatUtils.formatDateTime(sh.openedAt)}',
+                        sh.isOpen
+                            ? l10n.shiftStatusOpen
+                            : l10n.shiftStatusClosed,
+                        theme,
+                        isBold: true,
+                      ),
+                      _buildSummaryRow(
+                        l10n.expectedCash,
+                        '${FormatUtils.formatMoney(sh.isOpen ? s.openShiftTotals[sh.id]?.expectedCash : sh.expectedCash)} $baseCurrency',
+                        theme,
+                      ),
+                      if (!sh.isOpen) ...[
+                        _buildSummaryRow(
+                          l10n.countedCash,
+                          '${FormatUtils.formatMoney(sh.countedCash)} $baseCurrency',
+                          theme,
+                        ),
+                        _buildSummaryRow(
+                          l10n.shiftDifference,
+                          '${FormatUtils.formatMoney(sh.difference)} $baseCurrency',
+                          theme,
+                          color: (sh.difference ?? 0) == 0
+                              ? null
+                              : AppStatusColors.fg(
+                                  context,
+                                  (sh.difference ?? 0) < 0
+                                      ? AppStatus.danger
+                                      : AppStatus.warning,
+                                ),
+                        ),
+                      ],
+                    ],
                   ],
                 ),
               ),

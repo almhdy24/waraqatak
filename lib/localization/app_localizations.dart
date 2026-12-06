@@ -113,6 +113,64 @@ class AppLocalizations {
     'لسندات المصروف بدون مورد فقط',
     'For expense vouchers without a supplier only',
   );
+  // ========== CASH SHIFTS (S2-08) ==========
+  String get cashShifts => _t('ورديات الصندوق', 'Cash shifts');
+  String get cashShiftsSubtitle => _t(
+    'فتح وإغلاق الوردية وجرد النقد بالدرج',
+    'Open and close shifts and count the cash drawer',
+  );
+  String get openShift => _t('فتح وردية', 'Open shift');
+  String get closeShift => _t('إغلاق الوردية', 'Close shift');
+  String get currentShift => _t('الوردية الحالية', 'Current shift');
+  String get noOpenShift => _t('لا توجد وردية مفتوحة', 'No open shift');
+  String get shiftOpeningCash => _t('النقد عند الفتح', 'Opening cash');
+  String get countedCash => _t('النقد المعدود', 'Counted cash');
+  String get shiftCashIn => _t('مقبوضات نقدية', 'Cash in');
+  String get shiftCashOut => _t('مدفوعات نقدية', 'Cash out');
+  String get shiftDifference => _t('الفرق', 'Difference');
+  String get shiftOpenedAt => _t('وقت الفتح', 'Opened at');
+  String get shiftClosedAt => _t('وقت الإغلاق', 'Closed at');
+  String get shiftOpenedBy => _t('فتحها', 'Opened by');
+  String get shiftStatusOpen => _t('مفتوحة', 'Open');
+  String get shiftStatusClosed => _t('مغلقة', 'Closed');
+  String get shiftHistory => _t('الورديات السابقة', 'Previous shifts');
+  String get noShiftsYet => _t('لا توجد ورديات بعد', 'No shifts yet');
+  String get shiftNoJournalHint => _t(
+    'الفرق للتقرير فقط ولا يُرحَّل إلى القيود',
+    'The difference is for reporting only and is not posted to the journal',
+  );
+  String get shiftsInPeriod => _t('الورديات في الفترة', 'Shifts in period');
+  String get requireOpenShiftTitle =>
+      _t('إلزام فتح وردية لنقطة البيع', 'Require an open shift for POS');
+  String get requireOpenShiftDesc => _t(
+    'لا يُسمح بالبيع السريع إلا بوردية مفتوحة للمستخدم وتُربط المبيعات بها',
+    'Quick sales need an open shift of the user and are linked to it',
+  );
+  String cashShiftErrorMessage(String code) => switch (code) {
+    'already_open' => _t(
+      'لديك وردية مفتوحة بالفعل',
+      'You already have an open shift',
+    ),
+    'not_found' => _t('الوردية غير موجودة', 'Shift not found'),
+    'already_closed' => _t(
+      'تم إغلاق هذه الوردية مسبقاً',
+      'This shift is already closed',
+    ),
+    'not_owner' => _t(
+      'لا يمكنك إغلاق وردية مستخدم آخر',
+      'You cannot close another user\'s shift',
+    ),
+    'invalid_amount' => _t(
+      'أدخل مبلغاً صحيحاً (صفر أو أكثر)',
+      'Enter a valid amount (zero or more)',
+    ),
+    'open_shift_required' => _t(
+      'افتح وردية أولاً قبل البيع',
+      'Open a shift before selling',
+    ),
+    _ => _t('تعذر تنفيذ العملية على الوردية', 'Shift operation failed'),
+  };
+
   // S2-03: returns UI
   String get creditNote => _t('إشعار دائن', 'Credit Note');
   String get debitNote => _t('إشعار مدين', 'Debit Note');
@@ -3638,6 +3696,23 @@ class AppLocalizations {
     'تعديل الحد الأقصى لمديونية العميل',
     'Change the maximum open balance allowed for a customer',
   );
+  String get perm_shifts_open_name => _t('فتح وردية', 'Open Cash Shift');
+  String get perm_shifts_open_desc => _t(
+    'فتح وردية صندوق برصيد افتتاحي',
+    'Open a cash shift with an opening float',
+  );
+  String get perm_shifts_close_name =>
+      _t('إغلاق الوردية', 'Close Cash Shift');
+  String get perm_shifts_close_desc => _t(
+    'إغلاق الوردية وإدخال النقد المعدود',
+    'Close a shift and enter the counted cash',
+  );
+  String get perm_shifts_view_all_name =>
+      _t('عرض كل الورديات', 'View All Shifts');
+  String get perm_shifts_view_all_desc => _t(
+    'عرض ورديات جميع المستخدمين وإغلاقها',
+    'View and close the shifts of all users',
+  );
   String get perm_sales_apply_deposit_name =>
       _t('خصم عربون العميل من الفواتير', 'Apply Customer Deposits');
   String get perm_sales_apply_deposit_desc => _t(
@@ -3825,6 +3900,12 @@ class AppLocalizations {
         return perm_expenses_view_name;
       case 'expenses.manage_categories':
         return perm_expenses_manage_categories_name;
+      case 'shifts.open':
+        return perm_shifts_open_name;
+      case 'shifts.close':
+        return perm_shifts_close_name;
+      case 'shifts.view_all':
+        return perm_shifts_view_all_name;
       case 'stock.adjust':
         return perm_stock_adjust_name;
       case 'stock.view_cost':
@@ -3946,6 +4027,12 @@ class AppLocalizations {
         return perm_expenses_view_desc;
       case 'expenses.manage_categories':
         return perm_expenses_manage_categories_desc;
+      case 'shifts.open':
+        return perm_shifts_open_desc;
+      case 'shifts.close':
+        return perm_shifts_close_desc;
+      case 'shifts.view_all':
+        return perm_shifts_view_all_desc;
       case 'stock.adjust':
         return perm_stock_adjust_desc;
       case 'stock.view_cost':

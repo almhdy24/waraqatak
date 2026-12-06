@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import '../models/business.dart';
+import '../models/cash_shift.dart';
 import '../models/contact.dart';
 import '../models/currency.dart';
 import '../models/payment_method.dart';
@@ -45,7 +46,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 42;
+  static const int dbVersion = 43;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -521,6 +522,7 @@ class DatabaseHelper {
       'CREATE INDEX idx_documents_original ON documents(original_document_id)',
     );
     await ensureExpenseCategories(db); // S2-05 (table, seeds, category_id)
+    await ensureCashShifts(db); // S2-08 (table + documents.shift_id)
     if (version >= 27) {
       await db.execute(
         'CREATE UNIQUE INDEX IF NOT EXISTS idx_documents_type_docnum_unique ON documents(type, document_number)',
@@ -1676,6 +1678,45 @@ class DatabaseHelper {
 
     if (oldVersion < 42 && newVersion >= 42) {
       await ensureDepositReversalColumn(db);
+    }
+
+    if (oldVersion < 43 && newVersion >= 43) {
+      await ensureCashShifts(db);
+    }
+  }
+
+  /// S2-08: cashier shifts (`cash_shifts`) and the additive
+  /// `documents.shift_id` (set on POS sales only while `require_open_shift`
+  /// is on). One open shift per user is enforced by a partial unique index.
+  /// Reporting only, no journal posting. Idempotent.
+  static Future<void> ensureCashShifts(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cash_shifts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        opened_by TEXT NOT NULL,
+        opened_by_name TEXT,
+        opened_at TEXT NOT NULL,
+        opening_cash REAL NOT NULL DEFAULT 0,
+        closed_at TEXT,
+        closed_by TEXT,
+        counted_cash REAL,
+        expected_cash REAL,
+        difference REAL,
+        note TEXT,
+        origin_device_id TEXT
+      )
+    ''');
+    await db.execute(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_cash_shifts_one_open '
+      'ON cash_shifts(opened_by) WHERE closed_at IS NULL',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_cash_shifts_opened_at '
+      'ON cash_shifts(opened_at)',
+    );
+    final cols = await db.rawQuery('PRAGMA table_info(documents)');
+    if (cols.isNotEmpty && !cols.any((c) => c['name'] == 'shift_id')) {
+      await db.execute('ALTER TABLE documents ADD COLUMN shift_id INTEGER');
     }
   }
 
@@ -3671,6 +3712,292 @@ class DatabaseHelper {
     ''', args);
   }
 
+  // ========== Cash shifts (S2-08) ==========
+  /// app_settings key: 'true' = POS sales need an open shift of the seller
+  /// and are linked to it (default off: no check, no link).
+  static const String requireOpenShiftSetting = 'require_open_shift';
+
+  Future<bool> isOpenShiftRequired({DatabaseExecutor? txn}) async =>
+      (await getSetting(requireOpenShiftSetting, txn: txn)) == 'true';
+
+  Future<void> setRequireOpenShift(bool required) async {
+    AccessGuard.require(PermissionRegistry.settingsManage);
+    final db = await database;
+    await db.transaction((txn) async {
+      final old = await isOpenShiftRequired(txn: txn);
+      if (old == required) return;
+      await setSetting(
+        requireOpenShiftSetting,
+        required ? 'true' : 'false',
+        txn: txn,
+      );
+      await AuditService.instance.logEvent(
+        txn,
+        'require_open_shift_changed',
+        entityType: 'setting',
+        details: 'required=$old->$required',
+      );
+    });
+  }
+
+  /// The open shift of [userId] (default: the current user), if any.
+  Future<CashShift?> getOpenCashShift({
+    String? userId,
+    DatabaseExecutor? txn,
+  }) async {
+    final exec = txn ?? await database;
+    final rows = await exec.query(
+      'cash_shifts',
+      where: 'opened_by = ? AND closed_at IS NULL',
+      whereArgs: [userId ?? AccessContext.currentUserId],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : CashShift.fromMap(rows.first);
+  }
+
+  /// Opens a shift for the current user. Requires `shifts.open`; one open
+  /// shift per user; audited.
+  Future<int> openCashShift({required double openingCash, String? note}) async {
+    AccessGuard.require(PermissionRegistry.shiftsOpen);
+    MoneyUtils.requireValid(openingCash, 'openingCash');
+    if (openingCash < 0) {
+      throw const CashShiftException(CashShiftException.invalidAmount);
+    }
+    final userId = AccessContext.currentUserId;
+    final db = await database;
+    return db.transaction((txn) async {
+      if (await getOpenCashShift(userId: userId, txn: txn) != null) {
+        throw const CashShiftException(CashShiftException.alreadyOpen);
+      }
+      final digits = await _baseCurrencyDigits(txn);
+      final opening = MoneyUtils.round(openingCash, digits);
+      final id = await txn.insert('cash_shifts', {
+        'opened_by': userId,
+        'opened_by_name': AccessContext.currentUserName,
+        'opened_at': DateTime.now().toIso8601String(),
+        'opening_cash': opening,
+        'note': normalizeReference(note),
+        'origin_device_id': AccessContext.currentDeviceId,
+      });
+      await AuditService.instance.logEvent(
+        txn,
+        'cash_shift_opened',
+        entityType: 'cash_shift',
+        entityId: id,
+        details: 'opening_cash=$opening',
+      );
+      return id;
+    });
+  }
+
+  /// Cash (method `cash`, base currency) received and paid out by the
+  /// shift's user between its open time and [until] (default: closed_at or
+  /// now). Mirrors the period summary: payment rows of invoices/purchases
+  /// (return credits and deposit applications excluded via
+  /// [nonReturnPaymentSql]), unlinked receipts/expense vouchers, and return
+  /// refunds (sales: out, purchase: in). Cancelled documents count nothing.
+  Future<CashShiftTotals> computeCashShiftTotals(
+    int shiftId, {
+    DateTime? until,
+    DatabaseExecutor? txn,
+  }) async {
+    final exec = txn ?? await database;
+    final rows = await exec.query(
+      'cash_shifts',
+      where: 'id = ?',
+      whereArgs: [shiftId],
+    );
+    if (rows.isEmpty) {
+      throw const CashShiftException(CashShiftException.notFound);
+    }
+    final shift = CashShift.fromMap(rows.first);
+    final from = shift.openedAt.toIso8601String();
+    final to = (until ?? shift.closedAt ?? DateTime.now()).toIso8601String();
+    final user = shift.openedBy;
+    final b = await exec.query(
+      'businesses',
+      columns: ['currency_code'],
+      limit: 1,
+    );
+    final base = b.isNotEmpty
+        ? (b.first['currency_code'] as String? ?? 'SDG')
+        : 'SDG';
+    final digits = Currency.decimalDigitsForCode(base);
+    final payRows = await exec.rawQuery(
+      '''
+      SELECT
+        COALESCE(SUM(CASE WHEN d.type = 'invoice' THEN dp.amount ELSE 0 END), 0) AS cin,
+        COALESCE(SUM(CASE WHEN d.type = 'purchase' THEN dp.amount ELSE 0 END), 0) AS cout
+      FROM document_payments dp
+      JOIN documents d ON d.id = dp.document_id
+      WHERE d.type IN ('invoice', 'purchase')
+        AND d.status NOT IN ('${DocumentStatus.draft}', '${DocumentStatus.cancelled}')
+        AND (d.currency_code = ? OR d.currency_code IS NULL)
+        AND COALESCE(dp.payment_method, 'cash') = 'cash'
+        AND dp.created_by = ?
+        AND dp.date >= ? AND dp.date <= ?
+        AND $nonReturnPaymentSql
+      ''',
+      [base, user, from, to],
+    );
+    final docRows = await exec.rawQuery(
+      '''
+      SELECT
+        COALESCE(SUM(CASE WHEN v.type IN ('payment_receipt', 'purchase_return') THEN v.paid ELSE 0 END), 0) AS cin,
+        COALESCE(SUM(CASE WHEN v.type IN ('expense_voucher', 'sales_return') THEN v.paid ELSE 0 END), 0) AS cout
+      FROM documents v
+      WHERE v.type IN ('payment_receipt', 'expense_voucher', 'sales_return', 'purchase_return')
+        AND v.status NOT IN ('${DocumentStatus.draft}', '${DocumentStatus.cancelled}')
+        AND (v.currency_code = ? OR v.currency_code IS NULL)
+        AND COALESCE(v.payment_method, 'cash') = 'cash'
+        AND v.paid > 0
+        AND v.created_by = ?
+        AND v.date >= ? AND v.date <= ?
+        AND (v.type IN ('sales_return', 'purchase_return') OR v.id NOT IN (
+          SELECT DISTINCT receipt_document_id FROM document_payments
+          WHERE receipt_document_id IS NOT NULL))
+      ''',
+      [base, user, from, to],
+    );
+    double n(Object? v) => (v as num?)?.toDouble() ?? 0.0;
+    final cashIn = MoneyUtils.round(
+      n(payRows.first['cin']) + n(docRows.first['cin']),
+      digits,
+    );
+    final cashOut = MoneyUtils.round(
+      n(payRows.first['cout']) + n(docRows.first['cout']),
+      digits,
+    );
+    return CashShiftTotals(
+      openingCash: shift.openingCash,
+      cashIn: cashIn,
+      cashOut: cashOut,
+      expectedCash: MoneyUtils.round(
+        shift.openingCash + cashIn - cashOut,
+        digits,
+      ),
+    );
+  }
+
+  /// Closes [shiftId] with the [countedCash] in the drawer: freezes
+  /// expected cash and difference (counted − expected). Own shift needs
+  /// `shifts.close`; another user's shift also needs `shifts.view_all`.
+  /// No journal posting. Audited.
+  Future<CashShift> closeCashShift(
+    int shiftId, {
+    required double countedCash,
+    String? note,
+  }) async {
+    AccessGuard.require(PermissionRegistry.shiftsClose);
+    MoneyUtils.requireValid(countedCash, 'countedCash');
+    if (countedCash < 0) {
+      throw const CashShiftException(CashShiftException.invalidAmount);
+    }
+    final db = await database;
+    return db.transaction((txn) async {
+      final rows = await txn.query(
+        'cash_shifts',
+        where: 'id = ?',
+        whereArgs: [shiftId],
+      );
+      if (rows.isEmpty) {
+        throw const CashShiftException(CashShiftException.notFound);
+      }
+      final shift = CashShift.fromMap(rows.first);
+      if (!shift.isOpen) {
+        throw const CashShiftException(CashShiftException.alreadyClosed);
+      }
+      final me = AccessContext.currentUserId;
+      if (shift.openedBy != me &&
+          !AccessGuard.can(PermissionRegistry.shiftsViewAll)) {
+        throw const CashShiftException(CashShiftException.notOwner);
+      }
+      final closedAt = DateTime.now();
+      final totals = await computeCashShiftTotals(
+        shiftId,
+        until: closedAt,
+        txn: txn,
+      );
+      final digits = await _baseCurrencyDigits(txn);
+      final counted = MoneyUtils.round(countedCash, digits);
+      final difference = MoneyUtils.round(
+        counted - totals.expectedCash,
+        digits,
+      );
+      final n = await txn.update(
+        'cash_shifts',
+        {
+          'closed_at': closedAt.toIso8601String(),
+          'closed_by': me,
+          'counted_cash': counted,
+          'expected_cash': totals.expectedCash,
+          'difference': difference,
+          'note': normalizeReference(note) ?? shift.note,
+        },
+        where: 'id = ? AND closed_at IS NULL',
+        whereArgs: [shiftId],
+      );
+      if (n != 1) {
+        throw const CashShiftException(CashShiftException.alreadyClosed);
+      }
+      await AuditService.instance.logEvent(
+        txn,
+        'cash_shift_closed',
+        entityType: 'cash_shift',
+        entityId: shiftId,
+        details:
+            'opening=${totals.openingCash} in=${totals.cashIn} '
+            'out=${totals.cashOut} expected=${totals.expectedCash} '
+            'counted=$counted difference=$difference',
+      );
+      final updated = await txn.query(
+        'cash_shifts',
+        where: 'id = ?',
+        whereArgs: [shiftId],
+      );
+      return CashShift.fromMap(updated.first);
+    });
+  }
+
+  /// Shifts overlapping [from]..[to] (open ones included), newest first.
+  /// Without `shifts.view_all` only the current user's shifts are listed.
+  Future<List<CashShift>> getCashShifts({DateTime? from, DateTime? to}) async {
+    final db = await database;
+    final where = <String>[];
+    final args = <Object?>[];
+    if (!AccessGuard.can(PermissionRegistry.shiftsViewAll)) {
+      where.add('opened_by = ?');
+      args.add(AccessContext.currentUserId);
+    }
+    if (to != null) {
+      where.add('opened_at <= ?');
+      args.add(to.toIso8601String());
+    }
+    if (from != null) {
+      where.add('(closed_at IS NULL OR closed_at >= ?)');
+      args.add(from.toIso8601String());
+    }
+    final rows = await db.query(
+      'cash_shifts',
+      where: where.isEmpty ? null : where.join(' AND '),
+      whereArgs: args,
+      orderBy: 'opened_at DESC, id DESC',
+    );
+    return rows.map(CashShift.fromMap).toList();
+  }
+
+  /// S2-08: the shift a POS sale is linked to, or null when
+  /// `require_open_shift` is off. Throws when it is on and the current user
+  /// has no open shift.
+  Future<int?> _requiredPosShiftIdTxn(DatabaseExecutor txn) async {
+    if (!await isOpenShiftRequired(txn: txn)) return null;
+    final shift = await getOpenCashShift(txn: txn);
+    if (shift == null) {
+      throw const CashShiftException(CashShiftException.openShiftRequired);
+    }
+    return shift.id;
+  }
+
   // ========== Credit limits (S2-04) ==========
   /// app_settings key: 'true' = block credit sales over the limit (default
   /// off = warn only).
@@ -4674,6 +5001,7 @@ class DatabaseHelper {
     String? payNowMethod,
     bool strictStock = true,
     bool overrideCreditLimit = false,
+    bool posSale = false,
   }) async {
     final db = await database;
     return db.transaction((txn) async {
@@ -4768,8 +5096,18 @@ class DatabaseHelper {
         if (cat.isEmpty) throw ArgumentError('Unknown expense category');
       }
 
+      // S2-08: POS sales need (and are linked to) the seller's open shift
+      // only while `require_open_shift` is on.
+      final posShiftId =
+          posSale &&
+              doc.type == 'invoice' &&
+              doc.status != DocumentStatus.draft
+          ? await _requiredPosShiftIdTxn(txn)
+          : null;
+
       Map<String, dynamic> buildDocMap(Document d) {
         final m = d.toMap();
+        if (posShiftId != null) m['shift_id'] = posShiftId;
         m['created_by'] ??= AccessContext.currentUserId;
         m['updated_by'] ??= AccessContext.currentUserId;
         m['origin_device_id'] ??= AccessContext.currentDeviceId;

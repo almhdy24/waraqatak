@@ -43,6 +43,10 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
   bool _creditLimitBlock = false;
   bool _creditLimitBlockLoaded = false;
 
+  // S2-08: POS sales need an open shift (default off).
+  bool _requireOpenShift = false;
+  bool _requireOpenShiftLoaded = false;
+
   @override
   void initState() {
     super.initState();
@@ -68,8 +72,12 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
     );
     final creditLimitBlock = await DatabaseHelper.instance
         .isCreditLimitBlocking();
+    final requireOpenShift = await DatabaseHelper.instance
+        .isOpenShiftRequired();
     if (!mounted) return;
     setState(() {
+      _requireOpenShift = requireOpenShift;
+      _requireOpenShiftLoaded = requireOpenShift;
       _creditLimitBlock = creditLimitBlock;
       _creditLimitBlockLoaded = creditLimitBlock;
       _business = business;
@@ -136,6 +144,10 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
       if (_creditLimitBlock != _creditLimitBlockLoaded) {
         await DatabaseHelper.instance.setCreditLimitBlocking(_creditLimitBlock);
         _creditLimitBlockLoaded = _creditLimitBlock;
+      }
+      if (_requireOpenShift != _requireOpenShiftLoaded) {
+        await DatabaseHelper.instance.setRequireOpenShift(_requireOpenShift);
+        _requireOpenShiftLoaded = _requireOpenShift;
       }
       if (!mounted) return;
       setState(() {
@@ -467,6 +479,17 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
               subtitle: Text(l10n.creditLimitBlockDesc),
               contentPadding: EdgeInsets.zero,
               onChanged: (v) => setState(() => _creditLimitBlock = v),
+            ),
+            const SizedBox(height: 24),
+
+            // ── Section 5: Cash shifts (S2-08) ──
+            _sectionHeader(l10n.cashShifts, Icons.point_of_sale_outlined),
+            SwitchListTile(
+              value: _requireOpenShift,
+              title: Text(l10n.requireOpenShiftTitle),
+              subtitle: Text(l10n.requireOpenShiftDesc),
+              contentPadding: EdgeInsets.zero,
+              onChanged: (v) => setState(() => _requireOpenShift = v),
             ),
             const SizedBox(height: 24),
           ],

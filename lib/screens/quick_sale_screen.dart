@@ -49,6 +49,7 @@ import '../widgets/contact_autocomplete_field.dart';
 import '../widgets/discount_input_field.dart';
 import '../widgets/pos_product_tile.dart';
 import 'barcode_scanner_screen.dart';
+import 'cash_shift_screen.dart';
 import 'document_detail_screen.dart';
 
 /// Point-of-sale style screen: tap products (or scan) into a cart, take
@@ -1137,6 +1138,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         payNowMethod: payNowMethod,
         paymentMethod: paymentMethod,
         contact: _cart.customer,
+        posSale: true,
       );
       if (!mounted) return;
       final change = (received != null && received > total)
@@ -1277,6 +1279,16 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         appBar: AppBar(
           title: Text(l10n.posQuickSale),
           actions: [
+            if (AccessGuard.can(PermissionRegistry.shiftsOpen) ||
+                AccessGuard.can(PermissionRegistry.shiftsViewAll))
+              IconButton(
+                tooltip: l10n.cashShifts,
+                icon: const Icon(Icons.point_of_sale_outlined),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const CashShiftScreen()),
+                ),
+              ),
             IconButton(
               tooltip: l10n.scanBarcode,
               icon: const Icon(Icons.qr_code_scanner),

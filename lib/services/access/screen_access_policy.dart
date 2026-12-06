@@ -42,6 +42,7 @@ import '../../screens/reports/sales_report_screen.dart';
 import '../../screens/reports/supplier_report_screen.dart';
 import '../../screens/reports/tax_discount_report_screen.dart';
 import '../../screens/reports/expense_categories_report_screen.dart';
+import '../../screens/cash_shift_screen.dart';
 import '../../screens/reports/advanced_inventory_analytics_screen.dart';
 import '../../screens/reports_screen.dart';
 import '../../screens/settings_screen.dart';
@@ -272,6 +273,11 @@ abstract final class ScreenAccessPolicy {
     ExpenseCategoriesReportScreen: const ScreenPolicy.require(
       PermissionRegistry.expensesView,
     ),
+    CashShiftScreen: const ScreenPolicy.requireAny([
+      PermissionRegistry.shiftsOpen,
+      PermissionRegistry.shiftsClose,
+      PermissionRegistry.shiftsViewAll,
+    ]),
     AdvancedInventoryAnalyticsScreen: const ScreenPolicy.require(
       PermissionRegistry.reportsViewInventoryCost,
     ),

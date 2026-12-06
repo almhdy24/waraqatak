@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../localization/app_localizations.dart';
+import '../models/cash_shift.dart';
 import '../models/contact.dart';
 import '../models/document.dart';
 import '../models/document_payment.dart';
@@ -35,6 +36,10 @@ class ErrorUtils {
     if (error is CreditLimitExceededException) {
       return '${l10n.creditLimitBlockedNoOverride}\n'
           '${l10n.creditLimitExceededMessage(FormatUtils.formatMoney(error.limit), FormatUtils.formatMoney(error.openBalance), FormatUtils.formatMoney(error.addedCredit))}';
+    }
+
+    if (error is CashShiftException) {
+      return l10n.cashShiftErrorMessage(error.code);
     }
 
     if (error is CustomerDepositException) {

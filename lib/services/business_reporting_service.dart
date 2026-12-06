@@ -1,4 +1,5 @@
 import '../database/database_helper.dart';
+import '../models/cash_shift.dart';
 import '../models/currency.dart';
 import '../models/document.dart';
 import '../models/document_status.dart';
@@ -1374,7 +1375,20 @@ class BusinessReportingService {
       }
     }
 
+    // S2-08: shifts overlapping the period (own only without
+    // shifts.view_all); open ones get their live expected cash.
+    final shifts = await DatabaseHelper.instance.getCashShifts(
+      from: from,
+      to: to,
+    );
+    final openShiftTotals = <int, CashShiftTotals>{
+      for (final sh in shifts.where((x) => x.isOpen))
+        sh.id: await DatabaseHelper.instance.computeCashShiftTotals(sh.id),
+    };
+
     return DailyClosingSummary(
+      shifts: shifts,
+      openShiftTotals: openShiftTotals,
       from: from,
       to: to,
       invoiceCount: validInvoices,
@@ -1740,6 +1754,8 @@ class DailyClosingSummary {
   final double totalDisbursed;
   final bool hasLegacyForeignCurrency;
   final String currencyCode;
+  final List<CashShift> shifts; // S2-08
+  final Map<int, CashShiftTotals> openShiftTotals;
 
   double get netCashCollected =>
       (collectionsByMethod['cash'] ?? 0.0) -
@@ -1763,6 +1779,8 @@ class DailyClosingSummary {
     required this.totalDisbursed,
     this.hasLegacyForeignCurrency = false,
     this.currencyCode = 'SDG',
+    this.shifts = const [],
+    this.openShiftTotals = const {},
   });
 }
 

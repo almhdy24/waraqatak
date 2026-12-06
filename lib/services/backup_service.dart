@@ -1092,6 +1092,14 @@ class BackupService {
             await txn.insert('expense_categories', sanitizeRow(row, ecCols));
           }
         }
+        // S2-08: cash_shifts is optional (absent before v43).
+        if (data.containsKey('cash_shifts') && data['cash_shifts'] is List) {
+          await txn.delete('cash_shifts');
+          final csCols = await getTableCols('cash_shifts');
+          for (final row in _convertRows(data['cash_shifts'])) {
+            await txn.insert('cash_shifts', sanitizeRow(row, csCols));
+          }
+        }
         // stocktake_sessions is optional (absent in backups created before v16)
         if (data.containsKey('stocktake_sessions') &&
             data['stocktake_sessions'] is List) {
@@ -1447,6 +1455,7 @@ class BackupService {
         'tax_profiles': await txn.query('tax_profiles'),
         'payment_methods': await txn.query('payment_methods'),
         'expense_categories': await txn.query('expense_categories'),
+        'cash_shifts': await txn.query('cash_shifts'),
         'stocktake_sessions': await txn.query('stocktake_sessions'),
         'stocktake_items': await txn.query('stocktake_items'),
         'audit_log': const <Map<String, Object?>>[],

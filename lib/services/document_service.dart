@@ -315,6 +315,7 @@ class DocumentService {
     String? reference,
     bool overrideCreditLimit = false,
     int? categoryId,
+    bool posSale = false,
   }) async {
     if (type == 'purchase') {
       AccessGuard.require(PermissionRegistry.purchasesCreate);
@@ -552,6 +553,7 @@ class DocumentService {
       payNowMethod: payNowMethod,
       strictStock: enforceStock,
       overrideCreditLimit: overrideCreditLimit,
+      posSale: posSale,
     );
 
     try {

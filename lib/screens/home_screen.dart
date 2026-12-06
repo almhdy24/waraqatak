@@ -22,6 +22,7 @@ import '../widgets/app_status_colors.dart';
 import '../widgets/pro_upgrade_sheet.dart';
 import '../widgets/status_badge.dart';
 import 'activation_screen.dart';
+import 'cash_shift_screen.dart';
 import 'business_setup_screen.dart';
 import 'custom_document_screen.dart';
 import 'document_detail_screen.dart';
@@ -664,6 +665,26 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       color: primaryColor.withValues(alpha: 0.4),
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+
+                // S2-08: cash shift shortcut
+                PermissionGate(
+                  permission: PermissionRegistry.shiftsOpen,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: OutlinedButton.icon(
+                      onPressed: () => _openScreen(const CashShiftScreen()),
+                      icon: const Icon(Icons.point_of_sale_outlined),
+                      label: Text(l10n.cashShifts),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: primaryColor,
+                        side: BorderSide(
+                          color: primaryColor.withValues(alpha: 0.4),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                    ),
                   ),
                 ),
 
