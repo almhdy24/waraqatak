@@ -144,9 +144,11 @@ void main() {
   );
 
   test('screen registered in ScreenAccessPolicy; PDF titles localized', () {
+    // S2-R3: type-aware gate (either return permission; the screen checks
+    // the original's type permission + view permission).
     expect(
-      ScreenAccessPolicy.manifest[CreateReturnScreen]?.requiredPermission,
-      PermissionRegistry.salesView,
+      ScreenAccessPolicy.manifest[CreateReturnScreen]?.anyOfPermissions,
+      [PermissionRegistry.salesReturn, PermissionRegistry.purchasesReturn],
     );
     for (final lang in ['ar', 'en']) {
       final l10n = AppLocalizations(lang);

@@ -189,9 +189,11 @@ class CustomerStatementService {
         } else {
           // 2. Upfront payment rows
           final upfrontRows = pRows
-              .where((p) =>
-                  p.paymentOrigin == PaymentOrigin.upfront ||
-                  (p.paymentOrigin == null && p.receiptDocumentId == null))
+              .where(
+                (p) =>
+                    p.paymentOrigin == PaymentOrigin.upfront ||
+                    (p.paymentOrigin == null && p.receiptDocumentId == null),
+              )
               .toList();
           for (final u in upfrontRows) {
             if (u.amount > _eps) {
@@ -212,10 +214,12 @@ class CustomerStatementService {
 
           // 3. Receipt allocations
           final allocRows = pRows
-              .where((p) =>
-                  p.receiptDocumentId != null &&
-                  p.paymentOrigin != PaymentOrigin.reversal &&
-                  p.amount > _eps)
+              .where(
+                (p) =>
+                    p.receiptDocumentId != null &&
+                    p.paymentOrigin != PaymentOrigin.reversal &&
+                    p.amount > _eps,
+              )
               .toList();
 
           for (final a in allocRows) {
@@ -224,10 +228,13 @@ class CustomerStatementService {
             rawEntries.add(
               StatementEntry(
                 date: a.date,
-                documentNumber:
-                    voucherNum.isNotEmpty ? voucherNum : inv.documentNumber,
+                documentNumber: voucherNum.isNotEmpty
+                    ? voucherNum
+                    : inv.documentNumber,
                 description: inv.documentNumber,
-                type: StatementEntryType.receipt,
+                type: voucher?.type == DocumentTypes.salesReturn
+                    ? StatementEntryType.salesReturn
+                    : StatementEntryType.receipt,
                 debit: 0.0,
                 credit: a.amount,
                 runningBalance: 0.0,
@@ -239,20 +246,24 @@ class CustomerStatementService {
 
           // 4. Reversals
           final revRows = pRows
-              .where((p) =>
-                  p.paymentOrigin == PaymentOrigin.reversal ||
-                  p.amount < -_eps)
+              .where(
+                (p) =>
+                    p.paymentOrigin == PaymentOrigin.reversal ||
+                    p.amount < -_eps,
+              )
               .toList();
 
           for (final r in revRows) {
-            final voucher =
-                r.receiptDocumentId != null ? byId[r.receiptDocumentId] : null;
+            final voucher = r.receiptDocumentId != null
+                ? byId[r.receiptDocumentId]
+                : null;
             final voucherNum = voucher?.documentNumber ?? '';
             rawEntries.add(
               StatementEntry(
                 date: r.date,
-                documentNumber:
-                    voucherNum.isNotEmpty ? voucherNum : inv.documentNumber,
+                documentNumber: voucherNum.isNotEmpty
+                    ? voucherNum
+                    : inv.documentNumber,
                 description: inv.documentNumber,
                 type: StatementEntryType.reconciliationAdjustment,
                 debit: r.amount.abs(),
@@ -266,8 +277,10 @@ class CustomerStatementService {
           }
 
           // 5. Fallback for untracked legacy upfront if any
-          final trackedPaid =
-              pRows.fold<double>(0.0, (sum, p) => sum + p.amount);
+          final trackedPaid = pRows.fold<double>(
+            0.0,
+            (sum, p) => sum + p.amount,
+          );
           final untracked = inv.paid - trackedPaid;
           if (untracked > _eps && upfrontRows.isEmpty) {
             rawEntries.add(
@@ -396,8 +409,10 @@ class CustomerStatementService {
 
       for (final inv in eligibleInvoices) {
         final linkedReceipts = receiptsByInvoice[inv.id] ?? const <Document>[];
-        final linkedTotal =
-            linkedReceipts.fold<double>(0.0, (s, r) => s + r.total);
+        final linkedTotal = linkedReceipts.fold<double>(
+          0.0,
+          (s, r) => s + r.total,
+        );
         final initialPaid = inv.paid - linkedTotal;
 
         rawEntries.add(

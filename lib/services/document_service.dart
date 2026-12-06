@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import '../database/database_helper.dart';
 import '../models/business.dart';
 import '../models/contact.dart';
@@ -109,6 +110,63 @@ class DocumentService {
       ? PermissionRegistry.purchasesReturn
       : PermissionRegistry.salesReturn;
 
+  /// S2-R3: the return permission AND the view permission of the original's
+  /// type (sales vs purchases).
+  static bool canCreateReturn(String returnType) =>
+      AccessGuard.can(returnPermissionFor(returnType)) &&
+      AccessGuard.can(
+        returnType == DocumentTypes.purchaseReturn
+            ? PermissionRegistry.purchasesView
+            : PermissionRegistry.salesView,
+      );
+
+  /// S2-R3: refund method preselected on a return: cash when enabled, else
+  /// the first enabled method (never the original's possibly stale method).
+  static String defaultRefundMethod(List<String> enabledKeys) =>
+      enabledKeys.contains('cash')
+      ? 'cash'
+      : (enabledKeys.isNotEmpty ? enabledKeys.first : 'cash');
+
+  /// S2-R3: a quantity typed/filled with 4 decimals that equals what is
+  /// still returnable (within half the last decimal) means "all of it".
+  static double snapReturnQuantity(double entered, double remaining) =>
+      (entered - remaining).abs() <= 0.00005 ? remaining : entered;
+
+  /// S2-R3: preview of a return's total and how it settles (credit applied
+  /// to the original's open balance, money refunded for the excess), from
+  /// the same stored amounts the database uses.
+  static Future<({double total, double credit, double refund})> previewReturn(
+    Document original,
+    List<ReturnableLine> lines,
+    Map<int, double> qtyByItem,
+  ) async {
+    final type = returnTypeFor(original);
+    final stored = type == null
+        ? null
+        : await DatabaseHelper.instance.getReturnStoredAmounts(
+            original.id!,
+            type,
+          );
+    final total = previewReturnTotal(
+      original,
+      lines,
+      qtyByItem,
+      storedLine: stored?.line,
+      storedHeader: stored?.header,
+    );
+    final digits = Currency.decimalDigitsForCode(original.currencyCode);
+    final creditMinor = math.min(
+      MoneyUtils.toMinorUnits(original.remaining, digits),
+      MoneyUtils.toMinorUnits(total, digits),
+    );
+    final credit = MoneyUtils.fromMinorUnits(math.max(0, creditMinor), digits);
+    return (
+      total: total,
+      credit: credit,
+      refund: MoneyUtils.round(total - credit, digits),
+    );
+  }
+
   /// S2-03: original lines with returned / remaining returnable quantities.
   static Future<List<ReturnableLine>> getReturnableLines(int originalId) async {
     final db = DatabaseHelper.instance;
@@ -127,8 +185,10 @@ class DocumentService {
   static double previewReturnTotal(
     Document original,
     List<ReturnableLine> lines,
-    Map<int, double> qtyByItem,
-  ) {
+    Map<int, double> qtyByItem, {
+    Map<int, int>? storedLine,
+    ({int disc, int tax, int total})? storedHeader,
+  }) {
     final digits = Currency.decimalDigitsForCode(original.currencyCode);
     final requested = [
       for (final l in lines)
@@ -151,6 +211,8 @@ class DocumentService {
           if (l.returned > 0) l.item.id!: l.returned,
       },
       requested: requested,
+      storedLine: storedLine,
+      storedHeader: storedHeader,
     );
     return MoneyUtils.fromMinorUnits(alloc.total, digits);
   }

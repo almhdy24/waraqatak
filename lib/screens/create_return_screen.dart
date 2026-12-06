@@ -5,6 +5,7 @@ import '../localization/app_localizations.dart';
 import '../models/document.dart';
 import '../models/payment_method.dart';
 import '../services/access/access_guard.dart';
+import '../services/access/permission_registry.dart';
 import '../services/document_service.dart';
 import '../utils/error_utils.dart';
 import '../utils/format_utils.dart';
@@ -36,6 +37,8 @@ class _CreateReturnScreenState extends State<CreateReturnScreen> {
   String? _refundMethod;
   bool _loading = true;
   bool _saving = false;
+  ({double total, double credit, double refund})? _preview;
+  int _previewSeq = 0;
 
   @override
   void initState() {
@@ -69,14 +72,16 @@ class _CreateReturnScreenState extends State<CreateReturnScreen> {
         _returnType = type;
         _lines = lines;
         _methods = methods;
-        _refundMethod =
-            original?.paymentMethod ??
-            (methods.isNotEmpty ? methods.first.key : null);
+        // S2-R3: never the original's (possibly disabled) method.
+        _refundMethod = DocumentService.defaultRefundMethod([
+          for (final m in methods) m.key,
+        ]);
         for (final l in lines) {
           _qty[l.item.id!] = TextEditingController();
         }
         _loading = false;
       });
+      _refreshPreview();
     } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
@@ -95,13 +100,45 @@ class _CreateReturnScreenState extends State<CreateReturnScreen> {
   Map<int, double>? _entered() {
     final out = <int, double>{};
     for (final l in _lines) {
-      final q = NumberInput.parse(_qty[l.item.id!]!.text) ?? 0;
-      if (q <= 0) continue;
+      final typed = NumberInput.parse(_qty[l.item.id!]!.text) ?? 0;
+      if (typed <= 0) continue;
+      final q = DocumentService.snapReturnQuantity(typed, l.remaining);
       if (q > l.remaining + 1e-9) return null;
       out[l.item.id!] = q;
     }
     return out;
   }
+
+  /// S2-R3: preview from the same stored amounts as the database.
+  Future<void> _refreshPreview() async {
+    final original = _original;
+    final entered = _entered();
+    final seq = ++_previewSeq;
+    if (original == null || entered == null) {
+      setState(() => _preview = null);
+      return;
+    }
+    try {
+      final p = await DocumentService.previewReturn(original, _lines, entered);
+      if (!mounted || seq != _previewSeq) return;
+      setState(() => _preview = p);
+    } catch (e) {
+      if (!mounted || seq != _previewSeq) return;
+      setState(() => _preview = null);
+      AppSnackBar.show(
+        context,
+        ErrorUtils.getFriendlyErrorMessage(
+          e,
+          l10n: AppLocalizations.of(context),
+        ),
+        severity: AppSnackBarSeverity.error,
+      );
+    }
+  }
+
+  bool get _refundBlocked =>
+      (_preview?.refund ?? 0) > 0 &&
+      !AccessGuard.can(PermissionRegistry.paymentsRecord);
 
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
@@ -123,13 +160,28 @@ class _CreateReturnScreenState extends State<CreateReturnScreen> {
       );
       return;
     }
-    final total = DocumentService.previewReturnTotal(original, _lines, entered);
+    final preview = await DocumentService.previewReturn(
+      original,
+      _lines,
+      entered,
+    );
+    if (!mounted) return;
+    if (preview.refund > 0 &&
+        !AccessGuard.can(PermissionRegistry.paymentsRecord)) {
+      AppSnackBar.show(
+        context,
+        l10n.returnErrorMessage(ReturnDocumentException.refundNeedsPayments),
+        severity: AppSnackBarSeverity.error,
+      );
+      return;
+    }
+    final sym = original.currencySymbol;
     final ok = await AppConfirmDialog.show(
       context,
       title: l10n.confirmReturnTitle,
-      message: l10n.confirmReturnMessage(
-        '${FormatUtils.formatMoney(total)} ${original.currencySymbol}',
-      ),
+      message:
+          '${l10n.confirmReturnMessage('${FormatUtils.formatMoney(preview.total)} $sym')}\n'
+          '${_splitText(l10n, preview, sym)}',
       confirmLabel: l10n.confirm,
       icon: Icons.assignment_return_rounded,
     );
@@ -144,7 +196,7 @@ class _CreateReturnScreenState extends State<CreateReturnScreen> {
             ReturnLineInput(originalItemId: e.key, quantity: e.value),
         ],
         notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
-        refundMethod: _refundMethod,
+        refundMethod: preview.refund > 0 ? _refundMethod : null,
       );
       if (!mounted) return;
       AppSnackBar.show(
@@ -180,9 +232,7 @@ class _CreateReturnScreenState extends State<CreateReturnScreen> {
         body: const Center(child: CircularProgressIndicator()),
       );
     }
-    final allowed =
-        type != null &&
-        AccessGuard.can(DocumentService.returnPermissionFor(type));
+    final allowed = type != null && DocumentService.canCreateReturn(type);
     final anyLeft = _lines.any((l) => l.remaining > 0);
     if (original == null || !allowed || !anyLeft) {
       return Scaffold(
@@ -201,11 +251,9 @@ class _CreateReturnScreenState extends State<CreateReturnScreen> {
       );
     }
 
-    final entered = _entered();
-    final preview = entered == null
-        ? null
-        : DocumentService.previewReturnTotal(original, _lines, entered);
+    final preview = _entered() == null ? null : _preview;
     final sym = original.currencySymbol;
+    final showRefund = (preview?.refund ?? 0) > 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -220,11 +268,18 @@ class _CreateReturnScreenState extends State<CreateReturnScreen> {
             const SizedBox(height: AppDesignTokens.space12),
             for (final l in _lines) _lineCard(l, l10n, theme),
             const SizedBox(height: AppDesignTokens.space12),
-            if (_methods.isNotEmpty)
+            if (showRefund && _refundBlocked)
+              Text(
+                l10n.returnErrorMessage(
+                  ReturnDocumentException.refundNeedsPayments,
+                ),
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            if (showRefund && !_refundBlocked && _methods.isNotEmpty)
               DropdownButtonFormField<String>(
                 initialValue: _methods.any((m) => m.key == _refundMethod)
                     ? _refundMethod
-                    : _methods.first.key,
+                    : null,
                 decoration: InputDecoration(
                   labelText: l10n.refundMethod,
                   helperText: l10n.refundMethodHint,
@@ -255,10 +310,13 @@ class _CreateReturnScreenState extends State<CreateReturnScreen> {
               child: ListTile(
                 leading: const Icon(Icons.assignment_return_rounded),
                 title: Text(l10n.estimatedReturnTotal),
+                subtitle: preview == null
+                    ? null
+                    : Text(_splitText(l10n, preview, sym)),
                 trailing: Text(
                   preview == null
                       ? l10n.invalidReturnQuantity
-                      : '${FormatUtils.formatMoney(preview)} $sym',
+                      : '${FormatUtils.formatMoney(preview.total)} $sym',
                   style: theme.textTheme.titleMedium?.copyWith(
                     color: preview == null ? theme.colorScheme.error : null,
                   ),
@@ -267,7 +325,7 @@ class _CreateReturnScreenState extends State<CreateReturnScreen> {
             ),
             const SizedBox(height: AppDesignTokens.space16),
             FilledButton.icon(
-              onPressed: _saving ? null : _save,
+              onPressed: _saving || _refundBlocked ? null : _save,
               icon: _saving
                   ? const SizedBox(
                       width: AppDesignTokens.icon18,
@@ -282,6 +340,15 @@ class _CreateReturnScreenState extends State<CreateReturnScreen> {
       ),
     );
   }
+
+  String _splitText(
+    AppLocalizations l10n,
+    ({double total, double credit, double refund}) p,
+    String sym,
+  ) => l10n.returnSettlementSplit(
+    '${FormatUtils.formatMoney(p.credit)} $sym',
+    '${FormatUtils.formatMoney(p.refund)} $sym',
+  );
 
   Widget _lineCard(ReturnableLine l, AppLocalizations l10n, ThemeData theme) {
     final unit = l.item.saleUnit;
@@ -319,17 +386,16 @@ class _CreateReturnScreenState extends State<CreateReturnScreen> {
                       border: const OutlineInputBorder(),
                       isDense: true,
                     ),
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (_) => _refreshPreview(),
                   ),
                 ),
                 const SizedBox(width: AppDesignTokens.space8),
                 TextButton(
                   onPressed: enabled
-                      ? () => setState(
-                          () => ctrl.text = NumberInput.formatForInput(
-                            l.remaining,
-                          ),
-                        )
+                      ? () {
+                          ctrl.text = NumberInput.formatForInput(l.remaining);
+                          _refreshPreview();
+                        }
                       : null,
                   child: Text(l10n.returnAllQuantity),
                 ),

@@ -116,12 +116,18 @@ abstract final class ReturnAllocator {
     final subAfter = stored.values.fold<int>(0, (a, v) => a + v);
     final before = storedHeader ?? headerCum(alreadyReturned, subBefore);
     final after = headerCum(running, subAfter);
-    return ReturnAllocation(
-      lineMinor,
-      lineMinor.fold<int>(0, (a, m) => a + m),
-      after.disc - before.disc,
-      after.tax - before.tax,
-      after.total - before.total,
-    );
+    // S2-R3: rounding of the cumulative shares against what earlier
+    // returns actually stored (a cancelled return in between) can make a
+    // header delta -1 minor unit. A valid return is never refused for that:
+    // deltas are clamped at 0 and the total keeps the header identity.
+    final sub = lineMinor.fold<int>(0, (a, m) => a + m);
+    final dTax = math.max(0, after.tax - before.tax);
+    final dDisc = math.min(math.max(0, after.disc - before.disc), sub + dTax);
+    final total = exclusive
+        ? sub - dDisc + dTax
+        : inclusive
+        ? sub - dDisc
+        : math.max(0, after.total - before.total);
+    return ReturnAllocation(lineMinor, sub, dDisc, dTax, total);
   }
 }

@@ -26,6 +26,8 @@ class ReturnDocumentException implements Exception {
   static const String invalidReturn = 'invalid_return';
   static const String hasActiveReturns = 'has_active_returns';
   static const String notSupportedYet = 'not_supported_yet';
+  static const String cancelCostAboveAverage = 'cancel_cost_above_average';
+  static const String refundNeedsPayments = 'refund_needs_payments';
 
   final String code;
   final String? detail;

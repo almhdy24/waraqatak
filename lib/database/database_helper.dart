@@ -5149,6 +5149,10 @@ class DatabaseHelper {
           ? PermissionRegistry.salesReturn
           : PermissionRegistry.purchasesReturn,
     );
+    // S2-R3: cancelling a refunded return reverses money (as paying it did).
+    if (doc.paid > 0) AccessGuard.require(PermissionRegistry.paymentsRecord);
+    final digits = await _baseCurrencyDigits(txn);
+    final halfMinor = 0.5 / MoneyUtils.toMinorUnits(1, digits);
     final mvType = isSales
         ? StockMovement.typeSaleReturn
         : StockMovement.typePurchaseReturn;
@@ -5197,16 +5201,26 @@ class DatabaseHelper {
           outgoingUnitCost: unitCost,
         );
         if (r.cost != unitCost) {
-          // S2-R2: the journal reversal takes the return cost out of 1140;
-          // removing less from stock would make them drift. Refused (rare:
-          // the average fell below the return cost since).
-          throw const ReturnDocumentException(
-            ReturnDocumentException.invalidReturn,
-            'average fell below the return cost; adjust stock instead',
-          );
+          final shortfall =
+              qty * unitCost! - currentStock * (currentAvg ?? 0);
+          if (shortfall > halfMinor) {
+            // S2-R2: the journal reversal takes the return cost out of
+            // 1140; removing less from stock would make them drift. Refused
+            // with an explicit escape (S2-R3): sell the goods again instead.
+            throw ReturnDocumentException(
+              ReturnDocumentException.cancelCostAboveAverage,
+              doc.documentNumber,
+            );
+          }
+          // S2-R3: float dust below half a minor unit: leave at the return
+          // cost, nothing of value left.
+          final left = currentStock - qty;
+          newAvg = left > 1e-9 ? currentAvg : null;
+          newStatus = null;
+        } else {
+          newAvg = r.avg;
+          newStatus = r.status;
         }
-        newAvg = r.avg;
-        newStatus = r.status;
       } else if (unitCost == null) {
         newStatus = Product.costStatusUnknown;
       } else {
@@ -5287,6 +5301,50 @@ class DatabaseHelper {
       if (c != null) return c;
     }
     return null;
+  }
+
+  /// S2-R3: what the active returns of [originalId] (of [type]) already
+  /// stored, in minor units: per original line, and header totals. Shared by
+  /// the create path and the UI preview so both allocate identically.
+  Future<
+    ({Map<int, int> line, ({int disc, int tax, int total}) header})
+  >
+  getReturnStoredAmounts(
+    int originalId,
+    String type, {
+    DatabaseExecutor? txn,
+  }) async {
+    final exec = txn ?? await database;
+    final digits = await _baseCurrencyDigits(exec);
+    int minor(Object? v) =>
+        MoneyUtils.toMinorUnits((v as num?)?.toDouble() ?? 0, digits);
+    final storedLine = <int, int>{};
+    for (final r in await exec.rawQuery(
+      '''
+      SELECT di.original_item_id AS oid, di.total AS t
+      FROM document_items di
+      JOIN documents d ON d.id = di.document_id
+      WHERE d.original_document_id = ? AND d.type = ? AND d.status != ?
+        AND di.original_item_id IS NOT NULL
+      ''',
+      [originalId, type, DocumentStatus.cancelled],
+    )) {
+      final oid = r['oid'] as int;
+      storedLine[oid] = (storedLine[oid] ?? 0) + minor(r['t']);
+    }
+    final h = (await exec.rawQuery(
+      '''
+      SELECT COALESCE(SUM(discount), 0) AS d, COALESCE(SUM(tax_amount), 0) AS t,
+             COALESCE(SUM(total), 0) AS g
+      FROM documents
+      WHERE original_document_id = ? AND type = ? AND status != ?
+      ''',
+      [originalId, type, DocumentStatus.cancelled],
+    )).first;
+    return (
+      line: storedLine,
+      header: (disc: minor(h['d']), tax: minor(h['t']), total: minor(h['g'])),
+    );
   }
 
   /// True when [documentId] has at least one non-cancelled return.
@@ -5461,29 +5519,11 @@ class DatabaseHelper {
     final digits = Currency.decimalDigitsForCode(doc.currencyCode);
     int minor(Object? v) =>
         MoneyUtils.toMinorUnits((v as num?)?.toDouble() ?? 0, digits);
-    final storedLine = <int, int>{};
-    for (final r in await txn.rawQuery(
-      '''
-      SELECT di.original_item_id AS oid, di.total AS t
-      FROM document_items di
-      JOIN documents d ON d.id = di.document_id
-      WHERE d.original_document_id = ? AND d.type = ? AND d.status != ?
-        AND di.original_item_id IS NOT NULL
-      ''',
-      [originalId, doc.type, DocumentStatus.cancelled],
-    )) {
-      final oid = r['oid'] as int;
-      storedLine[oid] = (storedLine[oid] ?? 0) + minor(r['t']);
-    }
-    final storedHeader = (await txn.rawQuery(
-      '''
-      SELECT COALESCE(SUM(discount), 0) AS d, COALESCE(SUM(tax_amount), 0) AS t,
-             COALESCE(SUM(total), 0) AS g
-      FROM documents
-      WHERE original_document_id = ? AND type = ? AND status != ?
-      ''',
-      [originalId, doc.type, DocumentStatus.cancelled],
-    )).first;
+    final stored = await getReturnStoredAmounts(
+      originalId,
+      doc.type,
+      txn: txn,
+    );
     final alloc = ReturnAllocator.allocate(
       digits: digits,
       originalSubtotal: original.subtotal,
@@ -5500,12 +5540,8 @@ class DatabaseHelper {
       ],
       alreadyReturned: alreadyReturned,
       requested: [for (final it in items) (it.originalItemId!, it.quantity)],
-      storedLine: storedLine,
-      storedHeader: (
-        disc: minor(storedHeader['d']),
-        tax: minor(storedHeader['t']),
-        total: minor(storedHeader['g']),
-      ),
+      storedLine: stored.line,
+      storedHeader: stored.header,
     );
 
     final lines = <DocumentItem>[];

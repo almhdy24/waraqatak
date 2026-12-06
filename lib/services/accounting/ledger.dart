@@ -302,7 +302,11 @@ class LedgerBuilder {
         documentId: d.id,
         reference: d.documentNumber,
         lines: [
-          JournalLine(Accounts.receivables, debit: d.total, contactId: d.contactId),
+          JournalLine(
+            Accounts.receivables,
+            debit: d.total,
+            contactId: d.contactId,
+          ),
           if (net.abs() > _eps) JournalLine(Accounts.salesRevenue, credit: net),
           if (d.taxAmount.abs() > _eps)
             JournalLine(Accounts.vatOutput, credit: d.taxAmount),
@@ -351,10 +355,18 @@ class LedgerBuilder {
       lines: isSale
           ? [
               JournalLine(money, debit: amount),
-              JournalLine(Accounts.receivables, credit: amount, contactId: d.contactId),
+              JournalLine(
+                Accounts.receivables,
+                credit: amount,
+                contactId: d.contactId,
+              ),
             ]
           : [
-              JournalLine(Accounts.payables, debit: amount, contactId: d.contactId),
+              JournalLine(
+                Accounts.payables,
+                debit: amount,
+                contactId: d.contactId,
+              ),
               JournalLine(money, credit: amount),
             ],
     );
@@ -381,7 +393,11 @@ class LedgerBuilder {
             JournalLine(Accounts.operatingExpenses, debit: expensed),
           if (d.taxAmount.abs() > _eps)
             JournalLine(Accounts.vatInput, debit: d.taxAmount),
-          JournalLine(Accounts.payables, credit: d.total, contactId: d.contactId),
+          JournalLine(
+            Accounts.payables,
+            credit: d.total,
+            contactId: d.contactId,
+          ),
         ],
       ),
     );
@@ -401,7 +417,11 @@ class LedgerBuilder {
           if (net.abs() > _eps) JournalLine(Accounts.salesRevenue, debit: net),
           if (d.taxAmount.abs() > _eps)
             JournalLine(Accounts.vatOutput, debit: d.taxAmount),
-          JournalLine(Accounts.receivables, credit: d.total, contactId: d.contactId),
+          JournalLine(
+            Accounts.receivables,
+            credit: d.total,
+            contactId: d.contactId,
+          ),
         ],
       ),
     );
@@ -413,8 +433,15 @@ class LedgerBuilder {
           documentId: d.id,
           reference: d.documentNumber,
           lines: [
-            JournalLine(Accounts.receivables, debit: d.paid, contactId: d.contactId),
-            JournalLine(Accounts.forPaymentMethod(d.paymentMethod), credit: d.paid),
+            JournalLine(
+              Accounts.receivables,
+              debit: d.paid,
+              contactId: d.contactId,
+            ),
+            JournalLine(
+              Accounts.forPaymentMethod(d.paymentMethod),
+              credit: d.paid,
+            ),
           ],
         ),
       );
@@ -442,7 +469,15 @@ class LedgerBuilder {
       input.products,
       input.decimalDigits,
     );
-    if (costBack > stocked) costBack = stocked;
+    // S2-R3: clamp exactly like PostingService (in minor units).
+    final digits = input.decimalDigits;
+    costBack = MoneyUtils.fromMinorUnits(
+      MoneyUtils.toMinorUnits(
+        costBack,
+        digits,
+      ).clamp(0, MoneyUtils.toMinorUnits(stocked, digits)),
+      digits,
+    );
     stocked -= costBack;
     out.add(
       JournalEntry(
@@ -451,7 +486,11 @@ class LedgerBuilder {
         documentId: d.id,
         reference: d.documentNumber,
         lines: [
-          JournalLine(Accounts.payables, debit: d.total, contactId: d.contactId),
+          JournalLine(
+            Accounts.payables,
+            debit: d.total,
+            contactId: d.contactId,
+          ),
           if (stocked.abs() > _eps)
             JournalLine(Accounts.inventory, credit: stocked),
           if (costBack.abs() > _eps)
@@ -471,8 +510,15 @@ class LedgerBuilder {
           documentId: d.id,
           reference: d.documentNumber,
           lines: [
-            JournalLine(Accounts.forPaymentMethod(d.paymentMethod), debit: d.paid),
-            JournalLine(Accounts.payables, credit: d.paid, contactId: d.contactId),
+            JournalLine(
+              Accounts.forPaymentMethod(d.paymentMethod),
+              debit: d.paid,
+            ),
+            JournalLine(
+              Accounts.payables,
+              credit: d.paid,
+              contactId: d.contactId,
+            ),
           ],
         ),
       );
@@ -503,7 +549,8 @@ class LedgerBuilder {
     } else if (d.relatedDocumentId != null && parent?.type == 'invoice') {
       creditAccount = Accounts.receivables;
     } else if (d.contactId != null) {
-      creditAccount = Accounts.customerDeposits; // Customer advance liability (2130)
+      creditAccount =
+          Accounts.customerDeposits; // Customer advance liability (2130)
     } else {
       creditAccount = Accounts.otherIncome;
     }
@@ -519,11 +566,7 @@ class LedgerBuilder {
             Accounts.forPaymentMethod(d.paymentMethod),
             debit: d.total,
           ),
-          JournalLine(
-            creditAccount,
-            credit: d.total,
-            contactId: d.contactId,
-          ),
+          JournalLine(creditAccount, credit: d.total, contactId: d.contactId),
         ],
       ),
     );
@@ -563,11 +606,7 @@ class LedgerBuilder {
         documentId: d.id,
         reference: d.documentNumber,
         lines: [
-          JournalLine(
-            debitAccount,
-            debit: d.total,
-            contactId: d.contactId,
-          ),
+          JournalLine(debitAccount, debit: d.total, contactId: d.contactId),
           JournalLine(
             Accounts.forPaymentMethod(d.paymentMethod),
             credit: d.total,
@@ -579,7 +618,9 @@ class LedgerBuilder {
 
   static bool _isStocked(DocumentItem it, Map<int, Product> products) {
     final p = it.productId == null ? null : products[it.productId];
-    return p != null && p.type == Product.typeProduct && it.effectiveBaseQuantity > 0;
+    return p != null &&
+        p.type == Product.typeProduct &&
+        it.effectiveBaseQuantity > 0;
   }
 
   /// Item's share of the document's net amount (after discount, before tax).
@@ -605,10 +646,10 @@ class LedgerBuilder {
           m.referenceDocumentId != null &&
           m.unitCost != null &&
           m.unitCost! > _eps) {
-        saleMovementCost.putIfAbsent(
-          (m.referenceDocumentId!, m.productId),
-          () => m.unitCost!,
-        );
+        saleMovementCost.putIfAbsent((
+          m.referenceDocumentId!,
+          m.productId,
+        ), () => m.unitCost!);
       }
     }
     // S2-02: returns. A sales return brings stock back at the cost recorded
@@ -632,8 +673,14 @@ class LedgerBuilder {
             continue;
           }
           events.add(
-            _StockEvent(d.date, it.productId!, q, unitCost: c, doc: d,
-                returnIn: true),
+            _StockEvent(
+              d.date,
+              it.productId!,
+              q,
+              unitCost: c,
+              doc: d,
+              returnIn: true,
+            ),
           );
         } else {
           final allocated = _allocatedNet(d, it);
@@ -755,9 +802,7 @@ class LedgerBuilder {
     };
     final postedIds = {
       for (final d in postedDocs)
-        if (d.id != null &&
-            d.type == 'invoice' &&
-            trackedDocIds.contains(d.id))
+        if (d.id != null && d.type == 'invoice' && trackedDocIds.contains(d.id))
           d.id!,
     };
     final docSold = <int, double>{};

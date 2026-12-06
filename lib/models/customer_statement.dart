@@ -6,6 +6,10 @@ enum StatementEntryType {
   initialPayment,
   receipt,
   reconciliationAdjustment,
+
+  /// S2-R3: credit of a sales return applied to the invoice (the return
+  /// document is the entry's document).
+  salesReturn,
 }
 
 class StatementEntry {

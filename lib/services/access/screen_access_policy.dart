@@ -76,20 +76,34 @@ class ScreenPolicy {
   final bool isOwnerOnly;
   final String? requiredPermission;
 
+  /// S2-R3: entry allowed when ANY of these is held (type-dependent screens
+  /// that enforce the exact permission inside, e.g. sales vs purchase
+  /// returns).
+  final List<String>? anyOfPermissions;
+
   const ScreenPolicy.public()
     : isPublic = true,
       isOwnerOnly = false,
-      requiredPermission = null;
+      requiredPermission = null,
+      anyOfPermissions = null;
 
   const ScreenPolicy.ownerOnly()
     : isPublic = false,
       isOwnerOnly = true,
-      requiredPermission = null;
+      requiredPermission = null,
+      anyOfPermissions = null;
 
   const ScreenPolicy.require(String permission)
     : isPublic = false,
       isOwnerOnly = false,
-      requiredPermission = permission;
+      requiredPermission = permission,
+      anyOfPermissions = null;
+
+  const ScreenPolicy.requireAny(List<String> permissions)
+    : isPublic = false,
+      isOwnerOnly = false,
+      requiredPermission = null,
+      anyOfPermissions = permissions;
 }
 
 /// Authoritative manifest declaring security policies for every screen in the app.
@@ -192,11 +206,13 @@ abstract final class ScreenAccessPolicy {
     DocumentDetailScreen: const ScreenPolicy.require(
       PermissionRegistry.salesView,
     ),
-    // S2-03: the return type's own permission (sales.return /
-    // purchases.return) is enforced in the screen and the service.
-    CreateReturnScreen: const ScreenPolicy.require(
-      PermissionRegistry.salesView,
-    ),
+    // S2-03/S2-R3: either return permission enters; the screen requires
+    // the original's type permission + its view permission, the service
+    // the return permission.
+    CreateReturnScreen: const ScreenPolicy.requireAny([
+      PermissionRegistry.salesReturn,
+      PermissionRegistry.purchasesReturn,
+    ]),
     InvoiceScreen: const ScreenPolicy.require(PermissionRegistry.salesCreate),
     QuickSaleScreen: const ScreenPolicy.require(PermissionRegistry.salesCreate),
     QuotationScreen: const ScreenPolicy.require(PermissionRegistry.salesCreate),
@@ -325,6 +341,15 @@ abstract final class ScreenAccessPolicy {
           permissionKey: policy.requiredPermission,
         );
       }
+    }
+
+    final anyOf = policy.anyOfPermissions;
+    if (anyOf != null && !anyOf.any(effectivePerms.contains)) {
+      return PolicyResult.deny(
+        AccessErrorCode.missingPermission,
+        'Missing one of the required permissions: ${anyOf.join(', ')}',
+        permissionKey: anyOf.first,
+      );
     }
 
     return const PolicyResult.allow();

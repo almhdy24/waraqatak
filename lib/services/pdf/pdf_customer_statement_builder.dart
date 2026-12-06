@@ -725,6 +725,8 @@ class PdfCustomerStatementBuilder {
         return '${l10n.paymentReceipt} #${e.documentNumber}';
       case StatementEntryType.reconciliationAdjustment:
         return '${l10n.statementAdjustment} (#${e.documentNumber})';
+      case StatementEntryType.salesReturn:
+        return '${l10n.salesReturn} #${e.documentNumber}';
     }
   }
 

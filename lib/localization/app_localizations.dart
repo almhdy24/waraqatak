@@ -63,6 +63,12 @@ class AppLocalizations {
   String get salesReturn => _t('مرتجع مبيعات', 'Sales Return');
   String get purchaseReturn => _t('مرتجع مشتريات', 'Purchase Return');
 
+  /// S2-R3: how a return settles: credit on the original + money refunded.
+  String returnSettlementSplit(String credit, String refund) => _t(
+    'خصم من رصيد الفاتورة: $credit • رد نقدي: $refund',
+    'Credit to the original balance: $credit • Refund: $refund',
+  );
+
   // ========== CREDIT LIMIT (S2-04) ==========
   String get creditLimit => _t('حد الائتمان', 'Credit limit');
   String get creditLimitHint =>
@@ -172,6 +178,14 @@ class AppLocalizations {
     'has_active_returns' => _t(
       'لهذا المستند مرتجعات قائمة، لا يمكن تعديله أو إلغاؤه',
       'This document has active returns and cannot be edited or cancelled',
+    ),
+    'cancel_cost_above_average' => _t(
+      'لا يمكن إلغاء هذا المرتجع: انخفض متوسط تكلفة الصنف عن تكلفة الإرجاع. أصدر فاتورة بيع جديدة للأصناف المرتجعة بدلاً من الإلغاء.',
+      'This return cannot be cancelled: the item average cost fell below the return cost. Issue a new sales invoice for the returned items instead.',
+    ),
+    'refund_needs_payments' => _t(
+      'هذا المرتجع يتضمن رد مبلغ ويتطلب صلاحية تسجيل المدفوعات',
+      'This return refunds money and requires the record payments permission',
     ),
     'not_supported_yet' => _t(
       'هذه العملية غير متاحة للمرتجعات حالياً',
