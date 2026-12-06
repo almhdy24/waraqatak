@@ -44,7 +44,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 39;
+  static const int dbVersion = 40;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -358,7 +358,8 @@ class DatabaseHelper {
         legal_name TEXT,
         tax_id TEXT,
         created_at TEXT,
-        updated_at TEXT
+        updated_at TEXT,
+        credit_limit REAL
       )
     ''');
 
@@ -1655,6 +1656,20 @@ class DatabaseHelper {
     if (oldVersion < 39 && newVersion >= 39) {
       await ensureReturnLinkColumns(db);
       await ensureReturnPermissions(db);
+    }
+
+    if (oldVersion < 40 && newVersion >= 40) {
+      await ensureCreditLimitColumn(db);
+    }
+  }
+
+  /// S2-04: additive nullable `contacts.credit_limit` (NULL = no limit).
+  /// Idempotent; existing contacts keep no limit.
+  static Future<void> ensureCreditLimitColumn(DatabaseExecutor db) async {
+    final cols = await db.rawQuery('PRAGMA table_info(contacts)');
+    if (cols.isEmpty) return;
+    if (!cols.any((c) => c['name'] == 'credit_limit')) {
+      await db.execute('ALTER TABLE contacts ADD COLUMN credit_limit REAL');
     }
   }
 
@@ -3491,6 +3506,205 @@ class DatabaseHelper {
     return map;
   }
 
+  // ========== Credit limits (S2-04) ==========
+  /// app_settings key: 'true' = block credit sales over the limit (default
+  /// off = warn only).
+  static const String creditLimitBlockSetting = 'credit_limit_block';
+
+  Future<bool> isCreditLimitBlocking({DatabaseExecutor? txn}) async =>
+      (await getSetting(creditLimitBlockSetting, txn: txn)) == 'true';
+
+  Future<void> setCreditLimitBlocking(bool block) async {
+    AccessGuard.require(PermissionRegistry.settingsManage);
+    final db = await database;
+    await db.transaction((txn) async {
+      final old = await isCreditLimitBlocking(txn: txn);
+      if (old == block) return;
+      await setSetting(
+        creditLimitBlockSetting,
+        block ? 'true' : 'false',
+        txn: txn,
+      );
+      await AuditService.instance.logEvent(
+        txn,
+        'credit_limit_mode_changed',
+        entityType: 'setting',
+        details: 'block=$old->$block',
+      );
+    });
+  }
+
+  /// Sets (or clears with null) a contact's credit limit. Audited.
+  Future<void> setContactCreditLimit(int contactId, double? limit) async {
+    AccessGuard.require(PermissionRegistry.contactsSetCreditLimit);
+    if (limit != null) {
+      MoneyUtils.requireValid(limit, 'creditLimit');
+      if (limit < 0) {
+        throw ArgumentError('creditLimit must not be negative');
+      }
+    }
+    final db = await database;
+    await db.transaction((txn) async {
+      final digits = await _baseCurrencyDigits(txn);
+      final value = limit == null ? null : MoneyUtils.round(limit, digits);
+      final rows = await txn.query(
+        'contacts',
+        columns: ['credit_limit'],
+        where: 'id = ?',
+        whereArgs: [contactId],
+      );
+      if (rows.isEmpty) throw StateError('Contact not found');
+      final old = (rows.first['credit_limit'] as num?)?.toDouble();
+      if (old == value) return;
+      await txn.update(
+        'contacts',
+        {
+          'credit_limit': value,
+          'updated_at': DateTime.now().toIso8601String(),
+          'updated_by': AccessContext.currentUserId,
+        },
+        where: 'id = ?',
+        whereArgs: [contactId],
+      );
+      await AuditService.instance.logEvent(
+        txn,
+        'credit_limit_changed',
+        entityType: 'contact',
+        entityId: contactId,
+        details: 'limit=${old ?? 'none'}->${value ?? 'none'}',
+      );
+    });
+  }
+
+  Future<int> _baseCurrencyDigits(DatabaseExecutor txn) async {
+    final b = await txn.query(
+      'businesses',
+      columns: ['currency_code'],
+      limit: 1,
+    );
+    return Currency.decimalDigitsForCode(
+      b.isNotEmpty ? b.first['currency_code'] as String? : null,
+    );
+  }
+
+  /// Credit-limit status of [contactId] if [addedCredit] more becomes due.
+  /// Open balance = remaining of the contact's issued, non-cancelled
+  /// invoices (returns already reduce it through their `return_credit`
+  /// rows, D-S2-02), excluding [excludeDocumentId] whose previous credit
+  /// is passed as [excludedOpen].
+  Future<CreditLimitStatus> checkCreditLimit(
+    int contactId,
+    double addedCredit, {
+    int? excludeDocumentId,
+    double excludedOpen = 0,
+    DatabaseExecutor? txn,
+  }) async {
+    final exec = txn ?? await database;
+    final rows = await exec.query(
+      'contacts',
+      columns: ['credit_limit'],
+      where: 'id = ?',
+      whereArgs: [contactId],
+    );
+    final limit = rows.isEmpty
+        ? null
+        : (rows.first['credit_limit'] as num?)?.toDouble();
+    final bal = await exec.rawQuery(
+      '''
+      SELECT COALESCE(SUM(remaining), 0) AS open FROM documents
+      WHERE contact_id = ? AND type = 'invoice'
+        AND status NOT IN ('${DocumentStatus.draft}', '${DocumentStatus.cancelled}')
+        AND id != ?
+      ''',
+      [contactId, excludeDocumentId ?? -1],
+    );
+    final open =
+        ((bal.first['open'] as num?)?.toDouble() ?? 0.0) + excludedOpen;
+    final digits = await _baseCurrencyDigits(exec);
+    final addedUnits = MoneyUtils.toMinorUnits(addedCredit, digits);
+    final exceeded =
+        limit != null &&
+        addedUnits > 0 &&
+        MoneyUtils.toMinorUnits(open, digits) + addedUnits >
+            MoneyUtils.toMinorUnits(limit, digits);
+    return CreditLimitStatus(
+      limit: limit,
+      openBalance: MoneyUtils.round(open, digits),
+      addedCredit: MoneyUtils.round(addedCredit, digits),
+      blocking: await isCreditLimitBlocking(txn: exec),
+      exceeded: exceeded,
+    );
+  }
+
+  /// S2-04 authoritative enforcement, called inside the issuing/editing
+  /// transaction after the document row holds its final values. Only an
+  /// issued invoice whose remaining grew (vs [previousRemaining]) is
+  /// checked, so edits that add no credit are never refused. Warn mode:
+  /// allowed + audited. Block mode: refused unless [override] and the user
+  /// holds `sales.override_credit_limit` (audited with limit/balance/doc).
+  /// Touches neither the journal nor stock.
+  Future<void> _enforceCreditLimitTxn(
+    DatabaseExecutor txn,
+    int documentId, {
+    double previousRemaining = 0,
+    bool override = false,
+  }) async {
+    final rows = await txn.query(
+      'documents',
+      columns: ['type', 'status', 'contact_id', 'remaining', 'document_number'],
+      where: 'id = ?',
+      whereArgs: [documentId],
+    );
+    if (rows.isEmpty) return;
+    final r = rows.first;
+    final contactId = r['contact_id'] as int?;
+    if (r['type'] != 'invoice' ||
+        contactId == null ||
+        r['status'] == DocumentStatus.draft ||
+        r['status'] == DocumentStatus.cancelled) {
+      return;
+    }
+    final remaining = (r['remaining'] as num?)?.toDouble() ?? 0.0;
+    final status = await checkCreditLimit(
+      contactId,
+      remaining - previousRemaining,
+      excludeDocumentId: documentId,
+      excludedOpen: previousRemaining,
+      txn: txn,
+    );
+    if (!status.exceeded) return;
+    // Open balance before this change: other invoices + this one's old credit.
+    final openBefore = status.openBalance;
+    final details =
+        'document=${r['document_number']} limit=${status.limit} '
+        'open_balance=$openBefore added=${status.addedCredit}';
+    if (!status.blocking) {
+      await AuditService.instance.logEvent(
+        txn,
+        'credit_limit_exceeded_warning',
+        entityType: 'document',
+        entityId: documentId,
+        details: details,
+      );
+      return;
+    }
+    if (!override) {
+      throw CreditLimitExceededException(
+        limit: status.limit!,
+        openBalance: openBefore,
+        addedCredit: status.addedCredit,
+      );
+    }
+    AccessGuard.require(PermissionRegistry.salesOverrideCreditLimit);
+    await AuditService.instance.logEvent(
+      txn,
+      'credit_limit_override',
+      entityType: 'document',
+      entityId: documentId,
+      details: details,
+    );
+  }
+
   // ========== Products ==========
   Future<int> _insertProductTxn(DatabaseExecutor txn, Product p) async {
     p = await ReferencePricingDao.deriveProduct(txn, p);
@@ -4290,6 +4504,7 @@ class DatabaseHelper {
     Contact? contact,
     String? payNowMethod,
     bool strictStock = true,
+    bool overrideCreditLimit = false,
   }) async {
     final db = await database;
     return db.transaction((txn) async {
@@ -4610,6 +4825,13 @@ class DatabaseHelper {
           'payment_origin': PaymentOrigin.upfront,
         });
       }
+
+      // S2-04: credit limit on the final remaining (after pay-now/upfront).
+      await _enforceCreditLimitTxn(
+        txn,
+        docId,
+        override: overrideCreditLimit,
+      );
 
       final itemRows = await txn.query(
         'document_items',
@@ -5737,6 +5959,7 @@ class DatabaseHelper {
     List<DocumentItem> newItems, {
     Contact? contact,
     bool strictStock = true,
+    bool overrideCreditLimit = false,
   }) async {
     final db = await database;
     await db.transaction((txn) async {
@@ -6223,6 +6446,19 @@ class DatabaseHelper {
         },
         where: 'id = ?',
         whereArgs: [doc.id],
+      );
+
+      // S2-04: only credit added by this edit is checked.
+      await _enforceCreditLimitTxn(
+        txn,
+        doc.id!,
+        previousRemaining:
+            oldType == 'invoice' &&
+                oldStatus != DocumentStatus.draft &&
+                oldStatus != DocumentStatus.cancelled
+            ? oldDoc.remaining
+            : 0,
+        override: overrideCreditLimit,
       );
 
       await txn.delete(
@@ -7931,7 +8167,11 @@ class DatabaseHelper {
   }
 
   /// Promotes a draft document to issued, deducting stock for invoices.
-  Future<void> issueDocument(int id, {bool strictStock = true}) async {
+  Future<void> issueDocument(
+    int id, {
+    bool strictStock = true,
+    bool overrideCreditLimit = false,
+  }) async {
     final db = await database;
     await db.transaction((txn) async {
       final rows = await txn.query(
@@ -8258,6 +8498,7 @@ class DatabaseHelper {
         where: 'id = ?',
         whereArgs: [id],
       );
+      await _enforceCreditLimitTxn(txn, id, override: overrideCreditLimit);
 
       final updatedDoc = doc.copyWith(
         status: newStatus,

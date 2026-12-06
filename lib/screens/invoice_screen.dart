@@ -20,6 +20,7 @@ import '../widgets/app_confirm_dialog.dart';
 import '../widgets/app_design_tokens.dart';
 import '../widgets/app_section_header.dart';
 import '../widgets/app_snackbar.dart';
+import '../widgets/credit_limit_prompt.dart';
 import '../widgets/app_totals_card.dart';
 import '../widgets/contact_autocomplete_field.dart';
 import '../widgets/discount_input_field.dart';
@@ -207,7 +208,8 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
   double _paidFor(double total) => switch (_paymentOption) {
     InvoicePaymentOption.fullyPaid => total,
     InvoicePaymentOption.credit => 0.0,
-    InvoicePaymentOption.partial => NumberInput.parse(_paidController.text) ?? 0,
+    InvoicePaymentOption.partial =>
+      NumberInput.parse(_paidController.text) ?? 0,
   };
 
   ({double subtotal, double taxAmount, double total}) get _totals {
@@ -229,34 +231,35 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
     );
   }
 
-  List<DocumentItemInput> _buildItems() =>
-      List.generate(_descriptionControllers.length, (i) {
-        final name = i < _productNameControllers.length
-            ? _productNameControllers[i].text.trim()
-            : '';
-        final desc = _descriptionControllers[i].text.trim();
-        final effectiveDesc =
-            (name.isNotEmpty && desc.isNotEmpty && name != desc)
-                ? '$name\n$desc'
-                : (name.isNotEmpty ? name : desc);
-        final q = NumberInput.parse(_quantityControllers[i].text) ?? 0;
-        final factor = i < _conversionFactors.length
-            ? _conversionFactors[i]
-            : 1.0;
-        final unit = i < _saleUnits.length ? _saleUnits[i] : null;
-        return DocumentItemInput(
-          description: effectiveDesc,
-          quantity: q,
-          price: NumberInput.parse(_priceControllers[i].text) ?? 0,
-          taxable: _taxableList[i],
-          productId: _productIds[i],
-          taxRate: _taxRates[i],
-          pricingCategory: _pricingCategories[i],
-          saleUnit: unit,
-          unitConversionFactor: factor,
-          baseQuantity: q * factor,
-        );
-      });
+  List<DocumentItemInput> _buildItems() => List.generate(
+    _descriptionControllers.length,
+    (i) {
+      final name = i < _productNameControllers.length
+          ? _productNameControllers[i].text.trim()
+          : '';
+      final desc = _descriptionControllers[i].text.trim();
+      final effectiveDesc = (name.isNotEmpty && desc.isNotEmpty && name != desc)
+          ? '$name\n$desc'
+          : (name.isNotEmpty ? name : desc);
+      final q = NumberInput.parse(_quantityControllers[i].text) ?? 0;
+      final factor = i < _conversionFactors.length
+          ? _conversionFactors[i]
+          : 1.0;
+      final unit = i < _saleUnits.length ? _saleUnits[i] : null;
+      return DocumentItemInput(
+        description: effectiveDesc,
+        quantity: q,
+        price: NumberInput.parse(_priceControllers[i].text) ?? 0,
+        taxable: _taxableList[i],
+        productId: _productIds[i],
+        taxRate: _taxRates[i],
+        pricingCategory: _pricingCategories[i],
+        saleUnit: unit,
+        unitConversionFactor: factor,
+        baseQuantity: q * factor,
+      );
+    },
+  );
 
   Future<void> _save({bool isDraft = false}) async {
     if (_saving || !_formKey.currentState!.validate()) return;
@@ -314,7 +317,10 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
 
       final entitlement = await LicenseService.instance.checkEntitlement();
       if (!mounted) return;
-      final hasInventory = FeatureAccess.canAccess(Feature.inventory, entitlement);
+      final hasInventory = FeatureAccess.canAccess(
+        Feature.inventory,
+        entitlement,
+      );
       if (!hasInventory && lowStockWarnings.isNotEmpty) {
         final names = lowStockWarnings.toSet().join(' • ');
         final proceed = await AppConfirmDialog.show(
@@ -327,11 +333,25 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
         if (!proceed || !mounted) return;
       }
 
+      // S2-04: credit limit pre-check (enforced again in the DB layer).
+      var overrideCreditLimit = false;
+      if (!isDraft) {
+        final decision = await CreditLimitPrompt.resolve(
+          context,
+          contactId: _selectedContact?.id,
+          addedCredit: remaining,
+        );
+        if (decision == null || !mounted) return;
+        overrideCreditLimit = decision;
+      }
+
       final docId = await DocumentService.createDocument(
+        overrideCreditLimit: overrideCreditLimit,
         type: 'invoice',
         business: _business!,
         contact: _selectedContact,
-        recipientName: _selectedContact?.name ??
+        recipientName:
+            _selectedContact?.name ??
             (_customerController.text.trim().isNotEmpty
                 ? _customerController.text.trim()
                 : null),
@@ -462,8 +482,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
           child: Form(
             key: _formKey,
             child: ListView(
-              keyboardDismissBehavior:
-                  ScrollViewKeyboardDismissBehavior.onDrag,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsetsDirectional.all(16),
               children: [
                 ContactAutocompleteField(
@@ -530,8 +549,8 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                     key: ObjectKey(_descriptionControllers[index]),
                     productNameController:
                         index < _productNameControllers.length
-                            ? _productNameControllers[index]
-                            : null,
+                        ? _productNameControllers[index]
+                        : null,
                     descriptionController: _descriptionControllers[index],
                     quantityController: _quantityControllers[index],
                     priceController: _priceControllers[index],

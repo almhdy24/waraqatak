@@ -39,6 +39,10 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
   bool _pricesIncludeTax = false;
   int? _defaultTaxProfileId;
 
+  // S2-04: block credit sales over the limit (default off = warn only).
+  bool _creditLimitBlock = false;
+  bool _creditLimitBlockLoaded = false;
+
   @override
   void initState() {
     super.initState();
@@ -62,8 +66,12 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
     final profiles = await DatabaseHelper.instance.getTaxProfiles(
       activeOnly: true,
     );
+    final creditLimitBlock = await DatabaseHelper.instance
+        .isCreditLimitBlocking();
     if (!mounted) return;
     setState(() {
+      _creditLimitBlock = creditLimitBlock;
+      _creditLimitBlockLoaded = creditLimitBlock;
       _business = business;
       _profiles = profiles;
       if (business != null) {
@@ -125,6 +133,10 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
             : _legalFooterCtrl.text.trim(),
       );
       await DatabaseHelper.instance.updateBusiness(updated);
+      if (_creditLimitBlock != _creditLimitBlockLoaded) {
+        await DatabaseHelper.instance.setCreditLimitBlocking(_creditLimitBlock);
+        _creditLimitBlockLoaded = _creditLimitBlock;
+      }
       if (!mounted) return;
       setState(() {
         _business = updated;
@@ -441,6 +453,20 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
               l10n.legalFooter,
               hint: l10n.legalFooterDesc,
               maxLines: 3,
+            ),
+            const SizedBox(height: 24),
+
+            // ── Section 4: Credit limits (S2-04) ──
+            _sectionHeader(
+              l10n.creditLimitSettings,
+              Icons.credit_score_outlined,
+            ),
+            SwitchListTile(
+              value: _creditLimitBlock,
+              title: Text(l10n.creditLimitBlockTitle),
+              subtitle: Text(l10n.creditLimitBlockDesc),
+              contentPadding: EdgeInsets.zero,
+              onChanged: (v) => setState(() => _creditLimitBlock = v),
             ),
             const SizedBox(height: 24),
           ],

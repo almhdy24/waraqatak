@@ -12,6 +12,7 @@ import '../models/product_unit.dart';
 import '../services/document_service.dart';
 import '../utils/error_utils.dart';
 import '../widgets/app_confirm_dialog.dart';
+import '../widgets/credit_limit_prompt.dart';
 import '../widgets/app_error_state.dart';
 import '../widgets/app_loading_view.dart';
 import '../widgets/app_snackbar.dart';
@@ -395,7 +396,8 @@ class _EditDocumentScreenState extends State<EditDocumentScreen> {
     final isCustom = type == 'custom';
 
     Contact? contact;
-    final resolvedContactName = _selectedContact?.name ??
+    final resolvedContactName =
+        _selectedContact?.name ??
         (_contactController.text.trim().isNotEmpty
             ? _contactController.text.trim()
             : _contactName?.trim());
@@ -425,8 +427,8 @@ class _EditDocumentScreenState extends State<EditDocumentScreen> {
         final desc = _descriptionControllers[i].text.trim();
         final effectiveDesc =
             (name.isNotEmpty && desc.isNotEmpty && name != desc)
-                ? '$name\n$desc'
-                : (name.isNotEmpty ? name : desc);
+            ? '$name\n$desc'
+            : (name.isNotEmpty ? name : desc);
         final q = NumberInput.parse(_quantityControllers[i].text) ?? 0;
         final factor = i < _conversionFactors.length
             ? _conversionFactors[i]
@@ -489,27 +491,32 @@ class _EditDocumentScreenState extends State<EditDocumentScreen> {
     }
 
     try {
-      await DocumentService.updateDocument(
-        documentId: widget.documentId,
-        type: type,
-        business: _business!,
-        contact: contact,
-        recipientName: resolvedContactName,
-        recipientPhone: _selectedContact?.phone ??
-            (_phoneController.text.trim().isEmpty
-                ? null
-                : _phoneController.text.trim()),
-        items: items,
-        discount: discount,
-        paid: paid,
-        notes: _notesController.text.trim(),
-        date: _selectedDate,
-        validUntil: validUntil,
-        paymentMethod: finalPaymentMethod,
-        relatedDocumentId: _document!.relatedDocumentId,
+      final done = await CreditLimitPrompt.runWithOverride(
+        context,
+        (overrideCreditLimit) => DocumentService.updateDocument(
+          overrideCreditLimit: overrideCreditLimit,
+          documentId: widget.documentId,
+          type: type,
+          business: _business!,
+          contact: contact,
+          recipientName: resolvedContactName,
+          recipientPhone:
+              _selectedContact?.phone ??
+              (_phoneController.text.trim().isEmpty
+                  ? null
+                  : _phoneController.text.trim()),
+          items: items,
+          discount: discount,
+          paid: paid,
+          notes: _notesController.text.trim(),
+          date: _selectedDate,
+          validUntil: validUntil,
+          paymentMethod: finalPaymentMethod,
+          relatedDocumentId: _document!.relatedDocumentId,
+        ),
       );
 
-      if (!mounted) return;
+      if (!done || !mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -828,8 +835,8 @@ class _EditDocumentScreenState extends State<EditDocumentScreen> {
                       key: ObjectKey(_descriptionControllers[index]),
                       productNameController:
                           index < _productNameControllers.length
-                              ? _productNameControllers[index]
-                              : null,
+                          ? _productNameControllers[index]
+                          : null,
                       descriptionController: _descriptionControllers[index],
                       quantityController: _quantityControllers[index],
                       priceController: _priceControllers[index],
@@ -906,13 +913,15 @@ class _EditDocumentScreenState extends State<EditDocumentScreen> {
                     Builder(
                       builder: (ctx) {
                         final days =
-                            NumberInput.parse(_validityDaysController.text)
-                                ?.toInt() ??
+                            NumberInput.parse(
+                              _validityDaysController.text,
+                            )?.toInt() ??
                             7;
                         final effectiveDays = days > 0 ? days : 7;
                         final docDate = _selectedDate ?? _document!.date;
-                        final expiryDate =
-                            docDate.add(Duration(days: effectiveDays));
+                        final expiryDate = docDate.add(
+                          Duration(days: effectiveDays),
+                        );
                         return AmountField(
                           key: _validityKey,
                           controller: _validityDaysController,
@@ -945,10 +954,12 @@ class _EditDocumentScreenState extends State<EditDocumentScreen> {
                                 final picked = await AppDatePicker.show(
                                   context: ctx,
                                   initialDate: expiryDate,
-                                  firstDate:
-                                      docDate.add(const Duration(days: 1)),
-                                  lastDate:
-                                      docDate.add(const Duration(days: 3650)),
+                                  firstDate: docDate.add(
+                                    const Duration(days: 1),
+                                  ),
+                                  lastDate: docDate.add(
+                                    const Duration(days: 3650),
+                                  ),
                                 );
                                 if (picked != null) {
                                   final diff =
@@ -957,8 +968,8 @@ class _EditDocumentScreenState extends State<EditDocumentScreen> {
                                         picked,
                                       );
                                   final pickedDays = diff > 0 ? diff : 1;
-                                  _validityDaysController.text =
-                                      pickedDays.toString();
+                                  _validityDaysController.text = pickedDays
+                                      .toString();
                                 }
                               },
                             ),
@@ -1023,7 +1034,9 @@ class _EditDocumentScreenState extends State<EditDocumentScreen> {
                               Expanded(
                                 child: Text(
                                   AppDateUtils.formatDate(_selectedDate!),
-                                  style: const TextStyle(fontWeight: FontWeight.w600),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                               TextButton(

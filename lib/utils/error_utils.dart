@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import '../localization/app_localizations.dart';
+import '../models/contact.dart';
 import '../models/document.dart';
+import 'format_utils.dart';
 import '../models/reference_pricing_types.dart';
 import '../services/access/access_error.dart';
 import '../services/access/access_messages.dart';
@@ -27,6 +29,11 @@ class ErrorUtils {
         permissionKey: error.permissionKey,
         args: error.args,
       );
+    }
+
+    if (error is CreditLimitExceededException) {
+      return '${l10n.creditLimitBlockedNoOverride}\n'
+          '${l10n.creditLimitExceededMessage(FormatUtils.formatMoney(error.limit), FormatUtils.formatMoney(error.openBalance), FormatUtils.formatMoney(error.addedCredit))}';
     }
 
     if (error is ReturnDocumentException) {

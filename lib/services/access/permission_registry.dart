@@ -49,6 +49,8 @@ abstract final class PermissionRegistry {
   static const String salesDelete = 'sales.delete';
   static const String salesRefund = 'sales.refund';
   static const String salesReturn = 'sales.return'; // S2-01
+  static const String salesOverrideCreditLimit =
+      'sales.override_credit_limit'; // S2-04
 
   // Purchases
   static const String purchasesView = 'purchases.view';
@@ -83,6 +85,8 @@ abstract final class PermissionRegistry {
   static const String contactsManage = 'contacts.manage';
   static const String contactsDelete = 'contacts.delete';
   static const String contactsViewBalances = 'contacts.view_balances';
+  static const String contactsSetCreditLimit =
+      'contacts.set_credit_limit'; // S2-04
 
   // Dashboard
   static const String dashboardViewTotals = 'dashboard.view_totals';
@@ -118,34 +122,13 @@ abstract final class PermissionRegistry {
 
   static const List<PermissionItem> all = [
     // Sales
-    PermissionItem(
-      key: salesView,
-      group: PermissionGroup.sales,
-    ),
-    PermissionItem(
-      key: salesCreate,
-      group: PermissionGroup.sales,
-    ),
-    PermissionItem(
-      key: salesEdit,
-      group: PermissionGroup.sales,
-    ),
-    PermissionItem(
-      key: salesEditPrice,
-      group: PermissionGroup.sales,
-    ),
-    PermissionItem(
-      key: salesEditDiscount,
-      group: PermissionGroup.sales,
-    ),
-    PermissionItem(
-      key: salesCancel,
-      group: PermissionGroup.sales,
-    ),
-    PermissionItem(
-      key: salesDelete,
-      group: PermissionGroup.sales,
-    ),
+    PermissionItem(key: salesView, group: PermissionGroup.sales),
+    PermissionItem(key: salesCreate, group: PermissionGroup.sales),
+    PermissionItem(key: salesEdit, group: PermissionGroup.sales),
+    PermissionItem(key: salesEditPrice, group: PermissionGroup.sales),
+    PermissionItem(key: salesEditDiscount, group: PermissionGroup.sales),
+    PermissionItem(key: salesCancel, group: PermissionGroup.sales),
+    PermissionItem(key: salesDelete, group: PermissionGroup.sales),
     PermissionItem(
       key: salesRefund,
       group: PermissionGroup.sales,
@@ -156,28 +139,18 @@ abstract final class PermissionRegistry {
       group: PermissionGroup.sales,
       isSensitive: true,
     ),
+    PermissionItem(
+      key: salesOverrideCreditLimit,
+      group: PermissionGroup.sales,
+      isSensitive: true,
+    ),
 
     // Purchases
-    PermissionItem(
-      key: purchasesView,
-      group: PermissionGroup.purchases,
-    ),
-    PermissionItem(
-      key: purchasesCreate,
-      group: PermissionGroup.purchases,
-    ),
-    PermissionItem(
-      key: purchasesEdit,
-      group: PermissionGroup.purchases,
-    ),
-    PermissionItem(
-      key: purchasesCancel,
-      group: PermissionGroup.purchases,
-    ),
-    PermissionItem(
-      key: purchasesDelete,
-      group: PermissionGroup.purchases,
-    ),
+    PermissionItem(key: purchasesView, group: PermissionGroup.purchases),
+    PermissionItem(key: purchasesCreate, group: PermissionGroup.purchases),
+    PermissionItem(key: purchasesEdit, group: PermissionGroup.purchases),
+    PermissionItem(key: purchasesCancel, group: PermissionGroup.purchases),
+    PermissionItem(key: purchasesDelete, group: PermissionGroup.purchases),
     PermissionItem(
       key: purchasesReturn,
       group: PermissionGroup.purchases,
@@ -185,14 +158,8 @@ abstract final class PermissionRegistry {
     ),
 
     // Payments & Vouchers
-    PermissionItem(
-      key: paymentsRecord,
-      group: PermissionGroup.payments,
-    ),
-    PermissionItem(
-      key: vouchersCreate,
-      group: PermissionGroup.payments,
-    ),
+    PermissionItem(key: paymentsRecord, group: PermissionGroup.payments),
+    PermissionItem(key: vouchersCreate, group: PermissionGroup.payments),
     PermissionItem(
       key: expensesView,
       group: PermissionGroup.payments,
@@ -200,19 +167,13 @@ abstract final class PermissionRegistry {
     ),
 
     // Stock & Inventory
-    PermissionItem(
-      key: stockAdjust,
-      group: PermissionGroup.stock,
-    ),
+    PermissionItem(key: stockAdjust, group: PermissionGroup.stock),
     PermissionItem(
       key: stockViewCost,
       group: PermissionGroup.stock,
       isSensitive: true,
     ),
-    PermissionItem(
-      key: stocktakeManage,
-      group: PermissionGroup.stock,
-    ),
+    PermissionItem(key: stocktakeManage, group: PermissionGroup.stock),
     PermissionItem(
       key: stocktakeFinalize,
       group: PermissionGroup.stock,
@@ -220,18 +181,9 @@ abstract final class PermissionRegistry {
     ),
 
     // Products & Pricing
-    PermissionItem(
-      key: productsView,
-      group: PermissionGroup.products,
-    ),
-    PermissionItem(
-      key: productsManage,
-      group: PermissionGroup.products,
-    ),
-    PermissionItem(
-      key: productsDelete,
-      group: PermissionGroup.products,
-    ),
+    PermissionItem(key: productsView, group: PermissionGroup.products),
+    PermissionItem(key: productsManage, group: PermissionGroup.products),
+    PermissionItem(key: productsDelete, group: PermissionGroup.products),
     PermissionItem(
       key: productsViewCost,
       group: PermissionGroup.products,
@@ -247,26 +199,19 @@ abstract final class PermissionRegistry {
       group: PermissionGroup.products,
       isSensitive: true,
     ),
-    PermissionItem(
-      key: pricingRates,
-      group: PermissionGroup.products,
-    ),
+    PermissionItem(key: pricingRates, group: PermissionGroup.products),
 
     // Contacts
-    PermissionItem(
-      key: contactsView,
-      group: PermissionGroup.contacts,
-    ),
-    PermissionItem(
-      key: contactsManage,
-      group: PermissionGroup.contacts,
-    ),
-    PermissionItem(
-      key: contactsDelete,
-      group: PermissionGroup.contacts,
-    ),
+    PermissionItem(key: contactsView, group: PermissionGroup.contacts),
+    PermissionItem(key: contactsManage, group: PermissionGroup.contacts),
+    PermissionItem(key: contactsDelete, group: PermissionGroup.contacts),
     PermissionItem(
       key: contactsViewBalances,
+      group: PermissionGroup.contacts,
+      isSensitive: true,
+    ),
+    PermissionItem(
+      key: contactsSetCreditLimit,
       group: PermissionGroup.contacts,
       isSensitive: true,
     ),
@@ -279,10 +224,7 @@ abstract final class PermissionRegistry {
     ),
 
     // Reports
-    PermissionItem(
-      key: reportsViewSales,
-      group: PermissionGroup.reports,
-    ),
+    PermissionItem(key: reportsViewSales, group: PermissionGroup.reports),
     PermissionItem(
       key: reportsViewPurchases,
       group: PermissionGroup.reports,
@@ -303,10 +245,7 @@ abstract final class PermissionRegistry {
       group: PermissionGroup.reports,
       isSensitive: true,
     ),
-    PermissionItem(
-      key: reportsExportPdf,
-      group: PermissionGroup.reports,
-    ),
+    PermissionItem(key: reportsExportPdf, group: PermissionGroup.reports),
 
     // Data
     PermissionItem(
@@ -314,10 +253,7 @@ abstract final class PermissionRegistry {
       group: PermissionGroup.data,
       isSensitive: true,
     ),
-    PermissionItem(
-      key: dataImportCsv,
-      group: PermissionGroup.data,
-    ),
+    PermissionItem(key: dataImportCsv, group: PermissionGroup.data),
 
     // System & Backup
     PermissionItem(
@@ -349,14 +285,8 @@ abstract final class PermissionRegistry {
       group: PermissionGroup.settings,
       isSensitive: true,
     ),
-    PermissionItem(
-      key: paymentMethodsManage,
-      group: PermissionGroup.settings,
-    ),
-    PermissionItem(
-      key: taxProfilesManage,
-      group: PermissionGroup.settings,
-    ),
+    PermissionItem(key: paymentMethodsManage, group: PermissionGroup.settings),
+    PermissionItem(key: taxProfilesManage, group: PermissionGroup.settings),
 
     // Access & Admin
     PermissionItem(

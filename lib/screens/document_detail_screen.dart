@@ -29,6 +29,7 @@ import '../widgets/app_icons.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/app_status_colors.dart';
 import '../widgets/cancel_paid_document_dialog.dart';
+import '../widgets/credit_limit_prompt.dart';
 import '../widgets/responsive.dart';
 
 class DocumentDetailScreen extends StatefulWidget {
@@ -368,14 +369,29 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   Future<void> _issueDocument() async {
     final l10n = AppLocalizations.of(context);
     try {
-      await DocumentService.issueDocument(_document!.id!);
+      // S2-04: credit limit pre-check (enforced again in the DB layer).
+      final doc = _document!;
+      final overrideCreditLimit = doc.type == 'invoice'
+          ? await CreditLimitPrompt.resolve(
+              context,
+              contactId: doc.contactId,
+              addedCredit: doc.remaining,
+            )
+          : false;
+      if (overrideCreditLimit == null || !mounted) return;
+      await DocumentService.issueDocument(
+        doc.id!,
+        overrideCreditLimit: overrideCreditLimit,
+      );
       if (!mounted) return;
       _load();
     } catch (e) {
       if (!mounted) return;
       AppSnackBar.show(
         context,
-        '${l10n.operationFailed}: $e',
+        e is CreditLimitExceededException
+            ? ErrorUtils.getFriendlyErrorMessage(e, l10n: l10n)
+            : '${l10n.operationFailed}: $e',
         severity: AppSnackBarSeverity.error,
       );
     }

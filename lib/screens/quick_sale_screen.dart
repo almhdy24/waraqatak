@@ -37,6 +37,7 @@ import '../utils/money_utils.dart';
 import '../utils/number_input.dart';
 import '../utils/quick_sale_settings.dart';
 import '../widgets/amount_field.dart';
+import '../widgets/credit_limit_prompt.dart';
 import '../utils/print_settings.dart';
 import '../widgets/app_amount_text.dart';
 import '../widgets/app_confirm_dialog.dart';
@@ -97,7 +98,9 @@ class QuickSaleScreen extends StatefulWidget {
       } else if (total < 1000) {
         effectiveDenominations = const [10, 20, 50, 100, 200, 500, 1000];
       } else {
-        final mag = math.pow(10, (math.log(total) / math.ln10).floor()).toDouble();
+        final mag = math
+            .pow(10, (math.log(total) / math.ln10).floor())
+            .toDouble();
         effectiveDenominations = [
           mag * 0.05,
           mag * 0.1,
@@ -118,9 +121,18 @@ class QuickSaleScreen extends StatefulWidget {
       } else if (total < 50000) {
         effectiveDenominations = const [500, 1000, 5000, 10000, 25000, 50000];
       } else if (total < 250000) {
-        effectiveDenominations = const [5000, 10000, 25000, 50000, 100000, 250000];
+        effectiveDenominations = const [
+          5000,
+          10000,
+          25000,
+          50000,
+          100000,
+          250000,
+        ];
       } else {
-        final mag = math.pow(10, (math.log(total) / math.ln10).floor()).toDouble();
+        final mag = math
+            .pow(10, (math.log(total) / math.ln10).floor())
+            .toDouble();
         effectiveDenominations = [
           mag * 0.05,
           mag * 0.1,
@@ -376,13 +388,14 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         for (final p in taxProfilesList)
           if (p.id != null) p.id!: p,
       };
-      final cats = prods
-          .map((p) => p.category)
-          .whereType<String>()
-          .where((c) => c.trim().isNotEmpty)
-          .toSet()
-          .toList()
-        ..sort();
+      final cats =
+          prods
+              .map((p) => p.category)
+              .whereType<String>()
+              .where((c) => c.trim().isNotEmpty)
+              .toSet()
+              .toList()
+            ..sort();
       setState(() {
         _business = business;
         _products = prods;
@@ -438,7 +451,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
       final decimals = Currency.decimalDigitsForCode(currency);
       double debt = 0.0;
       for (final d in openDocs) {
-        final rem = (d['remaining'] as num?)?.toDouble() ??
+        final rem =
+            (d['remaining'] as num?)?.toDouble() ??
             ((d['total'] as num).toDouble() - (d['paid'] as num).toDouble());
         debt = MoneyUtils.round(debt + rem, decimals);
       }
@@ -705,8 +719,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
     // 2. Exact product code match
     final codeMatch = _products.where(
       (p) =>
-          p.code != null &&
-          ArabicSearchUtils.normalize(p.code!) == normalized,
+          p.code != null && ArabicSearchUtils.normalize(p.code!) == normalized,
     );
     if (codeMatch.isNotEmpty) {
       _addProduct(codeMatch.first);
@@ -1103,7 +1116,18 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         paymentMethod = actualPaid > 0 ? _method : null;
       }
 
+      // S2-04: credit limit pre-check (enforced again in the DB layer).
+      final overrideCreditLimit = await CreditLimitPrompt.resolve(
+        context,
+        contactId: _cart.customer?.id,
+        addedCredit: payNowMethod != null
+            ? 0
+            : math.max(0.0, total - actualPaid),
+      );
+      if (overrideCreditLimit == null || !mounted) return;
+
       final docId = await DocumentService.createDocument(
+        overrideCreditLimit: overrideCreditLimit,
         type: 'invoice',
         business: business,
         items: _cart.toItemInputs(),
@@ -1340,7 +1364,9 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                         dense: true,
                         contentPadding: EdgeInsets.zero,
                         enabled: _cart.isNotEmpty,
-                        leading: const Icon(Icons.remove_shopping_cart_outlined),
+                        leading: const Icon(
+                          Icons.remove_shopping_cart_outlined,
+                        ),
                         title: Text(l10n.posClearCart),
                       ),
                     ),
@@ -1416,9 +1442,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
               decoration: BoxDecoration(
                 color: cs.primaryContainer.withValues(alpha: 0.45),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: cs.primary.withValues(alpha: 0.25),
-                ),
+                border: Border.all(color: cs.primary.withValues(alpha: 0.25)),
               ),
               child: Row(
                 children: [
@@ -1523,8 +1547,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                   builder: (context, _) {
                     final showImages =
                         QuickSaleSettings.instance.showProductImages;
-                    final isGrid =
-                        QuickSaleSettings.instance.isGridLayout;
+                    final isGrid = QuickSaleSettings.instance.isGridLayout;
                     final textScale = MediaQuery.textScalerOf(
                       context,
                     ).scale(1.0);
@@ -2062,9 +2085,9 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                     onPressed: () => _selectCustomer(l10n, refresh),
                     onDeleted: _cart.customer != null
                         ? () => update(() {
-                              _cart.setCustomer(null);
-                              _customerDebt = null;
-                            })
+                            _cart.setCustomer(null);
+                            _customerDebt = null;
+                          })
                         : null,
                   ),
                   if (_cart.customer != null &&
@@ -2109,10 +2132,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
           if (_cart.isNotEmpty)
             Text(
               l10n.posItemsCount(FormatUtils.formatQuantity(_cart.itemCount)),
-              style: TextStyle(
-                color: cs.onSurfaceVariant,
-                fontSize: 12,
-              ),
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
             ),
         ],
       ),
@@ -2245,10 +2265,12 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                         selected: {
                           if (received != null && received <= 0)
                             1
-                          else if (received != null && received > 0 && received < t.total)
+                          else if (received != null &&
+                              received > 0 &&
+                              received < t.total)
                             2
                           else
-                            0
+                            0,
                         },
                         onSelectionChanged: (set) {
                           final mode = set.first;
@@ -2265,7 +2287,10 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                                   received == 0 ||
                                   received! >= t.total) {
                                 _receivedCtrl.text = NumberInput.formatForInput(
-                                  MoneyUtils.round(t.total / 2, _cart.decimalDigits),
+                                  MoneyUtils.round(
+                                    t.total / 2,
+                                    _cart.decimalDigits,
+                                  ),
                                 );
                               }
                               if (_cart.customer == null) {
@@ -2289,11 +2314,11 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                       currencySymbol: _business?.currencySymbol ?? '',
                       decimalDigits: _cart.decimalDigits,
                       initialDiscount: _cart.discount,
-                      enabled:
-                          AccessGuard.can(PermissionRegistry.salesEditDiscount),
-                      onDiscountChanged: (d) => update(
-                        () => _cart.discount = d,
+                      enabled: AccessGuard.can(
+                        PermissionRegistry.salesEditDiscount,
                       ),
+                      onDiscountChanged: (d) =>
+                          update(() => _cart.discount = d),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -2388,7 +2413,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
               SizedBox(
                 height: 54,
                 child: FilledButton.icon(
-                  onPressed: _saving ||
+                  onPressed:
+                      _saving ||
                           _method == null ||
                           !AccessGuard.can(PermissionRegistry.salesCreate)
                       ? null
@@ -2402,16 +2428,20 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                       : Icon(
                           (received != null && received <= 0)
                               ? Icons.assignment_ind_outlined
-                              : ((received != null && received > 0 && received < t.total)
-                                  ? Icons.payments_outlined
-                                  : Icons.check_circle_outline),
+                              : ((received != null &&
+                                        received > 0 &&
+                                        received < t.total)
+                                    ? Icons.payments_outlined
+                                    : Icons.check_circle_outline),
                         ),
                   label: Text(
                     (received != null && received <= 0)
                         ? '${l10n.posCompleteCreditSale} · ${_fmt(t.total)}'
-                        : ((received != null && received > 0 && received < t.total)
-                            ? '${l10n.posCompletePartialSale} · ${_fmt(math.max(0.0, received))}'
-                            : '${l10n.posCompleteSale} · ${_fmt(t.total)}'),
+                        : ((received != null &&
+                                  received > 0 &&
+                                  received < t.total)
+                              ? '${l10n.posCompletePartialSale} · ${_fmt(math.max(0.0, received))}'
+                              : '${l10n.posCompleteSale} · ${_fmt(t.total)}'),
                     style: const TextStyle(fontSize: 16),
                   ),
                 ),
@@ -2540,8 +2570,11 @@ class _SaleDoneDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return AlertDialog(
-      icon: Icon(Icons.check_circle,
-          color: AppStatusColors.fg(context, AppStatus.success), size: 52),
+      icon: Icon(
+        Icons.check_circle,
+        color: AppStatusColors.fg(context, AppStatus.success),
+        size: 52,
+      ),
       title: Text(l10n.posSaleCompleted),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -2558,10 +2591,7 @@ class _SaleDoneDialog extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               '${l10n.paid}: $paid',
-              style: TextStyle(
-                fontSize: 14,
-                color: cs.onSurfaceVariant,
-              ),
+              style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant),
             ),
           ],
           if (remaining != null) ...[

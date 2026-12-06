@@ -3,8 +3,11 @@ import '../database/database_helper.dart';
 import '../features/wholesale/wholesale_feature.dart';
 import '../localization/app_localizations.dart';
 import '../models/contact.dart';
+import '../services/access/access_guard.dart';
+import '../services/access/permission_registry.dart';
 import '../services/analytics/analytics_service.dart';
 import '../utils/error_utils.dart';
+import '../utils/number_input.dart';
 import '../widgets/app_confirm_dialog.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/responsive.dart';
@@ -25,6 +28,7 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
   final _emailController = TextEditingController();
   final _addressController = TextEditingController();
   final _notesController = TextEditingController();
+  final _creditLimitController = TextEditingController();
   String _type = 'customer';
   String _pricingCategory = Contact.categoryRetail;
   bool _wholesalePricingEnabled = false;
@@ -45,6 +49,7 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
         _emailController.text != (c.email ?? '') ||
         _addressController.text != (c.address ?? '') ||
         _notesController.text != (c.notes ?? '') ||
+        _creditLimitController.text != _formatLimit(c.creditLimit) ||
         _type != c.type ||
         _pricingCategory != c.pricingCategory ||
         _active != c.active;
@@ -74,6 +79,7 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
       _type = widget.contact!.type;
       _pricingCategory = widget.contact!.pricingCategory;
       _active = widget.contact!.active;
+      _creditLimitController.text = _formatLimit(widget.contact!.creditLimit);
     } else if (widget.initialType != null) {
       _type = widget.initialType!;
     }
@@ -97,8 +103,16 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
     _emailController.dispose();
     _addressController.dispose();
     _notesController.dispose();
+    _creditLimitController.dispose();
     super.dispose();
   }
+
+  static String _formatLimit(double? v) =>
+      v == null ? '' : NumberInput.formatForInput(v);
+
+  /// S2-04: only holders of contacts.set_credit_limit edit the limit.
+  bool get _canSetCreditLimit =>
+      AccessGuard.can(PermissionRegistry.contactsSetCreditLimit);
 
   Future<void> _save() async {
     if (_saving || !_formKey.currentState!.validate()) return;
@@ -131,10 +145,19 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
 
     try {
       final isNew = contact.id == null;
+      final int contactId;
       if (isNew) {
-        await DatabaseHelper.instance.insertContact(contact);
+        contactId = await DatabaseHelper.instance.insertContact(contact);
       } else {
         await DatabaseHelper.instance.updateContact(contact);
+        contactId = contact.id!;
+      }
+      if (_type == 'customer' && _canSetCreditLimit) {
+        final text = _creditLimitController.text.trim();
+        final limit = text.isEmpty ? null : NumberInput.parse(text);
+        if (limit != widget.contact?.creditLimit) {
+          await DatabaseHelper.instance.setContactCreditLimit(contactId, limit);
+        }
       }
 
       try {
@@ -302,6 +325,37 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
                               if (val != null) {
                                 setState(() => _pricingCategory = val);
                               }
+                            },
+                          ),
+                        ],
+                        if (_type == 'customer' &&
+                            (_canSetCreditLimit ||
+                                widget.contact?.creditLimit != null)) ...[
+                          const SizedBox(height: 16),
+                          TextFormField(
+                            controller: _creditLimitController,
+                            enabled: _canSetCreditLimit,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            inputFormatters: [AmountInputFormatter()],
+                            decoration: InputDecoration(
+                              labelText: l10n.creditLimit,
+                              helperText: l10n.creditLimitHint,
+                              prefixIcon: const Icon(
+                                Icons.credit_score_outlined,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            validator: (v) {
+                              final t = v?.trim() ?? '';
+                              if (t.isEmpty) return null;
+                              final n = NumberInput.parse(t);
+                              return n == null || n < 0
+                                  ? l10n.invalidAmount
+                                  : null;
                             },
                           ),
                         ],

@@ -62,6 +62,33 @@ class AppLocalizations {
   String get customDocument => _t('مستند مخصص', 'Custom Document');
   String get salesReturn => _t('مرتجع مبيعات', 'Sales Return');
   String get purchaseReturn => _t('مرتجع مشتريات', 'Purchase Return');
+
+  // ========== CREDIT LIMIT (S2-04) ==========
+  String get creditLimit => _t('حد الائتمان', 'Credit limit');
+  String get creditLimitHint =>
+      _t('اتركه فارغاً لعدم وجود حد', 'Leave empty for no limit');
+  String get creditLimitBlockTitle =>
+      _t('منع البيع الآجل فوق حد الائتمان', 'Block credit sales over the limit');
+  String get creditLimitBlockDesc => _t(
+    'عند الإيقاف يظهر تحذير فقط',
+    'When off, a warning is shown only',
+  );
+  String get creditLimitExceededTitle =>
+      _t('تجاوز حد الائتمان', 'Credit limit exceeded');
+  String creditLimitExceededMessage(
+    String limit,
+    String openBalance,
+    String added,
+  ) => _t(
+    'حد الائتمان: $limit\nالرصيد المفتوح: $openBalance\nهذه الفاتورة تضيف: $added',
+    'Credit limit: $limit\nOpen balance: $openBalance\nThis invoice adds: $added',
+  );
+  String get creditLimitBlockedNoOverride => _t(
+    'تم منع العملية لتجاوز حد الائتمان. تحتاج صلاحية تجاوز الحد.',
+    'Blocked: the credit limit would be exceeded. Override permission required.',
+  );
+  String get creditLimitOverride => _t('تجاوز الحد', 'Override limit');
+  String get creditLimitSettings => _t('حدود الائتمان', 'Credit limits');
   // S2-03: returns UI
   String get creditNote => _t('إشعار دائن', 'Credit Note');
   String get debitNote => _t('إشعار مدين', 'Debit Note');
@@ -3511,6 +3538,18 @@ class AppLocalizations {
     'عرض إجمالي ديون العملاء ومستحقات الموردين وكشف الحساب',
     'View receivables, payables, and account statements',
   );
+  String get perm_contacts_set_credit_limit_name =>
+      _t('تحديد حد الائتمان للعملاء', 'Set Customer Credit Limits');
+  String get perm_contacts_set_credit_limit_desc => _t(
+    'تعديل الحد الأقصى لمديونية العميل',
+    'Change the maximum open balance allowed for a customer',
+  );
+  String get perm_sales_override_credit_limit_name =>
+      _t('تجاوز حد الائتمان', 'Override Credit Limit');
+  String get perm_sales_override_credit_limit_desc => _t(
+    'إصدار فاتورة آجلة تتجاوز حد ائتمان العميل عند تفعيل المنع',
+    'Issue a credit sale above the customer credit limit when blocking is on',
+  );
   String get perm_dashboard_view_totals_name => _t(
     'عرض إجماليات المبيعات والأرباح بالرئيسية',
     'View Dashboard Totals and Revenue Metrics',
@@ -3714,6 +3753,10 @@ class AppLocalizations {
         return perm_contacts_delete_name;
       case 'contacts.view_balances':
         return perm_contacts_view_balances_name;
+      case 'contacts.set_credit_limit':
+        return perm_contacts_set_credit_limit_name;
+      case 'sales.override_credit_limit':
+        return perm_sales_override_credit_limit_name;
       case 'dashboard.view_totals':
         return perm_dashboard_view_totals_name;
       case 'reports.view_sales':
@@ -3827,6 +3870,10 @@ class AppLocalizations {
         return perm_contacts_delete_desc;
       case 'contacts.view_balances':
         return perm_contacts_view_balances_desc;
+      case 'contacts.set_credit_limit':
+        return perm_contacts_set_credit_limit_desc;
+      case 'sales.override_credit_limit':
+        return perm_sales_override_credit_limit_desc;
       case 'dashboard.view_totals':
         return perm_dashboard_view_totals_desc;
       case 'reports.view_sales':

@@ -251,6 +251,7 @@ class DocumentService {
     String? payNowMethod,
     bool? strictStock,
     String? reference,
+    bool overrideCreditLimit = false,
   }) async {
     if (type == 'purchase') {
       AccessGuard.require(PermissionRegistry.purchasesCreate);
@@ -486,6 +487,7 @@ class DocumentService {
       contact: contact,
       payNowMethod: payNowMethod,
       strictStock: enforceStock,
+      overrideCreditLimit: overrideCreditLimit,
     );
 
     try {
@@ -523,6 +525,7 @@ class DocumentService {
     String? payNowMethod,
     bool? strictStock,
     String? reference,
+    bool overrideCreditLimit = false,
   }) async {
     if (type == 'purchase') {
       AccessGuard.require(PermissionRegistry.purchasesEdit);
@@ -759,6 +762,7 @@ class DocumentService {
       documentItems,
       contact: contact,
       strictStock: enforceStock,
+      overrideCreditLimit: overrideCreditLimit,
     );
   }
 
@@ -891,7 +895,11 @@ class DocumentService {
   }
 
   /// Promotes a draft document to issued, deducting stock for invoices.
-  static Future<void> issueDocument(int documentId, {bool? strictStock}) async {
+  static Future<void> issueDocument(
+    int documentId, {
+    bool? strictStock,
+    bool overrideCreditLimit = false,
+  }) async {
     final doc = await DatabaseHelper.instance.getDocumentById(documentId);
     if (doc == null) throw StateError('Document not found');
     if (doc.status != DocumentStatus.draft) {
@@ -920,6 +928,7 @@ class DocumentService {
     await DatabaseHelper.instance.issueDocument(
       documentId,
       strictStock: enforceStock,
+      overrideCreditLimit: overrideCreditLimit,
     );
     await DatabaseHelper.instance.logAuditEvent(
       'document_issued',
