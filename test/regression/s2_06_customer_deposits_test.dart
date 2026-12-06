@@ -28,6 +28,7 @@ import 'package:warqatek/services/accounting/journal_repair_service.dart';
 import 'package:warqatek/services/customer_statement_service.dart';
 import 'package:warqatek/services/document_service.dart';
 import 'package:warqatek/services/product_service.dart';
+import 'package:warqatek/widgets/apply_deposit_dialog.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -518,5 +519,25 @@ void main() {
     expect(s.openBalance, 500);
     expect(s.exceeded, isFalse);
     expect((await helper.checkCreditLimit(cust.id!, 501)).exceeded, isTrue);
+  });
+
+  test('UI eligibility: issued customer invoice with a balance due', () async {
+    await deposit(100);
+    final inv = await invoice(2);
+    expect(
+      ApplyDepositDialog.eligible((await helper.getDocumentById(inv))!),
+      isTrue,
+    );
+    await helper.applyCustomerDeposit(invoiceId: inv, amount: 100);
+    await DocumentService.recordPayment(documentId: inv, amount: 100);
+    expect(
+      ApplyDepositDialog.eligible((await helper.getDocumentById(inv))!),
+      isFalse,
+      reason: 'fully paid',
+    );
+    final rec = (await helper.getDocumentsByContact(
+      cust.id!,
+    )).firstWhere((d) => d.type == 'payment_receipt');
+    expect(ApplyDepositDialog.eligible(rec), isFalse);
   });
 }

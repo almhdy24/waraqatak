@@ -20,6 +20,7 @@ import '../widgets/app_confirm_dialog.dart';
 import '../widgets/app_design_tokens.dart';
 import '../widgets/app_section_header.dart';
 import '../widgets/app_snackbar.dart';
+import '../widgets/apply_deposit_dialog.dart';
 import '../widgets/credit_limit_prompt.dart';
 import '../widgets/app_totals_card.dart';
 import '../widgets/contact_autocomplete_field.dart';
@@ -365,6 +366,14 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
             ? null
             : _paymentMethod,
       );
+
+      // S2-06: offer the customer's unapplied deposit on a credit invoice.
+      if (!isDraft && mounted) {
+        final saved = await DatabaseHelper.instance.getDocumentById(docId);
+        if (saved != null && mounted) {
+          await ApplyDepositDialog.show(context, saved, askFirst: true);
+        }
+      }
 
       if (!mounted) return;
       Navigator.pushReplacement(

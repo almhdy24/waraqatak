@@ -25,10 +25,12 @@ import '../widgets/status_badge.dart';
 import 'create_return_screen.dart';
 import 'customer_detail_screen.dart';
 import 'edit_document_screen.dart';
+import '../widgets/app_confirm_dialog.dart';
 import '../widgets/app_icons.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/app_status_colors.dart';
 import '../widgets/cancel_paid_document_dialog.dart';
+import '../widgets/apply_deposit_dialog.dart';
 import '../widgets/credit_limit_prompt.dart';
 import '../widgets/responsive.dart';
 
@@ -46,6 +48,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   Contact? _contact;
   List<DocumentItem> _items = [];
   List<DocumentPayment> _payments = [];
+  double _depositBalance = 0; // S2-06
   Document? _relatedDocument;
   Document? _convertedInvoice;
   // S2-03: returns linked to this original / the original of this return.
@@ -130,6 +133,10 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
             doc.id!,
           )).any((l) => l.remaining > 0);
 
+      final depositBalance = ApplyDepositDialog.eligible(doc)
+          ? await DocumentService.getCustomerDepositBalance(doc.contactId!)
+          : 0.0;
+
       bool isAllocatedVoucher = false;
       if (doc.type == 'payment_receipt' || doc.type == 'expense_voucher') {
         final hasAlloc = await db.hasActiveAllocations(doc.id!);
@@ -151,6 +158,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         _allMethods = allMethods;
         _refundStatusInfo = refundInfo;
         _isAllocatedVoucher = isAllocatedVoucher;
+        _depositBalance = depositBalance;
         _returns = returns;
         _originalOfReturn = originalOfReturn;
         _hasReturnable = hasReturnable;
@@ -518,6 +526,33 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     );
   }
 
+  Future<void> _applyDeposit() async {
+    if (await ApplyDepositDialog.show(context, _document!)) _load();
+  }
+
+  Future<void> _cancelDepositApplication(DocumentPayment p) async {
+    final l10n = AppLocalizations.of(context);
+    final ok = await AppConfirmDialog.show(
+      context,
+      title: l10n.cancelDepositApplication,
+      message: l10n.cancelDepositApplicationConfirm,
+      isDestructive: true,
+    );
+    if (!ok || !mounted) return;
+    try {
+      await DocumentService.cancelDepositApplication(p.id!);
+      if (!mounted) return;
+      _load();
+    } catch (e) {
+      if (!mounted) return;
+      AppSnackBar.show(
+        context,
+        ErrorUtils.getFriendlyErrorMessage(e, l10n: l10n),
+        severity: AppSnackBarSeverity.error,
+      );
+    }
+  }
+
   String _methodLabel(String key, AppLocalizations l10n) {
     final m = _allMethods.where((m) => m.key == key).firstOrNull;
     if (m != null) return m.label(l10n.langCode);
@@ -584,6 +619,14 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         _hasReturnable &&
         AccessGuard.can(DocumentService.returnPermissionFor(returnType));
     final canCancel = !isCancelled && !isDraft;
+    final canApplyDeposit =
+        ApplyDepositDialog.eligible(doc) && _depositBalance > 0;
+    final reversedDepositIds = {
+      for (final p in _payments)
+        if (p.paymentOrigin == PaymentOrigin.depositReversal &&
+            p.reversesPaymentId != null)
+          p.reversesPaymentId!,
+    };
     final canDelete = isDraft || isQuotation || doc.type == 'custom';
     final canEdit =
         !isCancelled &&
@@ -651,11 +694,23 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == 'return') _openCreateReturn();
+              if (v == 'deposit') _applyDeposit();
               if (v == 'copy') _copyDocument();
               if (v == 'cancel') _cancelDocument();
               if (v == 'delete') _delete();
             },
             itemBuilder: (_) => [
+              if (canApplyDeposit)
+                PopupMenuItem(
+                  value: 'deposit',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.savings_outlined, size: 20),
+                      const SizedBox(width: 10),
+                      Text(l10n.applyCustomerDeposit),
+                    ],
+                  ),
+                ),
               if (canReturn)
                 PopupMenuItem(
                   value: 'return',
@@ -1135,6 +1190,21 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                         fontSize: 12,
                                       ),
                                     ),
+                                    if (PaymentOrigin.isDeposit(
+                                      p.paymentOrigin,
+                                    ))
+                                      Text(
+                                        p.paymentOrigin ==
+                                                PaymentOrigin.depositApplied
+                                            ? l10n.depositApplied
+                                            : l10n.depositApplicationReversed,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
                                     if (p.paymentMethod != null)
                                       Text(
                                         _methodLabel(p.paymentMethod!, l10n),
@@ -1167,6 +1237,29 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
+                                  if (p.paymentOrigin ==
+                                          PaymentOrigin.depositApplied &&
+                                      p.id != null &&
+                                      !reversedDepositIds.contains(p.id) &&
+                                      !isCancelled &&
+                                      AccessGuard.can(
+                                        PermissionRegistry.salesApplyDeposit,
+                                      )) ...[
+                                    const SizedBox(width: 4),
+                                    IconButton(
+                                      tooltip: l10n.cancelDepositApplication,
+                                      visualDensity: VisualDensity.compact,
+                                      icon: Icon(
+                                        Icons.undo_rounded,
+                                        size: 18,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.error,
+                                      ),
+                                      onPressed: () =>
+                                          _cancelDepositApplication(p),
+                                    ),
+                                  ],
                                   if (p.receiptDocumentId != null) ...[
                                     const SizedBox(width: 8),
                                     GestureDetector(

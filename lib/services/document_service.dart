@@ -905,6 +905,31 @@ class DocumentService {
     return receiptIds;
   }
 
+  // ==================== Customer deposits (S2-06) ====================
+
+  /// Unapplied customer deposit balance (2130) in the base currency.
+  static Future<double> getCustomerDepositBalance(int contactId) =>
+      DatabaseHelper.instance.getCustomerDepositBalance(contactId);
+
+  /// Applies part of the customer's deposit to an issued invoice (non-cash).
+  /// Requires `sales.apply_deposit` (also enforced in the database layer).
+  static Future<int> applyCustomerDeposit({
+    required int invoiceId,
+    required double amount,
+  }) {
+    AccessGuard.require(PermissionRegistry.salesApplyDeposit);
+    return DatabaseHelper.instance.applyCustomerDeposit(
+      invoiceId: invoiceId,
+      amount: amount,
+    );
+  }
+
+  /// Cancels a deposit application (append-only reversal).
+  static Future<void> cancelDepositApplication(int paymentId) {
+    AccessGuard.require(PermissionRegistry.salesApplyDeposit);
+    return DatabaseHelper.instance.cancelDepositApplication(paymentId);
+  }
+
   /// Marks a document as cancelled.
   /// For payment_receipts: also reverses the linked invoice payment transactionally.
   /// For non-draft invoices: stock is reverted.
