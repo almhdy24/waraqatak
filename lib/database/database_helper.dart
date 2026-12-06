@@ -44,7 +44,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 40;
+  static const int dbVersion = 41;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -514,6 +514,7 @@ class DatabaseHelper {
     await db.execute(
       'CREATE INDEX idx_documents_original ON documents(original_document_id)',
     );
+    await ensureExpenseCategories(db); // S2-05 (table, seeds, category_id)
     if (version >= 27) {
       await db.execute(
         'CREATE UNIQUE INDEX IF NOT EXISTS idx_documents_type_docnum_unique ON documents(type, document_number)',
@@ -1661,7 +1662,49 @@ class DatabaseHelper {
     if (oldVersion < 40 && newVersion >= 40) {
       await ensureCreditLimitColumn(db);
     }
+
+    if (oldVersion < 41 && newVersion >= 41) {
+      await ensureExpenseCategories(db);
+    }
   }
+
+  /// S2-05: expense categories (seeded AR+EN defaults, user-addable) and the
+  /// additive `documents.category_id`. Reporting only: journal posting of
+  /// expense vouchers is unchanged (6100). Idempotent.
+  static Future<void> ensureExpenseCategories(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS expense_categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT UNIQUE,
+        name_ar TEXT NOT NULL,
+        name_en TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT
+      )
+    ''');
+    const seeds = [
+      ('rent', 'إيجار', 'Rent'),
+      ('salaries', 'رواتب وأجور', 'Salaries & wages'),
+      ('utilities', 'كهرباء ومياه', 'Utilities'),
+      ('transport', 'نقل ومواصلات', 'Transport'),
+      ('communication', 'اتصالات وإنترنت', 'Phone & internet'),
+      ('maintenance', 'صيانة', 'Maintenance'),
+      ('supplies', 'مستلزمات ومكتبية', 'Supplies'),
+      ('other', 'مصروفات أخرى', 'Other expenses'),
+    ];
+    for (final s in seeds) {
+      await db.rawInsert(
+        'INSERT OR IGNORE INTO expense_categories (code, name_ar, name_en) '
+        'VALUES (?, ?, ?)',
+        [s.$1, s.$2, s.$3],
+      );
+    }
+    final cols = await db.rawQuery('PRAGMA table_info(documents)');
+    if (cols.isNotEmpty && !cols.any((c) => c['name'] == 'category_id')) {
+      await db.execute('ALTER TABLE documents ADD COLUMN category_id INTEGER');
+    }
+  }
+
 
   /// S2-04: additive nullable `contacts.credit_limit` (NULL = no limit).
   /// Idempotent; existing contacts keep no limit.
@@ -3506,6 +3549,104 @@ class DatabaseHelper {
     return map;
   }
 
+  // ========== Expense categories (S2-05) ==========
+  Future<List<Map<String, Object?>>> getExpenseCategories({
+    bool activeOnly = true,
+  }) async {
+    final db = await database;
+    return db.query(
+      'expense_categories',
+      where: activeOnly ? 'is_active = 1' : null,
+      orderBy: 'id',
+    );
+  }
+
+  /// Adds a user category. Requires `expenses.manage_categories`; audited.
+  Future<int> insertExpenseCategory({
+    required String nameAr,
+    required String nameEn,
+  }) async {
+    AccessGuard.require(PermissionRegistry.expensesManageCategories);
+    final ar = nameAr.trim();
+    final en = nameEn.trim();
+    if (ar.isEmpty && en.isEmpty) {
+      throw ArgumentError('Category name is required');
+    }
+    final db = await database;
+    return db.transaction((txn) async {
+      final id = await txn.insert('expense_categories', {
+        'name_ar': ar.isEmpty ? en : ar,
+        'name_en': en.isEmpty ? ar : en,
+        'is_active': 1,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      await AuditService.instance.logEvent(
+        txn,
+        'expense_category_created',
+        entityType: 'expense_category',
+        entityId: id,
+        details: 'name_ar="$ar" name_en="$en"',
+      );
+      return id;
+    });
+  }
+
+  /// Hides/shows a category in the picker (history keeps it). Audited.
+  Future<void> setExpenseCategoryActive(int id, {required bool active}) async {
+    AccessGuard.require(PermissionRegistry.expensesManageCategories);
+    final db = await database;
+    await db.transaction((txn) async {
+      final n = await txn.update(
+        'expense_categories',
+        {'is_active': active ? 1 : 0},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      if (n == 0) throw StateError('Expense category not found');
+      await AuditService.instance.logEvent(
+        txn,
+        'expense_category_active_changed',
+        entityType: 'expense_category',
+        entityId: id,
+        details: 'active=$active',
+      );
+    });
+  }
+
+  /// Totals of standalone (no supplier) issued expense vouchers in
+  /// [from]..[to] (inclusive dates) per category; `category_id` NULL rows
+  /// are uncategorized. Supplier payments (vouchers with a contact) settle
+  /// payables and are not expenses, so they are excluded.
+  Future<List<Map<String, Object?>>> getExpenseTotalsByCategory({
+    DateTime? from,
+    DateTime? to,
+  }) async {
+    final db = await database;
+    final where = StringBuffer(
+      "d.type = 'expense_voucher' AND d.contact_id IS NULL "
+      "AND d.status NOT IN ('${DocumentStatus.draft}', '${DocumentStatus.cancelled}')",
+    );
+    final args = <Object?>[];
+    if (from != null) {
+      where.write(' AND substr(d.date, 1, 10) >= ?');
+      args.add(from.toIso8601String().substring(0, 10));
+    }
+    if (to != null) {
+      where.write(' AND substr(d.date, 1, 10) <= ?');
+      args.add(to.toIso8601String().substring(0, 10));
+    }
+    return db.rawQuery('''
+      SELECT d.category_id AS category_id, c.name_ar AS name_ar,
+             c.name_en AS name_en, COUNT(*) AS count,
+             COALESCE(SUM(d.paid), 0) AS total
+      FROM documents d
+      LEFT JOIN expense_categories c ON c.id = d.category_id
+      WHERE $where
+      GROUP BY d.category_id
+      ORDER BY total DESC
+    ''', args);
+  }
+
   // ========== Credit limits (S2-04) ==========
   /// app_settings key: 'true' = block credit sales over the limit (default
   /// off = warn only).
@@ -4581,9 +4722,23 @@ class DatabaseHelper {
         validUntil: doc.validUntil,
         notes: doc.notes,
         relatedDocumentId: doc.relatedDocumentId,
+        categoryId: doc.categoryId,
         status: doc.status,
         currencyCode: doc.currencyCode,
       );
+      if (doc.categoryId != null) {
+        // S2-05: only standalone expense vouchers carry a category.
+        if (doc.type != 'expense_voucher' || contactId != null) {
+          throw ArgumentError('categoryId is only valid on expense vouchers');
+        }
+        final cat = await txn.query(
+          'expense_categories',
+          columns: ['id'],
+          where: 'id = ? AND is_active = 1',
+          whereArgs: [doc.categoryId],
+        );
+        if (cat.isEmpty) throw ArgumentError('Unknown expense category');
+      }
 
       Map<String, dynamic> buildDocMap(Document d) {
         final m = d.toMap();

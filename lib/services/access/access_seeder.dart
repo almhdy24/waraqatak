@@ -63,6 +63,7 @@ abstract final class AccessSeeder {
           PermissionRegistry.paymentsRecord,
           PermissionRegistry.vouchersCreate,
           PermissionRegistry.expensesView,
+          PermissionRegistry.expensesManageCategories,
           PermissionRegistry.contactsView,
           PermissionRegistry.contactsViewBalances,
           PermissionRegistry.productsView,

@@ -20,6 +20,7 @@ import 'reports/reports_date_scope.dart';
 import 'reports/sales_report_screen.dart';
 import 'reports/supplier_report_screen.dart';
 import 'reports/tax_discount_report_screen.dart';
+import 'reports/expense_categories_report_screen.dart';
 import 'stock_movements_screen.dart';
 import '../widgets/responsive.dart';
 import 'audit_history_screen.dart';
@@ -185,6 +186,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
             subtitle: l10n.reportSubtitleTaxDiscount,
             screen: const TaxDiscountReportScreen(),
             permission: PermissionRegistry.reportsViewFinancials,
+          ),
+          _ReportEntry(
+            icon: Icons.category_outlined,
+            color: const Color(0xFF6D4C41),
+            title: l10n.expenseCategoriesReport,
+            subtitle: l10n.reportSubtitleExpenseCategories,
+            screen: const ExpenseCategoriesReportScreen(),
+            permission: PermissionRegistry.expensesView,
           ),
           _ReportEntry(
             icon: Icons.people_outlined,

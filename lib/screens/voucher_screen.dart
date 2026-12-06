@@ -43,6 +43,10 @@ class _VoucherScreenState extends State<VoucherScreen> {
   String? _contactName;
   bool _saving = false;
 
+  // S2-05: expense category (standalone expense vouchers only).
+  List<Map<String, Object?>> _categories = const [];
+  int? _categoryId;
+
   int _balanceQuerySeq = 0;
   bool _isLoadingBalance = false;
   double? _outstandingBalance;
@@ -87,8 +91,12 @@ class _VoucherScreenState extends State<VoucherScreen> {
   Future<void> _loadBusiness() async {
     final business = await DatabaseHelper.instance.getFirstBusiness();
     final methods = await DatabaseHelper.instance.getEnabledPaymentMethods();
+    final categories = isReceipt
+        ? const <Map<String, Object?>>[]
+        : await DatabaseHelper.instance.getExpenseCategories();
     if (!mounted) return;
     setState(() {
+      _categories = categories;
       _business = business;
       _enabledMethods = methods;
       if (!methods.any((m) => m.key == _paymentMethod)) {
@@ -264,6 +272,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
           date: _voucherDate,
           paymentMethod: _paymentMethod,
           reference: _referenceController.text,
+          categoryId: isReceipt ? null : _categoryId,
         );
         if (!mounted) return;
         Navigator.pushReplacement(
@@ -368,10 +377,12 @@ class _VoucherScreenState extends State<VoucherScreen> {
               if (!isZero)
                 TextButton.icon(
                   style: TextButton.styleFrom(
-                    backgroundColor:
-                        Theme.of(context).colorScheme.primaryContainer,
-                    foregroundColor:
-                        Theme.of(context).colorScheme.onPrimaryContainer,
+                    backgroundColor: Theme.of(
+                      context,
+                    ).colorScheme.primaryContainer,
+                    foregroundColor: Theme.of(
+                      context,
+                    ).colorScheme.onPrimaryContainer,
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -435,7 +446,9 @@ class _VoucherScreenState extends State<VoucherScreen> {
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppDesignTokens.cardRadius),
       side: BorderSide(
-        color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.7),
+        color: Theme.of(
+          context,
+        ).colorScheme.outlineVariant.withValues(alpha: 0.7),
       ),
     ),
     child: child,
@@ -468,17 +481,14 @@ class _VoucherScreenState extends State<VoucherScreen> {
           child: Form(
             key: _formKey,
             child: ListView(
-              keyboardDismissBehavior:
-                  ScrollViewKeyboardDismissBehavior.onDrag,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsetsDirectional.all(16),
               children: [
                 _sectionCard(
                   ListTile(
                     leading: const Icon(Icons.calendar_today_outlined),
                     title: Text(l10n.date),
-                    subtitle: Text(
-                      AppDateUtils.formatDate(_voucherDate),
-                    ),
+                    subtitle: Text(AppDateUtils.formatDate(_voucherDate)),
                     trailing: const Icon(Icons.edit_calendar_outlined),
                     onTap: () async {
                       final picked = await AppDatePicker.show(
@@ -530,6 +540,40 @@ class _VoucherScreenState extends State<VoucherScreen> {
                           },
                         ),
                         _buildBalancePreview(l10n),
+                        if (!isReceipt &&
+                            _selectedContact == null &&
+                            _categories.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<int?>(
+                            initialValue: _categoryId,
+                            decoration: InputDecoration(
+                              labelText: l10n.expenseCategory,
+                              helperText: l10n.expenseCategoryHint,
+                              prefixIcon: const Icon(Icons.category_outlined),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            items: [
+                              DropdownMenuItem<int?>(
+                                value: null,
+                                child: Text(l10n.uncategorized),
+                              ),
+                              for (final c in _categories)
+                                DropdownMenuItem<int?>(
+                                  value: c['id'] as int,
+                                  child: Text(
+                                    (l10n.isArabic
+                                                ? c['name_ar']
+                                                : c['name_en'])
+                                            as String? ??
+                                        '',
+                                  ),
+                                ),
+                            ],
+                            onChanged: (v) => setState(() => _categoryId = v),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -599,7 +643,10 @@ class _VoucherScreenState extends State<VoucherScreen> {
                             _outstandingBalance! > 0) ...[
                           const SizedBox(height: 10),
                           ActionChip(
-                            avatar: const Icon(Icons.flash_on_rounded, size: 16),
+                            avatar: const Icon(
+                              Icons.flash_on_rounded,
+                              size: 16,
+                            ),
                             label: Text(
                               '${l10n.voucherPayFullBalance} (${_formatAmount(_outstandingBalance!, Currency.decimalDigitsForCode(_business?.currencyCode ?? 'SDG'))} ${Currency.symbolForCode(_business?.currencyCode ?? 'SDG')})',
                               style: const TextStyle(

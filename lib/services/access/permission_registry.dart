@@ -64,6 +64,8 @@ abstract final class PermissionRegistry {
   static const String paymentsRecord = 'payments.record';
   static const String vouchersCreate = 'vouchers.create';
   static const String expensesView = 'expenses.view';
+  static const String expensesManageCategories =
+      'expenses.manage_categories'; // S2-05
 
   // Stock & Inventory
   static const String stockAdjust = 'stock.adjust';
@@ -164,6 +166,10 @@ abstract final class PermissionRegistry {
       key: expensesView,
       group: PermissionGroup.payments,
       isSensitive: true,
+    ),
+    PermissionItem(
+      key: expensesManageCategories,
+      group: PermissionGroup.payments,
     ),
 
     // Stock & Inventory

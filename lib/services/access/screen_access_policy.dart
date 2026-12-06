@@ -41,6 +41,7 @@ import '../../screens/reports/purchases_report_screen.dart';
 import '../../screens/reports/sales_report_screen.dart';
 import '../../screens/reports/supplier_report_screen.dart';
 import '../../screens/reports/tax_discount_report_screen.dart';
+import '../../screens/reports/expense_categories_report_screen.dart';
 import '../../screens/reports/advanced_inventory_analytics_screen.dart';
 import '../../screens/reports_screen.dart';
 import '../../screens/settings_screen.dart';
@@ -251,6 +252,9 @@ abstract final class ScreenAccessPolicy {
     ),
     TaxDiscountReportScreen: const ScreenPolicy.require(
       PermissionRegistry.reportsViewFinancials,
+    ),
+    ExpenseCategoriesReportScreen: const ScreenPolicy.require(
+      PermissionRegistry.expensesView,
     ),
     AdvancedInventoryAnalyticsScreen: const ScreenPolicy.require(
       PermissionRegistry.reportsViewInventoryCost,

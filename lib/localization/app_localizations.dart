@@ -89,6 +89,24 @@ class AppLocalizations {
   );
   String get creditLimitOverride => _t('تجاوز الحد', 'Override limit');
   String get creditLimitSettings => _t('حدود الائتمان', 'Credit limits');
+
+  // ========== EXPENSE CATEGORIES (S2-05) ==========
+  String get expenseCategory => _t('بند المصروف', 'Expense category');
+  String get expenseCategoriesReport =>
+      _t('المصروفات حسب البند', 'Expenses by category');
+  String get reportSubtitleExpenseCategories => _t(
+    'إجمالي سندات المصروف لكل بند',
+    'Expense voucher totals per category',
+  );
+  String get uncategorized => _t('بدون بند', 'Uncategorized');
+  String get addExpenseCategory => _t('إضافة بند مصروف', 'Add expense category');
+  String get nameArabic => _t('الاسم بالعربية', 'Arabic name');
+  String get nameEnglish => _t('الاسم بالإنجليزية', 'English name');
+  String expenseVouchersCount(String n) => _t('$n سند', '$n vouchers');
+  String get expenseCategoryHint => _t(
+    'لسندات المصروف بدون مورد فقط',
+    'For expense vouchers without a supplier only',
+  );
   // S2-03: returns UI
   String get creditNote => _t('إشعار دائن', 'Credit Note');
   String get debitNote => _t('إشعار مدين', 'Debit Note');
@@ -3437,6 +3455,12 @@ class AppLocalizations {
     'إصدار سندات مالية مستقلة للمصروفات والقبض',
     'Issue financial receipt and payment vouchers',
   );
+  String get perm_expenses_manage_categories_name =>
+      _t('إدارة بنود المصروفات', 'Manage Expense Categories');
+  String get perm_expenses_manage_categories_desc => _t(
+    'إضافة وإخفاء بنود المصروفات',
+    'Add and hide expense categories',
+  );
   String get perm_expenses_view_name =>
       _t('عرض سندات المصروفات', 'View Expense Vouchers');
   String get perm_expenses_view_desc => _t(
@@ -3723,6 +3747,8 @@ class AppLocalizations {
         return perm_vouchers_create_name;
       case 'expenses.view':
         return perm_expenses_view_name;
+      case 'expenses.manage_categories':
+        return perm_expenses_manage_categories_name;
       case 'stock.adjust':
         return perm_stock_adjust_name;
       case 'stock.view_cost':
@@ -3840,6 +3866,8 @@ class AppLocalizations {
         return perm_vouchers_create_desc;
       case 'expenses.view':
         return perm_expenses_view_desc;
+      case 'expenses.manage_categories':
+        return perm_expenses_manage_categories_desc;
       case 'stock.adjust':
         return perm_stock_adjust_desc;
       case 'stock.view_cost':

@@ -252,6 +252,7 @@ class DocumentService {
     bool? strictStock,
     String? reference,
     bool overrideCreditLimit = false,
+    int? categoryId,
   }) async {
     if (type == 'purchase') {
       AccessGuard.require(PermissionRegistry.purchasesCreate);
@@ -449,6 +450,7 @@ class DocumentService {
       validUntil: isQuotation ? validUntil : null,
       notes: notes,
       relatedDocumentId: relatedDocumentId,
+      categoryId: categoryId,
       status: status,
       currencyCode: business.currencyCode,
     );
