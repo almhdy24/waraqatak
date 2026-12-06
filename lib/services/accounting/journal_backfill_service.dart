@@ -257,7 +257,7 @@ class JournalBackfillService {
               effectiveDate: e.date,
               postedAt: DateTime.now(),
               sourceType: sourceType,
-              sourceId: e.documentId,
+              sourceId: e.sourceId ?? e.documentId,
               origin: 'legacy_backfill',
               settlementKind: sourceType == 'payment' ? 'upfront' : null,
               memo: e.reference,
@@ -494,6 +494,8 @@ class JournalBackfillService {
         return 'purchase_return';
       case EntrySource.returnCost:
         return 'return_cogs';
+      case EntrySource.depositApplication:
+        return 'deposit_application';
     }
   }
 }

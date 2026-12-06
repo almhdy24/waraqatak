@@ -5,6 +5,36 @@ class PaymentOrigin {
   // S2-02: part of a return credited against the original's open balance;
   // receipt_document_id = the return.
   static const String returnCredit = 'return_credit';
+  // S2-06: customer deposit (2130) applied to an invoice: no money moves;
+  // receipt_document_id is NULL. Cancelled by a `deposit_reversal` row
+  // (negative amount, reverses_payment_id = the applied row).
+  static const String depositApplied = 'deposit_applied';
+  static const String depositReversal = 'deposit_reversal';
+
+  static bool isDeposit(String? origin) =>
+      origin == depositApplied || origin == depositReversal;
+}
+
+/// S2-06: refused customer-deposit application / cancellation / edit.
+class CustomerDepositException implements Exception {
+  static const String invalidInvoice = 'invalid_invoice';
+  static const String invalidAmount = 'invalid_amount';
+  static const String exceedsBalance = 'exceeds_balance';
+  static const String exceedsRemaining = 'exceeds_remaining';
+  static const String notFound = 'not_found';
+  static const String alreadyReversed = 'already_reversed';
+  // A receipt cancel/edit would leave less deposit than already applied.
+  static const String depositInUse = 'deposit_in_use';
+  // Contact or paid amount of an invoice with applied deposits changed.
+  static const String invoiceHasDeposits = 'invoice_has_deposits';
+
+  final String code;
+  final String? detail;
+  const CustomerDepositException(this.code, [this.detail]);
+
+  @override
+  String toString() =>
+      'CustomerDepositException($code${detail == null ? '' : ': $detail'})';
 }
 
 class DocumentPayment {
@@ -17,6 +47,7 @@ class DocumentPayment {
   final int? receiptDocumentId;
   final String? paymentOrigin;
   final String? reference; // transfer / cheque / wallet reference number
+  final int? reversesPaymentId; // S2-06: deposit_reversal -> applied row
 
   const DocumentPayment({
     this.id,
@@ -28,6 +59,7 @@ class DocumentPayment {
     this.receiptDocumentId,
     this.paymentOrigin,
     this.reference,
+    this.reversesPaymentId,
   });
 
   Map<String, dynamic> toMap() => {
@@ -52,5 +84,6 @@ class DocumentPayment {
         receiptDocumentId: map['receipt_document_id'] as int?,
         paymentOrigin: map['payment_origin'] as String?,
         reference: map['reference'] as String?,
+        reversesPaymentId: map['reverses_payment_id'] as int?,
       );
 }

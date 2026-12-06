@@ -244,12 +244,15 @@ class CustomerStatementService {
             );
           }
 
-          // 4. Reversals
+          // 4. Reversals (S2-06: deposit applications and their reversals
+          // are not listed: the deposit receipt is already a credit line, so
+          // applying it moves no balance; they still count in trackedPaid).
           final revRows = pRows
               .where(
                 (p) =>
-                    p.paymentOrigin == PaymentOrigin.reversal ||
-                    p.amount < -_eps,
+                    !PaymentOrigin.isDeposit(p.paymentOrigin) &&
+                    (p.paymentOrigin == PaymentOrigin.reversal ||
+                        p.amount < -_eps),
               )
               .toList();
 

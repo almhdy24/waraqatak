@@ -55,6 +55,7 @@ abstract final class AccessSeeder {
           PermissionRegistry.salesCancel,
           PermissionRegistry.salesRefund,
           PermissionRegistry.salesReturn,
+          PermissionRegistry.salesApplyDeposit,
           PermissionRegistry.purchasesView,
           PermissionRegistry.purchasesCreate,
           PermissionRegistry.purchasesEdit,

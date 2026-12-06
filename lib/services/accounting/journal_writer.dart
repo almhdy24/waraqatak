@@ -331,6 +331,9 @@ class JournalWriter {
         //    document_payments ROW id (no longer written; legacy only).
         //  Rows predating the marker (NULL) fall back to the old memo/origin
         //  rule until the idempotent backfill has stamped them.
+        //  - deposit_application (S2-06): keyed by the document_payments ROW
+        //    id and deliberately NOT matched here (an edit must keep it);
+        //    reversed only through [reverseSourceEntries].
         final linkedPaymentsClause = reverseLinkedPayments
             ? """
           OR (e.source_type = 'payment'
@@ -365,74 +368,107 @@ class JournalWriter {
               : [documentId, documentId],
         );
 
-        if (entryRows.isEmpty) return const <int>[];
-
-        // Reversals already posted against the matched originals.
-        final originalIds = entryRows.map((r) => r['id'] as int).toList();
-        final reversedRows = await txn.rawQuery(
-          'SELECT reverses_entry_id AS rid FROM journal_entries '
-          'WHERE reverses_entry_id IN '
-          '(${List.filled(originalIds.length, '?').join(',')})',
-          originalIds,
-        );
-        final alreadyReversed = reversedRows
-            .map((r) => r['rid'] as int)
-            .toSet();
-
-        final existingEntries = <JournalEntryEntity>[];
-        for (final r in entryRows) {
-          final eId = r['id'] as int;
-          final lineRows = await txn.query(
-            'journal_lines',
-            where: 'entry_id = ?',
-            whereArgs: [eId],
-            orderBy: 'id ASC',
-          );
-          final lines = lineRows
-              .map((lr) => JournalLineEntity.fromMap(lr))
-              .toList();
-          existingEntries.add(JournalEntryEntity.fromMap(r, lines: lines));
-        }
-
-        final reversalIds = <int>[];
-        var seq = 1;
-        for (final e in existingEntries) {
-          if (alreadyReversed.contains(e.id)) continue;
-
-          final revLines = e.lines
-              .map(
-                (l) => JournalLineDraft(
-                  accountCode: l.accountCode,
-                  debitMinor: l.creditMinor,
-                  creditMinor: l.debitMinor,
-                  productId: l.productId,
-                  contactId: l.contactId,
-                ),
-              )
-              .toList();
-
-          final revDraft = JournalEntryDraft(
-            entryNo:
-                'JE-REV-${e.id}-${timestamp.microsecondsSinceEpoch}-${seq++}',
-            effectiveDate:
-                e.effectiveDate, // D3: dated at original entry's effective date
-            postedAt: timestamp,
-            sourceType: e.sourceType,
-            sourceId: e.sourceId,
-            revision: e.revision + 1,
-            memo: memo ?? 'Reversal of entry ${e.entryNo}',
-            reversesEntryId: e.id,
-            origin: 'live',
-            settlementKind: e.settlementKind,
-            lines: revLines,
-          );
-
-          final revId = await write(txn, revDraft);
-          reversalIds.add(revId);
-        }
-
-        return reversalIds;
+        return _reverseEntryRows(txn, entryRows, timestamp, memo);
       },
     );
+  }
+
+  /// S2-06: reverses (append-only, at the original effective date) every
+  /// active entry with [sourceType]/[sourceId], e.g. a cancelled deposit
+  /// application (`deposit_application`, keyed by its payment row id).
+  /// These entries are never matched by [reverseDocument]'s ownership rules.
+  static Future<List<int>> reverseSourceEntries(
+    DatabaseExecutor txn, {
+    required String sourceType,
+    required int sourceId,
+    DateTime? now,
+    String? memo,
+  }) async {
+    return await _runIsolatedShadow(
+      txn,
+      fallback: const <int>[],
+      operation: 'source_reversed',
+      action: () async {
+        final entryRows = await txn.rawQuery(
+          'SELECT e.* FROM journal_entries e '
+          'WHERE e.reverses_entry_id IS NULL AND e.source_type = ? '
+          'AND e.source_id = ? ORDER BY e.id ASC',
+          [sourceType, sourceId],
+        );
+        return _reverseEntryRows(txn, entryRows, now ?? DateTime.now(), memo);
+      },
+    );
+  }
+
+  static Future<List<int>> _reverseEntryRows(
+    DatabaseExecutor txn,
+    List<Map<String, Object?>> entryRows,
+    DateTime timestamp,
+    String? memo,
+  ) async {
+    if (entryRows.isEmpty) return const <int>[];
+
+    // Reversals already posted against the matched originals.
+    final originalIds = entryRows.map((r) => r['id'] as int).toList();
+    final reversedRows = await txn.rawQuery(
+      'SELECT reverses_entry_id AS rid FROM journal_entries '
+      'WHERE reverses_entry_id IN '
+      '(${List.filled(originalIds.length, '?').join(',')})',
+      originalIds,
+    );
+    final alreadyReversed = reversedRows.map((r) => r['rid'] as int).toSet();
+
+    final existingEntries = <JournalEntryEntity>[];
+    for (final r in entryRows) {
+      final eId = r['id'] as int;
+      final lineRows = await txn.query(
+        'journal_lines',
+        where: 'entry_id = ?',
+        whereArgs: [eId],
+        orderBy: 'id ASC',
+      );
+      final lines = lineRows
+          .map((lr) => JournalLineEntity.fromMap(lr))
+          .toList();
+      existingEntries.add(JournalEntryEntity.fromMap(r, lines: lines));
+    }
+
+    final reversalIds = <int>[];
+    var seq = 1;
+    for (final e in existingEntries) {
+      if (alreadyReversed.contains(e.id)) continue;
+
+      final revLines = e.lines
+          .map(
+            (l) => JournalLineDraft(
+              accountCode: l.accountCode,
+              debitMinor: l.creditMinor,
+              creditMinor: l.debitMinor,
+              productId: l.productId,
+              contactId: l.contactId,
+            ),
+          )
+          .toList();
+
+      final revDraft = JournalEntryDraft(
+        entryNo: 'JE-REV-${e.id}-${timestamp.microsecondsSinceEpoch}-${seq++}',
+        effectiveDate:
+            e.effectiveDate, // D3: dated at original entry's effective date
+        postedAt: timestamp,
+        sourceType: e.sourceType,
+        sourceId: e.sourceId,
+        revision: e.revision + 1,
+        memo: memo ?? 'Reversal of entry ${e.entryNo}',
+        reversesEntryId: e.id,
+        origin: 'live',
+        settlementKind: e.settlementKind,
+        lines: revLines,
+      );
+
+      final revId = await write(txn, revDraft);
+      reversalIds.add(revId);
+    }
+
+    return reversalIds;
   }
 }

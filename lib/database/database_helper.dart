@@ -20,6 +20,7 @@ import '../models/app_notification.dart';
 import '../models/diagnostic_report.dart';
 import '../models/product_unit.dart';
 import '../models/stocktake.dart';
+import '../services/accounting/journal_draft.dart';
 import '../services/accounting/journal_writer.dart';
 import '../services/accounting/stock_ledger.dart';
 import '../services/inventory_costing_service.dart';
@@ -44,15 +45,20 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 41;
+  static const int dbVersion = 42;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
   /// they settle a balance, no money moves. Refunds are read from the
   /// return document itself (its `paid` / `payment_method`).
+  /// S2-06: also excludes customer-deposit applications (`deposit_applied`)
+  /// and their reversals: the money was counted when the deposit receipt
+  /// was taken.
   static const String nonReturnPaymentSql =
-      "(dp.receipt_document_id IS NULL OR dp.receipt_document_id NOT IN "
-      "(SELECT id FROM documents WHERE type IN ('sales_return', 'purchase_return')))";
+      "((dp.receipt_document_id IS NULL OR dp.receipt_document_id NOT IN "
+      "(SELECT id FROM documents WHERE type IN ('sales_return', 'purchase_return'))) "
+      "AND (dp.payment_origin IS NULL OR dp.payment_origin NOT IN "
+      "('deposit_applied', 'deposit_reversal')))";
 
   static Database? _database;
 
@@ -585,6 +591,7 @@ class DatabaseHelper {
     await db.execute(
       'CREATE INDEX idx_document_payments_origin ON document_payments(payment_origin)',
     );
+    await ensureDepositReversalColumn(db); // S2-06
 
     await db.execute('''
       CREATE TABLE audit_log (
@@ -1665,6 +1672,23 @@ class DatabaseHelper {
 
     if (oldVersion < 41 && newVersion >= 41) {
       await ensureExpenseCategories(db);
+    }
+
+    if (oldVersion < 42 && newVersion >= 42) {
+      await ensureDepositReversalColumn(db);
+    }
+  }
+
+  /// S2-06: additive nullable `document_payments.reverses_payment_id`
+  /// linking a `deposit_reversal` row to the `deposit_applied` row it
+  /// cancels. No FOREIGN KEY (restores insert rows in id order). Idempotent.
+  static Future<void> ensureDepositReversalColumn(DatabaseExecutor db) async {
+    final cols = await db.rawQuery('PRAGMA table_info(document_payments)');
+    if (cols.isEmpty) return;
+    if (!cols.any((c) => c['name'] == 'reverses_payment_id')) {
+      await db.execute(
+        'ALTER TABLE document_payments ADD COLUMN reverses_payment_id INTEGER',
+      );
     }
   }
 
@@ -3759,8 +3783,12 @@ class DatabaseHelper {
       ''',
       [contactId, excludeDocumentId ?? -1],
     );
+    // S2-06: unapplied customer deposits (2130) reduce the exposure.
+    final deposits = await getCustomerDepositBalance(contactId, txn: exec);
     final open =
-        ((bal.first['open'] as num?)?.toDouble() ?? 0.0) + excludedOpen;
+        ((bal.first['open'] as num?)?.toDouble() ?? 0.0) +
+        excludedOpen -
+        deposits;
     final digits = await _baseCurrencyDigits(exec);
     final addedUnits = MoneyUtils.toMinorUnits(addedCredit, digits);
     final exceeded =
@@ -6227,6 +6255,21 @@ class DatabaseHelper {
       if (oldStatus == DocumentStatus.cancelled) {
         throw StateError('Cannot edit a cancelled document');
       }
+      // S2-06: an invoice with applied deposits keeps its customer and its
+      // paid amount (the applications are keyed to both).
+      if (oldType == 'invoice' && oldStatus != DocumentStatus.draft) {
+        final applied = await _activeDepositApplicationIdsTxn(txn, oldDoc.id!);
+        if (applied.isNotEmpty) {
+          final digits = Currency.decimalDigitsForCode(oldDoc.currencyCode);
+          if (contactId != oldDoc.contactId ||
+              MoneyUtils.toMinorUnits(doc.paid, digits) !=
+                  MoneyUtils.toMinorUnits(oldDoc.paid, digits)) {
+            throw const CustomerDepositException(
+              CustomerDepositException.invoiceHasDeposits,
+            );
+          }
+        }
+      }
       if (oldStatus != DocumentStatus.draft &&
           doc.status == DocumentStatus.draft) {
         throw StateError('Cannot convert an issued document to draft');
@@ -6638,6 +6681,12 @@ class DatabaseHelper {
         where: 'id = ?',
         whereArgs: [doc.id],
       );
+
+      // S2-06: a receipt edit or a draft invoice issued (its linked
+      // receipts stop being deposits) must not undo applied deposits.
+      if (oldType == 'payment_receipt' || oldType == 'invoice') {
+        await _assertDepositBalanceTxn(txn, oldDoc.contactId);
+      }
 
       // S2-04: only credit added by this edit is checked.
       await _enforceCreditLimitTxn(
@@ -7205,6 +7254,10 @@ class DatabaseHelper {
       // Payment receipts & expense vouchers: reverse allocations and cancel
       if (doc.type == 'payment_receipt' || doc.type == 'expense_voucher') {
         await _reverseReceiptPayment(txn, id);
+        // S2-06: a deposit already applied to invoices cannot vanish.
+        if (doc.type == 'payment_receipt') {
+          await _assertDepositBalanceTxn(txn, doc.contactId);
+        }
         return;
       }
 
@@ -7242,6 +7295,22 @@ class DatabaseHelper {
             'Cannot cancel document with active payment receipts/vouchers ($receiptNums). Please cancel or delete the receipts first.',
           );
         }
+      }
+
+      // S2-06: deposits applied to the invoice go back to the customer's
+      // deposit balance (append-only reversal of each application).
+      var cancelledPaid = doc.paid;
+      if (doc.type == 'invoice') {
+        for (final pid in await _activeDepositApplicationIdsTxn(txn, id)) {
+          await _cancelDepositApplicationTxn(txn, pid);
+        }
+        final again = await txn.query(
+          'documents',
+          columns: ['paid'],
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+        cancelledPaid = (again.first['paid'] as num?)?.toDouble() ?? 0.0;
       }
 
       final affectsStock =
@@ -7480,14 +7549,14 @@ class DatabaseHelper {
 
       await JournalWriter.reverseDocument(txn, id);
 
-      if (refundStatus != null && doc.paid > 0) {
+      if (refundStatus != null && cancelledPaid > 0) {
         await logAuditEvent(
           'document_refund_status',
           entityType: 'document',
           entityId: id,
           details: jsonEncode({
             'status': refundStatus,
-            'amount': doc.paid,
+            'amount': cancelledPaid,
             'currency': doc.currencyCode,
             'doc_type': doc.type,
             if (refundNotes != null && refundNotes.isNotEmpty)
@@ -7746,6 +7815,342 @@ class DatabaseHelper {
         'Failed to fully allocate voucher. Unallocated remainder: $unallocated',
       );
     }
+  }
+
+  // ========== Customer deposits (S2-06) ==========
+
+  /// Journal `source_type` of a deposit application (keyed by payment row).
+  static const String depositApplicationSourceType = 'deposit_application';
+
+  /// Unapplied customer deposit balance (account 2130) of [contactId] in the
+  /// base currency. Receipts follow the derived-ledger rule
+  /// (`LedgerBuilder._receipt`): a receipt is a deposit when it is linked to
+  /// a cancelled/draft invoice, or has a customer, no parent and no active
+  /// allocation; minus deposit applications net of their reversals.
+  Future<double> getCustomerDepositBalance(
+    int contactId, {
+    DatabaseExecutor? txn,
+  }) async {
+    final exec = txn ?? await database;
+    final b = await exec.query(
+      'businesses',
+      columns: ['currency_code'],
+      limit: 1,
+    );
+    final base = b.isNotEmpty
+        ? (b.first['currency_code'] as String? ?? 'SDG')
+        : 'SDG';
+    final rows = await exec.rawQuery(
+      '''
+      SELECT
+        (SELECT COALESCE(SUM(r.total), 0) FROM documents r
+          LEFT JOIN documents p ON p.id = r.related_document_id
+          WHERE r.type = 'payment_receipt' AND r.contact_id = ?
+            AND r.status NOT IN ('${DocumentStatus.draft}', '${DocumentStatus.cancelled}')
+            AND (r.currency_code = ? OR r.currency_code IS NULL OR r.currency_code = '')
+            AND (
+              (r.related_document_id IS NOT NULL AND p.type = 'invoice'
+                AND p.status IN ('${DocumentStatus.cancelled}', '${DocumentStatus.draft}'))
+              OR (r.related_document_id IS NULL AND NOT EXISTS (
+                SELECT 1 FROM document_payments x
+                WHERE x.receipt_document_id = r.id
+                  AND (x.payment_origin IS NULL OR x.payment_origin != '${PaymentOrigin.reversal}')
+                  AND x.amount > 0))
+            )) AS taken,
+        (SELECT COALESCE(SUM(dp.amount), 0) FROM document_payments dp
+          JOIN documents i ON i.id = dp.document_id
+          WHERE dp.payment_origin IN ('${PaymentOrigin.depositApplied}', '${PaymentOrigin.depositReversal}')
+            AND i.contact_id = ?) AS applied
+      ''',
+      [contactId, base, contactId],
+    );
+    final taken = (rows.first['taken'] as num?)?.toDouble() ?? 0.0;
+    final applied = (rows.first['applied'] as num?)?.toDouble() ?? 0.0;
+    return MoneyUtils.round(
+      taken - applied,
+      Currency.decimalDigitsForCode(base),
+    );
+  }
+
+  /// Ids of the `deposit_applied` rows of [invoiceId] not yet reversed.
+  Future<List<int>> _activeDepositApplicationIdsTxn(
+    DatabaseExecutor txn,
+    int invoiceId,
+  ) async {
+    final rows = await txn.rawQuery(
+      '''
+      SELECT a.id FROM document_payments a
+      WHERE a.document_id = ? AND a.payment_origin = ? AND a.amount > 0
+        AND NOT EXISTS (
+          SELECT 1 FROM document_payments r
+          WHERE r.payment_origin = ? AND r.reverses_payment_id = a.id)
+      ORDER BY a.id ASC
+      ''',
+      [invoiceId, PaymentOrigin.depositApplied, PaymentOrigin.depositReversal],
+    );
+    return rows.map((r) => r['id'] as int).toList();
+  }
+
+  /// Active (not cancelled) deposit applications of [invoiceId].
+  Future<List<DocumentPayment>> getActiveDepositApplications(
+    int invoiceId,
+  ) async {
+    final db = await database;
+    final ids = await _activeDepositApplicationIdsTxn(db, invoiceId);
+    if (ids.isEmpty) return const [];
+    final rows = await db.query(
+      'document_payments',
+      where: 'id IN (${List.filled(ids.length, '?').join(',')})',
+      whereArgs: ids,
+      orderBy: 'id ASC',
+    );
+    return rows.map(DocumentPayment.fromMap).toList();
+  }
+
+  /// Post-condition: the deposit balance of [contactId] is not negative
+  /// (a receipt cancel/edit would otherwise take back money already applied).
+  Future<void> _assertDepositBalanceTxn(
+    DatabaseExecutor txn,
+    int? contactId,
+  ) async {
+    if (contactId == null) return;
+    final bal = await getCustomerDepositBalance(contactId, txn: txn);
+    final digits = await _baseCurrencyDigits(txn);
+    if (MoneyUtils.toMinorUnits(bal, digits) < 0) {
+      throw const CustomerDepositException(
+        CustomerDepositException.depositInUse,
+      );
+    }
+  }
+
+  /// Applies [amount] of the customer's unapplied deposit (2130) to the
+  /// issued invoice [invoiceId]: a non-cash `deposit_applied` payment row
+  /// (excluded from cash reports), the invoice's paid/remaining/status, and
+  /// an append-only journal entry Dr 2130 / Cr 1130 (`deposit_application`,
+  /// keyed by the payment row id) dated at the application date (now, or
+  /// the invoice date when later). Requires `sales.apply_deposit`; period
+  /// lock honoured; audited. Returns the payment row id.
+  Future<int> applyCustomerDeposit({
+    required int invoiceId,
+    required double amount,
+    DateTime? date,
+  }) async {
+    AccessGuard.require(PermissionRegistry.salesApplyDeposit);
+    MoneyUtils.requireValid(amount, 'Deposit amount');
+    final db = await database;
+    return db.transaction((txn) async {
+      final rows = await txn.query(
+        'documents',
+        where: 'id = ?',
+        whereArgs: [invoiceId],
+      );
+      if (rows.isEmpty) {
+        throw const CustomerDepositException(
+          CustomerDepositException.invalidInvoice,
+        );
+      }
+      final inv = Document.fromMap(rows.first);
+      final b = await txn.query(
+        'businesses',
+        columns: ['currency_code'],
+        limit: 1,
+      );
+      final base = b.isNotEmpty
+          ? (b.first['currency_code'] as String? ?? 'SDG')
+          : 'SDG';
+      if (inv.type != 'invoice' ||
+          inv.contactId == null ||
+          inv.status == DocumentStatus.draft ||
+          inv.status == DocumentStatus.cancelled ||
+          inv.currencyCode != base) {
+        throw const CustomerDepositException(
+          CustomerDepositException.invalidInvoice,
+        );
+      }
+      final digits = Currency.decimalDigitsForCode(base);
+      final amt = MoneyUtils.round(amount, digits);
+      final amtMinor = MoneyUtils.toMinorUnits(amt, digits);
+      if (amtMinor <= 0) {
+        throw const CustomerDepositException(
+          CustomerDepositException.invalidAmount,
+        );
+      }
+      if (amtMinor > MoneyUtils.toMinorUnits(inv.remaining, digits)) {
+        throw const CustomerDepositException(
+          CustomerDepositException.exceedsRemaining,
+        );
+      }
+      final balance = await getCustomerDepositBalance(
+        inv.contactId!,
+        txn: txn,
+      );
+      if (amtMinor > MoneyUtils.toMinorUnits(balance, digits)) {
+        throw const CustomerDepositException(
+          CustomerDepositException.exceedsBalance,
+        );
+      }
+      final now = DateTime.now();
+      var on = date ?? now;
+      if (on.isBefore(inv.date)) on = inv.date;
+      await assertPeriodOpen(on, txn: txn);
+
+      final rowId = await _insertDocumentPaymentTxn(txn, {
+        'document_id': invoiceId,
+        'amount': amt,
+        'payment_method': null,
+        'date': on.toIso8601String(),
+        'notes': null,
+        'receipt_document_id': null,
+        'payment_origin': PaymentOrigin.depositApplied,
+      });
+      final newPaid = MoneyUtils.round(inv.paid + amt, digits);
+      await txn.update(
+        'documents',
+        {
+          'paid': newPaid,
+          'remaining': MoneyUtils.calculateRemaining(
+            inv.total,
+            newPaid,
+            digits,
+          ),
+          'status': DocumentStatus.fromPayment(
+            newPaid,
+            inv.total,
+            decimalDigits: digits,
+          ),
+          'updated_by': AccessContext.currentUserId,
+        },
+        where: 'id = ?',
+        whereArgs: [invoiceId],
+      );
+      await JournalWriter.postDraftIsolated(
+        txn,
+        JournalEntryDraft(
+          entryNo: 'JE-DEP-$rowId-${now.microsecondsSinceEpoch}',
+          effectiveDate: on,
+          postedAt: now,
+          sourceType: depositApplicationSourceType,
+          sourceId: rowId,
+          memo: 'Deposit applied to ${inv.documentNumber}',
+          lines: [
+            JournalLineDraft(
+              accountCode: '2130',
+              debitMinor: amtMinor,
+              contactId: inv.contactId,
+            ),
+            JournalLineDraft(
+              accountCode: '1130',
+              creditMinor: amtMinor,
+              contactId: inv.contactId,
+            ),
+          ],
+        ),
+        operation: 'deposit_applied',
+      );
+      await AuditService.instance.logEvent(
+        txn,
+        'customer_deposit_applied',
+        entityType: 'document',
+        entityId: invoiceId,
+        details:
+            'document=${inv.documentNumber} payment=$rowId amount=$amt '
+            'contact=${inv.contactId} deposit_before=$balance',
+      );
+      return rowId;
+    });
+  }
+
+  /// Cancels a deposit application: the amount returns to the customer's
+  /// deposit balance. Append-only: a `deposit_reversal` row and a journal
+  /// reversal dated at the application date. Requires `sales.apply_deposit`.
+  Future<void> cancelDepositApplication(int paymentId) async {
+    AccessGuard.require(PermissionRegistry.salesApplyDeposit);
+    final db = await database;
+    await db.transaction((txn) => _cancelDepositApplicationTxn(txn, paymentId));
+  }
+
+  Future<void> _cancelDepositApplicationTxn(
+    DatabaseExecutor txn,
+    int paymentId,
+  ) async {
+    final rows = await txn.query(
+      'document_payments',
+      where: 'id = ? AND payment_origin = ?',
+      whereArgs: [paymentId, PaymentOrigin.depositApplied],
+    );
+    if (rows.isEmpty) {
+      throw const CustomerDepositException(CustomerDepositException.notFound);
+    }
+    final p = DocumentPayment.fromMap(rows.first);
+    final rev = await txn.query(
+      'document_payments',
+      columns: ['id'],
+      where: 'payment_origin = ? AND reverses_payment_id = ?',
+      whereArgs: [PaymentOrigin.depositReversal, paymentId],
+      limit: 1,
+    );
+    if (rev.isNotEmpty) {
+      throw const CustomerDepositException(
+        CustomerDepositException.alreadyReversed,
+      );
+    }
+    await assertPeriodOpen(p.date, txn: txn);
+    final invRows = await txn.query(
+      'documents',
+      where: 'id = ?',
+      whereArgs: [p.documentId],
+    );
+    final inv = Document.fromMap(invRows.first);
+    final digits = Currency.decimalDigitsForCode(inv.currencyCode);
+
+    await _insertDocumentPaymentTxn(txn, {
+      'document_id': p.documentId,
+      'amount': -p.amount,
+      'payment_method': null,
+      'date': p.date.toIso8601String(),
+      'notes': null,
+      'receipt_document_id': null,
+      'payment_origin': PaymentOrigin.depositReversal,
+      'reverses_payment_id': paymentId,
+    });
+    if (inv.status != DocumentStatus.cancelled) {
+      final newPaid = math.max(
+        0.0,
+        MoneyUtils.round(inv.paid - p.amount, digits),
+      );
+      await txn.update(
+        'documents',
+        {
+          'paid': newPaid,
+          'remaining': MoneyUtils.calculateRemaining(
+            inv.total,
+            newPaid,
+            digits,
+          ),
+          'status': DocumentStatus.fromPayment(
+            newPaid,
+            inv.total,
+            decimalDigits: digits,
+          ),
+        },
+        where: 'id = ?',
+        whereArgs: [p.documentId],
+      );
+    }
+    await JournalWriter.reverseSourceEntries(
+      txn,
+      sourceType: depositApplicationSourceType,
+      sourceId: paymentId,
+      memo: 'Deposit application cancelled ${inv.documentNumber}',
+    );
+    await AuditService.instance.logEvent(
+      txn,
+      'customer_deposit_application_cancelled',
+      entityType: 'document',
+      entityId: p.documentId,
+      details:
+          'document=${inv.documentNumber} payment=$paymentId amount=${p.amount}',
+    );
   }
 
   Future<void> _reverseReceiptPayment(
@@ -8690,6 +9095,10 @@ class DatabaseHelper {
         whereArgs: [id],
       );
       await _enforceCreditLimitTxn(txn, id, override: overrideCreditLimit);
+      // S2-06: receipts linked to this draft stop being deposits.
+      if (doc.type == 'invoice') {
+        await _assertDepositBalanceTxn(txn, doc.contactId);
+      }
 
       final updatedDoc = doc.copyWith(
         status: newStatus,

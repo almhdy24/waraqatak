@@ -99,6 +99,7 @@ enum EntrySource {
   salesReturn,
   purchaseReturn,
   returnCost,
+  depositApplication, // S2-06: Dr 2130 / Cr 1130, keyed by payment row id
 }
 
 class JournalEntry {
@@ -109,6 +110,10 @@ class JournalEntry {
   final List<JournalLine> lines;
   final bool isCostMissing;
 
+  /// Persisted `source_id` when it is not [documentId] (S2-06: a deposit
+  /// application is keyed by its document_payments row id).
+  final int? sourceId;
+
   const JournalEntry({
     required this.date,
     required this.source,
@@ -116,6 +121,7 @@ class JournalEntry {
     required this.lines,
     this.documentId,
     this.isCostMissing = false,
+    this.sourceId,
   });
 
   double get totalDebit => lines.fold(0, (s, l) => s + l.debit);
@@ -248,9 +254,56 @@ class LedgerBuilder {
       }
     }
 
+    // S2-06: customer deposits applied to invoices (non-cash). An applied
+    // row not cancelled by a `deposit_reversal` row settles the invoice like
+    // a linked receipt and moves the amount 2130 -> 1130 on its own date; a
+    // cancelled application nets to zero (journal: append-only reversal at
+    // the original date).
+    final reversedDepositIds = {
+      for (final p in input.payments)
+        if (p.paymentOrigin == PaymentOrigin.depositReversal &&
+            p.reversesPaymentId != null)
+          p.reversesPaymentId!,
+    };
+    for (final p in input.payments) {
+      if (p.paymentOrigin != PaymentOrigin.depositApplied ||
+          p.amount <= _eps ||
+          reversedDepositIds.contains(p.id)) {
+        continue;
+      }
+      linkedPaid.update(
+        p.documentId,
+        (v) => v + p.amount,
+        ifAbsent: () => p.amount,
+      );
+      final inv = byId[p.documentId];
+      entries.add(
+        JournalEntry(
+          date: p.date,
+          source: EntrySource.depositApplication,
+          documentId: p.documentId,
+          sourceId: p.id,
+          reference: inv?.documentNumber ?? '',
+          lines: [
+            JournalLine(
+              Accounts.customerDeposits,
+              debit: p.amount,
+              contactId: inv?.contactId,
+            ),
+            JournalLine(
+              Accounts.receivables,
+              credit: p.amount,
+              contactId: inv?.contactId,
+            ),
+          ],
+        ),
+      );
+    }
+
     // Payment rows not covered by an active receipt/voucher, per parent doc.
     final ownPayments = <int, List<DocumentPayment>>{};
     for (final p in input.payments) {
+      if (PaymentOrigin.isDeposit(p.paymentOrigin)) continue;
       if (p.receiptDocumentId != null &&
           (activeLinkIds.contains(p.receiptDocumentId) ||
               returnIds.contains(p.receiptDocumentId))) {

@@ -12,6 +12,12 @@
 // identical) interleaves sales/purchase returns (partial, full, multiple,
 // with refunds) and return cancellations.
 //
+// S2-06: a third generator (seed + 2000) takes customer deposits (a second
+// customer, unallocated receipts -> 2130), applies them to that customer's
+// invoices, cancels applications, edits and cancels those invoices and tries
+// to cancel deposit receipts; 2130 per customer must equal the derivable
+// unapplied deposit balance.
+//
 // Seeds 2, 3 and 8 are the ones that exposed the upfront-settlement loss after
 // an edit (journal_writer postDocumentIssued) and are kept as regressions.
 //
@@ -25,6 +31,7 @@ import 'package:warqatek/database/database_helper.dart';
 import 'package:warqatek/models/business.dart';
 import 'package:warqatek/models/contact.dart';
 import 'package:warqatek/models/document.dart';
+import 'package:warqatek/models/document_status.dart';
 import 'package:warqatek/services/accounting/ledger.dart';
 import 'package:warqatek/services/accounting/ledger_service.dart';
 import 'package:warqatek/services/document_service.dart';
@@ -142,6 +149,14 @@ void main() {
       final sup = await db.insertContact(
         Contact(name: 's$seed', type: 'supplier'),
       );
+      final rd = Random(seed + 2000);
+      final cust2 = await db.insertContact(
+        Contact(name: 'd$seed', type: 'customer'),
+      );
+      final depInvoices = <int>[];
+      final depReceipts = <int>[];
+      final applications = <int>[];
+      var depositOps = 0;
       final live = <int, String>{};
       final receipts = <int>[];
       var ops = 0;
@@ -292,9 +307,120 @@ void main() {
             );
             returnOps++;
           }
+          // S2-06: customer deposits.
+          final dop = rd.nextInt(7);
+          if (dop == 0) {
+            desc = 'deposit';
+            final amt = 50.0 + rd.nextInt(300);
+            depReceipts.add(
+              await db.insertDocumentWithItems(
+                Document(
+                  type: 'payment_receipt',
+                  documentNumber: 'DEP-$seed-$step',
+                  date: DateTime.now(),
+                  contactId: cust2,
+                  currencyCode: 'SDG',
+                  subtotal: amt,
+                  discount: 0,
+                  taxRate: 0,
+                  taxAmount: 0,
+                  total: amt,
+                  paid: amt,
+                  remaining: 0,
+                  status: DocumentStatus.issued,
+                  paymentMethod: rd.nextBool() ? 'cash' : 'bankak',
+                ),
+                [],
+              ),
+            );
+            depositOps++;
+          } else if (dop == 1) {
+            desc = 'deposit invoice';
+            depInvoices.add(
+              await DocumentService.createDocument(
+                type: 'invoice',
+                business: business,
+                items: [
+                  DocumentItemInput(
+                    description: 'i',
+                    quantity: 1.0 + rd.nextInt(3),
+                    price: 20.0 + rd.nextInt(150),
+                    productId: pids[rd.nextInt(3)],
+                  ),
+                ],
+                paid: rd.nextInt(3) == 0 ? 10 : 0,
+                paymentMethod: 'cash',
+                contact: await db.getContactById(cust2),
+                strictStock: strictStock,
+              ),
+            );
+            depositOps++;
+          } else if (dop == 2 && depInvoices.isNotEmpty) {
+            final id = depInvoices[rd.nextInt(depInvoices.length)];
+            final d = (await db.getDocumentById(id))!;
+            final balance = await db.getCustomerDepositBalance(cust2);
+            final cap = min(balance, d.remaining);
+            if (cap > 0.01 && d.status != DocumentStatus.cancelled) {
+              desc = 'apply deposit';
+              final amt = double.parse(
+                (cap * (rd.nextBool() ? 1 : rd.nextDouble()))
+                    .toStringAsFixed(2),
+              );
+              if (amt > 0) {
+                applications.add(
+                  await db.applyCustomerDeposit(invoiceId: id, amount: amt),
+                );
+                depositOps++;
+              }
+            }
+          } else if (dop == 3 && applications.isNotEmpty) {
+            desc = 'cancel application';
+            await db.cancelDepositApplication(
+              applications.removeAt(rd.nextInt(applications.length)),
+            );
+            depositOps++;
+          } else if (dop == 4 && depInvoices.isNotEmpty && rd.nextInt(3) == 0) {
+            desc = 'cancel deposit invoice';
+            await DocumentService.cancelDocument(
+              depInvoices.removeAt(rd.nextInt(depInvoices.length)),
+            );
+            depositOps++;
+          } else if (dop == 5 && depReceipts.isNotEmpty && rd.nextInt(3) == 0) {
+            desc = 'cancel deposit receipt';
+            final r = depReceipts[rd.nextInt(depReceipts.length)];
+            await DocumentService.cancelDocument(r);
+            depReceipts.remove(r);
+            depositOps++;
+          } else if (dop == 6 && depInvoices.isNotEmpty) {
+            final id = depInvoices[rd.nextInt(depInvoices.length)];
+            final d = (await db.getDocumentById(id))!;
+            final its = await db.getDocumentItems(id);
+            desc = 'edit deposit invoice';
+            await DocumentService.updateDocument(
+              documentId: id,
+              type: 'invoice',
+              business: business,
+              contact: await db.getContactById(cust2),
+              items: [
+                for (final i in its)
+                  DocumentItemInput(
+                    description: i.description,
+                    quantity: i.quantity + 1,
+                    price: i.price,
+                    productId: i.productId,
+                  ),
+              ],
+              discount: 0,
+              paid: d.paid,
+              paymentMethod: d.paymentMethod,
+              strictStock: strictStock,
+            );
+            depositOps++;
+          }
         } catch (e) {
           final m = e.toString();
           if (!m.contains('Cannot') &&
+              !m.contains('CustomerDepositException') &&
               !m.contains('ReturnDocumentException') &&
               !m.contains('Insufficient') &&
               !m.contains('exceed') &&
@@ -302,10 +428,36 @@ void main() {
             fail('seed \$seed step \$step [\$desc] unexpected error: \$m');
         }
         final (hard, _) = await check();
+        // S2-06: 2130 of the deposit customer == unapplied deposits.
+        final dep = await (await db.database).rawQuery(
+          "SELECT COALESCE(SUM(credit_minor - debit_minor),0) b FROM journal_lines "
+          "WHERE account_code = '2130' AND contact_id = ?",
+          [cust2],
+        );
+        final depBal = await db.getCustomerDepositBalance(cust2);
+        if ((dep.first['b'] as num).toInt() != MoneyUtils.toMinorUnits(depBal)) {
+          hard.add('2130!=deposits ${dep.first['b']} vs $depBal');
+        }
+        if (depBal < -0.001) hard.add('deposit balance negative $depBal');
+        final ar = await (await db.database).rawQuery(
+          "SELECT COALESCE(SUM(debit_minor - credit_minor),0) b FROM journal_lines "
+          "WHERE account_code = '1130' AND contact_id = ?",
+          [cust2],
+        );
+        final open = await (await db.database).rawQuery(
+          "SELECT COALESCE(SUM(remaining),0) s FROM documents WHERE type = 'invoice' "
+          "AND contact_id = ? AND status NOT IN ('draft','cancelled')",
+          [cust2],
+        );
+        if ((ar.first['b'] as num).toInt() !=
+            MoneyUtils.toMinorUnits((open.first['s'] as num).toDouble())) {
+          hard.add('1130(c2) ${ar.first['b']} != open ${open.first['s']}');
+        }
         expect(hard, isEmpty, reason: 'seed $seed step $step [$desc]');
       }
       expect(ops, greaterThan(40));
       expect(returnOps, greaterThan(5));
+      expect(depositOps, greaterThan(20));
     });
   }
 }

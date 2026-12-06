@@ -236,7 +236,10 @@ class LedgerService {
         date: date,
         source: _mapSourceType(acc.sourceType),
         reference: acc.entryNo.isNotEmpty ? acc.entryNo : (acc.memo ?? 'JE-${acc.id}'),
-        documentId: acc.sourceId,
+        // S2-06: deposit applications are keyed by payment row id.
+        documentId:
+            acc.sourceType == 'deposit_application' ? null : acc.sourceId,
+        sourceId: acc.sourceId,
         lines: acc.lines,
       ));
     }
@@ -275,6 +278,8 @@ class LedgerService {
         return EntrySource.purchaseReturn;
       case 'return_cogs':
         return EntrySource.returnCost;
+      case 'deposit_application':
+        return EntrySource.depositApplication;
       case 'stock_adjustment':
       case 'stocktake':
       default:

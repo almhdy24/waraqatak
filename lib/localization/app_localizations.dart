@@ -152,6 +152,60 @@ class AppLocalizations {
   String get entryReturnCost =>
       _t('عكس تكلفة بضاعة مرتجعة', 'Returned goods cost reversal');
 
+  // ========== CUSTOMER DEPOSITS (S2-06) ==========
+  String get entryDepositApplication =>
+      _t('خصم من عربون العميل', 'Customer deposit applied');
+  String get applyCustomerDeposit =>
+      _t('خصم من عربون العميل', 'Apply customer deposit');
+  String customerDepositBalance(String amount) =>
+      _t('رصيد عربون العميل: $amount', 'Customer deposit balance: $amount');
+  String applyDepositPrompt(String amount) => _t(
+    'لدى العميل رصيد عربون $amount. هل تريد خصمه من هذه الفاتورة؟',
+    'The customer has a deposit balance of $amount. Apply it to this invoice?',
+  );
+  String get depositApplied => _t('عربون مخصوم', 'Deposit applied');
+  String get depositApplicationReversed =>
+      _t('إلغاء خصم عربون', 'Deposit application cancelled');
+  String get cancelDepositApplication =>
+      _t('إلغاء خصم العربون', 'Cancel deposit application');
+  String get cancelDepositApplicationConfirm => _t(
+    'سيعود المبلغ إلى رصيد عربون العميل ويزيد المتبقي على الفاتورة. متابعة؟',
+    'The amount returns to the customer deposit balance and the invoice balance increases. Continue?',
+  );
+  String get depositAppliedSuccess =>
+      _t('تم خصم العربون من الفاتورة', 'Deposit applied to the invoice');
+  String depositErrorMessage(String code) => switch (code) {
+    'invalid_invoice' => _t(
+      'يمكن خصم العربون فقط من فاتورة صادرة لعميل وبها مبلغ متبقٍ',
+      'A deposit can only be applied to an issued customer invoice with a balance due',
+    ),
+    'invalid_amount' => _t(
+      'أدخل مبلغاً أكبر من صفر',
+      'Enter an amount greater than zero',
+    ),
+    'exceeds_balance' => _t(
+      'المبلغ أكبر من رصيد عربون العميل',
+      'The amount exceeds the customer deposit balance',
+    ),
+    'exceeds_remaining' => _t(
+      'المبلغ أكبر من المتبقي على الفاتورة',
+      'The amount exceeds the invoice balance due',
+    ),
+    'already_reversed' => _t(
+      'تم إلغاء هذا الخصم مسبقاً',
+      'This deposit application was already cancelled',
+    ),
+    'deposit_in_use' => _t(
+      'لا يمكن ذلك: جزء من هذا العربون مخصوم من فواتير. ألغِ الخصم أولاً',
+      'Not possible: part of this deposit is applied to invoices. Cancel the application first',
+    ),
+    'invoice_has_deposits' => _t(
+      'لا يمكن تغيير العميل أو المبلغ المدفوع لفاتورة مخصوم منها عربون. ألغِ الخصم أولاً',
+      'Cannot change the customer or paid amount of an invoice with an applied deposit. Cancel the application first',
+    ),
+    _ => _t('العملية غير متاحة', 'Operation not available'),
+  };
+
   /// S2-01: message for a refused return document
   /// (see `ReturnDocumentException` codes).
   String returnErrorMessage(String code) => switch (code) {
@@ -3582,6 +3636,12 @@ class AppLocalizations {
     'تعديل الحد الأقصى لمديونية العميل',
     'Change the maximum open balance allowed for a customer',
   );
+  String get perm_sales_apply_deposit_name =>
+      _t('خصم عربون العميل من الفواتير', 'Apply Customer Deposits');
+  String get perm_sales_apply_deposit_desc => _t(
+    'خصم رصيد عربون العميل من فواتيره وإلغاء الخصم',
+    'Apply a customer deposit balance to invoices and cancel applications',
+  );
   String get perm_sales_override_credit_limit_name =>
       _t('تجاوز حد الائتمان', 'Override Credit Limit');
   String get perm_sales_override_credit_limit_desc => _t(
@@ -3797,6 +3857,8 @@ class AppLocalizations {
         return perm_contacts_set_credit_limit_name;
       case 'sales.override_credit_limit':
         return perm_sales_override_credit_limit_name;
+      case 'sales.apply_deposit':
+        return perm_sales_apply_deposit_name;
       case 'dashboard.view_totals':
         return perm_dashboard_view_totals_name;
       case 'reports.view_sales':
@@ -3916,6 +3978,8 @@ class AppLocalizations {
         return perm_contacts_set_credit_limit_desc;
       case 'sales.override_credit_limit':
         return perm_sales_override_credit_limit_desc;
+      case 'sales.apply_deposit':
+        return perm_sales_apply_deposit_desc;
       case 'dashboard.view_totals':
         return perm_dashboard_view_totals_desc;
       case 'reports.view_sales':
