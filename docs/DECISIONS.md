@@ -83,3 +83,10 @@ A document never commits without its journal entries. A posting bug blocks the s
 - **Reports.** Cash/payment reports exclude both origins (`nonReturnPaymentSql`); customer statement lists no line for them (the deposit receipt is already the credit). Credit-limit open balance = open invoices − unapplied deposits (clean: same base currency, same derived rule).
 - **Permission** `sales.apply_deposit` (sensitive): accountant template + manager (all); enforced in `DatabaseHelper` and `DocumentService`; audit `customer_deposit_applied` / `customer_deposit_application_cancelled`.
 - **Gaps.** Repair does not verify `deposit_application` entries themselves (parity/fuzz does). The cancel-paid-invoice dialog still shows the full paid amount (deposit part returns to the deposit balance, not cash). Supplier advances (receivable from supplier) are not covered.
+
+## D-S2-07 — Supplier statements (2026-12-06)
+
+- One generator for both parties: `CustomerStatementService.generateStatement(isSupplier:)` swaps invoice→purchase, payment_receipt→expense_voucher, sales_return→purchase_return; same model (`CustomerStatement.isSupplier`), dialog and PDF builder with supplier labels (title, party, total purchases, Credit (+)/Debit (−) columns, Purchase/Supplier Payment/Purchase Return rows, supplier signature). Balance = owed to the supplier (equals open purchases' remaining).
+- Found while mirroring: the statement dialog called `generateStatement` without payment rows (legacy path), so S2-R3's return label never reached the screen/PDF and an S2-06 applied deposit was counted twice (test shows −100 vs 100). The dialog now loads rows via `CustomerStatementService.loadPayments` (same as `getStatementForContact`).
+- Gating unchanged and shared (`CustomerStatementDialog.showGated`): advanced-reports entitlement; entry screens are already permission-gated (CustomerDetailScreen contacts.view, SupplierReportScreen reports.view_receivables).
+- Gap: an unallocated supplier payment is shown as a payment (credit) on the statement although the journal books it to 6100 (no supplier-advance account; S3 chart of accounts).
