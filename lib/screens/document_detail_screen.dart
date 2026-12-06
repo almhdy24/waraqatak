@@ -133,7 +133,11 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
             doc.id!,
           )).any((l) => l.remaining > 0);
 
-      final depositBalance = ApplyDepositDialog.eligible(doc)
+      final depositBalance =
+          ApplyDepositDialog.eligible(
+            doc,
+            baseCurrency: (futures[0] as Business?)?.currencyCode,
+          )
           ? await DocumentService.getCustomerDepositBalance(doc.contactId!)
           : 0.0;
 
@@ -620,7 +624,11 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         AccessGuard.can(DocumentService.returnPermissionFor(returnType));
     final canCancel = !isCancelled && !isDraft;
     final canApplyDeposit =
-        ApplyDepositDialog.eligible(doc) && _depositBalance > 0;
+        ApplyDepositDialog.eligible(
+          doc,
+          baseCurrency: _business?.currencyCode,
+        ) &&
+        _depositBalance > 0;
     final reversedDepositIds = {
       for (final p in _payments)
         if (p.paymentOrigin == PaymentOrigin.depositReversal &&

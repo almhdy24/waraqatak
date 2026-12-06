@@ -47,7 +47,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 44;
+  static const int dbVersion = 45;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -595,6 +595,7 @@ class DatabaseHelper {
       'CREATE INDEX idx_document_payments_origin ON document_payments(payment_origin)',
     );
     await ensureDepositReversalColumn(db); // S2-06
+    await ensureDepositReversalIndex(db); // S2-R4
 
     await db.execute('''
       CREATE TABLE audit_log (
@@ -1688,6 +1689,66 @@ class DatabaseHelper {
 
     if (oldVersion < 44 && newVersion >= 44) {
       await ensureStocktakeApprovalColumns(db);
+    }
+
+    if (oldVersion < 45 && newVersion >= 45) {
+      await ensureDepositReversalIndex(db);
+      await ensureStage2Permissions(db);
+    }
+  }
+
+  /// S2-R4: index on `document_payments.reverses_payment_id` (deposit
+  /// reversal lookups). Idempotent.
+  static Future<void> ensureDepositReversalIndex(DatabaseExecutor db) async {
+    final cols = await db.rawQuery('PRAGMA table_info(document_payments)');
+    if (!cols.any((c) => c['name'] == 'reverses_payment_id')) return;
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_document_payments_reverses '
+      'ON document_payments(reverses_payment_id)',
+    );
+  }
+
+  /// S2-R4: grants the permissions added in S2-04..S2-08 to existing roles
+  /// holding the matching older permission (template roles are seeded only
+  /// on fresh installs). Runs once at v45 so later revocations stick.
+  /// Mapping mirrors the templates: refund -> apply deposit (accountant,
+  /// manager), sales.delete -> credit override and contacts.delete -> set
+  /// credit limit (manager), vouchers.create -> expense categories,
+  /// sales.create -> open/close shift, reports.view_financials -> all shifts.
+  static Future<void> ensureStage2Permissions(DatabaseExecutor db) async {
+    final t = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='role_permissions'",
+    );
+    if (t.isEmpty) return;
+    const grants = [
+      (PermissionRegistry.salesApplyDeposit, PermissionRegistry.salesRefund),
+      (
+        PermissionRegistry.salesOverrideCreditLimit,
+        PermissionRegistry.salesDelete,
+      ),
+      (
+        PermissionRegistry.contactsSetCreditLimit,
+        PermissionRegistry.contactsDelete,
+      ),
+      (
+        PermissionRegistry.expensesManageCategories,
+        PermissionRegistry.vouchersCreate,
+      ),
+      (PermissionRegistry.shiftsOpen, PermissionRegistry.salesCreate),
+      (PermissionRegistry.shiftsClose, PermissionRegistry.salesCreate),
+      (
+        PermissionRegistry.shiftsViewAll,
+        PermissionRegistry.reportsViewFinancials,
+      ),
+    ];
+    for (final g in grants) {
+      await db.rawInsert(
+        '''
+        INSERT OR IGNORE INTO role_permissions (role_id, permission_key)
+        SELECT role_id, ? FROM role_permissions WHERE permission_key = ?
+        ''',
+        [g.$1, g.$2],
+      );
     }
   }
 
@@ -5388,6 +5449,26 @@ class DatabaseHelper {
       final persistedItems = itemRows.map(DocumentItem.fromMap).toList();
 
       final insertedDoc = newDoc.copyWith(id: docId);
+      if (newDoc.type == 'payment_receipt' &&
+          newDoc.relatedDocumentId != null &&
+          !isDraft) {
+        // S2-R4: a receipt on a draft invoice would be a deposit until the
+        // draft is issued, then silently become a settlement in the derived
+        // ledger only (journal parity break). Record it once issued.
+        final target = await txn.query(
+          'documents',
+          columns: ['type', 'status'],
+          where: 'id = ?',
+          whereArgs: [newDoc.relatedDocumentId],
+        );
+        if (target.isNotEmpty &&
+            target.first['type'] == 'invoice' &&
+            target.first['status'] == DocumentStatus.draft) {
+          throw const CustomerDepositException(
+            CustomerDepositException.draftInvoiceReceipt,
+          );
+        }
+      }
       if (newDoc.type == 'payment_receipt' ||
           newDoc.type == 'expense_voucher') {
         if (contactId != null) {
@@ -6630,6 +6711,19 @@ class DatabaseHelper {
                   MoneyUtils.toMinorUnits(oldDoc.paid, digits)) {
             throw const CustomerDepositException(
               CustomerDepositException.invoiceHasDeposits,
+            );
+          }
+          // S2-R4: an application may not end up dated before its invoice.
+          final first = await txn.rawQuery(
+            'SELECT MIN(date) AS d FROM document_payments WHERE id IN '
+            '(${List.filled(applied.length, '?').join(',')})',
+            applied,
+          );
+          final firstDate = first.first['d'] as String?;
+          if (firstDate != null &&
+              doc.date.isAfter(DateTime.parse(firstDate))) {
+            throw const CustomerDepositException(
+              CustomerDepositException.invoiceDateAfterDeposit,
             );
           }
         }
@@ -8207,20 +8301,7 @@ class DatabaseHelper {
     final rows = await exec.rawQuery(
       '''
       SELECT
-        (SELECT COALESCE(SUM(r.total), 0) FROM documents r
-          LEFT JOIN documents p ON p.id = r.related_document_id
-          WHERE r.type = 'payment_receipt' AND r.contact_id = ?
-            AND r.status NOT IN ('${DocumentStatus.draft}', '${DocumentStatus.cancelled}')
-            AND (r.currency_code = ? OR r.currency_code IS NULL OR r.currency_code = '')
-            AND (
-              (r.related_document_id IS NOT NULL AND p.type = 'invoice'
-                AND p.status IN ('${DocumentStatus.cancelled}', '${DocumentStatus.draft}'))
-              OR (r.related_document_id IS NULL AND NOT EXISTS (
-                SELECT 1 FROM document_payments x
-                WHERE x.receipt_document_id = r.id
-                  AND (x.payment_origin IS NULL OR x.payment_origin != '${PaymentOrigin.reversal}')
-                  AND x.amount > 0))
-            )) AS taken,
+        (SELECT COALESCE(SUM(r.total), 0) $_depositReceiptsSql) AS taken,
         (SELECT COALESCE(SUM(dp.amount), 0) FROM document_payments dp
           JOIN documents i ON i.id = dp.document_id
           WHERE dp.payment_origin IN ('${PaymentOrigin.depositApplied}', '${PaymentOrigin.depositReversal}')
@@ -8234,6 +8315,75 @@ class DatabaseHelper {
       taken - applied,
       Currency.decimalDigitsForCode(base),
     );
+  }
+
+  /// FROM/WHERE of the receipts that are customer deposits (params:
+  /// contact id, base currency). Shared by the balance and the timeline.
+  static const String _depositReceiptsSql = '''
+          FROM documents r
+          LEFT JOIN documents p ON p.id = r.related_document_id
+          WHERE r.type = 'payment_receipt' AND r.contact_id = ?
+            AND r.status NOT IN ('${DocumentStatus.draft}', '${DocumentStatus.cancelled}')
+            AND (r.currency_code = ? OR r.currency_code IS NULL OR r.currency_code = '')
+            AND (
+              (r.related_document_id IS NOT NULL AND p.type = 'invoice'
+                AND p.status IN ('${DocumentStatus.cancelled}', '${DocumentStatus.draft}'))
+              OR (r.related_document_id IS NULL AND NOT EXISTS (
+                SELECT 1 FROM document_payments x
+                WHERE x.receipt_document_id = r.id
+                  AND (x.payment_origin IS NULL OR x.payment_origin != '${PaymentOrigin.reversal}')
+                  AND x.amount > 0))
+            )''';
+
+  /// S2-R4: the deposit balance of [contactId] must never be negative at any
+  /// point in time: receipts count from their date, applications (and
+  /// their reversals) from theirs. Throws [CustomerDepositException] with
+  /// [code] otherwise.
+  Future<void> _assertDepositTimelineTxn(
+    DatabaseExecutor txn,
+    int contactId, {
+    String code = CustomerDepositException.depositInUse,
+  }) async {
+    final b = await txn.query(
+      'businesses',
+      columns: ['currency_code'],
+      limit: 1,
+    );
+    final base = b.isNotEmpty
+        ? (b.first['currency_code'] as String? ?? 'SDG')
+        : 'SDG';
+    final digits = Currency.decimalDigitsForCode(base);
+    final receipts = await txn.rawQuery(
+      'SELECT r.date AS d, r.total AS a $_depositReceiptsSql',
+      [contactId, base],
+    );
+    final uses = await txn.rawQuery(
+      '''
+      SELECT dp.date AS d, dp.amount AS a FROM document_payments dp
+      JOIN documents i ON i.id = dp.document_id
+      WHERE dp.payment_origin IN ('${PaymentOrigin.depositApplied}', '${PaymentOrigin.depositReversal}')
+        AND i.contact_id = ?
+      ''',
+      [contactId],
+    );
+    final byDate = <String, int>{};
+    for (final r in receipts) {
+      final k = r['d'] as String;
+      byDate[k] =
+          (byDate[k] ?? 0) +
+          MoneyUtils.toMinorUnits((r['a'] as num).toDouble(), digits);
+    }
+    for (final u in uses) {
+      final k = u['d'] as String;
+      byDate[k] =
+          (byDate[k] ?? 0) -
+          MoneyUtils.toMinorUnits((u['a'] as num).toDouble(), digits);
+    }
+    var running = 0;
+    for (final k in byDate.keys.toList()..sort()) {
+      running += byDate[k]!;
+      if (running < 0) throw CustomerDepositException(code, k);
+    }
   }
 
   /// Ids of the `deposit_applied` rows of [invoiceId] not yet reversed.
@@ -8285,6 +8435,7 @@ class DatabaseHelper {
         CustomerDepositException.depositInUse,
       );
     }
+    await _assertDepositTimelineTxn(txn, contactId);
   }
 
   /// Applies [amount] of the customer's unapplied deposit (2130) to the
@@ -8367,6 +8518,13 @@ class DatabaseHelper {
         'receipt_document_id': null,
         'payment_origin': PaymentOrigin.depositApplied,
       });
+      // S2-R4: the deposit must exist on the application date (a receipt
+      // dated later cannot fund it).
+      await _assertDepositTimelineTxn(
+        txn,
+        inv.contactId!,
+        code: CustomerDepositException.exceedsBalance,
+      );
       final newPaid = MoneyUtils.round(inv.paid + amt, digits);
       await txn.update(
         'documents',
@@ -9144,6 +9302,24 @@ class DatabaseHelper {
 
       if (doc.status != DocumentStatus.draft) {
         throw StateError('Document is not a draft');
+      }
+      // S2-R4: legacy receipts linked to this draft (deposits until now)
+      // would switch to settling it in the derived ledger only.
+      if (doc.type == 'invoice') {
+        final linked = await txn.query(
+          'documents',
+          columns: ['id'],
+          where:
+              "type = 'payment_receipt' AND related_document_id = ? "
+              'AND status NOT IN (?, ?)',
+          whereArgs: [id, DocumentStatus.draft, DocumentStatus.cancelled],
+          limit: 1,
+        );
+        if (linked.isNotEmpty) {
+          throw const CustomerDepositException(
+            CustomerDepositException.draftInvoiceReceipt,
+          );
+        }
       }
 
       // Authoritative authorization check before any mutations or ledger postings

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../database/database_helper.dart';
 import '../localization/app_localizations.dart';
+import '../models/currency.dart';
 import '../models/document.dart';
 import '../models/document_status.dart';
 import '../services/access/access_guard.dart';
@@ -16,15 +18,29 @@ import 'app_snackbar.dart';
 /// issued invoice. The database transaction re-checks everything
 /// (permission, balance, remaining, period lock).
 abstract final class ApplyDepositDialog {
-  /// True when [invoice] can receive a deposit from its customer.
-  static bool eligible(Document invoice) =>
+  /// True when [invoice] can receive a deposit from its customer. Deposits
+  /// are base-currency only (S2-R4).
+  static bool eligible(Document invoice, {required String? baseCurrency}) =>
       invoice.type == 'invoice' &&
+      baseCurrency != null &&
+      invoice.currencyCode == baseCurrency &&
       invoice.id != null &&
       invoice.contactId != null &&
       (invoice.status == DocumentStatus.issued ||
           invoice.status == DocumentStatus.partiallyPaid) &&
       invoice.remaining > 0 &&
       AccessGuard.can(PermissionRegistry.salesApplyDeposit);
+
+  /// min(balance, remaining) floored to the currency's minor units, so the
+  /// prefill never exceeds either (3-decimal currencies included).
+  static double prefillAmount(double balance, double remaining, int digits) {
+    final scale = MoneyUtils.toMinorUnits(1, digits);
+    int floorMinor(double v) => (v * scale + 1e-6).floor();
+    final b = floorMinor(balance);
+    final r = floorMinor(remaining);
+    final m = b < r ? b : r;
+    return MoneyUtils.fromMinorUnits(m < 0 ? 0 : m, digits);
+  }
 
   /// Asks for the amount (prefilled with min(balance, remaining)) and
   /// applies it. Returns true when a deposit was applied. When [askFirst]
@@ -34,7 +50,9 @@ abstract final class ApplyDepositDialog {
     Document invoice, {
     bool askFirst = false,
   }) async {
-    if (!eligible(invoice)) return false;
+    final base = (await DatabaseHelper.instance.getFirstBusiness())
+        ?.currencyCode;
+    if (!eligible(invoice, baseCurrency: base)) return false;
     final double balance;
     try {
       balance = await DocumentService.getCustomerDepositBalance(
@@ -52,11 +70,12 @@ abstract final class ApplyDepositDialog {
     }
     if (!context.mounted || balance <= 0) return false;
     final l10n = AppLocalizations.of(context);
-    final max = MoneyUtils.round(
-      balance < invoice.remaining ? balance : invoice.remaining,
-    );
+    final digits = Currency.decimalDigitsForCode(invoice.currencyCode);
     final controller = TextEditingController(
-      text: FormatUtils.formatDecimal(max),
+      text: FormatUtils.formatDecimal(
+        prefillAmount(balance, invoice.remaining, digits),
+        decimals: digits,
+      ),
     );
     final amount = await showDialog<double>(
       context: context,

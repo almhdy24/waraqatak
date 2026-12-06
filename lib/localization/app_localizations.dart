@@ -302,6 +302,14 @@ class AppLocalizations {
       'لا يمكن ذلك: جزء من هذا العربون مخصوم من فواتير. ألغِ الخصم أولاً',
       'Not possible: part of this deposit is applied to invoices. Cancel the application first',
     ),
+    'invoice_date_after_deposit' => _t(
+      'لا يمكن جعل تاريخ الفاتورة بعد تاريخ خصم العربون منها. ألغِ الخصم أولاً',
+      'The invoice date cannot be after a deposit applied to it. Cancel the application first',
+    ),
+    'draft_invoice_receipt' => _t(
+      'لا يمكن ربط سند قبض بفاتورة مسودة. أصدر الفاتورة أولاً أو ألغِ السند',
+      'A receipt cannot be linked to a draft invoice. Issue the invoice first or cancel the receipt',
+    ),
     'invoice_has_deposits' => _t(
       'لا يمكن تغيير العميل أو المبلغ المدفوع لفاتورة مخصوم منها عربون. ألغِ الخصم أولاً',
       'Cannot change the customer or paid amount of an invoice with an applied deposit. Cancel the application first',

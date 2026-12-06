@@ -525,19 +525,25 @@ void main() {
     await deposit(100);
     final inv = await invoice(2);
     expect(
-      ApplyDepositDialog.eligible((await helper.getDocumentById(inv))!),
+      ApplyDepositDialog.eligible(
+        (await helper.getDocumentById(inv))!,
+        baseCurrency: 'SDG',
+      ),
       isTrue,
     );
     await helper.applyCustomerDeposit(invoiceId: inv, amount: 100);
     await DocumentService.recordPayment(documentId: inv, amount: 100);
     expect(
-      ApplyDepositDialog.eligible((await helper.getDocumentById(inv))!),
+      ApplyDepositDialog.eligible(
+        (await helper.getDocumentById(inv))!,
+        baseCurrency: 'SDG',
+      ),
       isFalse,
       reason: 'fully paid',
     );
     final rec = (await helper.getDocumentsByContact(
       cust.id!,
     )).firstWhere((d) => d.type == 'payment_receipt');
-    expect(ApplyDepositDialog.eligible(rec), isFalse);
+    expect(ApplyDepositDialog.eligible(rec, baseCurrency: 'SDG'), isFalse);
   });
 }

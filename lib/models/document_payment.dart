@@ -27,6 +27,10 @@ class CustomerDepositException implements Exception {
   static const String depositInUse = 'deposit_in_use';
   // Contact or paid amount of an invoice with applied deposits changed.
   static const String invoiceHasDeposits = 'invoice_has_deposits';
+  // S2-R4: invoice date moved after one of its deposit applications.
+  static const String invoiceDateAfterDeposit = 'invoice_date_after_deposit';
+  // S2-R4: receipt linked to a draft invoice (create or issue).
+  static const String draftInvoiceReceipt = 'draft_invoice_receipt';
 
   final String code;
   final String? detail;
@@ -72,6 +76,7 @@ class DocumentPayment {
         'receipt_document_id': receiptDocumentId,
         'payment_origin': paymentOrigin,
         'reference': reference,
+        if (reversesPaymentId != null) 'reverses_payment_id': reversesPaymentId,
       };
 
   factory DocumentPayment.fromMap(Map<String, dynamic> map) => DocumentPayment(
