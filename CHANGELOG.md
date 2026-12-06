@@ -5,7 +5,7 @@ All notable changes to the Waraqatak (ورقتك) project will be documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.4.0] - 2026-12-06
 
 ### Accounting fixes (audit 2026-11-29, see `docs/AUDIT_REPORT.md`)
 - **Journal reversal ownership (F-01):** `JournalWriter.reverseDocument` matched `payment` journal entries by a bare `source_id` (a document id for upfront settlements, a payment-row id for standalone payments). Cancelling or deleting one document could reverse another document's upfront settlement. Entries are now matched by ownership and existing reversals via `reverses_entry_id`.

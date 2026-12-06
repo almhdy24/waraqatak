@@ -1,7 +1,6 @@
-What's new in version 1.3.0:
-• Daily Closing report & cash drawer reconciliation with split collections.
-• Debt Aging report with 1-tap WhatsApp payment reminders.
-• Taxes & Discounts summary report with net liability tracking.
-• Dedicated Low Stock report to monitor inventory thresholds securely.
-• RFC 4180 CSV export for Microsoft Excel and 80mm thermal receipt printing.
-• Persistent date filters across reports, debounced search, and performance polish.
+What's new in 1.4.0:
+• More reliable numbers: balances, costs and reports now match the accounting journal exactly.
+• New tool to check and repair accounting entries (Settings > Diagnostics) with a reports-vs-journal comparison.
+• Fixed stock when selling beyond available quantity; issued documents are protected from deletion.
+• Payment/receipt reference number (transfer/cheque), shown in statements and prints, searchable.
+• Input validation and clearer error messages.
