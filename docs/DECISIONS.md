@@ -47,6 +47,23 @@ A document never commits without its journal entries. A posting bug blocks the s
 - **Cancel a return:** stock re-reversed via `StockLedger` (sales return cancel needs the stock on hand), `reversal` payment rows restore the original, journal reversed append-only (`reverseDocument`/repair ownership include `sales_return`, `purchase_return`, `return_cogs`). Cancelling/editing an original with active returns stays refused; editing/copying a return stays refused (S2-03).
 - **Average on stock out at a specific cost** (purchase return, cancelled sales return): if the remaining value would go negative, the units leave at the current average (average unchanged, still known). Supersedes the D-S2-R1 "flag unknown" rule: flagging made every later sale uncosted, and for products with unknown cost the live journal (no COGS) and the derived ledger (average replay) already disagree (pre-existing gap, not changed here to avoid drifting historical backfilled journals).
 
+## D-S2-04 — Credit limits (2026-12-06)
+
+- `contacts.credit_limit` NULL = no limit, base currency (documents are single-currency). Open balance = SUM(remaining) of issued, non-cancelled invoices of the contact; returns already reduce it via `return_credit` rows. Unapplied advance receipts/deposits are NOT netted (conservative; S2-06).
+- Checked in the DB transaction on the credit an invoice ADDS (new: remaining; edit: new − old remaining; draft issue: remaining), so edits adding no credit are never refused even when already over. Comparison in minor units.
+- Default warn (allowed, audit `credit_limit_exceeded_warning`); block when `app_settings.credit_limit_block = 'true'`: `CreditLimitExceededException` unless `overrideCreditLimit` and `sales.override_credit_limit` (audit `credit_limit_override` with doc/limit/balance). No journal or stock effect.
+- The limit is written only by `setContactCreditLimit` (`contacts.set_credit_limit`, audited); `Contact.toMap` omits it so ordinary contact saves cannot clear it. New permissions are not auto-granted by migration (owner/manager template only).
+
+## D-S2-05 — Expense categories (2026-12-06)
+
+- Category is reporting metadata on standalone expense vouchers (no supplier); supplier payments settle payables and are not expenses. Journal unchanged (Dr 6100); per-category accounts deferred to S3 chart of accounts.
+- Seeds have stable `code`s; user categories have NULL code; hidden (inactive) categories stay in history and reports.
+
+## D-S2-R3 — Returns UI review (2026-12-06)
+
+- Cancelling a sales return after the product average fell below the return cost stays refused (posting a cost adjustment would need a new append-only entry type in posting, derived ledger, backfill and repair ownership); the refusal now has its own localized code telling the user to issue a new invoice instead. Shortfalls below half a minor unit are tolerated.
+- `ScreenPolicy.requireAny` added for type-dependent screens.
+
 ## D-S2-R2 — Returns posting review fixes (2026-12-06)
 
 - **Cash reports:** payment rows of returns (`return_credit` and their reversals, i.e. `receipt_document_id` = a return) are settlements, not money; every payments sum (period summary, payments report, cash flow by method, daily closing) excludes them via `DatabaseHelper.nonReturnPaymentSql`. Refunds are money: `sales_return.paid` is cash out and `purchase_return.paid` cash in, by the return's method. Credit rows and their reversals carry no method and no notes (no hardcoded English), so by-method totals net to zero on cancel.
