@@ -88,6 +88,7 @@ class DocumentService {
     required List<ReturnLineInput> lines,
     DateTime? date,
     String? notes,
+    String? refundMethod,
   }) async {
     if (!DocumentTypes.isReturn(type)) {
       throw ArgumentError('Not a return type: $type');
@@ -124,6 +125,7 @@ class DocumentService {
       total: 0,
       paid: 0,
       remaining: 0,
+      paymentMethod: refundMethod,
       notes: notes,
       currencyCode: original.currencyCode,
       originalDocumentId: originalDocumentId,

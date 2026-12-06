@@ -40,6 +40,9 @@ String entrySourceLabel(EntrySource s, AppLocalizations l10n) => switch (s) {
   EntrySource.costOfSales => l10n.entryCostOfSales,
   EntrySource.openingStock => l10n.entryOpeningStock,
   EntrySource.stockAdjustment => l10n.entryStockAdjustment,
+  EntrySource.salesReturn => l10n.salesReturn,
+  EntrySource.purchaseReturn => l10n.purchaseReturn,
+  EntrySource.returnCost => l10n.entryReturnCost,
 };
 
 /// Financial statements derived from the double-entry ledger.

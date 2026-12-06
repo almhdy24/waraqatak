@@ -346,7 +346,8 @@ class JournalWriter {
       WHERE e.reverses_entry_id IS NULL
         AND (
           (e.source_id = ?
-            AND e.source_type IN ('invoice', 'purchase', 'receipt', 'voucher', 'cogs', 'repair'))
+            AND e.source_type IN ('invoice', 'purchase', 'receipt', 'voucher', 'cogs', 'repair',
+                                  'sales_return', 'purchase_return', 'return_cogs'))
           OR (e.source_id = ?
             AND e.source_type = 'payment'
             AND (e.settlement_kind = 'upfront'

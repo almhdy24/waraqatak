@@ -95,6 +95,9 @@ enum EntrySource {
   costOfSales,
   openingStock,
   stockAdjustment,
+  salesReturn,
+  purchaseReturn,
+  returnCost,
 }
 
 class JournalEntry {
@@ -189,15 +192,27 @@ class LedgerBuilder {
         if (d.id != null) d.id!: d,
     };
 
-    // Active vouchers set
+    // Active vouchers set (S2-02: active returns settle their original
+    // through `return_credit` payment rows exactly like a linked receipt).
     final activeVoucherIds = docs
         .where(
           (d) =>
-              (d.type == 'payment_receipt' || d.type == 'expense_voucher') &&
+              (d.type == 'payment_receipt' ||
+                  d.type == 'expense_voucher' ||
+                  d.type == 'sales_return' ||
+                  d.type == 'purchase_return') &&
               d.id != null,
         )
         .map((d) => d.id!)
         .toSet();
+    // Credit rows of ANY return (cancelled ones too) are never own payments;
+    // a cancelled return's credit nets to zero with its reversal row.
+    final returnIds = {
+      for (final d in input.documents)
+        if (d.id != null &&
+            (d.type == 'sales_return' || d.type == 'purchase_return'))
+          d.id!,
+    };
 
     // Payments posted by active linked receipts/vouchers, per parent doc.
     final linkedPaid = <int, double>{};
@@ -236,7 +251,8 @@ class LedgerBuilder {
     final ownPayments = <int, List<DocumentPayment>>{};
     for (final p in input.payments) {
       if (p.receiptDocumentId != null &&
-          activeLinkIds.contains(p.receiptDocumentId)) {
+          (activeLinkIds.contains(p.receiptDocumentId) ||
+              returnIds.contains(p.receiptDocumentId))) {
         continue;
       }
       if (p.paymentOrigin == PaymentOrigin.reversal || p.amount <= _eps) {
@@ -257,6 +273,10 @@ class LedgerBuilder {
           _receipt(d, byId, activeLinkIds, entries);
         case 'expense_voucher':
           _voucher(d, byId, activeLinkIds, entries);
+        case 'sales_return':
+          _salesReturn(d, entries);
+        case 'purchase_return':
+          _purchaseReturn(d, input, entries);
       }
     }
 
@@ -364,6 +384,87 @@ class LedgerBuilder {
         ],
       ),
     );
+  }
+
+  /// S2-02: mirror of [_invoice] plus the refund of any excess (doc.paid).
+  static void _salesReturn(Document d, List<JournalEntry> out) {
+    final net = d.total - d.taxAmount;
+    if (d.total.abs() <= _eps) return;
+    out.add(
+      JournalEntry(
+        date: d.date,
+        source: EntrySource.salesReturn,
+        documentId: d.id,
+        reference: d.documentNumber,
+        lines: [
+          if (net.abs() > _eps) JournalLine(Accounts.salesRevenue, debit: net),
+          if (d.taxAmount.abs() > _eps)
+            JournalLine(Accounts.vatOutput, debit: d.taxAmount),
+          JournalLine(Accounts.receivables, credit: d.total, contactId: d.contactId),
+        ],
+      ),
+    );
+    if (d.paid > _eps) {
+      out.add(
+        JournalEntry(
+          date: d.date,
+          source: EntrySource.invoicePayment,
+          documentId: d.id,
+          reference: d.documentNumber,
+          lines: [
+            JournalLine(Accounts.receivables, debit: d.paid, contactId: d.contactId),
+            JournalLine(Accounts.forPaymentMethod(d.paymentMethod), credit: d.paid),
+          ],
+        ),
+      );
+    }
+  }
+
+  /// S2-02: mirror of [_purchase] plus the supplier's refund of any excess.
+  static void _purchaseReturn(
+    Document d,
+    LedgerInput input,
+    List<JournalEntry> out,
+  ) {
+    if (d.total.abs() <= _eps) return;
+    final items = input.itemsByDocument[d.id] ?? const <DocumentItem>[];
+    final net = d.total - d.taxAmount;
+    double stocked = 0;
+    for (final it in items) {
+      if (_isStocked(it, input.products)) stocked += _allocatedNet(d, it);
+    }
+    final expensed = net - stocked;
+    out.add(
+      JournalEntry(
+        date: d.date,
+        source: EntrySource.purchaseReturn,
+        documentId: d.id,
+        reference: d.documentNumber,
+        lines: [
+          JournalLine(Accounts.payables, debit: d.total, contactId: d.contactId),
+          if (stocked.abs() > _eps)
+            JournalLine(Accounts.inventory, credit: stocked),
+          if (expensed.abs() > _eps)
+            JournalLine(Accounts.operatingExpenses, credit: expensed),
+          if (d.taxAmount.abs() > _eps)
+            JournalLine(Accounts.vatInput, credit: d.taxAmount),
+        ],
+      ),
+    );
+    if (d.paid > _eps) {
+      out.add(
+        JournalEntry(
+          date: d.date,
+          source: EntrySource.purchasePayment,
+          documentId: d.id,
+          reference: d.documentNumber,
+          lines: [
+            JournalLine(Accounts.forPaymentMethod(d.paymentMethod), debit: d.paid),
+            JournalLine(Accounts.payables, credit: d.paid, contactId: d.contactId),
+          ],
+        ),
+      );
+    }
   }
 
   static void _receipt(
@@ -498,6 +599,44 @@ class LedgerBuilder {
         );
       }
     }
+    // S2-02: returns. A sales return brings stock back at the cost recorded
+    // on its line (posted Dr 1140 / Cr 5100 like the journal); an uncosted
+    // line only counts as explained quantity. A purchase return takes out
+    // its allocated net (the 1140 credit is in the return entry itself).
+    final uncostedReturnQty = <int, double>{};
+    for (final d in postedDocs) {
+      if (d.type != 'sales_return' && d.type != 'purchase_return') continue;
+      for (final it in input.itemsByDocument[d.id] ?? const <DocumentItem>[]) {
+        if (!_isStocked(it, input.products)) continue;
+        final q = it.effectiveBaseQuantity;
+        if (d.type == 'sales_return') {
+          final c = it.unitCost;
+          if (c == null || c <= _eps) {
+            uncostedReturnQty.update(
+              it.productId!,
+              (v) => v + q,
+              ifAbsent: () => q,
+            );
+            continue;
+          }
+          events.add(
+            _StockEvent(d.date, it.productId!, q, unitCost: c, doc: d,
+                returnIn: true),
+          );
+        } else {
+          events.add(
+            _StockEvent(
+              d.date,
+              it.productId!,
+              -q,
+              unitCost: _allocatedNet(d, it) / q,
+              doc: d,
+              valueOnly: true,
+            ),
+          );
+        }
+      }
+    }
     for (final d in postedDocs) {
       if (d.type != 'invoice' && d.type != 'purchase') continue;
       for (final it in input.itemsByDocument[d.id] ?? const <DocumentItem>[]) {
@@ -579,18 +718,8 @@ class LedgerBuilder {
       final f = first[e.productId];
       if (f == null || e.date.isBefore(f)) first[e.productId] = e.date;
     }
-    // S2-01 (D-S2-01): return movements are not valued until S2-02 (the
-    // journal posts nothing for them either), but the quantity they moved is
-    // explained, never "unexplained opening stock".
-    for (final m in input.stockMovements) {
-      if (m.type == StockMovement.typeSaleReturn ||
-          m.type == StockMovement.typePurchaseReturn) {
-        net.update(
-          m.productId,
-          (v) => v + m.quantity,
-          ifAbsent: () => m.quantity,
-        );
-      }
+    for (final e in uncostedReturnQty.entries) {
+      net.update(e.key, (v) => v + e.value, ifAbsent: () => e.value);
     }
     // Units sold beyond physical stock (non-strict mode) have a sale event
     // (full document quantity, costed provisionally like the journal does) but
@@ -698,6 +827,38 @@ class LedgerBuilder {
 
       final avg = resolvedAvg ?? 0.0;
 
+      if (e.returnIn) {
+        final cost = MoneyUtils.round(
+          e.quantity * e.unitCost!,
+          input.decimalDigits,
+        );
+        qty[e.productId] = q + e.quantity;
+        value[e.productId] = v + cost;
+        if (cost.abs() > _eps) {
+          out.add(
+            JournalEntry(
+              date: e.date,
+              source: EntrySource.returnCost,
+              documentId: e.doc?.id,
+              reference: e.doc?.documentNumber ?? p.name,
+              lines: [
+                JournalLine(Accounts.inventory, debit: cost),
+                JournalLine(Accounts.cogs, credit: cost),
+              ],
+            ),
+          );
+        }
+        continue;
+      }
+      if (e.valueOnly) {
+        final newQty = q + e.quantity;
+        qty[e.productId] = newQty;
+        value[e.productId] = newQty.abs() <= _eps
+            ? 0
+            : v + e.quantity * (e.unitCost ?? avg);
+        continue;
+      }
+
       if (e.quantity > 0 && e.unitCost != null && !e.adjustment) {
         // Purchase or opening stock: enters at its own cost.
         final cost = e.quantity * e.unitCost!;
@@ -797,6 +958,8 @@ class _StockEvent {
   final Document? doc;
   final bool opening;
   final bool adjustment;
+  final bool returnIn; // S2-02 sales return: Dr 1140 / Cr 5100 at unitCost
+  final bool valueOnly; // S2-02 purchase return: value out, no entry
 
   _StockEvent(
     this.date,
@@ -806,6 +969,8 @@ class _StockEvent {
     this.doc,
     this.opening = false,
     this.adjustment = false,
+    this.returnIn = false,
+    this.valueOnly = false,
   });
 }
 

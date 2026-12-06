@@ -25,6 +25,9 @@ class PostingService {
   static const String sourceAdjustment = 'stock_adjustment';
   static const String sourceStocktake = 'stocktake';
   static const String sourceOpeningStock = 'opening_stock';
+  static const String sourceSalesReturn = 'sales_return';
+  static const String sourcePurchaseReturn = 'purchase_return';
+  static const String sourceReturnCogs = 'return_cogs';
 
   /// Generates journal entries for an issued document.
   /// Returns a list of balanced [JournalEntryDraft] objects (e.g. document entry,
@@ -107,9 +110,29 @@ class PostingService {
         break;
 
       case 'sales_return':
+        _postSalesReturn(
+          doc: doc,
+          items: items,
+          products: products,
+          decimalDigits: decimalDigits,
+          timestamp: timestamp,
+          nextEntryNo: nextEntryNo,
+          origin: origin,
+          out: results,
+        );
+        break;
+
       case 'purchase_return':
-        // S2-01 (D-S2-01): returns post nothing until the S2-02 posting
-        // rules land; the derived ledger mirrors this (zero drift).
+        _postPurchaseReturn(
+          doc: doc,
+          items: items,
+          products: products,
+          decimalDigits: decimalDigits,
+          timestamp: timestamp,
+          nextEntryNo: nextEntryNo,
+          origin: origin,
+          out: results,
+        );
         break;
     }
 
@@ -283,51 +306,13 @@ class PostingService {
 
     if (totalMinor <= 0) return;
 
-    final netAmount = doc.total - doc.taxAmount;
-
-    double stockedNet = 0.0;
-    for (final it in items) {
-      final p = it.productId == null ? null : products[it.productId];
-      final isStocked =
-          p != null &&
-          p.type == Product.typeProduct &&
-          it.effectiveBaseQuantity > 0;
-      if (isStocked) {
-        if (doc.subtotal > 0.000000001) {
-          stockedNet += (it.total / doc.subtotal) * netAmount;
-        }
-      }
-    }
-
-    final hasStocked = items.any((it) {
-      final p = it.productId == null ? null : products[it.productId];
-      return p != null &&
-          p.type == Product.typeProduct &&
-          it.effectiveBaseQuantity > 0;
-    });
-    final hasNonStocked = items.any((it) {
-      final p = it.productId == null ? null : products[it.productId];
-      return p == null ||
-          p.type != Product.typeProduct ||
-          it.effectiveBaseQuantity <= 0;
-    });
-
-    final int stockedMinor;
-    final int expensedMinor;
-    if (!hasStocked) {
-      stockedMinor = 0;
-      expensedMinor = netMinor;
-    } else if (!hasNonStocked) {
-      stockedMinor = netMinor;
-      expensedMinor = 0;
-    } else {
-      final rawStockedMinor = MoneyUtils.toMinorUnits(
-        stockedNet,
-        decimalDigits,
-      );
-      stockedMinor = rawStockedMinor.clamp(0, netMinor);
-      expensedMinor = netMinor - stockedMinor;
-    }
+    final (stockedMinor, expensedMinor) = _purchaseSplit(
+      doc,
+      items,
+      products,
+      netMinor,
+      decimalDigits,
+    );
 
     final lines = <JournalLineDraft>[
       if (stockedMinor > 0)
@@ -394,6 +379,269 @@ class PostingService {
             JournalLineDraft(
               accountCode: moneyAccount.code,
               creditMinor: paidMinor,
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
+  /// Net (after discount, before tax) of a purchase-like document split into
+  /// the stocked part (inventory 1140) and the rest (expenses), in minor
+  /// units. Shared by purchases and purchase returns (S2-02).
+  static (int, int) _purchaseSplit(
+    Document doc,
+    List<DocumentItem> items,
+    Map<int, Product> products,
+    int netMinor,
+    int decimalDigits,
+  ) {
+    final netAmount = doc.total - doc.taxAmount;
+
+    double stockedNet = 0.0;
+    for (final it in items) {
+      final p = it.productId == null ? null : products[it.productId];
+      final isStocked =
+          p != null &&
+          p.type == Product.typeProduct &&
+          it.effectiveBaseQuantity > 0;
+      if (isStocked) {
+        if (doc.subtotal > 0.000000001) {
+          stockedNet += (it.total / doc.subtotal) * netAmount;
+        }
+      }
+    }
+
+    final hasStocked = items.any((it) {
+      final p = it.productId == null ? null : products[it.productId];
+      return p != null &&
+          p.type == Product.typeProduct &&
+          it.effectiveBaseQuantity > 0;
+    });
+    final hasNonStocked = items.any((it) {
+      final p = it.productId == null ? null : products[it.productId];
+      return p == null ||
+          p.type != Product.typeProduct ||
+          it.effectiveBaseQuantity <= 0;
+    });
+
+    final int stockedMinor;
+    final int expensedMinor;
+    if (!hasStocked) {
+      stockedMinor = 0;
+      expensedMinor = netMinor;
+    } else if (!hasNonStocked) {
+      stockedMinor = netMinor;
+      expensedMinor = 0;
+    } else {
+      final rawStockedMinor = MoneyUtils.toMinorUnits(
+        stockedNet,
+        decimalDigits,
+      );
+      stockedMinor = rawStockedMinor.clamp(0, netMinor);
+      expensedMinor = netMinor - stockedMinor;
+    }
+
+    return (stockedMinor, expensedMinor);
+  }
+
+  /// S2-02 sales return: mirror of the invoice entry (revenue and output tax
+  /// back, customer credited), refund of any excess in money, and stock back
+  /// in at the cost recorded on the return line (the original sale cost).
+  static void _postSalesReturn({
+    required Document doc,
+    required List<DocumentItem> items,
+    required Map<int, Product> products,
+    required int decimalDigits,
+    required DateTime timestamp,
+    required String Function(String prefix) nextEntryNo,
+    required String origin,
+    required List<JournalEntryDraft> out,
+  }) {
+    final totalMinor = MoneyUtils.toMinorUnits(doc.total, decimalDigits);
+    final taxMinor = MoneyUtils.toMinorUnits(doc.taxAmount, decimalDigits);
+    final netMinor = totalMinor - taxMinor;
+    if (totalMinor > 0) {
+      out.add(
+        JournalEntryDraft(
+          entryNo: nextEntryNo('JE-SRT'),
+          effectiveDate: doc.date,
+          postedAt: timestamp,
+          sourceType: sourceSalesReturn,
+          sourceId: doc.id,
+          memo: 'Sales return ${doc.documentNumber}',
+          origin: origin,
+          lines: [
+            if (netMinor > 0)
+              JournalLineDraft(
+                accountCode: Accounts.salesRevenue.code,
+                debitMinor: netMinor,
+              ),
+            if (taxMinor > 0)
+              JournalLineDraft(
+                accountCode: Accounts.vatOutput.code,
+                debitMinor: taxMinor,
+              ),
+            JournalLineDraft(
+              accountCode: Accounts.receivables.code,
+              creditMinor: totalMinor,
+              contactId: doc.contactId,
+            ),
+          ],
+        ),
+      );
+      final refundMinor = MoneyUtils.toMinorUnits(doc.paid, decimalDigits);
+      if (refundMinor > 0) {
+        out.add(
+          JournalEntryDraft(
+            entryNo: nextEntryNo('JE-PAY'),
+            effectiveDate: doc.date,
+            postedAt: timestamp,
+            sourceType: sourcePayment,
+            settlementKind: 'upfront',
+            sourceId: doc.id,
+            memo: 'Settlement for Sales return ${doc.documentNumber}',
+            origin: origin,
+            lines: [
+              JournalLineDraft(
+                accountCode: Accounts.receivables.code,
+                debitMinor: refundMinor,
+                contactId: doc.contactId,
+              ),
+              JournalLineDraft(
+                accountCode: Accounts.forPaymentMethod(doc.paymentMethod).code,
+                creditMinor: refundMinor,
+              ),
+            ],
+          ),
+        );
+      }
+    }
+    final costLines = <JournalLineDraft>[];
+    for (final it in items) {
+      final p = it.productId == null ? null : products[it.productId];
+      if (p == null ||
+          p.type != Product.typeProduct ||
+          it.effectiveBaseQuantity <= 0) {
+        continue;
+      }
+      final unitCost = it.unitCost;
+      if (unitCost == null || unitCost <= 0.000000001) continue;
+      final costMinor = MoneyUtils.toMinorUnits(
+        it.effectiveBaseQuantity * unitCost,
+        decimalDigits,
+      );
+      if (costMinor <= 0) continue;
+      costLines
+        ..add(
+          JournalLineDraft(
+            accountCode: Accounts.inventory.code,
+            debitMinor: costMinor,
+            productId: it.productId,
+          ),
+        )
+        ..add(
+          JournalLineDraft(
+            accountCode: Accounts.cogs.code,
+            creditMinor: costMinor,
+            productId: it.productId,
+          ),
+        );
+    }
+    if (costLines.isNotEmpty) {
+      out.add(
+        JournalEntryDraft(
+          entryNo: nextEntryNo('JE-RCOGS'),
+          effectiveDate: doc.date,
+          postedAt: timestamp,
+          sourceType: sourceReturnCogs,
+          sourceId: doc.id,
+          memo: 'Cost reversal for Sales return ${doc.documentNumber}',
+          origin: origin,
+          lines: costLines,
+        ),
+      );
+    }
+  }
+
+  /// S2-02 purchase return: mirror of the purchase entry (payable debited,
+  /// inventory/expenses and input tax credited with the same split rule),
+  /// and the supplier's refund of any excess received in money.
+  static void _postPurchaseReturn({
+    required Document doc,
+    required List<DocumentItem> items,
+    required Map<int, Product> products,
+    required int decimalDigits,
+    required DateTime timestamp,
+    required String Function(String prefix) nextEntryNo,
+    required String origin,
+    required List<JournalEntryDraft> out,
+  }) {
+    final totalMinor = MoneyUtils.toMinorUnits(doc.total, decimalDigits);
+    final taxMinor = MoneyUtils.toMinorUnits(doc.taxAmount, decimalDigits);
+    final netMinor = totalMinor - taxMinor;
+    if (totalMinor <= 0) return;
+    final (stockedMinor, expensedMinor) = _purchaseSplit(
+      doc,
+      items,
+      products,
+      netMinor,
+      decimalDigits,
+    );
+    out.add(
+      JournalEntryDraft(
+        entryNo: nextEntryNo('JE-PRT'),
+        effectiveDate: doc.date,
+        postedAt: timestamp,
+        sourceType: sourcePurchaseReturn,
+        sourceId: doc.id,
+        memo: 'Purchase return ${doc.documentNumber}',
+        origin: origin,
+        lines: [
+          JournalLineDraft(
+            accountCode: Accounts.payables.code,
+            debitMinor: totalMinor,
+            contactId: doc.contactId,
+          ),
+          if (stockedMinor > 0)
+            JournalLineDraft(
+              accountCode: Accounts.inventory.code,
+              creditMinor: stockedMinor,
+            ),
+          if (expensedMinor > 0)
+            JournalLineDraft(
+              accountCode: Accounts.operatingExpenses.code,
+              creditMinor: expensedMinor,
+            ),
+          if (taxMinor > 0)
+            JournalLineDraft(
+              accountCode: Accounts.vatInput.code,
+              creditMinor: taxMinor,
+            ),
+        ],
+      ),
+    );
+    final refundMinor = MoneyUtils.toMinorUnits(doc.paid, decimalDigits);
+    if (refundMinor > 0) {
+      out.add(
+        JournalEntryDraft(
+          entryNo: nextEntryNo('JE-PAY'),
+          effectiveDate: doc.date,
+          postedAt: timestamp,
+          sourceType: sourcePayment,
+          settlementKind: 'upfront',
+          sourceId: doc.id,
+          memo: 'Settlement for Purchase return ${doc.documentNumber}',
+          origin: origin,
+          lines: [
+            JournalLineDraft(
+              accountCode: Accounts.forPaymentMethod(doc.paymentMethod).code,
+              debitMinor: refundMinor,
+            ),
+            JournalLineDraft(
+              accountCode: Accounts.payables.code,
+              creditMinor: refundMinor,
+              contactId: doc.contactId,
             ),
           ],
         ),

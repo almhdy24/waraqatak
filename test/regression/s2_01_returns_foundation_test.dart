@@ -178,7 +178,7 @@ void main() {
       where: 'source_id = ?',
       whereArgs: [retId],
     );
-    expect(journal, isEmpty, reason: 'posting rules are S2-02');
+    expect(journal, isNotEmpty, reason: 'S2-02 posting rules');
     await JournalBackfillService.verifyParity();
   });
 
@@ -314,7 +314,7 @@ void main() {
   });
 
   test('original with an active return cannot be cancelled or edited; '
-      'return cannot be cancelled/edited/copied before S2-03', () async {
+      'return cannot be edited/copied before S2-03 (cancel: S2-02)', () async {
     final invId = await boxInvoice();
     final itemId = (await items(invId)).single['id'] as int;
     final retId = await DocumentService.createReturn(
@@ -346,14 +346,13 @@ void main() {
       throwsA(isA<ReturnDocumentException>()),
     );
     await expectLater(
-      db.cancelDocument(retId),
-      throwsA(isA<ReturnDocumentException>()),
-    );
-    await expectLater(
       db.copyDocumentWithItems(retId),
       throwsA(isA<ReturnDocumentException>()),
     );
     expect(await stock(), 8);
+    // S2-02: a return can be cancelled (stock goes back out).
+    await db.cancelDocument(retId);
+    expect(await stock(), 6);
     // a plain insert of a return type without the original link is refused
     await expectLater(
       db.insertDocumentWithItems(doc(DocumentTypes.salesReturn), []),

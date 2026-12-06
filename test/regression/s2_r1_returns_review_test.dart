@@ -236,8 +236,8 @@ void main() {
     },
   );
 
-  test('(4) purchase return that would leave a negative value marks the '
-      'cost unknown instead of keeping a stale average', () async {
+  test('(4) purchase return that would leave a negative value removes the '
+      'units at the current average (explicit rule, D-S2-02)', () async {
     final pur = await invoice(
       type: 'purchase',
       lines: [line(10, 80, 800)],
@@ -252,7 +252,8 @@ void main() {
     await ret(DocumentTypes.purchaseReturn, pur, itemId, 10);
     final p = await product();
     expect(p.stockQuantity, 100);
-    expect(p.costStatus, Product.costStatusUnknown);
+    expect(p.costStatus, Product.costStatusKnown);
+    expect(p.averageCost, 5);
   });
 
   test(

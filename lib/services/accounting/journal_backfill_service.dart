@@ -488,6 +488,12 @@ class JournalBackfillService {
         return 'stock_adjustment';
       case EntrySource.openingStock:
         return 'opening_stock';
+      case EntrySource.salesReturn:
+        return 'sales_return';
+      case EntrySource.purchaseReturn:
+        return 'purchase_return';
+      case EntrySource.returnCost:
+        return 'return_cogs';
     }
   }
 }

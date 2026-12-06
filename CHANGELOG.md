@@ -8,7 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Stage 2 — returns
-- **Returns foundation (S2-01, schema v39 additive):** new `sales_return` / `purchase_return` documents (SRT-/PRT- numbers) linked to the original invoice/purchase and line; returned quantity capped per line, unit snapshots kept, period lock honoured, stock back in/out at the original cost via `StockLedger`; new `sales.return` / `purchases.return` permissions; audit-logged. Journal posting (S2-02) and UI (S2-03) to follow.
+- **Returns foundation (S2-01, schema v39 additive):** new `sales_return` / `purchase_return` documents (SRT-/PRT- numbers) linked to the original invoice/purchase and line; returned quantity capped per line, unit snapshots kept, period lock honoured, stock back in/out at the original cost via `StockLedger`; new `sales.return` / `purchases.return` permissions; audit-logged. UI (S2-03) to follow.
+- **Returns review fixes (S2-R1):** return amounts allocated cumulatively in minor units (never negative, sum exactly to the original, header identity kept); cost rules aligned with purchases; deterministic original-cost lookup; purchase returns remove exactly the purchased units; return errors shown localized.
+- **Returns posting (S2-02):** sales/purchase returns post to the journal (revenue/tax/receivable or payable, inventory/COGS at original cost), credit the original's open balance first and refund any excess in money; returns can be cancelled (append-only reversal, stock re-reversed). Derived ledger, backfill, repair and parity checks cover returns.
 
 ## [1.4.0] - 2026-12-06
 

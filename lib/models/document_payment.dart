@@ -2,6 +2,9 @@ class PaymentOrigin {
   static const String upfront = 'upfront';
   static const String receipt = 'receipt';
   static const String reversal = 'reversal';
+  // S2-02: part of a return credited against the original's open balance;
+  // receipt_document_id = the return.
+  static const String returnCredit = 'return_credit';
 }
 
 class DocumentPayment {

@@ -8,6 +8,10 @@
 // derived ledger, zero minor-unit tolerance), in strict and non-strict
 // (oversell) modes.
 //
+// S2-02: a second generator (seed + 1000, so the original op sequences stay
+// identical) interleaves sales/purchase returns (partial, full, multiple,
+// with refunds) and return cancellations.
+//
 // Seeds 2, 3 and 8 are the ones that exposed the upfront-settlement loss after
 // an edit (journal_writer postDocumentIssued) and are kept as regressions.
 //
@@ -20,6 +24,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:warqatek/database/database_helper.dart';
 import 'package:warqatek/models/business.dart';
 import 'package:warqatek/models/contact.dart';
+import 'package:warqatek/models/document.dart';
 import 'package:warqatek/services/accounting/ledger.dart';
 import 'package:warqatek/services/accounting/ledger_service.dart';
 import 'package:warqatek/services/document_service.dart';
@@ -111,6 +116,9 @@ void main() {
     final strictStock = cfg.$2;
     test('fuzz seed $seed strict=$strictStock', () async {
       final rnd = Random(seed);
+      final rr = Random(seed + 1000);
+      final returns = <int>[];
+      var returnOps = 0;
       final pids = <int>[];
       for (var i = 0; i < 3; i++) {
         pids.add(
@@ -239,9 +247,49 @@ void main() {
             );
             ops++;
           }
+          // S2-02: returns and return cancellations.
+          final rop = rr.nextInt(4);
+          if (rop == 0 && live.isNotEmpty) {
+            final id = live.keys.elementAt(rr.nextInt(live.length));
+            final its = await db.getDocumentItems(id);
+            final lines = [
+              for (final i in its)
+                if (rr.nextBool())
+                  ReturnLineInput(
+                    originalItemId: i.id!,
+                    quantity: rr.nextInt(3) == 0
+                        ? i.quantity
+                        : double.parse(
+                            (i.quantity * (0.1 + rr.nextDouble() * 0.6))
+                                .toStringAsFixed(2),
+                          ),
+                  ),
+            ];
+            if (lines.isNotEmpty && lines.every((l) => l.quantity > 0)) {
+              desc = 'return';
+              returns.add(
+                await DocumentService.createReturn(
+                  type: live[id] == 'invoice'
+                      ? DocumentTypes.salesReturn
+                      : DocumentTypes.purchaseReturn,
+                  originalDocumentId: id,
+                  lines: lines,
+                  refundMethod: rr.nextBool() ? 'cash' : 'bankak',
+                ),
+              );
+              returnOps++;
+            }
+          } else if (rop == 1 && returns.isNotEmpty && rr.nextInt(3) == 0) {
+            desc = 'cancel return';
+            await DocumentService.cancelDocument(
+              returns.removeAt(rr.nextInt(returns.length)),
+            );
+            returnOps++;
+          }
         } catch (e) {
           final m = e.toString();
           if (!m.contains('Cannot') &&
+              !m.contains('ReturnDocumentException') &&
               !m.contains('Insufficient') &&
               !m.contains('exceed') &&
               !m.contains('negative'))
@@ -251,6 +299,7 @@ void main() {
         expect(hard, isEmpty, reason: 'seed $seed step $step [$desc]');
       }
       expect(ops, greaterThan(40));
+      expect(returnOps, greaterThan(5));
     });
   }
 }

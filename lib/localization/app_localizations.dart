@@ -62,6 +62,8 @@ class AppLocalizations {
   String get customDocument => _t('مستند مخصص', 'Custom Document');
   String get salesReturn => _t('مرتجع مبيعات', 'Sales Return');
   String get purchaseReturn => _t('مرتجع مشتريات', 'Purchase Return');
+  String get entryReturnCost =>
+      _t('عكس تكلفة بضاعة مرتجعة', 'Returned goods cost reversal');
 
   /// S2-01: message for a refused return document
   /// (see `ReturnDocumentException` codes).

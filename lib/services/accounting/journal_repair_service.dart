@@ -73,6 +73,8 @@ class JournalRepairService {
     'purchase',
     'payment_receipt',
     'expense_voucher',
+    'sales_return',
+    'purchase_return',
   };
 
   /// Read-only diff report.
@@ -99,7 +101,8 @@ class JournalRepairService {
     final docRows = await db.query(
       'documents',
       where:
-          "type IN ('invoice','purchase','payment_receipt','expense_voucher') "
+          "type IN ('invoice','purchase','payment_receipt','expense_voucher',"
+          "'sales_return','purchase_return') "
           "AND status != 'draft' "
           "AND (currency_code IS NULL OR currency_code = '' OR currency_code = ?)",
       whereArgs: [base],
@@ -204,7 +207,8 @@ class JournalRepairService {
       WHERE e.reverses_entry_id IS NULL
         AND (
           (e.source_id = ?
-            AND e.source_type IN ('invoice','purchase','receipt','voucher','cogs','repair'))
+            AND e.source_type IN ('invoice','purchase','receipt','voucher','cogs','repair',
+                                  'sales_return','purchase_return','return_cogs'))
           OR (e.source_id = ? AND e.source_type = 'payment'
               AND (e.settlement_kind = 'upfront'
                    OR (e.settlement_kind IS NULL

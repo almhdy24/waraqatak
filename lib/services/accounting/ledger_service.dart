@@ -269,6 +269,12 @@ class LedgerService {
         return EntrySource.costOfSales;
       case 'opening_stock':
         return EntrySource.openingStock;
+      case 'sales_return':
+        return EntrySource.salesReturn;
+      case 'purchase_return':
+        return EntrySource.purchaseReturn;
+      case 'return_cogs':
+        return EntrySource.returnCost;
       case 'stock_adjustment':
       case 'stocktake':
       default:

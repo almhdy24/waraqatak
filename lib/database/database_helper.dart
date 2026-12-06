@@ -4680,6 +4680,138 @@ class DatabaseHelper {
     return (avg: incomingUnitCost, status: Product.costStatusUnknown);
   }
 
+  /// Average cost/status after [outgoingQty] leaves stock at a SPECIFIC cost
+  /// (purchase return, cancelled sales return). D-S2-02: when removing at
+  /// that cost would leave a negative stock value (the average fell below
+  /// that cost since), the units leave at the CURRENT average instead, so
+  /// the average stays unchanged and known (explicit rule; flagging the
+  /// product unknown made every later sale uncosted). Null fields = leave
+  /// unchanged.
+  ({double? avg, String? status}) _resolveOutgoingAverage({
+    required double currentStock,
+    required double? currentAvg,
+    required String priorCostStatus,
+    required double outgoingQty,
+    required double? outgoingUnitCost,
+  }) {
+    if (priorCostStatus != Product.costStatusKnown || currentAvg == null) {
+      return (avg: null, status: null);
+    }
+    if (outgoingUnitCost == null) {
+      return (avg: null, status: Product.costStatusUnknown);
+    }
+    final left = currentStock - outgoingQty;
+    if (left <= 1e-9) return (avg: null, status: null);
+    final value = currentStock * currentAvg - outgoingQty * outgoingUnitCost;
+    if (value < -1e-9) return (avg: null, status: null);
+    return (avg: value / left, status: null);
+  }
+
+  /// S2-02: cancels an issued return. Stock goes back the other way through
+  /// [StockLedger] at the return's recorded cost (a cancelled sales return
+  /// needs the stock on hand), the credit applied to the original is
+  /// reversed with `reversal` payment rows, the return is marked cancelled
+  /// and its journal entries are reversed (append-only, INV-15).
+  Future<void> _cancelReturnTxn(Transaction txn, Document doc) async {
+    final isSales = doc.type == DocumentTypes.salesReturn;
+    AccessGuard.require(
+      isSales
+          ? PermissionRegistry.salesReturn
+          : PermissionRegistry.purchasesReturn,
+    );
+    final mvType = isSales
+        ? StockMovement.typeSaleReturn
+        : StockMovement.typePurchaseReturn;
+    final mvs = await txn.query(
+      'stock_movements',
+      where: 'reference_document_id = ? AND type = ?',
+      whereArgs: [doc.id, mvType],
+      orderBy: 'id ASC',
+    );
+    if (isSales) {
+      await _assertSaleStockAvailable(txn, [
+        for (final m in mvs)
+          <String, dynamic>{
+            'product_id': m['product_id'],
+            'quantity': (m['quantity'] as num).toDouble(),
+            'base_quantity': (m['quantity'] as num).toDouble(),
+          },
+      ]);
+    }
+    for (final m in mvs) {
+      final qty = (m['quantity'] as num).toDouble();
+      if (qty == 0) continue;
+      final pid = m['product_id'] as int;
+      final unitCost = (m['unit_cost'] as num?)?.toDouble();
+      final pRows = await txn.query(
+        'products',
+        columns: ['stock_quantity', 'average_cost', 'cost_status'],
+        where: 'id = ?',
+        whereArgs: [pid],
+      );
+      if (pRows.isEmpty) continue;
+      final currentStock =
+          (pRows.first['stock_quantity'] as num?)?.toDouble() ?? 0;
+      final currentAvg = (pRows.first['average_cost'] as num?)?.toDouble();
+      final priorStatus =
+          pRows.first['cost_status'] as String? ?? Product.costStatusUnknown;
+      double? newAvg;
+      String? newStatus;
+      if (qty > 0) {
+        // Sales return cancelled: the units leave again at the return cost.
+        final r = _resolveOutgoingAverage(
+          currentStock: currentStock,
+          currentAvg: currentAvg,
+          priorCostStatus: priorStatus,
+          outgoingQty: qty,
+          outgoingUnitCost: unitCost,
+        );
+        newAvg = r.avg;
+        newStatus = r.status;
+      } else if (unitCost == null) {
+        newStatus = Product.costStatusUnknown;
+      } else {
+        // Purchase return cancelled: the units come back at their cost.
+        final r = await _resolveIncomingAverage(
+          txn,
+          productId: pid,
+          currentStock: currentStock,
+          currentAvg: currentAvg,
+          priorCostStatus: priorStatus,
+          incomingQty: -qty,
+          incomingUnitCost: unitCost,
+        );
+        newAvg = r.avg;
+        newStatus = r.status;
+      }
+      await _insertStockMovement(
+        txn,
+        applyToProduct: true,
+        updateAverageCost: newAvg != null,
+        newAverageCost: newAvg,
+        newCostStatus: newStatus,
+        productId: pid,
+        type: mvType,
+        quantity: -qty,
+        unitCost: unitCost,
+        totalCost: unitCost == null ? null : qty.abs() * unitCost,
+        costStatus:
+            m['cost_status'] as String? ?? StockMovement.costStatusUnknown,
+        provenance: '${doc.type}_cancel',
+        referenceDocumentId: doc.id,
+        date: doc.date,
+      );
+    }
+    await _reverseReceiptPayment(txn, doc.id!);
+    await logAuditEvent(
+      'return_cancelled',
+      entityType: 'document',
+      entityId: doc.id,
+      details: 'type=${doc.type} original=${doc.originalDocumentId}',
+      txn: txn,
+    );
+  }
+
   /// Cost of the original sale for one invoice line when the line itself
   /// carries none: the sale movements of (document, product) are matched to
   /// the product's lines in insertion order (both ORDER BY id); if they do
@@ -4906,6 +5038,32 @@ class DatabaseHelper {
       return share(whole, returnedQty, origQty);
     }
 
+    // What active (non-cancelled) returns already took, as stored: a
+    // cancelled return in between must not make the series drift.
+    final storedLine = <int, int>{};
+    for (final r in await txn.rawQuery(
+      '''
+      SELECT di.original_item_id AS oid, di.total AS t
+      FROM document_items di
+      JOIN documents d ON d.id = di.document_id
+      WHERE d.original_document_id = ? AND d.type = ? AND d.status != ?
+        AND di.original_item_id IS NOT NULL
+      ''',
+      [originalId, doc.type, DocumentStatus.cancelled],
+    )) {
+      final oid = r['oid'] as int;
+      storedLine[oid] = (storedLine[oid] ?? 0) + minor(r['t']);
+    }
+    final storedHeader = (await txn.rawQuery(
+      '''
+      SELECT COALESCE(SUM(subtotal), 0) AS s, COALESCE(SUM(discount), 0) AS d,
+             COALESCE(SUM(tax_amount), 0) AS t, COALESCE(SUM(total), 0) AS g
+      FROM documents
+      WHERE original_document_id = ? AND type = ? AND status != ?
+      ''',
+      [originalId, doc.type, DocumentStatus.cancelled],
+    )).first;
+
     final running = Map<int, double>.of(alreadyReturned);
     final lines = <DocumentItem>[];
     for (final it in items) {
@@ -4916,10 +5074,13 @@ class DatabaseHelper {
           (orig['unit_conversion_factor'] as num?)?.toDouble() ?? 1.0;
       final origBase =
           (orig['base_quantity'] as num?)?.toDouble() ?? origQty * factor;
-      final before = running[oid] ?? 0;
-      final after = before + it.quantity;
+      final after = (running[oid] ?? 0) + it.quantity;
       running[oid] = after;
-      final lineMinor = lineCum(oid, after) - lineCum(oid, before);
+      final lineMinor = math.max(
+        0,
+        lineCum(oid, after) - (storedLine[oid] ?? 0),
+      );
+      storedLine[oid] = (storedLine[oid] ?? 0) + lineMinor;
       lines.add(
         DocumentItem(
           documentId: 0,
@@ -4981,12 +5142,11 @@ class DatabaseHelper {
       return (sub: sub, disc: disc, tax: tax, total: total);
     }
 
-    final cumBefore = headerCum(alreadyReturned);
     final cumAfter = headerCum(running);
-    final subMinor = cumAfter.sub - cumBefore.sub;
-    final discMinor = cumAfter.disc - cumBefore.disc;
-    final taxMinor = cumAfter.tax - cumBefore.tax;
-    final totalMinor = cumAfter.total - cumBefore.total;
+    final subMinor = lines.fold<int>(0, (a, l) => a + minor(l.total));
+    final discMinor = cumAfter.disc - minor(storedHeader['d']);
+    final taxMinor = cumAfter.tax - minor(storedHeader['t']);
+    final totalMinor = cumAfter.total - minor(storedHeader['g']);
     if (subMinor < 0 || discMinor < 0 || taxMinor < 0 || totalMinor < 0) {
       throw const ReturnDocumentException(
         ReturnDocumentException.invalidReturn,
@@ -5000,6 +5160,17 @@ class DatabaseHelper {
     for (final v in [subtotal, discount, taxAmount, total]) {
       MoneyUtils.requireValid(v, 'Return amount');
     }
+
+    // S2-02 settlement: the return first reduces what is still open on the
+    // original (credited to 1130/2110 through a `return_credit` payment row
+    // on the original); the excess (original already paid) is refunded in
+    // money with [Document.paymentMethod] (default: the original's).
+    final appliedMinor = math.max(
+      0,
+      math.min(minor(original.remaining), totalMinor),
+    );
+    final refundMinor = totalMinor - appliedMinor;
+    final refundMethod = doc.paymentMethod ?? original.paymentMethod ?? 'cash';
 
     // Purchase return: stock must be on hand (authoritative validator).
     // A purchase line added `quantity` units to stock (see the purchase
@@ -5029,8 +5200,9 @@ class DatabaseHelper {
       taxRate: original.taxRate,
       taxAmount: taxAmount,
       total: total,
-      paid: 0,
+      paid: MoneyUtils.fromMinorUnits(refundMinor, digits),
       remaining: 0,
+      paymentMethod: refundMinor > 0 ? refundMethod : null,
       notes: doc.notes,
       status: DocumentStatus.issued,
       currencyCode: doc.currencyCode,
@@ -5042,6 +5214,38 @@ class DatabaseHelper {
       ..['origin_device_id'] = AccessContext.currentDeviceId;
     final docId = await txn.insert('documents', docMap);
     await _lockCurrencyTxn(txn);
+
+    if (appliedMinor > 0) {
+      final applied = MoneyUtils.fromMinorUnits(appliedMinor, digits);
+      await _insertDocumentPaymentTxn(txn, {
+        'document_id': originalId,
+        'amount': applied,
+        'payment_method': null,
+        'date': doc.date.toIso8601String(),
+        'notes': 'Return credit ${returnDoc.documentNumber}',
+        'receipt_document_id': docId,
+        'payment_origin': PaymentOrigin.returnCredit,
+      });
+      final newPaid = MoneyUtils.round(original.paid + applied, digits);
+      await txn.update(
+        'documents',
+        {
+          'paid': newPaid,
+          'remaining': MoneyUtils.calculateRemaining(
+            original.total,
+            newPaid,
+            digits,
+          ),
+          'status': DocumentStatus.fromPayment(
+            newPaid,
+            original.total,
+            decimalDigits: digits,
+          ),
+        },
+        where: 'id = ?',
+        whereArgs: [originalId],
+      );
+    }
 
     for (final line in lines) {
       double? unitCost;
@@ -5095,23 +5299,15 @@ class DatabaseHelper {
           } else {
             // Purchase line cost per purchased unit (same unit as stockQty).
             unitCost = (orig['unit_cost'] as num?)?.toDouble();
-            if (priorStatus == Product.costStatusKnown && currentAvg != null) {
-              final left = currentStock - stockQty;
-              if (unitCost == null) {
-                newStatus = Product.costStatusUnknown;
-              } else if (left > qtyEps) {
-                final value = currentStock * currentAvg - stockQty * unitCost;
-                if (value < -1e-9) {
-                  // D-S2-R1: removing at original cost would leave a negative
-                  // value: the recorded average is inconsistent with this
-                  // purchase, so flag the cost unknown instead of keeping a
-                  // stale "known" average.
-                  newStatus = Product.costStatusUnknown;
-                } else {
-                  newAvg = value / left;
-                }
-              }
-            }
+            final r = _resolveOutgoingAverage(
+              currentStock: currentStock,
+              currentAvg: currentAvg,
+              priorCostStatus: priorStatus,
+              outgoingQty: stockQty,
+              outgoingUnitCost: unitCost,
+            );
+            newAvg = r.avg;
+            newStatus = r.status;
           }
           await _insertStockMovement(
             txn,
@@ -6531,7 +6727,7 @@ class DatabaseHelper {
       );
       if (docRows.isEmpty) return;
       final doc = Document.fromMap(docRows.first);
-      if (doc.type == 'purchase') {
+      if (doc.type == 'purchase' || doc.type == DocumentTypes.purchaseReturn) {
         AccessGuard.require(PermissionRegistry.purchasesCancel);
       } else {
         AccessGuard.require(PermissionRegistry.salesCancel);
@@ -6544,8 +6740,12 @@ class DatabaseHelper {
       if (doc.status == DocumentStatus.cancelled) {
         throw StateError('Document is already cancelled');
       }
-      // S2-01: cancelling a return (stock reversal) arrives with S2-02/S2-03;
-      // an original with active returns would restore returned stock twice.
+      // S2-02: a return cancels through its own path; an original with
+      // active returns would restore returned stock twice (still refused).
+      if (DocumentTypes.isReturn(doc.type)) {
+        await _cancelReturnTxn(txn, doc);
+        return;
+      }
       await _assertNoReturnConflict(txn, doc);
 
       // Payment receipts & expense vouchers: reverse allocations and cancel
