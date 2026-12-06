@@ -47,7 +47,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 45;
+  static const int dbVersion = 46;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -524,6 +524,7 @@ class DatabaseHelper {
     );
     await ensureExpenseCategories(db); // S2-05 (table, seeds, category_id)
     await ensureCashShifts(db); // S2-08 (table + documents.shift_id)
+    await ensureInstallments(db); // S2-12
     if (version >= 27) {
       await db.execute(
         'CREATE UNIQUE INDEX IF NOT EXISTS idx_documents_type_docnum_unique ON documents(type, document_number)',
@@ -1695,6 +1696,96 @@ class DatabaseHelper {
       await ensureDepositReversalIndex(db);
       await ensureStage2Permissions(db);
     }
+
+    if (oldVersion < 46 && newVersion >= 46) {
+      await ensureInstallments(db);
+      await grantPermissionLike(
+        db,
+        PermissionRegistry.installmentsManage,
+        PermissionRegistry.salesApplyDeposit,
+      );
+    }
+  }
+
+  /// Grants [newKey] once to every role holding [sourceKey] and copies user
+  /// overrides of [sourceKey] (same effect) to [newKey], so existing custom
+  /// roles and per-user grants/denials keep equivalent authority. Run from a
+  /// versioned migration only (not on open) so later revocations stick.
+  static Future<void> grantPermissionLike(
+    DatabaseExecutor db,
+    String newKey,
+    String sourceKey,
+  ) async {
+    Future<bool> has(String t) async => (await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+      [t],
+    )).isNotEmpty;
+    if (await has('role_permissions')) {
+      await db.rawInsert(
+        '''
+        INSERT OR IGNORE INTO role_permissions (role_id, permission_key)
+        SELECT DISTINCT role_id, ? FROM role_permissions WHERE permission_key = ?
+        ''',
+        [newKey, sourceKey],
+      );
+    }
+    if (await has('user_permission_overrides')) {
+      await db.rawInsert(
+        '''
+        INSERT OR IGNORE INTO user_permission_overrides (user_id, permission_key, effect)
+        SELECT DISTINCT user_id, ?, effect FROM user_permission_overrides
+        WHERE permission_key = ?
+        ''',
+        [newKey, sourceKey],
+      );
+    }
+  }
+
+  /// S2-12: installment plans on credit invoices. A plan covers the open
+  /// balance of the invoice when it was created (`total_amount`); what is
+  /// paid on each installment is derived from the invoice's remaining
+  /// balance (oldest first), never stored. At most one active plan per
+  /// invoice (partial unique index). No FOREIGN KEY clauses (restore inserts
+  /// rows in id order). Idempotent.
+  static Future<void> ensureInstallments(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS installment_plans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        document_id INTEGER NOT NULL,
+        contact_id INTEGER,
+        total_amount REAL NOT NULL,
+        installment_count INTEGER NOT NULL,
+        frequency TEXT NOT NULL DEFAULT 'monthly',
+        first_due_date TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active',
+        note TEXT,
+        created_at TEXT NOT NULL,
+        created_by TEXT,
+        cancelled_at TEXT,
+        cancelled_by TEXT
+      )
+    ''');
+    await db.execute(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_installment_plans_one_active '
+      "ON installment_plans(document_id) WHERE status = 'active'",
+    );
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS installments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        plan_id INTEGER NOT NULL,
+        seq INTEGER NOT NULL,
+        due_date TEXT NOT NULL,
+        amount REAL NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending'
+      )
+    ''');
+    await db.execute(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_installments_plan_seq '
+      'ON installments(plan_id, seq)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_installments_due ON installments(due_date)',
+    );
   }
 
   /// S2-R4: index on `document_payments.reverses_payment_id` (deposit

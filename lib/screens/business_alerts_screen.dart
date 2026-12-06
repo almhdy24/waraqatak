@@ -16,6 +16,7 @@ import '../widgets/app_status_colors.dart';
 import '../widgets/responsive.dart';
 import 'cash_shift_screen.dart';
 import 'customers_screen.dart';
+import 'installments_screen.dart';
 import 'period_closing_screen.dart';
 import 'reports/aging_report_screen.dart';
 import 'reports/low_stock_report_screen.dart';
@@ -70,6 +71,7 @@ class _BusinessAlertsScreenState extends State<BusinessAlertsScreen> {
     BusinessAlertType.creditLimitExceeded => Icons.credit_score_outlined,
     BusinessAlertType.shiftLeftOpen => Icons.point_of_sale_outlined,
     BusinessAlertType.booksNotClosed => Icons.lock_clock_outlined,
+    BusinessAlertType.overdueInstallments => Icons.event_busy_outlined,
   };
 
   static Widget _target(BusinessAlertType t) => switch (t) {
@@ -78,6 +80,7 @@ class _BusinessAlertsScreenState extends State<BusinessAlertsScreen> {
     BusinessAlertType.creditLimitExceeded => const CustomersScreen(),
     BusinessAlertType.shiftLeftOpen => const CashShiftScreen(),
     BusinessAlertType.booksNotClosed => const PeriodClosingScreen(),
+    BusinessAlertType.overdueInstallments => const InstallmentsScreen(),
   };
 
   Future<void> _open(BusinessAlertType t) async {

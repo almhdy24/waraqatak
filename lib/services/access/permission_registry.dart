@@ -52,6 +52,7 @@ abstract final class PermissionRegistry {
   static const String salesOverrideCreditLimit =
       'sales.override_credit_limit'; // S2-04
   static const String salesApplyDeposit = 'sales.apply_deposit'; // S2-06
+  static const String installmentsManage = 'installments.manage'; // S2-12
 
   // Purchases
   static const String purchasesView = 'purchases.view';
@@ -157,6 +158,7 @@ abstract final class PermissionRegistry {
       group: PermissionGroup.sales,
       isSensitive: true,
     ),
+    PermissionItem(key: installmentsManage, group: PermissionGroup.sales),
 
     // Purchases
     PermissionItem(key: purchasesView, group: PermissionGroup.purchases),

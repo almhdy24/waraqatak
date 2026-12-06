@@ -1100,6 +1100,19 @@ class BackupService {
             await txn.insert('cash_shifts', sanitizeRow(row, csCols));
           }
         }
+        // S2-12: installment plans reference the replaced documents, so the
+        // current ones are always cleared (an older backup has none).
+        for (final t in const ['installments', 'installment_plans']) {
+          await txn.delete(t);
+        }
+        for (final t in const ['installment_plans', 'installments']) {
+          if (data.containsKey(t) && data[t] is List) {
+            final cols = await getTableCols(t);
+            for (final row in _convertRows(data[t])) {
+              await txn.insert(t, sanitizeRow(row, cols));
+            }
+          }
+        }
         // stocktake_sessions is optional (absent in backups created before v16)
         if (data.containsKey('stocktake_sessions') &&
             data['stocktake_sessions'] is List) {
@@ -1456,6 +1469,8 @@ class BackupService {
         'payment_methods': await txn.query('payment_methods'),
         'expense_categories': await txn.query('expense_categories'),
         'cash_shifts': await txn.query('cash_shifts'),
+        'installment_plans': await txn.query('installment_plans'),
+        'installments': await txn.query('installments'),
         'stocktake_sessions': await txn.query('stocktake_sessions'),
         'stocktake_items': await txn.query('stocktake_items'),
         'audit_log': const <Map<String, Object?>>[],

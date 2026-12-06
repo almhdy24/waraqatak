@@ -113,9 +113,65 @@ class AppLocalizations {
     'لسندات المصروف بدون مورد فقط',
     'For expense vouchers without a supplier only',
   );
+  // ========== INSTALLMENTS (S2-12) ==========
+  String get installments => _t('الأقساط', 'Installments');
+  String get installmentPlan => _t('خطة الأقساط', 'Installment plan');
+  String get createInstallmentPlan =>
+      _t('تقسيط الرصيد المتبقي', 'Split balance into installments');
+  String get cancelInstallmentPlan =>
+      _t('إلغاء خطة الأقساط', 'Cancel installment plan');
+  String get cancelInstallmentPlanConfirm => _t(
+    'سيُلغى جدول الأقساط فقط، ولن تتأثر المدفوعات أو رصيد الفاتورة.',
+    'Only the schedule is cancelled; payments and the invoice balance stay unchanged.',
+  );
+  String get installmentCount => _t('عدد الأقساط', 'Number of installments');
+  String get firstDueDate => _t('تاريخ أول قسط', 'First due date');
+  String get installmentFrequency => _t('التكرار', 'Frequency');
+  String get frequencyMonthly => _t('شهري', 'Monthly');
+  String get frequencyWeekly => _t('أسبوعي', 'Weekly');
+  String get installmentsHint => _t(
+    'تُسجّل الدفعات كالمعتاد وتُخصم من أقدم قسط تلقائياً',
+    'Record payments as usual; they settle the oldest installment first',
+  );
+  String get noDueInstallments =>
+      _t('لا توجد أقساط مستحقة', 'No installments due');
+  String installmentNumber(String n, String of) =>
+      _t('القسط $n من $of', 'Installment $n of $of');
+  String installmentPaidOf(String paid, String amount) =>
+      _t('مدفوع $paid من $amount', 'Paid $paid of $amount');
+  String installmentStatusLabel(String s) => switch (s) {
+    'paid' => _t('مسدد', 'Paid'),
+    'partial' => _t('مسدد جزئياً', 'Partly paid'),
+    'overdue' => _t('متأخر', 'Overdue'),
+    'cancelled' => _t('ملغى', 'Cancelled'),
+    _ => _t('قادم', 'Upcoming'),
+  };
+  String installmentErrorMessage(String code) => switch (code) {
+    'not_eligible' => _t(
+      'التقسيط متاح للفواتير الصادرة غير المسددة بالكامل فقط',
+      'Installments are only for issued invoices with an open balance',
+    ),
+    'already_has_plan' => _t(
+      'لهذه الفاتورة خطة أقساط قائمة',
+      'This invoice already has an installment plan',
+    ),
+    'invalid_count' => _t(
+      'عدد الأقساط غير صالح لهذا المبلغ',
+      'Invalid number of installments for this amount',
+    ),
+    'invalid_date' => _t(
+      'تاريخ أول قسط لا يمكن أن يسبق تاريخ الفاتورة',
+      'The first due date cannot be before the invoice date',
+    ),
+    'not_active' => _t(
+      'خطة الأقساط ملغاة بالفعل',
+      'The installment plan is already cancelled',
+    ),
+    _ => _t('خطة الأقساط غير موجودة', 'Installment plan not found'),
+  };
   // ========== THERMAL RECEIPT (S2-11) ==========
   String get thermalReceiptExport =>
-      _t('إيصال حراري (ESC/POS)', 'Thermal receipt (ESC/POS)');
+      _t('إيصال للطابعة الحرارية', 'Thermal receipt (ESC/POS)');
   String get thermalPaperWidth => _t('عرض ورق الطابعة', 'Printer paper width');
   String get thermalPaper58 => _t('58 مم', '58 mm');
   String get thermalPaper80 => _t('80 مم', '80 mm');
@@ -195,6 +251,7 @@ class AppLocalizations {
     ),
     'shiftLeftOpen' => _t('ورديات لم تُغلق', 'Shifts left open'),
     'booksNotClosed' => _t('إقفال الفترة', 'Period closing'),
+    'overdueInstallments' => _t('أقساط متأخرة', 'Overdue installments'),
     _ => type,
   };
   String alertMessage(String type, String count, String date) =>
@@ -218,6 +275,10 @@ class AppLocalizations {
         'booksNotClosed' => _t(
           'لم تُقفل الدفاتر حتى $date بعد',
           'The books are not closed through $date yet',
+        ),
+        'overdueInstallments' => _t(
+          '$count قسط تجاوز تاريخ استحقاقه ولم يُسدد',
+          '$count installments are past their due date and unpaid',
         ),
         _ => count,
       };
@@ -3818,6 +3879,12 @@ class AppLocalizations {
     'عرض ورديات جميع المستخدمين وإغلاقها',
     'View and close the shifts of all users',
   );
+  String get perm_installments_manage_name =>
+      _t('إدارة خطط الأقساط', 'Manage Installment Plans');
+  String get perm_installments_manage_desc => _t(
+    'إنشاء وإلغاء جداول أقساط الفواتير الآجلة',
+    'Create and cancel installment schedules on credit invoices',
+  );
   String get perm_sales_apply_deposit_name =>
       _t('خصم عربون العميل من الفواتير', 'Apply Customer Deposits');
   String get perm_sales_apply_deposit_desc => _t(
@@ -4047,6 +4114,8 @@ class AppLocalizations {
         return perm_sales_override_credit_limit_name;
       case 'sales.apply_deposit':
         return perm_sales_apply_deposit_name;
+      case 'installments.manage':
+        return perm_installments_manage_name;
       case 'dashboard.view_totals':
         return perm_dashboard_view_totals_name;
       case 'reports.view_sales':
@@ -4174,6 +4243,8 @@ class AppLocalizations {
         return perm_sales_override_credit_limit_desc;
       case 'sales.apply_deposit':
         return perm_sales_apply_deposit_desc;
+      case 'installments.manage':
+        return perm_installments_manage_desc;
       case 'dashboard.view_totals':
         return perm_dashboard_view_totals_desc;
       case 'reports.view_sales':

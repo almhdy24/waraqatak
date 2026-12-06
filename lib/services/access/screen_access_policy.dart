@@ -43,6 +43,7 @@ import '../../screens/reports/supplier_report_screen.dart';
 import '../../screens/reports/tax_discount_report_screen.dart';
 import '../../screens/reports/expense_categories_report_screen.dart';
 import '../../screens/cash_shift_screen.dart';
+import '../../screens/installments_screen.dart';
 import '../../screens/business_alerts_screen.dart';
 import '../../screens/reports/advanced_inventory_analytics_screen.dart';
 import '../../screens/reports_screen.dart';
@@ -276,6 +277,9 @@ abstract final class ScreenAccessPolicy {
     ),
     // S2-10: content is filtered per alert permission.
     BusinessAlertsScreen: const ScreenPolicy.public(),
+    InstallmentsScreen: const ScreenPolicy.require(
+      PermissionRegistry.reportsViewReceivables,
+    ),
     CashShiftScreen: const ScreenPolicy.requireAny([
       PermissionRegistry.shiftsOpen,
       PermissionRegistry.shiftsClose,

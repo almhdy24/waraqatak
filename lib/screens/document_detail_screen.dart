@@ -14,6 +14,9 @@ import '../services/access/access_guard.dart';
 import '../services/access/permission_registry.dart';
 import '../services/document_service.dart';
 import '../services/pdf_service.dart';
+import '../services/installment_service.dart';
+import '../models/installment.dart';
+import '../widgets/installment_plan_dialog.dart';
 import '../services/thermal/esc_pos_encoder.dart';
 import '../services/thermal/thermal_receipt_export.dart';
 import '../models/payment_method.dart';
@@ -51,6 +54,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   List<DocumentItem> _items = [];
   List<DocumentPayment> _payments = [];
   double _depositBalance = 0; // S2-06
+  InstallmentPlanDetails? _plan; // S2-12
   Document? _relatedDocument;
   Document? _convertedInvoice;
   // S2-03: returns linked to this original / the original of this return.
@@ -143,6 +147,10 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           ? await DocumentService.getCustomerDepositBalance(doc.contactId!)
           : 0.0;
 
+      final plan = doc.type == 'invoice'
+          ? await InstallmentService.instance.getPlanForDocument(doc.id!)
+          : null;
+
       bool isAllocatedVoucher = false;
       if (doc.type == 'payment_receipt' || doc.type == 'expense_voucher') {
         final hasAlloc = await db.hasActiveAllocations(doc.id!);
@@ -165,6 +173,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         _refundStatusInfo = refundInfo;
         _isAllocatedVoucher = isAllocatedVoucher;
         _depositBalance = depositBalance;
+        _plan = plan;
         _returns = returns;
         _originalOfReturn = originalOfReturn;
         _hasReturnable = hasReturnable;
@@ -573,6 +582,81 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     );
   }
 
+  Future<void> _createInstallmentPlan() async {
+    if (await InstallmentPlanDialog.show(context, _document!)) _load();
+  }
+
+  Future<void> _cancelInstallmentPlan() async {
+    final l10n = AppLocalizations.of(context);
+    final plan = _plan;
+    if (plan == null) return;
+    final ok = await AppConfirmDialog.show(
+      context,
+      title: l10n.cancelInstallmentPlan,
+      message: l10n.cancelInstallmentPlanConfirm,
+      isDestructive: true,
+    );
+    if (!ok || !mounted) return;
+    try {
+      await InstallmentService.instance.cancelPlan(plan.plan.id);
+      if (mounted) _load();
+    } catch (e) {
+      if (!mounted) return;
+      AppSnackBar.show(
+        context,
+        ErrorUtils.getFriendlyErrorMessage(e, l10n: l10n),
+        severity: AppSnackBarSeverity.error,
+      );
+    }
+  }
+
+  Widget _installmentsCard(AppLocalizations l10n) {
+    final details = _plan!;
+    final cur = _document!.currencyCode;
+    final n = details.installments.length;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              details.plan.isActive
+                  ? l10n.installmentPlan
+                  : '${l10n.installmentPlan} (${l10n.statusCancelled})',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            for (final v in details.installments)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  '${l10n.installmentNumber(FormatUtils.formatQuantity(v.installment.seq), FormatUtils.formatQuantity(n))} · ${FormatUtils.formatDate(v.installment.dueDate)}',
+                ),
+                subtitle: Text(
+                  l10n.installmentPaidOf(
+                    FormatUtils.formatMoney(v.paid),
+                    '${FormatUtils.formatMoney(v.installment.amount)} $cur',
+                  ),
+                ),
+                trailing: Text(
+                  l10n.installmentStatusLabel(v.status),
+                  style: TextStyle(
+                    color: AppStatusColors.fg(context, switch (v.status) {
+                      InstallmentStatus.paid => AppStatus.success,
+                      InstallmentStatus.overdue => AppStatus.danger,
+                      InstallmentStatus.partial => AppStatus.warning,
+                      _ => AppStatus.neutral,
+                    }),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _applyDeposit() async {
     if (await ApplyDepositDialog.show(context, _document!)) _load();
   }
@@ -672,6 +756,15 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           baseCurrency: _business?.currencyCode,
         ) &&
         _depositBalance > 0;
+    final canManageInstallments = AccessGuard.can(
+      PermissionRegistry.installmentsManage,
+    );
+    final canCreatePlan =
+        canManageInstallments &&
+        InstallmentService.isEligible(doc) &&
+        !(_plan?.plan.isActive ?? false);
+    final canCancelPlan =
+        canManageInstallments && (_plan?.plan.isActive ?? false);
     final reversedDepositIds = {
       for (final p in _payments)
         if (p.paymentOrigin == PaymentOrigin.depositReversal &&
@@ -745,6 +838,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == 'thermal') _exportThermal();
+              if (v == 'installments') _createInstallmentPlan();
+              if (v == 'installments_cancel') _cancelInstallmentPlan();
               if (v == 'return') _openCreateReturn();
               if (v == 'deposit') _applyDeposit();
               if (v == 'copy') _copyDocument();
@@ -762,6 +857,28 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                   ],
                 ),
               ),
+              if (canCreatePlan)
+                PopupMenuItem(
+                  value: 'installments',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.calendar_month_outlined, size: 20),
+                      const SizedBox(width: 10),
+                      Text(l10n.createInstallmentPlan),
+                    ],
+                  ),
+                ),
+              if (canCancelPlan)
+                PopupMenuItem(
+                  value: 'installments_cancel',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.event_busy_outlined, size: 20),
+                      const SizedBox(width: 10),
+                      Text(l10n.cancelInstallmentPlan),
+                    ],
+                  ),
+                ),
               if (canApplyDeposit)
                 PopupMenuItem(
                   value: 'deposit',
@@ -930,6 +1047,10 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                   ),
                 ).then((_) => _load()),
               ),
+            ],
+            if (_plan != null) ...[
+              const SizedBox(height: 10),
+              _installmentsCard(l10n),
             ],
             if (_returns.isNotEmpty) ...[
               const SizedBox(height: 10),
