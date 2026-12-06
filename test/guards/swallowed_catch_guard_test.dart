@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 int _emptyCatches(String path) {
-  final rx = RegExp(r'catch\s*\(\s*_\s*\)\s*\{\s*\}');
+  final rx = RegExp(r'catch\s*\(\s*\w+\s*\)\s*\{\s*(//[^\n]*\s*)*\}');
   return rx.allMatches(File(path).readAsStringSync()).length;
 }
 

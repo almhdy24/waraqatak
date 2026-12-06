@@ -1,6 +1,7 @@
 import 'ledger.dart';
 import 'ledger_service.dart';
 import '../../models/currency.dart';
+import '../../utils/format_utils.dart';
 import '../../utils/money_utils.dart';
 
 /// One account line of the derived-vs-journal comparison (minor units).
@@ -100,10 +101,10 @@ class JournalDiffReport {
 
   /// Plain-text rendering (for sharing/export).
   String toText({required String Function(Account) accountName}) {
-    String f(int m) => MoneyUtils.fromMinorUnits(
-      m,
-      decimalDigits,
-    ).toStringAsFixed(decimalDigits);
+    String f(int m) => FormatUtils.formatMoney(
+      MoneyUtils.fromMinorUnits(m, decimalDigits),
+      decimals: decimalDigits,
+    );
     final b = StringBuffer('Journal vs derived ledger ($currencyCode)\n');
     for (final r in rows) {
       b.writeln(

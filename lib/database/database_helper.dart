@@ -4275,6 +4275,7 @@ class DatabaseHelper {
         contactId: contactId,
         recipientName: contact?.name ?? doc.recipientName,
         recipientPhone: contact?.phone ?? doc.recipientPhone,
+        reference: doc.reference,
         subtotal: doc.subtotal,
         discount: doc.discount,
         taxRate: doc.taxRate,

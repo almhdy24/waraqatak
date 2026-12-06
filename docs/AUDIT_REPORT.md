@@ -125,3 +125,31 @@ Missing:
 ## 7. Not audited / limits
 
 Licensing/activation internals, Google Drive flow, PDF rendering, CSV import details, analytics, and screen-level layout were **not** exercised (static skim only, no app run by design). UI findings are from reading code, not from rendering.
+
+
+## 8. Status after Stage 1 (updated 2026-12)
+
+| ID | Status | Where |
+|---|---|---|
+| F-01, F-01b | FIXED | journal_writer.dart (ownership rules, upfront re-post), tests audit_p0_* + journal_fuzz_parity |
+| F-02 | FIXED | any journal posting failure aborts the transaction (S1-01) |
+| F-03 | FIXED | journal is the source of truth for COGS/inventory; derived ledger uses recorded costs; fuzz asserts all accounts (S1-10/11/15) |
+| F-04 | FIXED | every stock_quantity write goes through StockLedger; guard test (S1-08). average_cost-only write in the purchase price-change branch remains direct |
+| F-05 | FIXED (partly) | oversold lines costed provisionally (provisional_unit_cost, v36); stock-inflation bug on cancel/edit of oversold invoices fixed. NOT done: re-costing when the next purchase arrives |
+| F-06 | FIXED | hard delete only for drafts/quotations/custom (S1-02) |
+| F-07 | FIXED | period_lock_changed audit event (S1-03) |
+| F-08 | FIXED | MoneyUtils.requireValid at every boundary (S1-04) |
+| F-09 | OPEN | single 1120 account for wallets (roadmap S3-03) |
+| F-10 | OPEN | pagination/performance (roadmap S4-01) |
+| F-11 | FIXED | contactsManage on auto-created contacts (S1-05) |
+| F-12 | FIXED | adjustStock reason/sign validation (S1-06) |
+| F-13 | FIXED | zero minor-unit drift on all accounts in fuzz (S1-15) |
+| F-14 | FIXED | backfill keeps contact_id; explicit 5900 rounding account (S1-12) |
+| F-15 | OPEN | numbering format/reset |
+| F-16 | FIXED (money/journal/backup paths) | S1-17; remaining empty catches are best-effort cleanup (listed in PROGRESS.md) |
+| F-17, F-18 | FIXED | l10n + FormatUtils + guard test (S1-18) |
+| F-19, F-20, F-21, F-22 | OPEN | UI consistency, lazy lists, settings IA, god objects (roadmap S3-15, S4-01, S4-02) |
+| F-23 | FIXED | standalone recordPayment removed; settlement_kind marker (S1-07) |
+| New | FIXED | journal repair tool (S1-13); derived-vs-journal diff report + switch prompt (S1-14); payment reference (S1-16) |
+
+Independent agent reviews of the Stage 1 work found and led to fixes of: 1 P0 (repair tool vs legacy standalone payments), several P1/P2 (see PROGRESS.md S1-R1/S1-R2).

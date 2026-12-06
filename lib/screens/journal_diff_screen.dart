@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../localization/app_localizations.dart';
+import '../services/accounting/journal_backfill_service.dart';
 import '../services/accounting/journal_diff_report.dart';
 import '../services/accounting/ledger_service.dart';
 import '../services/pdf_service.dart';
@@ -24,6 +25,7 @@ class _JournalDiffScreenState extends State<JournalDiffScreen> {
   JournalDiffReport? _report;
   Object? _error;
   bool _journalOn = false;
+  bool _backfilled = false;
 
   @override
   void initState() {
@@ -35,10 +37,12 @@ class _JournalDiffScreenState extends State<JournalDiffScreen> {
     try {
       final r = await JournalDiffReport.build();
       final on = await LedgerService.isJournalReportsEnabled();
+      final backfilled = await JournalBackfillService.isBackfillCompleted();
       if (!mounted) return;
       setState(() {
         _report = r;
         _journalOn = on;
+        _backfilled = backfilled;
       });
     } catch (e) {
       if (!mounted) return;
@@ -137,7 +141,9 @@ class _JournalDiffScreenState extends State<JournalDiffScreen> {
                   ),
                   const SizedBox(height: 12),
                   FilledButton(
-                    onPressed: () => _setSource(!_journalOn),
+                    onPressed: (_journalOn || _backfilled)
+                        ? () => _setSource(!_journalOn)
+                        : null,
                     child: Text(
                       _journalOn
                           ? l10n.journalSourceDerived

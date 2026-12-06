@@ -159,4 +159,48 @@ void main() {
     final pays = await db.getDocumentPayments(inv);
     expect(pays.single.reference, isNull);
   });
+
+  test(
+    'vouchers created through createDocument keep the reference (review C-01)',
+    () async {
+      final cid = await db.insertContact(
+        const Contact(name: 'c', type: 'customer'),
+      );
+      final c = (await db.getContactById(cid))!;
+      await DocumentService.createDocument(
+        type: 'invoice',
+        business: business,
+        contact: c,
+        items: [item()],
+      );
+      final rc = await DocumentService.createDocument(
+        type: 'payment_receipt',
+        business: business,
+        contact: c,
+        items: const [],
+        paid: 80,
+        paymentMethod: 'bankak',
+        reference: '  V-77 ',
+      );
+      expect((await db.getDocumentById(rc))!.reference, 'V-77');
+      final pays = await (await db.database).query(
+        'document_payments',
+        where: 'receipt_document_id = ?',
+        whereArgs: [rc],
+      );
+      expect(pays, isNotEmpty);
+      expect(pays.every((p) => p['reference'] == 'V-77'), isTrue);
+
+      final ev = await DocumentService.createDocument(
+        type: 'expense_voucher',
+        business: business,
+        items: const [],
+        paid: 10,
+        paymentMethod: 'cash',
+        recipientName: 'x',
+        reference: 'CHQ-1',
+      );
+      expect((await db.getDocumentById(ev))!.reference, 'CHQ-1');
+    },
+  );
 }

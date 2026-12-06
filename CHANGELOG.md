@@ -11,7 +11,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Journal reversal ownership (F-01):** `JournalWriter.reverseDocument` matched `payment` journal entries by a bare `source_id` (a document id for upfront settlements, a payment-row id for standalone payments). Cancelling or deleting one document could reverse another document's upfront settlement. Entries are now matched by ownership and existing reversals via `reverses_entry_id`.
 - **Upfront settlement lost on edit (F-01b):** editing an invoice/purchase that had an upfront payment and a cancelled receipt/voucher re-posted the document without its settlement entry (cancelled receipts were subtracted from `paid`). Reversal rows now net cancelled receipts to zero.
 - Tests: `test/regression/audit_p0_journal_reverse_collision_test.dart`, `test/accounting/journal_fuzz_parity_test.dart`.
-- Reports added: `docs/AUDIT_REPORT.md`, `docs/ERP_GAP_ANALYSIS.md`. No schema change.
+- Reports added: `docs/AUDIT_REPORT.md`, `docs/ERP_GAP_ANALYSIS.md`.
+
+### Stage 1 — "trust the numbers" (schema v35 → v38, all additive and idempotent)
+- **No silent journal loss:** a journal posting failure now aborts the whole operation; a document never commits without its entries.
+- **Issued documents can no longer be hard-deleted** (cancel instead); drafts/quotations still can. Period-lock changes are audit-logged.
+- **Validation:** NaN/∞/absurd amounts rejected at UI, service and DB level; stock-adjustment reason must match direction; creating a contact from a document needs `contacts.manage`.
+- **Stock:** every stock change goes through `StockLedger`; fixed stock inflation when cancelling/editing invoices sold beyond stock; oversold lines are costed provisionally (v36 `provisional_unit_cost`).
+- **Accounting:** reports' derived ledger now uses recorded costs and matches the journal on every account (fuzz-verified); backfill keeps customer/supplier ids and books rounding on new account 5900 (v37); upfront-payment entries get a durable `settlement_kind` marker (v35).
+- **New tools:** journal repair (Settings → Diagnostics: preview, then append-only correcting entries), derived-vs-journal comparison with an owner prompt to switch reports to the journal (new installs start on the journal).
+- **Payment reference number** on receipts, vouchers and payments (v38): shown in lists, PDFs and statements, searchable.
+- Errors in money/journal/backup paths are logged instead of swallowed; hard-coded Arabic strings and `toStringAsFixed` moved to localization/`FormatUtils` (guard tests added).
 
 ## [1.3.0] - 2026-11-23
 
