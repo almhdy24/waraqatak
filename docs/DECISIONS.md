@@ -98,3 +98,12 @@ A document never commits without its journal entries. A posting bug blocks the s
 - **One open shift per user** by service check and a partial unique index (`WHERE closed_at IS NULL`). Closing another user's shift needs `shifts.view_all` (supervisor); listing without it shows own shifts only.
 - **POS link** only when `require_open_shift` = 'true' (default off): quick sales (`posSale: true`) without an open shift of the seller are refused inside the insert transaction (nothing written); with one, `documents.shift_id` is set. Other invoice paths are never affected.
 - **Gaps.** Documents back-dated outside the shift window are not counted; a cancel by another user of a receipt in the shift books its reversal row to the canceller. Restoring a backup older than v43 keeps the current shifts.
+
+## D-S2-09 — Stocktake maker/checker (2026-12-06)
+
+- **Opt-in.** `app_settings.stocktake_approval_required = 'true'` turns it on (Financial Settings, settings.manage, audited); absent/false keeps the old one-step finalize unchanged.
+- **Roles.** Maker = `stocktake.manage` (submit; counts then frozen). Checker = existing `stocktake.finalize` + `stock.adjust` (approve, or reject back to in_progress). No new permission: both are already seeded (inventory template, manager); adding one would have stripped finalize from existing custom roles.
+- **Separation.** In multi-user mode the approver must not be `submitted_by` unless `stocktake_self_approval = 'true'`; single-user installs always may (only one user exists).
+- **Stock.** Approval runs the same transaction body as finalize (`_finalizeStocktakeSession`): period lock, discrepancy applied onto live stock via `StockLedger.record` (INV-16), plus `approved_by/at` and audit `stocktake_approved`. Submit/reject touch no stock.
+- **Also fixed:** `updateStocktakeItemCount` accepted counts for completed/cancelled sessions; now only in_progress/draft (StocktakeApprovalException.notActive).
+- **Gap:** the maker can cancel a submitted session (no stock effect).
