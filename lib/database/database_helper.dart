@@ -4519,45 +4519,17 @@ class DatabaseHelper {
               itemUnitCost = incomingUnitCost;
               itemTotalCost = incomingQty * incomingUnitCost;
 
-              final double newAvgCost;
-              final String newCostStatus;
-              if (priorCostStatus == Product.costStatusKnown) {
-                newAvgCost =
-                    InventoryCostingService.calculateNewWeightedAverage(
-                      currentStock: currentStock,
-                      currentAvgCost: currentAvg,
-                      incomingQty: incomingQty,
-                      incomingUnitCost: incomingUnitCost,
-                    );
-                newCostStatus = Product.costStatusKnown;
-              } else if (currentStock <= 0) {
-                final movementSumRows = await txn.rawQuery(
-                  'SELECT COALESCE(SUM(quantity), 0) AS total_qty FROM stock_movements WHERE product_id = ?',
-                  [item.productId],
-                );
-                final movementTotal =
-                    (movementSumRows.first['total_qty'] as num).toDouble();
-                final isCleanLedger =
-                    (movementTotal - currentStock).abs() <= 0.001 &&
-                    movementTotal >= -0.0001;
-
-                final unknownCostRows = await txn.rawQuery(
-                  "SELECT 1 FROM stock_movements WHERE product_id = ? AND (cost_status != '${StockMovement.costStatusKnown}' OR unit_cost IS NULL) LIMIT 1",
-                  [item.productId],
-                );
-                final hasUnknownHistory = unknownCostRows.isNotEmpty;
-
-                if (isCleanLedger && !hasUnknownHistory) {
-                  newAvgCost = incomingUnitCost;
-                  newCostStatus = Product.costStatusKnown;
-                } else {
-                  newAvgCost = incomingUnitCost;
-                  newCostStatus = Product.costStatusUnknown;
-                }
-              } else {
-                newAvgCost = incomingUnitCost;
-                newCostStatus = Product.costStatusUnknown;
-              }
+              final resolved = await _resolveIncomingAverage(
+                txn,
+                productId: item.productId!,
+                currentStock: currentStock,
+                currentAvg: currentAvg,
+                priorCostStatus: priorCostStatus,
+                incomingQty: incomingQty,
+                incomingUnitCost: incomingUnitCost,
+              );
+              final newAvgCost = resolved.avg!;
+              final newCostStatus = resolved.status;
 
               await _insertStockMovement(
                 txn,
@@ -4662,6 +4634,89 @@ class DatabaseHelper {
   }
 
   // ========== Returns (S2-01) ==========
+
+  /// Average cost/status after stock comes IN at [incomingUnitCost] (purchase
+  /// or sales return). Prior known: weighted average. Prior unknown: the
+  /// incoming cost becomes the average and is trusted only when stock is
+  /// empty on a clean, fully costed movement ledger.
+  Future<({double? avg, String status})> _resolveIncomingAverage(
+    DatabaseExecutor txn, {
+    required int productId,
+    required double currentStock,
+    required double? currentAvg,
+    required String priorCostStatus,
+    required double incomingQty,
+    required double incomingUnitCost,
+  }) async {
+    if (priorCostStatus == Product.costStatusKnown) {
+      return (
+        avg: InventoryCostingService.calculateNewWeightedAverage(
+          currentStock: currentStock,
+          currentAvgCost: currentAvg,
+          incomingQty: incomingQty,
+          incomingUnitCost: incomingUnitCost,
+        ),
+        status: Product.costStatusKnown,
+      );
+    }
+    if (currentStock <= 0) {
+      final movementSumRows = await txn.rawQuery(
+        'SELECT COALESCE(SUM(quantity), 0) AS total_qty FROM stock_movements WHERE product_id = ?',
+        [productId],
+      );
+      final movementTotal = (movementSumRows.first['total_qty'] as num)
+          .toDouble();
+      final isCleanLedger =
+          (movementTotal - currentStock).abs() <= 0.001 &&
+          movementTotal >= -0.0001;
+      final unknownCostRows = await txn.rawQuery(
+        "SELECT 1 FROM stock_movements WHERE product_id = ? AND (cost_status != '${StockMovement.costStatusKnown}' OR unit_cost IS NULL) LIMIT 1",
+        [productId],
+      );
+      if (isCleanLedger && unknownCostRows.isEmpty) {
+        return (avg: incomingUnitCost, status: Product.costStatusKnown);
+      }
+    }
+    return (avg: incomingUnitCost, status: Product.costStatusUnknown);
+  }
+
+  /// Cost of the original sale for one invoice line when the line itself
+  /// carries none: the sale movements of (document, product) are matched to
+  /// the product's lines in insertion order (both ORDER BY id); if they do
+  /// not pair up 1:1 (oversold marker, later edits) the first costed
+  /// movement is used.
+  Future<double?> _originalSaleLineCost(
+    DatabaseExecutor txn, {
+    required int originalId,
+    required int productId,
+    required int originalItemId,
+  }) async {
+    final mvs = await txn.query(
+      'stock_movements',
+      columns: ['unit_cost'],
+      where:
+          'reference_document_id = ? AND product_id = ? AND type = ? AND quantity < 0',
+      whereArgs: [originalId, productId, StockMovement.typeSale],
+      orderBy: 'id ASC',
+    );
+    final lineIds = (await txn.query(
+      'document_items',
+      columns: ['id'],
+      where: 'document_id = ? AND product_id = ?',
+      whereArgs: [originalId, productId],
+      orderBy: 'id ASC',
+    )).map((r) => r['id'] as int).toList();
+    final idx = lineIds.indexOf(originalItemId);
+    if (idx >= 0 && mvs.length == lineIds.length) {
+      final c = (mvs[idx]['unit_cost'] as num?)?.toDouble();
+      if (c != null) return c;
+    }
+    for (final m in mvs) {
+      final c = (m['unit_cost'] as num?)?.toDouble();
+      if (c != null) return c;
+    }
+    return null;
+  }
 
   /// True when [documentId] has at least one non-cancelled return.
   Future<bool> _hasActiveReturns(DatabaseExecutor txn, int documentId) async {
@@ -4827,93 +4882,137 @@ class DatabaseHelper {
         );
       }
     }
-    final isFinalReturn = originalLines.entries.every((e) {
-      final origQty = (e.value['quantity'] as num?)?.toDouble() ?? 0;
-      return (alreadyReturned[e.key] ?? 0) + (requested[e.key] ?? 0) >=
-          origQty - qtyEps;
-    });
 
-    // Lines built from the original line (snapshot preserved).
+    // Lines built from the original line (snapshot preserved). Amounts are
+    // allocated cumulatively in minor units (S2-R1, D-S2-R1): the cumulative
+    // returned share of a line/header amount is round(original x returned /
+    // original base) and a return takes the difference to what earlier
+    // returns already took. Never negative, never above the original, and
+    // the completing return lands exactly on the original amounts.
     final digits = Currency.decimalDigitsForCode(doc.currencyCode);
+    int minor(Object? v) =>
+        MoneyUtils.toMinorUnits((v as num?)?.toDouble() ?? 0, digits);
+    int share(int whole, double part, double of) {
+      if (of <= 0) return 0;
+      final v = (whole * part / of).round();
+      return whole >= 0 ? v.clamp(0, whole) : v.clamp(whole, 0);
+    }
+
+    int lineCum(int oid, double returnedQty) {
+      final orig = originalLines[oid]!;
+      final origQty = (orig['quantity'] as num?)?.toDouble() ?? 0;
+      final whole = minor(orig['total']);
+      if (returnedQty >= origQty - qtyEps) return whole;
+      return share(whole, returnedQty, origQty);
+    }
+
+    final running = Map<int, double>.of(alreadyReturned);
     final lines = <DocumentItem>[];
     for (final it in items) {
-      final orig = originalLines[it.originalItemId]!;
+      final oid = it.originalItemId!;
+      final orig = originalLines[oid]!;
       final origQty = (orig['quantity'] as num?)?.toDouble() ?? 0;
       final factor =
           (orig['unit_conversion_factor'] as num?)?.toDouble() ?? 1.0;
       final origBase =
           (orig['base_quantity'] as num?)?.toDouble() ?? origQty * factor;
-      final price = (orig['price'] as num?)?.toDouble() ?? 0;
-      final baseQty = MoneyUtils.round(
-        origQty > 0 ? origBase * it.quantity / origQty : it.quantity * factor,
-        6,
-      );
+      final before = running[oid] ?? 0;
+      final after = before + it.quantity;
+      running[oid] = after;
+      final lineMinor = lineCum(oid, after) - lineCum(oid, before);
       lines.add(
         DocumentItem(
           documentId: 0,
           productId: orig['product_id'] as int?,
           description: orig['description'] as String,
           quantity: it.quantity,
-          price: price,
-          total: MoneyUtils.round(it.quantity * price, digits),
+          price: (orig['price'] as num?)?.toDouble() ?? 0,
+          total: MoneyUtils.fromMinorUnits(lineMinor, digits),
           taxable: (orig['taxable'] as int?) == 1,
           taxRate: (orig['tax_rate'] as num?)?.toDouble(),
           pricingCategory: orig['pricing_category'] as String?,
           saleUnit: orig['sale_unit'] as String?,
           unitConversionFactor: factor,
-          baseQuantity: baseQty,
-          originalItemId: it.originalItemId,
+          baseQuantity: MoneyUtils.round(
+            origQty > 0
+                ? origBase * it.quantity / origQty
+                : it.quantity * factor,
+            6,
+          ),
+          originalItemId: oid,
         ),
       );
     }
 
-    // Money: proportional share of the original's discount/tax/total; the
-    // final return takes the exact remainder so returns never drift from
-    // the original by rounding.
-    final subtotal = MoneyUtils.round(
-      lines.fold<double>(0, (s, l) => s + l.total),
-      digits,
+    final linesWhole = originalLines.keys.fold<int>(
+      0,
+      (a, k) => a + lineCum(k, double.infinity),
     );
-    double discount;
-    double taxAmount;
-    double total;
-    if (isFinalReturn) {
-      final prev = await txn.rawQuery(
-        '''
-        SELECT COALESCE(SUM(discount), 0) AS dc, COALESCE(SUM(tax_amount), 0) AS tx,
-               COALESCE(SUM(total), 0) AS tt
-        FROM documents
-        WHERE original_document_id = ? AND type = ? AND status != ?
-        ''',
-        [originalId, doc.type, DocumentStatus.cancelled],
+    final s0 = minor(original.subtotal);
+    final d0 = minor(original.discount);
+    final t0 = minor(original.taxAmount);
+    final g0 = minor(original.total);
+    // Header identity of the original: exclusive tax (total = sub - disc +
+    // tax) or inclusive tax (total = sub - disc). Legacy headers matching
+    // neither (or whose lines do not add up) are shared proportionally.
+    final consistent = linesWhole == s0;
+    final exclusive = consistent && s0 - d0 + t0 == g0;
+    final inclusive = consistent && !exclusive && s0 - d0 == g0;
+    ({int sub, int disc, int tax, int total}) headerCum(
+      Map<int, double> returned,
+    ) {
+      final sub = originalLines.keys.fold<int>(
+        0,
+        (a, k) => a + lineCum(k, returned[k] ?? 0),
       );
-      discount = MoneyUtils.round(
-        original.discount - (prev.first['dc'] as num).toDouble(),
-        digits,
+      final complete = originalLines.entries.every(
+        (e) =>
+            (returned[e.key] ?? 0) >=
+            ((e.value['quantity'] as num?)?.toDouble() ?? 0) - qtyEps,
       );
-      taxAmount = MoneyUtils.round(
-        original.taxAmount - (prev.first['tx'] as num).toDouble(),
-        digits,
-      );
-      total = MoneyUtils.round(
-        original.total - (prev.first['tt'] as num).toDouble(),
-        digits,
-      );
-    } else {
-      final ratio = original.subtotal.abs() > 1e-9
-          ? subtotal / original.subtotal
-          : 0.0;
-      discount = MoneyUtils.round(original.discount * ratio, digits);
-      taxAmount = MoneyUtils.round(original.taxAmount * ratio, digits);
-      total = MoneyUtils.round(original.total * ratio, digits);
+      if (complete) return (sub: sub, disc: d0, tax: t0, total: g0);
+      final disc = share(d0, sub.toDouble(), linesWhole.toDouble());
+      final tax = share(t0, sub.toDouble(), linesWhole.toDouble());
+      final total = exclusive
+          ? sub - disc + tax
+          : inclusive
+          ? sub - disc
+          : share(g0, sub.toDouble(), linesWhole.toDouble());
+      return (sub: sub, disc: disc, tax: tax, total: total);
     }
+
+    final cumBefore = headerCum(alreadyReturned);
+    final cumAfter = headerCum(running);
+    final subMinor = cumAfter.sub - cumBefore.sub;
+    final discMinor = cumAfter.disc - cumBefore.disc;
+    final taxMinor = cumAfter.tax - cumBefore.tax;
+    final totalMinor = cumAfter.total - cumBefore.total;
+    if (subMinor < 0 || discMinor < 0 || taxMinor < 0 || totalMinor < 0) {
+      throw const ReturnDocumentException(
+        ReturnDocumentException.invalidReturn,
+        'original amounts cannot be split into non-negative returns',
+      );
+    }
+    final subtotal = MoneyUtils.fromMinorUnits(subMinor, digits);
+    final discount = MoneyUtils.fromMinorUnits(discMinor, digits);
+    final taxAmount = MoneyUtils.fromMinorUnits(taxMinor, digits);
+    final total = MoneyUtils.fromMinorUnits(totalMinor, digits);
     for (final v in [subtotal, discount, taxAmount, total]) {
       MoneyUtils.requireValid(v, 'Return amount');
     }
 
     // Purchase return: stock must be on hand (authoritative validator).
+    // A purchase line added `quantity` units to stock (see the purchase
+    // branch of insertDocumentWithItems), so its return removes the same.
     if (!isSales) {
-      await _assertSaleStockAvailable(txn, lines);
+      await _assertSaleStockAvailable(txn, [
+        for (final l in lines)
+          <String, dynamic>{
+            'product_id': l.productId,
+            'quantity': l.quantity,
+            'base_quantity': l.quantity,
+          },
+      ]);
     }
 
     final docNumber = await getNextDocumentNumber(txn, doc.type);
@@ -4948,8 +5047,8 @@ class DatabaseHelper {
       double? unitCost;
       final pid = line.productId;
       final orig = originalLines[line.originalItemId]!;
-      final baseQty = line.effectiveBaseQuantity;
-      if (pid != null && baseQty > 0) {
+      final stockQty = isSales ? line.effectiveBaseQuantity : line.quantity;
+      if (pid != null && stockQty > 0) {
         final pRows = await txn.query(
           'products',
           columns: ['type', 'stock_quantity', 'average_cost', 'cost_status'],
@@ -4960,64 +5059,73 @@ class DatabaseHelper {
           final currentStock =
               (pRows.first['stock_quantity'] as num?)?.toDouble() ?? 0;
           final currentAvg = (pRows.first['average_cost'] as num?)?.toDouble();
-          final avgKnown =
-              pRows.first['cost_status'] == Product.costStatusKnown &&
-              currentAvg != null;
-          final origQty = (orig['quantity'] as num?)?.toDouble() ?? 0;
-          final origBase =
-              (orig['base_quantity'] as num?)?.toDouble() ??
-              origQty *
-                  ((orig['unit_conversion_factor'] as num?)?.toDouble() ?? 1.0);
+          final priorStatus =
+              pRows.first['cost_status'] as String? ??
+              Product.costStatusUnknown;
+          double? newAvg;
+          String? newStatus;
           if (isSales) {
-            // Cost recorded on the original sale (per base unit).
+            // Cost recorded on the original sale line (per base unit).
             unitCost =
                 (orig['unit_cost'] as num?)?.toDouble() ??
-                (orig['provisional_unit_cost'] as num?)?.toDouble();
+                (orig['provisional_unit_cost'] as num?)?.toDouble() ??
+                await _originalSaleLineCost(
+                  txn,
+                  originalId: originalId,
+                  productId: pid,
+                  originalItemId: line.originalItemId!,
+                );
             if (unitCost == null) {
-              final mv = await txn.query(
-                'stock_movements',
-                columns: ['unit_cost'],
-                where:
-                    'reference_document_id = ? AND product_id = ? AND type = ? AND unit_cost IS NOT NULL',
-                whereArgs: [originalId, pid, StockMovement.typeSale],
-                limit: 1,
-              );
-              if (mv.isNotEmpty) {
-                unitCost = (mv.first['unit_cost'] as num).toDouble();
-              }
-            }
-          } else {
-            // Purchase line cost is per purchased unit; convert to base.
-            final c = (orig['unit_cost'] as num?)?.toDouble();
-            unitCost = (c != null && origBase > 0) ? c * origQty / origBase : c;
-          }
-          double? newAvg;
-          if (avgKnown && unitCost != null) {
-            if (isSales) {
-              newAvg = InventoryCostingService.calculateNewWeightedAverage(
+              // Stock comes back at an unknown cost: the average is no
+              // longer reliable (same rule as a purchase into unknown cost).
+              newStatus = Product.costStatusUnknown;
+            } else {
+              final r = await _resolveIncomingAverage(
+                txn,
+                productId: pid,
                 currentStock: currentStock,
-                currentAvgCost: currentAvg,
-                incomingQty: baseQty,
+                currentAvg: currentAvg,
+                priorCostStatus: priorStatus,
+                incomingQty: stockQty,
                 incomingUnitCost: unitCost,
               );
-            } else {
-              final left = currentStock - baseQty;
-              final value = currentStock * currentAvg - baseQty * unitCost;
-              if (left > 1e-9 && value >= 0) newAvg = value / left;
+              newAvg = r.avg;
+              newStatus = r.status;
+            }
+          } else {
+            // Purchase line cost per purchased unit (same unit as stockQty).
+            unitCost = (orig['unit_cost'] as num?)?.toDouble();
+            if (priorStatus == Product.costStatusKnown && currentAvg != null) {
+              final left = currentStock - stockQty;
+              if (unitCost == null) {
+                newStatus = Product.costStatusUnknown;
+              } else if (left > qtyEps) {
+                final value = currentStock * currentAvg - stockQty * unitCost;
+                if (value < -1e-9) {
+                  // D-S2-R1: removing at original cost would leave a negative
+                  // value: the recorded average is inconsistent with this
+                  // purchase, so flag the cost unknown instead of keeping a
+                  // stale "known" average.
+                  newStatus = Product.costStatusUnknown;
+                } else {
+                  newAvg = value / left;
+                }
+              }
             }
           }
           await _insertStockMovement(
             txn,
             applyToProduct: true,
             updateAverageCost: newAvg != null,
-            newAverageCost: newAvg ?? currentAvg,
+            newAverageCost: newAvg,
+            newCostStatus: newStatus,
             productId: pid,
             type: isSales
                 ? StockMovement.typeSaleReturn
                 : StockMovement.typePurchaseReturn,
-            quantity: isSales ? baseQty : -baseQty,
+            quantity: isSales ? stockQty : -stockQty,
             unitCost: unitCost,
-            totalCost: unitCost == null ? null : baseQty * unitCost,
+            totalCost: unitCost == null ? null : stockQty * unitCost,
             costStatus: unitCost == null
                 ? StockMovement.costStatusUnknown
                 : StockMovement.costStatusKnown,
@@ -5031,7 +5139,7 @@ class DatabaseHelper {
         ..remove('id')
         ..['document_id'] = docId
         ..['unit_cost'] = unitCost
-        ..['total_cost'] = unitCost == null ? null : baseQty * unitCost;
+        ..['total_cost'] = unitCost == null ? null : stockQty * unitCost;
       await txn.insert('document_items', row);
     }
 

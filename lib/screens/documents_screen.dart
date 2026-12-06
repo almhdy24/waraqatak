@@ -398,6 +398,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       'payment_receipt' => Icons.call_received_rounded,
       'expense_voucher' => Icons.money_off_rounded,
       'custom' => Icons.description_rounded,
+      'sales_return' => Icons.assignment_return_rounded,
+      'purchase_return' => Icons.assignment_return_outlined,
       _ => Icons.description_rounded,
     };
   }

@@ -31,3 +31,9 @@ A document never commits without its journal entries. A posting bug blocks the s
 - Cancel/edit/copy of a return and cancel/edit of an original with active returns are refused (`ReturnDocumentException`, localized via `AppLocalizations.returnErrorMessage`).
 - Reports filter by explicit types, so returns are excluded from sales/purchase totals, aging and balances until S2-02/S2-03 net them.
 - New permissions `sales.return` / `purchases.return` (sensitive); v39 grants them to every role already holding `sales.cancel` / `purchases.cancel`.
+
+## D-S2-R1 — Return amounts and costs (review fixes, 2026-12-06)
+
+- **Amounts:** each line's and the header's cumulative returned share is `round(original × returned / original)` in minor units (clamped to [0, original]); a return takes the difference to what earlier returns took. The header total keeps the original's identity (exclusive: sub − disc + tax; inclusive: sub − disc); legacy headers matching neither are shared proportionally. Amounts are never negative and the completing return lands exactly on the original.
+- **Costs in:** a sales return enters through the same rule as a purchase (`_resolveIncomingAverage`, shared with the purchase path); at unknown cost it flags the product `cost_status = unknown`. The original sale cost comes from the line, else its provisional cost, else the sale movement paired with the line by insertion order (`ORDER BY id`).
+- **Costs out:** a purchase return removes exactly the units the purchase added (`quantity`, as the purchase branch does) at the original unit cost; if that would leave a negative stock value the product cost is flagged unknown (average kept) rather than silently trusted.

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../localization/app_localizations.dart';
+import '../models/document.dart';
 import '../models/reference_pricing_types.dart';
 import '../services/access/access_error.dart';
 import '../services/access/access_messages.dart';
@@ -26,6 +27,10 @@ class ErrorUtils {
         permissionKey: error.permissionKey,
         args: error.args,
       );
+    }
+
+    if (error is ReturnDocumentException) {
+      return l10n.returnErrorMessage(error.code);
     }
 
     if (error is ReferencePricingException) {
