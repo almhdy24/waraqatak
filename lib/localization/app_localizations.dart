@@ -113,6 +113,12 @@ class AppLocalizations {
     'لسندات المصروف بدون مورد فقط',
     'For expense vouchers without a supplier only',
   );
+  // ========== THERMAL RECEIPT (S2-11) ==========
+  String get thermalReceiptExport =>
+      _t('إيصال حراري (ESC/POS)', 'Thermal receipt (ESC/POS)');
+  String get thermalPaperWidth => _t('عرض ورق الطابعة', 'Printer paper width');
+  String get thermalPaper58 => _t('58 مم', '58 mm');
+  String get thermalPaper80 => _t('80 مم', '80 mm');
   // ========== CASH SHIFTS (S2-08) ==========
   String get cashShifts => _t('ورديات الصندوق', 'Cash shifts');
   String get cashShiftsSubtitle => _t(

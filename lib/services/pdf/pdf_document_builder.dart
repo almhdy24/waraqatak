@@ -600,6 +600,10 @@ class PdfDocumentBuilder {
     );
   }
 
+  /// S2-11: shared with the ESC/POS receipt builder.
+  static String documentTypeLabel(String type, AppLocalizations l10n) =>
+      _documentTypeLabel(type, l10n);
+
   static String _documentTypeLabel(String type, AppLocalizations l10n) {
     return switch (type) {
       'invoice' => l10n.invoice,

@@ -14,6 +14,8 @@ import '../services/access/access_guard.dart';
 import '../services/access/permission_registry.dart';
 import '../services/document_service.dart';
 import '../services/pdf_service.dart';
+import '../services/thermal/esc_pos_encoder.dart';
+import '../services/thermal/thermal_receipt_export.dart';
 import '../models/payment_method.dart';
 import '../utils/currency_utils.dart';
 import '../utils/error_utils.dart';
@@ -215,6 +217,47 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       await Printing.layoutPdf(
         onLayout: (format) async => bytes,
         name: '${_document!.documentNumber}.pdf',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      AppSnackBar.show(
+        context,
+        '${l10n.operationFailed}: $e',
+        severity: AppSnackBarSeverity.error,
+      );
+    }
+  }
+
+  /// S2-11: ESC/POS receipt shared as a raw file (no Bluetooth plugin).
+  Future<void> _exportThermal() async {
+    if (_document == null || _business == null) return;
+    final l10n = AppLocalizations.of(context);
+    final paper = await showDialog<ThermalPaperWidth>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(l10n.thermalPaperWidth),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, ThermalPaperWidth.mm58),
+            child: Text(l10n.thermalPaper58),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, ThermalPaperWidth.mm80),
+            child: Text(l10n.thermalPaper80),
+          ),
+        ],
+      ),
+    );
+    if (paper == null || !mounted) return;
+    try {
+      await ThermalReceiptExport.export(
+        doc: _document!,
+        business: _business!,
+        contact: _contact,
+        items: _items,
+        l10n: l10n,
+        paper: paper,
+        relatedDocument: _relatedDocument,
       );
     } catch (e) {
       if (!mounted) return;
@@ -701,6 +744,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           ),
           PopupMenuButton<String>(
             onSelected: (v) {
+              if (v == 'thermal') _exportThermal();
               if (v == 'return') _openCreateReturn();
               if (v == 'deposit') _applyDeposit();
               if (v == 'copy') _copyDocument();
@@ -708,6 +752,16 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
               if (v == 'delete') _delete();
             },
             itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'thermal',
+                child: Row(
+                  children: [
+                    const Icon(Icons.receipt_outlined, size: 20),
+                    const SizedBox(width: 10),
+                    Text(l10n.thermalReceiptExport),
+                  ],
+                ),
+              ),
               if (canApplyDeposit)
                 PopupMenuItem(
                   value: 'deposit',
