@@ -46,6 +46,14 @@ class DatabaseHelper {
 
   static const int dbVersion = 39;
 
+  /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
+  /// payment rows of returns (`return_credit` rows and their reversals):
+  /// they settle a balance, no money moves. Refunds are read from the
+  /// return document itself (its `paid` / `payment_method`).
+  static const String nonReturnPaymentSql =
+      "(dp.receipt_document_id IS NULL OR dp.receipt_document_id NOT IN "
+      "(SELECT id FROM documents WHERE type IN ('sales_return', 'purchase_return')))";
+
   static Database? _database;
 
   Future<Database> get database async {
@@ -4727,7 +4735,10 @@ class DatabaseHelper {
   /// the average stays unchanged and known (explicit rule; flagging the
   /// product unknown made every later sale uncosted). Null fields = leave
   /// unchanged.
-  ({double? avg, String? status}) _resolveOutgoingAverage({
+  ///
+  /// [cost] is the unit cost the units ACTUALLY leave at (S2-R2: recorded on
+  /// the movement and the return line, and used by the journal).
+  ({double? avg, String? status, double? cost}) _resolveOutgoingAverage({
     required double currentStock,
     required double? currentAvg,
     required String priorCostStatus,
@@ -4735,16 +4746,18 @@ class DatabaseHelper {
     required double? outgoingUnitCost,
   }) {
     if (priorCostStatus != Product.costStatusKnown || currentAvg == null) {
-      return (avg: null, status: null);
+      return (avg: null, status: null, cost: outgoingUnitCost);
     }
     if (outgoingUnitCost == null) {
-      return (avg: null, status: Product.costStatusUnknown);
+      return (avg: null, status: Product.costStatusUnknown, cost: null);
+    }
+    final value = currentStock * currentAvg - outgoingQty * outgoingUnitCost;
+    if (value < -1e-9) {
+      return (avg: null, status: null, cost: currentAvg);
     }
     final left = currentStock - outgoingQty;
-    if (left <= 1e-9) return (avg: null, status: null);
-    final value = currentStock * currentAvg - outgoingQty * outgoingUnitCost;
-    if (value < -1e-9) return (avg: null, status: null);
-    return (avg: value / left, status: null);
+    if (left <= 1e-9) return (avg: null, status: null, cost: outgoingUnitCost);
+    return (avg: value / left, status: null, cost: outgoingUnitCost);
   }
 
   /// S2-02: cancels an issued return. Stock goes back the other way through
@@ -4806,6 +4819,15 @@ class DatabaseHelper {
           outgoingQty: qty,
           outgoingUnitCost: unitCost,
         );
+        if (r.cost != unitCost) {
+          // S2-R2: the journal reversal takes the return cost out of 1140;
+          // removing less from stock would make them drift. Refused (rare:
+          // the average fell below the return cost since).
+          throw const ReturnDocumentException(
+            ReturnDocumentException.invalidReturn,
+            'average fell below the return cost; adjust stock instead',
+          );
+        }
         newAvg = r.avg;
         newStatus = r.status;
       } else if (unitCost == null) {
@@ -5170,7 +5192,12 @@ class DatabaseHelper {
       math.min(minor(original.remaining), totalMinor),
     );
     final refundMinor = totalMinor - appliedMinor;
-    final refundMethod = doc.paymentMethod ?? original.paymentMethod ?? 'cash';
+    // S2-R2: explicit default (cash), never the original's method blindly;
+    // paying money back is a payments action.
+    final refundMethod = doc.paymentMethod ?? 'cash';
+    if (refundMinor > 0) {
+      AccessGuard.require(PermissionRegistry.paymentsRecord);
+    }
 
     // Purchase return: stock must be on hand (authoritative validator).
     // A purchase line added `quantity` units to stock (see the purchase
@@ -5222,7 +5249,7 @@ class DatabaseHelper {
         'amount': applied,
         'payment_method': null,
         'date': doc.date.toIso8601String(),
-        'notes': 'Return credit ${returnDoc.documentNumber}',
+        'notes': null, // S2-R2: the origin says what it is (no English text)
         'receipt_document_id': docId,
         'payment_origin': PaymentOrigin.returnCredit,
       });
@@ -5298,14 +5325,14 @@ class DatabaseHelper {
             }
           } else {
             // Purchase line cost per purchased unit (same unit as stockQty).
-            unitCost = (orig['unit_cost'] as num?)?.toDouble();
             final r = _resolveOutgoingAverage(
               currentStock: currentStock,
               currentAvg: currentAvg,
               priorCostStatus: priorStatus,
               outgoingQty: stockQty,
-              outgoingUnitCost: unitCost,
+              outgoingUnitCost: (orig['unit_cost'] as num?)?.toDouble(),
             );
+            unitCost = r.cost; // S2-R2: the cost actually removed
             newAvg = r.avg;
             newStatus = r.status;
           }
@@ -7352,12 +7379,15 @@ class DatabaseHelper {
 
       if (canonicalReverse > 0) {
         // Auditable reversal entry in document_payments linked to original receipt
+        // S2-R2: a return's credit row has no method/notes; its reversal
+        // mirrors it so by-method reports net to zero.
+        final isReturnCredit = DocumentTypes.isReturn(docType);
         await _insertDocumentPaymentTxn(txn, {
           'document_id': targetId,
           'amount': -canonicalReverse,
-          'payment_method': receipt.paymentMethod,
+          'payment_method': isReturnCredit ? null : receipt.paymentMethod,
           'date': receipt.date.toIso8601String(),
-          'notes': 'Reversal: cancelled $docType $docNum',
+          'notes': isReturnCredit ? null : 'Reversal: cancelled $docType $docNum',
           'receipt_document_id': receiptId,
           'payment_origin': PaymentOrigin.reversal,
         });
@@ -8606,7 +8636,25 @@ class DatabaseHelper {
       JOIN documents d ON d.id = dp.document_id
       WHERE d.status != '${DocumentStatus.cancelled}'
         AND dp.date >= ? AND dp.date <= ?
+        AND $nonReturnPaymentSql
       GROUP BY d.currency_code
+    ''',
+      [fromStr, toStr],
+    );
+
+    // 2c. S2-R2: money refunded by returns (sales: out, purchase: in).
+    final refundRows = await db.rawQuery(
+      '''
+      SELECT
+        currency_code,
+        COALESCE(SUM(CASE WHEN type = 'purchase_return' THEN paid ELSE 0 END), 0) AS standaloneIn,
+        COALESCE(SUM(CASE WHEN type = 'sales_return' THEN paid ELSE 0 END), 0) AS standaloneOut
+      FROM documents
+      WHERE status NOT IN ('${DocumentStatus.draft}', '${DocumentStatus.cancelled}')
+        AND type IN ('sales_return', 'purchase_return')
+        AND paid > 0
+        AND date >= ? AND date <= ?
+      GROUP BY currency_code
     ''',
       [fromStr, toStr],
     );
@@ -8668,7 +8716,7 @@ class DatabaseHelper {
       }
     }
 
-    for (final r in standaloneVoucherRows) {
+    for (final r in [...standaloneVoucherRows, ...refundRows]) {
       final code = (r['currency_code'] as String?)?.trim() ?? 'SDG';
       if (code.isNotEmpty) {
         allCurrencies.add(code);
@@ -8890,12 +8938,15 @@ class DatabaseHelper {
     final toStr = to.toIso8601String();
 
     final dpWhere = StringBuffer(
-      "d.status != '${DocumentStatus.cancelled}' AND dp.date >= ? AND dp.date <= ?",
+      "d.status != '${DocumentStatus.cancelled}' AND dp.date >= ? AND dp.date <= ? "
+      "AND $nonReturnPaymentSql",
     );
+    // S2-R2: returns' refunds (doc.paid) are real money movements.
     final vWhere = StringBuffer(
       "v.status NOT IN ('${DocumentStatus.draft}', '${DocumentStatus.cancelled}') "
-      "AND v.type IN ('payment_receipt', 'expense_voucher') "
-      "AND v.id NOT IN (SELECT DISTINCT receipt_document_id FROM document_payments WHERE receipt_document_id IS NOT NULL) "
+      "AND ((v.type IN ('payment_receipt', 'expense_voucher') "
+      "AND v.id NOT IN (SELECT DISTINCT receipt_document_id FROM document_payments WHERE receipt_document_id IS NOT NULL)) "
+      "OR (v.type IN ('sales_return', 'purchase_return') AND v.paid > 0)) "
       "AND v.date >= ? AND v.date <= ?",
     );
 
@@ -8947,12 +8998,15 @@ class DatabaseHelper {
     final toStr = to.toIso8601String();
 
     final dpWhere = StringBuffer(
-      "d.status != '${DocumentStatus.cancelled}' AND dp.date >= ? AND dp.date <= ?",
+      "d.status != '${DocumentStatus.cancelled}' AND dp.date >= ? AND dp.date <= ? "
+      "AND $nonReturnPaymentSql",
     );
+    // S2-R2: returns' refunds (doc.paid) are real money movements.
     final vWhere = StringBuffer(
       "v.status NOT IN ('${DocumentStatus.draft}', '${DocumentStatus.cancelled}') "
-      "AND v.type IN ('payment_receipt', 'expense_voucher') "
-      "AND v.id NOT IN (SELECT DISTINCT receipt_document_id FROM document_payments WHERE receipt_document_id IS NOT NULL) "
+      "AND ((v.type IN ('payment_receipt', 'expense_voucher') "
+      "AND v.id NOT IN (SELECT DISTINCT receipt_document_id FROM document_payments WHERE receipt_document_id IS NOT NULL)) "
+      "OR (v.type IN ('sales_return', 'purchase_return') AND v.paid > 0)) "
       "AND v.date >= ? AND v.date <= ?",
     );
 
@@ -8987,8 +9041,8 @@ class DatabaseHelper {
 
         SELECT
           LOWER(COALESCE(v.payment_method, 'cash')) AS method,
-          CASE WHEN v.type = 'payment_receipt' THEN v.paid ELSE 0 END AS in_amount,
-          CASE WHEN v.type = 'expense_voucher' THEN v.paid ELSE 0 END AS out_amount
+          CASE WHEN v.type IN ('payment_receipt', 'purchase_return') THEN v.paid ELSE 0 END AS in_amount,
+          CASE WHEN v.type IN ('expense_voucher', 'sales_return') THEN v.paid ELSE 0 END AS out_amount
         FROM documents v
         WHERE $vWhere
       )

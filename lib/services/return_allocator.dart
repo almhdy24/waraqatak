@@ -75,11 +75,13 @@ abstract final class ReturnAllocator {
     final exclusive = consistent && s0 - d0 + t0 == g0;
     final inclusive = consistent && !exclusive && s0 - d0 == g0;
 
-    ({int disc, int tax, int total}) headerCum(Map<int, double> returned) {
-      final sub = originalLines.fold<int>(
-        0,
-        (a, l) => a + lineCum(l.id, returned[l.id] ?? 0),
-      );
+    // S2-R2: the header share follows the line totals ACTUALLY taken
+    // ([sub] = stored + this return), so each return keeps
+    // total == sub - disc (+ tax) even after a cancelled return in between.
+    ({int disc, int tax, int total}) headerCum(
+      Map<int, double> returned,
+      int sub,
+    ) {
       final complete = originalLines.every(
         (l) => (returned[l.id] ?? 0) >= l.quantity - qtyEps,
       );
@@ -101,6 +103,7 @@ abstract final class ReturnAllocator {
               if (byId.containsKey(e.key)) e.key: lineCum(e.key, e.value),
           },
     );
+    final subBefore = stored.values.fold<int>(0, (a, v) => a + v);
     final running = Map<int, double>.of(alreadyReturned);
     final lineMinor = <int>[];
     for (final (oid, qty) in requested) {
@@ -110,8 +113,9 @@ abstract final class ReturnAllocator {
       stored[oid] = (stored[oid] ?? 0) + m;
       lineMinor.add(m);
     }
-    final before = storedHeader ?? headerCum(alreadyReturned);
-    final after = headerCum(running);
+    final subAfter = stored.values.fold<int>(0, (a, v) => a + v);
+    final before = storedHeader ?? headerCum(alreadyReturned, subBefore);
+    final after = headerCum(running, subAfter);
     return ReturnAllocation(
       lineMinor,
       lineMinor.fold<int>(0, (a, m) => a + m),

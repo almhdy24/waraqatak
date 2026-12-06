@@ -564,6 +564,35 @@ class PostingService {
     }
   }
 
+  /// S2-R2: part of a purchase return's stocked net NOT taken out of 1140:
+  /// per stocked line, allocated net minus the value that actually left
+  /// stock (quantity x the unit cost recorded on the return line), when that
+  /// difference is at least one minor unit. Shared with the derived ledger.
+  static double purchaseReturnCostBack(
+    Document doc,
+    List<DocumentItem> items,
+    Map<int, Product> products,
+    int decimalDigits,
+  ) {
+    if (doc.subtotal.abs() <= 0.000000001) return 0;
+    final minorUnit = 1 / MoneyUtils.toMinorUnits(1, decimalDigits);
+    final net = doc.total - doc.taxAmount;
+    var back = 0.0;
+    for (final it in items) {
+      final p = it.productId == null ? null : products[it.productId];
+      if (p == null ||
+          p.type != Product.typeProduct ||
+          it.effectiveBaseQuantity <= 0 ||
+          it.unitCost == null) {
+        continue;
+      }
+      final allocated = it.total / doc.subtotal * net;
+      final removed = it.quantity * it.unitCost!;
+      if (allocated - removed >= minorUnit) back += allocated - removed;
+    }
+    return back;
+  }
+
   /// S2-02 purchase return: mirror of the purchase entry (payable debited,
   /// inventory/expenses and input tax credited with the same split rule),
   /// and the supplier's refund of any excess received in money.
@@ -581,13 +610,21 @@ class PostingService {
     final taxMinor = MoneyUtils.toMinorUnits(doc.taxAmount, decimalDigits);
     final netMinor = totalMinor - taxMinor;
     if (totalMinor <= 0) return;
-    final (stockedMinor, expensedMinor) = _purchaseSplit(
+    final (rawStockedMinor, expensedMinor) = _purchaseSplit(
       doc,
       items,
       products,
       netMinor,
       decimalDigits,
     );
+    // S2-R2: units that left stock at the current average (below their
+    // original cost, D-S2-02) take only that value out of 1140; the rest of
+    // their cost was already expensed through cost of sales -> back to 5100.
+    final costBackMinor = MoneyUtils.toMinorUnits(
+      purchaseReturnCostBack(doc, items, products, decimalDigits),
+      decimalDigits,
+    ).clamp(0, rawStockedMinor);
+    final stockedMinor = rawStockedMinor - costBackMinor;
     out.add(
       JournalEntryDraft(
         entryNo: nextEntryNo('JE-PRT'),
@@ -607,6 +644,11 @@ class PostingService {
             JournalLineDraft(
               accountCode: Accounts.inventory.code,
               creditMinor: stockedMinor,
+            ),
+          if (costBackMinor > 0)
+            JournalLineDraft(
+              accountCode: Accounts.cogs.code,
+              creditMinor: costBackMinor,
             ),
           if (expensedMinor > 0)
             JournalLineDraft(

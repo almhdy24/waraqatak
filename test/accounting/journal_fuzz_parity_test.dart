@@ -37,6 +37,7 @@ void main() {
   late Business business;
   final strict = Accounts.all.map((a) => a.code).where((c) => c != '5900').toList();
 
+  var strictMode = false;
   Future<(List<String>, List<String>)> check() async {
     final hard = <String>[], soft = <String>[];
     final book = await LedgerService.load(currencyCode: 'SDG');
@@ -60,6 +61,10 @@ void main() {
       if (diff != 0)
         (strict.contains(a.code) ? hard : soft).add('${a.code}:$diff');
     }
+    // S2-R2: with stock never negative (strict seeds) the inventory account
+    // can never go negative either (returns take out at most the value that
+    // left stock).
+    if (strictMode && (j['1140'] ?? 0) < 0) hard.add('1140<0:${j['1140']}');
     final mm = await raw.rawQuery(
       'SELECT p.id, p.stock_quantity s, COALESCE((SELECT SUM(quantity) FROM stock_movements m WHERE m.product_id=p.id),0) q FROM products p WHERE p.type="product"',
     );
@@ -116,6 +121,7 @@ void main() {
     final strictStock = cfg.$2;
     test('fuzz seed $seed strict=$strictStock', () async {
       final rnd = Random(seed);
+      strictMode = strictStock;
       final rr = Random(seed + 1000);
       final returns = <int>[];
       var returnOps = 0;

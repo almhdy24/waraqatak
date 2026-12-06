@@ -1244,6 +1244,7 @@ class BusinessReportingService {
         AND d.status NOT IN ('draft', 'cancelled')
         AND (d.currency_code = ? OR d.currency_code IS NULL)
         AND dp.date >= ? AND dp.date <= ?
+        AND ${DatabaseHelper.nonReturnPaymentSql}
     ''',
       [effectiveCurrency, fromStr, toStr],
     );
@@ -1303,6 +1304,7 @@ class BusinessReportingService {
         AND d.status NOT IN ('draft', 'cancelled')
         AND (d.currency_code = ? OR d.currency_code IS NULL)
         AND dp.date >= ? AND dp.date <= ?
+        AND ${DatabaseHelper.nonReturnPaymentSql}
     ''',
       [effectiveCurrency, fromStr, toStr],
     );
@@ -1343,6 +1345,33 @@ class BusinessReportingService {
       disbursementsByMethod[method] =
           (disbursementsByMethod[method] ?? 0.0) + amt;
       totalDisbursed += amt;
+    }
+
+    // S2-R2: refunds of returns (sales: money out, purchase: money in).
+    final refundRows = await db.rawQuery(
+      '''
+      SELECT r.type, r.paid AS amount,
+        COALESCE(r.payment_method, 'cash') AS payment_method
+      FROM documents r
+      WHERE r.type IN ('sales_return', 'purchase_return')
+        AND r.status NOT IN ('draft', 'cancelled')
+        AND r.paid > 0
+        AND (r.currency_code = ? OR r.currency_code IS NULL)
+        AND r.date >= ? AND r.date <= ?
+    ''',
+      [effectiveCurrency, fromStr, toStr],
+    );
+    for (final r in refundRows) {
+      final amt = (r['amount'] as num?)?.toDouble() ?? 0.0;
+      final method = (r['payment_method'] as String?)?.toLowerCase() ?? 'cash';
+      if (r['type'] == 'sales_return') {
+        disbursementsByMethod[method] =
+            (disbursementsByMethod[method] ?? 0.0) + amt;
+        totalDisbursed += amt;
+      } else {
+        collectionsByMethod[method] = (collectionsByMethod[method] ?? 0.0) + amt;
+        totalCollected += amt;
+      }
     }
 
     return DailyClosingSummary(

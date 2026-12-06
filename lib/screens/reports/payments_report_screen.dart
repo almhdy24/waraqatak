@@ -132,7 +132,9 @@ class _PaymentsReportScreenState extends State<PaymentsReportScreen> {
                   CurrencyUtils.getPaymentMethodLabel(methodKey, l10n))
             : '—';
         final isIn =
-            r['doc_type'] == 'invoice' || r['doc_type'] == 'payment_receipt';
+            r['doc_type'] == 'invoice' ||
+            r['doc_type'] == 'payment_receipt' ||
+            r['doc_type'] == 'purchase_return';
         final typeStr = isIn ? l10n.receivedPayments : l10n.madePayments;
         final amt = (r['amount'] as num?)?.toDouble() ?? 0.0;
         final curr = (r['currency_code'] as String?)?.trim() ?? baseCurrency;
@@ -236,7 +238,9 @@ class _PaymentsReportScreenState extends State<PaymentsReportScreen> {
                 CurrencyUtils.getPaymentMethodLabel(methodKey, l10n))
           : '';
       final isIn =
-          r['doc_type'] == 'invoice' || r['doc_type'] == 'payment_receipt';
+          r['doc_type'] == 'invoice' ||
+            r['doc_type'] == 'payment_receipt' ||
+            r['doc_type'] == 'purchase_return';
       final typeStr = isIn ? 'in' : 'out';
       final amt = (r['amount'] as num?)?.toDouble() ?? 0.0;
       final curr = (r['currency_code'] as String?)?.trim() ?? baseCurrency;
@@ -294,7 +298,9 @@ class _PaymentsReportScreenState extends State<PaymentsReportScreen> {
         final code = c.isNotEmpty ? c : 'SDG';
         final amt = (r['amount'] as num?)?.toDouble() ?? 0.0;
         final isIn =
-            r['doc_type'] == 'invoice' || r['doc_type'] == 'payment_receipt';
+            r['doc_type'] == 'invoice' ||
+            r['doc_type'] == 'payment_receipt' ||
+            r['doc_type'] == 'purchase_return';
         final prev = totalsByCurrency[code] ?? (inAmount: 0.0, outAmount: 0.0);
         totalsByCurrency[code] = (
           inAmount: prev.inAmount + (isIn ? amt : 0.0),
@@ -640,7 +646,8 @@ class _PaymentsReportScreenState extends State<PaymentsReportScreen> {
         final amount = (row['amount'] as num).toDouble();
         final isIn =
             row['doc_type'] == 'invoice' ||
-            row['doc_type'] == 'payment_receipt';
+            row['doc_type'] == 'payment_receipt' ||
+            row['doc_type'] == 'purchase_return';
         final color = isIn
             ? AppStatusColors.fg(context, AppStatus.success)
             : AppStatusColors.fg(context, AppStatus.warning);

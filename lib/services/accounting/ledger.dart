@@ -5,6 +5,7 @@ import '../../models/document_status.dart';
 import '../../models/product.dart';
 import '../../models/stock_movement.dart';
 import '../../utils/money_utils.dart';
+import 'posting_service.dart';
 
 /// Account classes of the chart of accounts.
 enum AccountType { asset, liability, equity, revenue, expense }
@@ -434,6 +435,15 @@ class LedgerBuilder {
       if (_isStocked(it, input.products)) stocked += _allocatedNet(d, it);
     }
     final expensed = net - stocked;
+    // S2-R2: same rule as PostingService (value that left stock only).
+    var costBack = PostingService.purchaseReturnCostBack(
+      d,
+      items,
+      input.products,
+      input.decimalDigits,
+    );
+    if (costBack > stocked) costBack = stocked;
+    stocked -= costBack;
     out.add(
       JournalEntry(
         date: d.date,
@@ -444,6 +454,8 @@ class LedgerBuilder {
           JournalLine(Accounts.payables, debit: d.total, contactId: d.contactId),
           if (stocked.abs() > _eps)
             JournalLine(Accounts.inventory, credit: stocked),
+          if (costBack.abs() > _eps)
+            JournalLine(Accounts.cogs, credit: costBack),
           if (expensed.abs() > _eps)
             JournalLine(Accounts.operatingExpenses, credit: expensed),
           if (d.taxAmount.abs() > _eps)
@@ -624,12 +636,18 @@ class LedgerBuilder {
                 returnIn: true),
           );
         } else {
+          final allocated = _allocatedNet(d, it);
+          final removed = it.unitCost == null
+              ? allocated
+              : (it.quantity * it.unitCost! < allocated
+                    ? it.quantity * it.unitCost!
+                    : allocated);
           events.add(
             _StockEvent(
               d.date,
               it.productId!,
               -q,
-              unitCost: _allocatedNet(d, it) / q,
+              unitCost: removed / q,
               doc: d,
               valueOnly: true,
             ),
