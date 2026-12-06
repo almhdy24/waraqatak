@@ -107,3 +107,10 @@ A document never commits without its journal entries. A posting bug blocks the s
 - **Stock.** Approval runs the same transaction body as finalize (`_finalizeStocktakeSession`): period lock, discrepancy applied onto live stock via `StockLedger.record` (INV-16), plus `approved_by/at` and audit `stocktake_approved`. Submit/reject touch no stock.
 - **Also fixed:** `updateStocktakeItemCount` accepted counts for completed/cancelled sessions; now only in_progress/draft (StocktakeApprovalException.notActive).
 - **Gap:** the maker can cancel a submitted session (no stock effect).
+
+## D-S2-10 — Business alerts (2026-12-06)
+
+- **Computed, not stored.** `BusinessAlertsService.compute()` queries the live DB each time (home load, alerts screen); nothing persisted but toggles (`alert_<type>_enabled`, default on) and `alert_overdue_days` (default 30), both `settings.manage` + audited.
+- **Definitions.** Overdue = issued, non-cancelled invoice with remaining > 0 dated before today − N days (no due-date field exists). Low stock = active stocked product with `min_stock > 0` and stock ≤ min (out-of-stock items without a minimum are not alerted). Credit limit = open balance from `checkCreditLimit` (open invoices − unapplied deposits) above the limit in minor units. Shift left open = open shift opened before today (own; all with `shifts.view_all`). Books not closed = `books_closed_through` before last month's end while non-draft documents exist in the unclosed span up to it.
+- **Permissions.** Each alert requires the permission of the data it reveals (receivables, products.view, contacts.view_balances, shifts.open, accounting.period_lock); the screen itself is public and shows only permitted alerts.
+- **Notifications.** None: pubspec has no local-notification plugin and adding dependencies was out of scope.
