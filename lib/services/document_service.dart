@@ -13,6 +13,7 @@ import 'access/permission_registry.dart';
 import 'analytics/analytics_service.dart';
 import 'feature_access.dart';
 import 'license_service.dart';
+import 'return_allocator.dart';
 
 class DocumentItemInput {
   final String description;
@@ -76,7 +77,84 @@ class ReturnLineInput {
   const ReturnLineInput({required this.originalItemId, required this.quantity});
 }
 
+/// S2-03: an original line with what is still returnable from it.
+class ReturnableLine {
+  final DocumentItem item;
+  final double returned;
+  const ReturnableLine(this.item, this.returned);
+  double get remaining {
+    final r = item.quantity - returned;
+    return r > ReturnAllocator.qtyEps ? r : 0;
+  }
+}
+
 class DocumentService {
+  /// S2-03: the return type an issued invoice/purchase can take, or null
+  /// (other types, drafts, cancelled documents).
+  static String? returnTypeFor(Document d) {
+    if (d.status == DocumentStatus.draft ||
+        d.status == DocumentStatus.cancelled) {
+      return null;
+    }
+    return switch (d.type) {
+      'invoice' => DocumentTypes.salesReturn,
+      'purchase' => DocumentTypes.purchaseReturn,
+      _ => null,
+    };
+  }
+
+  /// S2-03: permission needed to create a return of [returnType].
+  static String returnPermissionFor(String returnType) =>
+      returnType == DocumentTypes.purchaseReturn
+      ? PermissionRegistry.purchasesReturn
+      : PermissionRegistry.salesReturn;
+
+  /// S2-03: original lines with returned / remaining returnable quantities.
+  static Future<List<ReturnableLine>> getReturnableLines(int originalId) async {
+    final db = DatabaseHelper.instance;
+    final items = await db.getDocumentItems(originalId);
+    final returned = await db.getReturnedQuantities(originalId);
+    return [for (final it in items) ReturnableLine(it, returned[it.id] ?? 0)];
+  }
+
+  /// S2-03: returns linked to [originalId] (cancelled ones included).
+  static Future<List<Document>> getReturnsOf(int originalId) =>
+      DatabaseHelper.instance.getReturnsForDocument(originalId);
+
+  /// S2-03: total the return would get for [qtyByItem] (original line id ->
+  /// quantity), with the same allocation as the create path. Exact unless a
+  /// return was cancelled in between (then within a minor unit).
+  static double previewReturnTotal(
+    Document original,
+    List<ReturnableLine> lines,
+    Map<int, double> qtyByItem,
+  ) {
+    final digits = Currency.decimalDigitsForCode(original.currencyCode);
+    final requested = [
+      for (final l in lines)
+        if ((qtyByItem[l.item.id] ?? 0) > 0)
+          (l.item.id!, qtyByItem[l.item.id]!),
+    ];
+    if (requested.isEmpty) return 0;
+    final alloc = ReturnAllocator.allocate(
+      digits: digits,
+      originalSubtotal: original.subtotal,
+      originalDiscount: original.discount,
+      originalTax: original.taxAmount,
+      originalTotal: original.total,
+      originalLines: [
+        for (final l in lines)
+          ReturnAllocLine(l.item.id!, l.item.quantity, l.item.total),
+      ],
+      alreadyReturned: {
+        for (final l in lines)
+          if (l.returned > 0) l.item.id!: l.returned,
+      },
+      requested: requested,
+    );
+    return MoneyUtils.fromMinorUnits(alloc.total, digits);
+  }
+
   /// Creates a sales return (from an issued invoice) or a purchase return
   /// (from an issued purchase), S2-01. Prices and unit snapshots come from
   /// the original lines; the database layer validates the original, the

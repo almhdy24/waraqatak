@@ -9,6 +9,7 @@ import '../../screens/barcode_scanner_screen.dart';
 import '../../screens/business_setup_screen.dart';
 import '../../screens/contact_form_screen.dart';
 import '../../screens/custom_document_screen.dart';
+import '../../screens/create_return_screen.dart';
 import '../../screens/customer_detail_screen.dart';
 import '../../screens/customers_screen.dart';
 import '../../screens/document_detail_screen.dart';
@@ -188,6 +189,11 @@ abstract final class ScreenAccessPolicy {
     // 7. Documents & Transactions
     DocumentsScreen: const ScreenPolicy.require(PermissionRegistry.salesView),
     DocumentDetailScreen: const ScreenPolicy.require(
+      PermissionRegistry.salesView,
+    ),
+    // S2-03: the return type's own permission (sales.return /
+    // purchases.return) is enforced in the screen and the service.
+    CreateReturnScreen: const ScreenPolicy.require(
       PermissionRegistry.salesView,
     ),
     InvoiceScreen: const ScreenPolicy.require(PermissionRegistry.salesCreate),

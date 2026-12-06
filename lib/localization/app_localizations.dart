@@ -62,6 +62,42 @@ class AppLocalizations {
   String get customDocument => _t('مستند مخصص', 'Custom Document');
   String get salesReturn => _t('مرتجع مبيعات', 'Sales Return');
   String get purchaseReturn => _t('مرتجع مشتريات', 'Purchase Return');
+  // S2-03: returns UI
+  String get creditNote => _t('إشعار دائن', 'Credit Note');
+  String get debitNote => _t('إشعار مدين', 'Debit Note');
+  String get createReturn => _t('إرجاع بضاعة', 'Return Goods');
+  String get returnItemsHint => _t(
+    'اختر البنود والكميات المرتجعة',
+    'Choose the lines and quantities to return',
+  );
+  String returnableOf(String remaining, String sold) =>
+      _t('المتاح للإرجاع: $remaining من $sold', 'Returnable: $remaining of $sold');
+  String get returnAllQuantity => _t('إرجاع الكل', 'Return all');
+  String get refundMethod => _t('طريقة رد المبلغ', 'Refund method');
+  String get refundMethodHint => _t(
+    'يُخصم المرتجع أولاً من المتبقي على المستند الأصلي، ويُرد الفائض بهذه الطريقة',
+    'The return first reduces the balance still open on the original; any excess is refunded with this method',
+  );
+  String get returnReasonHint =>
+      _t('سبب الإرجاع (اختياري)', 'Return reason (optional)');
+  String get estimatedReturnTotal =>
+      _t('إجمالي المرتجع التقريبي', 'Estimated return total');
+  String get confirmReturnTitle => _t('تأكيد الإرجاع', 'Confirm return');
+  String confirmReturnMessage(String total) => _t(
+    'سيتم إنشاء مرتجع بقيمة $total وإعادة المخزون. متابعة؟',
+    'A return of $total will be created and stock updated. Continue?',
+  );
+  String get returnCreated => _t('تم إنشاء المرتجع', 'Return created');
+  String get noReturnableItems =>
+      _t('لا توجد كميات متبقية قابلة للإرجاع', 'Nothing left to return');
+  String get selectReturnQuantity =>
+      _t('أدخل كمية مرتجعة واحدة على الأقل', 'Enter at least one quantity');
+  String get linkedReturns => _t('المرتجعات المرتبطة', 'Linked returns');
+  String get originalDocument => _t('المستند الأصلي', 'Original document');
+  String get invalidReturnQuantity => _t(
+    'الكمية أكبر من المتاح للإرجاع',
+    'Quantity exceeds what is returnable',
+  );
   String get entryReturnCost =>
       _t('عكس تكلفة بضاعة مرتجعة', 'Returned goods cost reversal');
 

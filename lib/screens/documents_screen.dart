@@ -140,6 +140,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   _chip('payment_receipt', l10n.paymentReceipt),
                   _chip('expense_voucher', l10n.expenseVoucher),
                   _chip('custom', l10n.customDocument),
+                  _chip('sales_return', l10n.salesReturn),
+                  _chip('purchase_return', l10n.purchaseReturn),
                   const SizedBox(width: 8),
                   FilterChip(
                     avatar: const Icon(Icons.money_off, size: 16),

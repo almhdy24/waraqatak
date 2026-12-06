@@ -22,6 +22,7 @@ import '../utils/money_utils.dart';
 import '../utils/number_input.dart';
 import '../widgets/amount_field.dart';
 import '../widgets/status_badge.dart';
+import 'create_return_screen.dart';
 import 'customer_detail_screen.dart';
 import 'edit_document_screen.dart';
 import '../widgets/app_icons.dart';
@@ -46,6 +47,10 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   List<DocumentPayment> _payments = [];
   Document? _relatedDocument;
   Document? _convertedInvoice;
+  // S2-03: returns linked to this original / the original of this return.
+  List<Document> _returns = const [];
+  Document? _originalOfReturn;
+  bool _hasReturnable = false;
   List<PaymentMethod> _enabledMethods = [];
   List<PaymentMethod> _allMethods = [];
   Map<String, dynamic>? _refundStatusInfo;
@@ -112,6 +117,18 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         );
       }
 
+      final returns = (doc.type == 'invoice' || doc.type == 'purchase')
+          ? await DocumentService.getReturnsOf(doc.id!)
+          : const <Document>[];
+      final originalOfReturn = doc.originalDocumentId == null
+          ? null
+          : await db.getDocumentById(doc.originalDocumentId!);
+      final hasReturnable =
+          DocumentService.returnTypeFor(doc) != null &&
+          (await DocumentService.getReturnableLines(
+            doc.id!,
+          )).any((l) => l.remaining > 0);
+
       bool isAllocatedVoucher = false;
       if (doc.type == 'payment_receipt' || doc.type == 'expense_voucher') {
         final hasAlloc = await db.hasActiveAllocations(doc.id!);
@@ -133,6 +150,9 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         _allMethods = allMethods;
         _refundStatusInfo = refundInfo;
         _isAllocatedVoucher = isAllocatedVoucher;
+        _returns = returns;
+        _originalOfReturn = originalOfReturn;
+        _hasReturnable = hasReturnable;
         _loading = false;
       });
     } catch (e) {
@@ -541,11 +561,18 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
             : AccessGuard.can(PermissionRegistry.salesCreate)) &&
         (doc.paid <= 0 || AccessGuard.can(PermissionRegistry.paymentsRecord));
     final canConvert = isQuotation && !isCancelled && _convertedInvoice == null;
+    final isReturnDoc = DocumentTypes.isReturn(doc.type);
+    final returnType = DocumentService.returnTypeFor(doc);
+    final canReturn =
+        returnType != null &&
+        _hasReturnable &&
+        AccessGuard.can(DocumentService.returnPermissionFor(returnType));
     final canCancel = !isCancelled && !isDraft;
     final canDelete = isDraft || isQuotation || doc.type == 'custom';
     final canEdit =
         !isCancelled &&
         !_isAllocatedVoucher &&
+        !isReturnDoc &&
         (isPurchase
             ? AccessGuard.can(PermissionRegistry.purchasesEdit)
             : AccessGuard.can(PermissionRegistry.salesEdit));
@@ -607,21 +634,34 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           ),
           PopupMenuButton<String>(
             onSelected: (v) {
+              if (v == 'return') _openCreateReturn();
               if (v == 'copy') _copyDocument();
               if (v == 'cancel') _cancelDocument();
               if (v == 'delete') _delete();
             },
             itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'copy',
-                child: Row(
-                  children: [
-                    const Icon(Icons.copy_outlined, size: 20),
-                    const SizedBox(width: 10),
-                    Text(l10n.copyDocument),
-                  ],
+              if (canReturn)
+                PopupMenuItem(
+                  value: 'return',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.assignment_return_outlined, size: 20),
+                      const SizedBox(width: 10),
+                      Text(l10n.createReturn),
+                    ],
+                  ),
                 ),
-              ),
+              if (!isReturnDoc)
+                PopupMenuItem(
+                  value: 'copy',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.copy_outlined, size: 20),
+                      const SizedBox(width: 10),
+                      Text(l10n.copyDocument),
+                    ],
+                  ),
+                ),
               if (canCancel)
                 PopupMenuItem(
                   value: 'cancel',
@@ -742,6 +782,46 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
             ),
 
             // ── Relationship cards ───────────────────────────
+            if (isReturnDoc && _originalOfReturn != null) ...[
+              const SizedBox(height: 10),
+              _relatedCard(
+                icon: Icons.receipt_long_rounded,
+                label: l10n.originalDocument,
+                docNumber: _originalOfReturn!.documentNumber,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => DocumentDetailScreen(
+                      documentId: _originalOfReturn!.id!,
+                    ),
+                  ),
+                ).then((_) => _load()),
+              ),
+            ],
+            if (_returns.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                l10n.linkedReturns,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              for (final r in _returns) ...[
+                const SizedBox(height: 6),
+                _relatedCard(
+                  icon: Icons.assignment_return_rounded,
+                  label: r.status == DocumentStatus.cancelled
+                      ? '${_typeLabel(r.type, l10n)} (${l10n.statusCancelled})'
+                      : _typeLabel(r.type, l10n),
+                  docNumber:
+                      '${r.documentNumber} • ${FormatUtils.formatMoney(r.total)} ${r.currencySymbol}',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => DocumentDetailScreen(documentId: r.id!),
+                    ),
+                  ).then((_) => _load()),
+                ),
+              ],
+            ],
             if (isReceipt && _relatedDocument != null) ...[
               const SizedBox(height: 10),
               _relatedCard(
@@ -1222,6 +1302,24 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _openCreateReturn() async {
+    final id = await Navigator.push<int>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CreateReturnScreen(originalDocumentId: _document!.id!),
+      ),
+    );
+    if (!mounted) return;
+    await _load();
+    if (id != null && mounted) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => DocumentDetailScreen(documentId: id)),
+      );
+      if (mounted) _load();
+    }
   }
 
   Widget _card(Widget child) {

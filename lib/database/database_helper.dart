@@ -24,6 +24,7 @@ import '../services/accounting/journal_writer.dart';
 import '../services/accounting/stock_ledger.dart';
 import '../services/inventory_costing_service.dart';
 import '../services/payment_allocator.dart';
+import '../services/return_allocator.dart';
 import '../utils/arabic_search_utils.dart';
 import '../core/catalog_events.dart';
 import '../models/reference_pricing_types.dart';
@@ -4635,6 +4636,45 @@ class DatabaseHelper {
 
   // ========== Returns (S2-01) ==========
 
+  /// S2-03: quantity (in the line's sale unit) already returned per original
+  /// line by non-cancelled returns of [originalId].
+  Future<Map<int, double>> getReturnedQuantities(int originalId) async {
+    final db = await database;
+    final rows = await db.rawQuery(
+      '''
+      SELECT di.original_item_id AS oid, COALESCE(SUM(di.quantity), 0) AS q
+      FROM document_items di
+      JOIN documents d ON d.id = di.document_id
+      WHERE d.original_document_id = ? AND d.type IN (?, ?) AND d.status != ?
+        AND di.original_item_id IS NOT NULL
+      GROUP BY di.original_item_id
+      ''',
+      [
+        originalId,
+        DocumentTypes.salesReturn,
+        DocumentTypes.purchaseReturn,
+        DocumentStatus.cancelled,
+      ],
+    );
+    return {for (final r in rows) r['oid'] as int: (r['q'] as num).toDouble()};
+  }
+
+  /// S2-03: every return (cancelled ones included) taken from [originalId].
+  Future<List<Document>> getReturnsForDocument(int originalId) async {
+    final db = await database;
+    final rows = await db.query(
+      'documents',
+      where: 'original_document_id = ? AND type IN (?, ?)',
+      whereArgs: [
+        originalId,
+        DocumentTypes.salesReturn,
+        DocumentTypes.purchaseReturn,
+      ],
+      orderBy: 'date ASC, id ASC',
+    );
+    return rows.map(Document.fromMap).toList();
+  }
+
   /// Average cost/status after stock comes IN at [incomingUnitCost] (purchase
   /// or sales return). Prior known: weighted average. Prior unknown: the
   /// incoming cost becomes the average and is trusted only when stock is
@@ -5015,31 +5055,13 @@ class DatabaseHelper {
       }
     }
 
-    // Lines built from the original line (snapshot preserved). Amounts are
-    // allocated cumulatively in minor units (S2-R1, D-S2-R1): the cumulative
-    // returned share of a line/header amount is round(original x returned /
-    // original base) and a return takes the difference to what earlier
-    // returns already took. Never negative, never above the original, and
-    // the completing return lands exactly on the original amounts.
+    // Lines built from the original line (snapshot preserved). Amounts come
+    // from the shared pure [ReturnAllocator] (S2-R1 rules, also used by the
+    // UI preview), fed with what active returns already stored so a
+    // cancelled return in between cannot make the series drift.
     final digits = Currency.decimalDigitsForCode(doc.currencyCode);
     int minor(Object? v) =>
         MoneyUtils.toMinorUnits((v as num?)?.toDouble() ?? 0, digits);
-    int share(int whole, double part, double of) {
-      if (of <= 0) return 0;
-      final v = (whole * part / of).round();
-      return whole >= 0 ? v.clamp(0, whole) : v.clamp(whole, 0);
-    }
-
-    int lineCum(int oid, double returnedQty) {
-      final orig = originalLines[oid]!;
-      final origQty = (orig['quantity'] as num?)?.toDouble() ?? 0;
-      final whole = minor(orig['total']);
-      if (returnedQty >= origQty - qtyEps) return whole;
-      return share(whole, returnedQty, origQty);
-    }
-
-    // What active (non-cancelled) returns already took, as stored: a
-    // cancelled return in between must not make the series drift.
     final storedLine = <int, int>{};
     for (final r in await txn.rawQuery(
       '''
@@ -5056,17 +5078,40 @@ class DatabaseHelper {
     }
     final storedHeader = (await txn.rawQuery(
       '''
-      SELECT COALESCE(SUM(subtotal), 0) AS s, COALESCE(SUM(discount), 0) AS d,
-             COALESCE(SUM(tax_amount), 0) AS t, COALESCE(SUM(total), 0) AS g
+      SELECT COALESCE(SUM(discount), 0) AS d, COALESCE(SUM(tax_amount), 0) AS t,
+             COALESCE(SUM(total), 0) AS g
       FROM documents
       WHERE original_document_id = ? AND type = ? AND status != ?
       ''',
       [originalId, doc.type, DocumentStatus.cancelled],
     )).first;
+    final alloc = ReturnAllocator.allocate(
+      digits: digits,
+      originalSubtotal: original.subtotal,
+      originalDiscount: original.discount,
+      originalTax: original.taxAmount,
+      originalTotal: original.total,
+      originalLines: [
+        for (final e in originalLines.entries)
+          ReturnAllocLine(
+            e.key,
+            (e.value['quantity'] as num?)?.toDouble() ?? 0,
+            (e.value['total'] as num?)?.toDouble() ?? 0,
+          ),
+      ],
+      alreadyReturned: alreadyReturned,
+      requested: [for (final it in items) (it.originalItemId!, it.quantity)],
+      storedLine: storedLine,
+      storedHeader: (
+        disc: minor(storedHeader['d']),
+        tax: minor(storedHeader['t']),
+        total: minor(storedHeader['g']),
+      ),
+    );
 
-    final running = Map<int, double>.of(alreadyReturned);
     final lines = <DocumentItem>[];
-    for (final it in items) {
+    for (var i = 0; i < items.length; i++) {
+      final it = items[i];
       final oid = it.originalItemId!;
       final orig = originalLines[oid]!;
       final origQty = (orig['quantity'] as num?)?.toDouble() ?? 0;
@@ -5074,13 +5119,6 @@ class DatabaseHelper {
           (orig['unit_conversion_factor'] as num?)?.toDouble() ?? 1.0;
       final origBase =
           (orig['base_quantity'] as num?)?.toDouble() ?? origQty * factor;
-      final after = (running[oid] ?? 0) + it.quantity;
-      running[oid] = after;
-      final lineMinor = math.max(
-        0,
-        lineCum(oid, after) - (storedLine[oid] ?? 0),
-      );
-      storedLine[oid] = (storedLine[oid] ?? 0) + lineMinor;
       lines.add(
         DocumentItem(
           documentId: 0,
@@ -5088,7 +5126,7 @@ class DatabaseHelper {
           description: orig['description'] as String,
           quantity: it.quantity,
           price: (orig['price'] as num?)?.toDouble() ?? 0,
-          total: MoneyUtils.fromMinorUnits(lineMinor, digits),
+          total: MoneyUtils.fromMinorUnits(alloc.lineMinor[i], digits),
           taxable: (orig['taxable'] as int?) == 1,
           taxRate: (orig['tax_rate'] as num?)?.toDouble(),
           pricingCategory: orig['pricing_category'] as String?,
@@ -5105,48 +5143,10 @@ class DatabaseHelper {
       );
     }
 
-    final linesWhole = originalLines.keys.fold<int>(
-      0,
-      (a, k) => a + lineCum(k, double.infinity),
-    );
-    final s0 = minor(original.subtotal);
-    final d0 = minor(original.discount);
-    final t0 = minor(original.taxAmount);
-    final g0 = minor(original.total);
-    // Header identity of the original: exclusive tax (total = sub - disc +
-    // tax) or inclusive tax (total = sub - disc). Legacy headers matching
-    // neither (or whose lines do not add up) are shared proportionally.
-    final consistent = linesWhole == s0;
-    final exclusive = consistent && s0 - d0 + t0 == g0;
-    final inclusive = consistent && !exclusive && s0 - d0 == g0;
-    ({int sub, int disc, int tax, int total}) headerCum(
-      Map<int, double> returned,
-    ) {
-      final sub = originalLines.keys.fold<int>(
-        0,
-        (a, k) => a + lineCum(k, returned[k] ?? 0),
-      );
-      final complete = originalLines.entries.every(
-        (e) =>
-            (returned[e.key] ?? 0) >=
-            ((e.value['quantity'] as num?)?.toDouble() ?? 0) - qtyEps,
-      );
-      if (complete) return (sub: sub, disc: d0, tax: t0, total: g0);
-      final disc = share(d0, sub.toDouble(), linesWhole.toDouble());
-      final tax = share(t0, sub.toDouble(), linesWhole.toDouble());
-      final total = exclusive
-          ? sub - disc + tax
-          : inclusive
-          ? sub - disc
-          : share(g0, sub.toDouble(), linesWhole.toDouble());
-      return (sub: sub, disc: disc, tax: tax, total: total);
-    }
-
-    final cumAfter = headerCum(running);
-    final subMinor = lines.fold<int>(0, (a, l) => a + minor(l.total));
-    final discMinor = cumAfter.disc - minor(storedHeader['d']);
-    final taxMinor = cumAfter.tax - minor(storedHeader['t']);
-    final totalMinor = cumAfter.total - minor(storedHeader['g']);
+    final subMinor = alloc.subtotal;
+    final discMinor = alloc.discount;
+    final taxMinor = alloc.tax;
+    final totalMinor = alloc.total;
     if (subMinor < 0 || discMinor < 0 || taxMinor < 0 || totalMinor < 0) {
       throw const ReturnDocumentException(
         ReturnDocumentException.invalidReturn,
