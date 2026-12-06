@@ -18,3 +18,16 @@ A document never commits without its journal entries. A posting bug blocks the s
 
 ## D-S1-04 — Validation at boundaries
 `MoneyUtils.round/toMinorUnits` stay total (NaN/∞ → 0); `MoneyUtils.requireValid` (finite, |x| ≤ 1e12) is called at every money/quantity boundary.
+
+## D-S2-01 — Returns foundation: no journal posting until S2-02 (2026-12-06)
+
+**Decision.** `sales_return` / `purchase_return` are separate document types linked by the new additive `documents.original_document_id` and `document_items.original_item_id` (v39; `related_document_id` is NOT reused because receipts/quotations already overload it). Created only issued and unpaid (`paid = remaining = 0`) via `DocumentService.createReturn` → `DatabaseHelper.insertDocumentWithItems` → `_insertReturnTxn`. `PostingService` has an explicit no-op case for both types (no drafts); `LedgerBuilder` posts nothing either but counts return movements as explained stock (never "unexplained opening stock"), so journal == derived holds with zero drift.
+
+**Why.** Posting rules (revenue/AR/AP/tax/COGS reversal and settlement) are S2-02; partial posting now would have to be re-done. No UI exists before S2-03, so no user can create a return in between.
+
+**Consequences / gaps until S2-02/S2-03.**
+- Stock moves via `StockLedger` at the original line cost (sales: line `unit_cost` → `provisional_unit_cost` → original sale movement cost; purchase: line unit cost per base unit) and updates the weighted average; book inventory (1140) does not reflect returns until S2-02.
+- Return totals: proportional share of the original's discount/tax/total; the return that completes all lines takes the exact remainder.
+- Cancel/edit/copy of a return and cancel/edit of an original with active returns are refused (`ReturnDocumentException`, localized via `AppLocalizations.returnErrorMessage`).
+- Reports filter by explicit types, so returns are excluded from sales/purchase totals, aging and balances until S2-02/S2-03 net them.
+- New permissions `sales.return` / `purchases.return` (sensitive); v39 grants them to every role already holding `sales.cancel` / `purchases.cancel`.

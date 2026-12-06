@@ -48,6 +48,7 @@ abstract final class PermissionRegistry {
   static const String salesCancel = 'sales.cancel';
   static const String salesDelete = 'sales.delete';
   static const String salesRefund = 'sales.refund';
+  static const String salesReturn = 'sales.return'; // S2-01
 
   // Purchases
   static const String purchasesView = 'purchases.view';
@@ -55,6 +56,7 @@ abstract final class PermissionRegistry {
   static const String purchasesEdit = 'purchases.edit';
   static const String purchasesCancel = 'purchases.cancel';
   static const String purchasesDelete = 'purchases.delete';
+  static const String purchasesReturn = 'purchases.return'; // S2-01
 
   // Payments & Vouchers
   static const String paymentsRecord = 'payments.record';
@@ -149,6 +151,11 @@ abstract final class PermissionRegistry {
       group: PermissionGroup.sales,
       isSensitive: true,
     ),
+    PermissionItem(
+      key: salesReturn,
+      group: PermissionGroup.sales,
+      isSensitive: true,
+    ),
 
     // Purchases
     PermissionItem(
@@ -170,6 +177,11 @@ abstract final class PermissionRegistry {
     PermissionItem(
       key: purchasesDelete,
       group: PermissionGroup.purchases,
+    ),
+    PermissionItem(
+      key: purchasesReturn,
+      group: PermissionGroup.purchases,
+      isSensitive: true,
     ),
 
     // Payments & Vouchers

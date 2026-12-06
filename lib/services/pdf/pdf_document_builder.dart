@@ -608,6 +608,8 @@ class PdfDocumentBuilder {
       'payment_receipt' => l10n.paymentReceipt,
       'expense_voucher' => l10n.expenseVoucher,
       'custom' => l10n.customDocument,
+      'sales_return' => l10n.salesReturn,
+      'purchase_return' => l10n.purchaseReturn,
       _ => l10n.documents,
     };
   }

@@ -105,6 +105,12 @@ class PostingService {
           isAllocated: isAllocated,
         );
         break;
+
+      case 'sales_return':
+      case 'purchase_return':
+        // S2-01 (D-S2-01): returns post nothing until the S2-02 posting
+        // rules land; the derived ledger mirrors this (zero drift).
+        break;
     }
 
     return results;

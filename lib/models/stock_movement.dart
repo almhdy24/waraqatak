@@ -4,6 +4,8 @@ class StockMovement {
   static const String typeSale = 'sale';
   static const String typeCancellation = 'cancellation';
   static const String typeAdjustment = 'adjustment';
+  static const String typeSaleReturn = 'sale_return'; // S2-01, stock in
+  static const String typePurchaseReturn = 'purchase_return'; // S2-01, out
 
   static const String costStatusKnown = 'known';
   static const String costStatusReconstructed = 'reconstructed';

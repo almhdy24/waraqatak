@@ -68,7 +68,80 @@ class DocumentItemInput {
   }
 }
 
+/// One line of a return (S2-01): which original line, and how many of its
+/// units (in the original line's sale unit) come back.
+class ReturnLineInput {
+  final int originalItemId;
+  final double quantity;
+  const ReturnLineInput({required this.originalItemId, required this.quantity});
+}
+
 class DocumentService {
+  /// Creates a sales return (from an issued invoice) or a purchase return
+  /// (from an issued purchase), S2-01. Prices and unit snapshots come from
+  /// the original lines; the database layer validates the original, the
+  /// returnable quantities, the period lock and the stock, and records the
+  /// stock movement at the original cost.
+  static Future<int> createReturn({
+    required String type,
+    required int originalDocumentId,
+    required List<ReturnLineInput> lines,
+    DateTime? date,
+    String? notes,
+  }) async {
+    if (!DocumentTypes.isReturn(type)) {
+      throw ArgumentError('Not a return type: $type');
+    }
+    AccessGuard.require(
+      type == DocumentTypes.salesReturn
+          ? PermissionRegistry.salesReturn
+          : PermissionRegistry.purchasesReturn,
+    );
+    for (final l in lines) {
+      MoneyUtils.requireValid(l.quantity, 'Quantity');
+      if (l.quantity <= 0) {
+        throw const ReturnDocumentException(
+          ReturnDocumentException.invalidReturn,
+          'quantity must be positive',
+        );
+      }
+    }
+    final db = DatabaseHelper.instance;
+    final original = await db.getDocumentById(originalDocumentId);
+    if (original == null) {
+      throw const ReturnDocumentException(
+        ReturnDocumentException.originalNotFound,
+      );
+    }
+    final doc = Document(
+      type: type,
+      documentNumber: '',
+      date: date ?? DateTime.now(),
+      subtotal: 0,
+      discount: 0,
+      taxRate: 0,
+      taxAmount: 0,
+      total: 0,
+      paid: 0,
+      remaining: 0,
+      notes: notes,
+      currencyCode: original.currencyCode,
+      originalDocumentId: originalDocumentId,
+    );
+    final items = [
+      for (final l in lines)
+        DocumentItem(
+          documentId: 0,
+          description: '',
+          quantity: l.quantity,
+          price: 0,
+          total: 0,
+          originalItemId: l.originalItemId,
+        ),
+    ];
+    return db.insertDocumentWithItems(doc, items);
+  }
+
   /// Computes the whole calendar day difference between two dates safely in UTC,
   /// ignoring local time of day, timestamps, and timezone hour shifts.
   static int calendarDaysBetween(DateTime a, DateTime b) {

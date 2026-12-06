@@ -420,6 +420,8 @@ class _StockMovementsScreenState extends State<StockMovementsScreen> {
     StockMovement.typeSale => l10n.salesPeriod,
     StockMovement.typeAdjustment => l10n.stockAdjustment,
     StockMovement.typeCancellation => l10n.documentCancellation,
+    StockMovement.typeSaleReturn => l10n.salesReturn,
+    StockMovement.typePurchaseReturn => l10n.purchaseReturn,
     _ => type,
   };
 
@@ -1072,6 +1074,8 @@ class _StockMovementsScreenState extends State<StockMovementsScreen> {
       'quotation' => l10n.quotation,
       'receipt' || 'payment_receipt' => l10n.paymentReceipt,
       'expense_voucher' => l10n.expenseVoucher,
+      'sales_return' => l10n.salesReturn,
+      'purchase_return' => l10n.purchaseReturn,
       _ => l10n.documents,
     };
   }

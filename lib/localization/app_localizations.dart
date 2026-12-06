@@ -60,6 +60,42 @@ class AppLocalizations {
   String get paymentReceipt => _t('إيصال دفع', 'Payment Receipt');
   String get expenseVoucher => _t('سند مصروف', 'Expense Voucher');
   String get customDocument => _t('مستند مخصص', 'Custom Document');
+  String get salesReturn => _t('مرتجع مبيعات', 'Sales Return');
+  String get purchaseReturn => _t('مرتجع مشتريات', 'Purchase Return');
+
+  /// S2-01: message for a refused return document
+  /// (see `ReturnDocumentException` codes).
+  String returnErrorMessage(String code) => switch (code) {
+    'original_not_found' => _t(
+      'المستند الأصلي غير موجود',
+      'The original document was not found',
+    ),
+    'original_wrong_type' => _t(
+      'نوع المستند الأصلي لا يناسب هذا المرتجع',
+      'The original document type does not match this return',
+    ),
+    'original_not_issued' => _t(
+      'لا يمكن الإرجاع إلا من مستند صادر وغير ملغى',
+      'Returns are only allowed from an issued, non-cancelled document',
+    ),
+    'line_not_in_original' => _t(
+      'البند غير موجود في المستند الأصلي',
+      'The line does not belong to the original document',
+    ),
+    'quantity_exceeded' => _t(
+      'الكمية المرتجعة تتجاوز الكمية المتبقية القابلة للإرجاع',
+      'The returned quantity exceeds the quantity still returnable',
+    ),
+    'has_active_returns' => _t(
+      'لهذا المستند مرتجعات قائمة، لا يمكن تعديله أو إلغاؤه',
+      'This document has active returns and cannot be edited or cancelled',
+    ),
+    'not_supported_yet' => _t(
+      'هذه العملية غير متاحة للمرتجعات حالياً',
+      'This action is not available for returns yet',
+    ),
+    _ => _t('بيانات المرتجع غير صالحة', 'Invalid return data'),
+  };
 
   // ========== DASHBOARD ==========
   String get salesToday => _t('مبيعات اليوم', "Today's Sales");
@@ -3282,6 +3318,18 @@ class AppLocalizations {
     'تحديث حالة رد المبالغ للفواتير الملغاة',
     'Update refund status on cancelled invoices',
   );
+  String get perm_sales_return_name =>
+      _t('إنشاء مرتجع مبيعات', 'Create Sales Returns');
+  String get perm_sales_return_desc => _t(
+    'إرجاع بضاعة من فاتورة بيع صادرة وإعادتها للمخزون',
+    'Return goods from an issued invoice back to stock',
+  );
+  String get perm_purchases_return_name =>
+      _t('إنشاء مرتجع مشتريات', 'Create Purchase Returns');
+  String get perm_purchases_return_desc => _t(
+    'إرجاع بضاعة إلى المورد من فاتورة شراء صادرة',
+    'Return goods to the supplier from an issued purchase',
+  );
   String get perm_purchases_view_name =>
       _t('عرض فواتير الشراء', 'View Purchase Invoices');
   String get perm_purchases_view_desc => _t(
@@ -3578,6 +3626,10 @@ class AppLocalizations {
         return perm_sales_delete_name;
       case 'sales.refund':
         return perm_sales_refund_name;
+      case 'sales.return':
+        return perm_sales_return_name;
+      case 'purchases.return':
+        return perm_purchases_return_name;
       case 'purchases.view':
         return perm_purchases_view_name;
       case 'purchases.create':
@@ -3687,6 +3739,10 @@ class AppLocalizations {
         return perm_sales_delete_desc;
       case 'sales.refund':
         return perm_sales_refund_desc;
+      case 'sales.return':
+        return perm_sales_return_desc;
+      case 'purchases.return':
+        return perm_purchases_return_desc;
       case 'purchases.view':
         return perm_purchases_view_desc;
       case 'purchases.create':

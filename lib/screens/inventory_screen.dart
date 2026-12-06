@@ -692,6 +692,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
         'sale' => l10n.invoice,
         'adjustment' => l10n.stockAdjustment,
         'cancellation' => l10n.cancelledCount,
+        'sale_return' => l10n.salesReturn,
+        'purchase_return' => l10n.purchaseReturn,
         _ => type,
       };
 

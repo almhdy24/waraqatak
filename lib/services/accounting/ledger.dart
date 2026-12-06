@@ -579,6 +579,19 @@ class LedgerBuilder {
       final f = first[e.productId];
       if (f == null || e.date.isBefore(f)) first[e.productId] = e.date;
     }
+    // S2-01 (D-S2-01): return movements are not valued until S2-02 (the
+    // journal posts nothing for them either), but the quantity they moved is
+    // explained, never "unexplained opening stock".
+    for (final m in input.stockMovements) {
+      if (m.type == StockMovement.typeSaleReturn ||
+          m.type == StockMovement.typePurchaseReturn) {
+        net.update(
+          m.productId,
+          (v) => v + m.quantity,
+          ifAbsent: () => m.quantity,
+        );
+      }
+    }
     // Units sold beyond physical stock (non-strict mode) have a sale event
     // (full document quantity, costed provisionally like the journal does) but
     // no stock movement; they are NOT unexplained opening stock.

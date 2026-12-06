@@ -1,5 +1,41 @@
 import 'currency.dart';
 
+/// Document type keys that need shared handling (S2-01).
+abstract final class DocumentTypes {
+  static const String invoice = 'invoice';
+  static const String purchase = 'purchase';
+  static const String salesReturn = 'sales_return';
+  static const String purchaseReturn = 'purchase_return';
+
+  static bool isReturn(String type) =>
+      type == salesReturn || type == purchaseReturn;
+
+  /// Type of the original document a return of [returnType] must point to.
+  static String originalTypeFor(String returnType) =>
+      returnType == purchaseReturn ? purchase : invoice;
+}
+
+/// Why a return document was refused (S2-01). [code] maps to a localized
+/// message via `AppLocalizations.returnErrorMessage`.
+class ReturnDocumentException implements Exception {
+  static const String originalNotFound = 'original_not_found';
+  static const String originalWrongType = 'original_wrong_type';
+  static const String originalNotIssued = 'original_not_issued';
+  static const String lineNotInOriginal = 'line_not_in_original';
+  static const String quantityExceeded = 'quantity_exceeded';
+  static const String invalidReturn = 'invalid_return';
+  static const String hasActiveReturns = 'has_active_returns';
+  static const String notSupportedYet = 'not_supported_yet';
+
+  final String code;
+  final String? detail;
+  const ReturnDocumentException(this.code, [this.detail]);
+
+  @override
+  String toString() =>
+      'ReturnDocumentException($code${detail == null ? '' : ': $detail'})';
+}
+
 class Document {
   final int? id;
   final String type;
@@ -20,6 +56,9 @@ class Document {
   final DateTime? validUntil;
   final String? notes;
   final int? relatedDocumentId;
+
+  /// Returns only: the invoice/purchase this return is taken from (S2-01).
+  final int? originalDocumentId;
   final String status;
   final String currencyCode;
 
@@ -43,6 +82,7 @@ class Document {
     this.validUntil,
     this.notes,
     this.relatedDocumentId,
+    this.originalDocumentId,
     this.status = 'issued',
     this.currencyCode = 'SDG',
   });
@@ -69,6 +109,8 @@ class Document {
         'valid_until': validUntil?.toIso8601String(),
         'notes': notes,
         'related_document_id': relatedDocumentId,
+        if (originalDocumentId != null)
+          'original_document_id': originalDocumentId,
         'status': status,
         'currency_code': currencyCode,
       };
@@ -95,6 +137,7 @@ class Document {
             : null,
         notes: map['notes'] as String?,
         relatedDocumentId: map['related_document_id'] as int?,
+        originalDocumentId: map['original_document_id'] as int?,
         status: map['status'] as String? ?? 'issued',
         currencyCode: map['currency_code'] as String? ?? 'SDG',
       );
@@ -119,6 +162,7 @@ class Document {
     DateTime? validUntil,
     String? notes,
     int? relatedDocumentId,
+    int? originalDocumentId,
     String? status,
     String? currencyCode,
   }) =>
@@ -142,6 +186,7 @@ class Document {
         validUntil: validUntil ?? this.validUntil,
         notes: notes ?? this.notes,
         relatedDocumentId: relatedDocumentId ?? this.relatedDocumentId,
+        originalDocumentId: originalDocumentId ?? this.originalDocumentId,
         status: status ?? this.status,
         currencyCode: currencyCode ?? this.currencyCode,
       );

@@ -24,6 +24,9 @@ class DocumentItem {
   /// flagging it as unreliable.
   final double? provisionalUnitCost;
 
+  /// Return lines only: the original invoice/purchase line (S2-01).
+  final int? originalItemId;
+
   const DocumentItem({
     this.id,
     required this.documentId,
@@ -41,6 +44,7 @@ class DocumentItem {
     this.unitConversionFactor = 1.0,
     this.baseQuantity,
     this.provisionalUnitCost,
+    this.originalItemId,
   });
 
   double get effectiveBaseQuantity =>
@@ -63,6 +67,7 @@ class DocumentItem {
     'unit_conversion_factor': unitConversionFactor,
     'base_quantity': effectiveBaseQuantity,
     'provisional_unit_cost': provisionalUnitCost,
+    if (originalItemId != null) 'original_item_id': originalItemId,
   };
 
   factory DocumentItem.fromMap(Map<String, dynamic> map) => DocumentItem(
@@ -83,5 +88,6 @@ class DocumentItem {
         (map['unit_conversion_factor'] as num?)?.toDouble() ?? 1.0,
     baseQuantity: (map['base_quantity'] as num?)?.toDouble(),
     provisionalUnitCost: (map['provisional_unit_cost'] as num?)?.toDouble(),
+    originalItemId: map['original_item_id'] as int?,
   );
 }

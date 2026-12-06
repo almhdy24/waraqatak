@@ -1016,6 +1016,12 @@ class DatabaseDiagnosticService {
             WHERE sm.product_id = p.id AND sm.type IN ('opening', 'adjustment', 'cancellation')
               AND sm.reference_document_id IS NULL
           ), 0.0)
+          +
+          COALESCE((
+            SELECT SUM(sm.quantity)
+            FROM stock_movements sm
+            WHERE sm.product_id = p.id AND sm.type IN ('sale_return', 'purchase_return')
+          ), 0.0)
         ) AS ledger_expected_qty,
         COALESCE((
           SELECT SUM(sm.quantity)

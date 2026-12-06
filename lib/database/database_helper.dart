@@ -43,7 +43,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 38;
+  static const int dbVersion = 39;
 
   static Database? _database;
 
@@ -487,6 +487,7 @@ class DatabaseHelper {
         related_document_id INTEGER,
         status TEXT DEFAULT 'issued',
         currency_code TEXT DEFAULT 'SDG',
+        original_document_id INTEGER,
         FOREIGN KEY (contact_id) REFERENCES contacts (id),
         FOREIGN KEY (related_document_id) REFERENCES documents (id)
       )
@@ -499,6 +500,9 @@ class DatabaseHelper {
     );
     await db.execute(
       'CREATE INDEX idx_documents_type_status_date ON documents(type, status, date)',
+    );
+    await db.execute(
+      'CREATE INDEX idx_documents_original ON documents(original_document_id)',
     );
     if (version >= 27) {
       await db.execute(
@@ -524,6 +528,7 @@ class DatabaseHelper {
         unit_conversion_factor REAL DEFAULT 1.0,
         base_quantity REAL,
         provisional_unit_cost REAL,
+        original_item_id INTEGER,
         FOREIGN KEY (document_id) REFERENCES documents (id) ON DELETE CASCADE,
         FOREIGN KEY (product_id) REFERENCES products (id)
       )
@@ -1636,6 +1641,56 @@ class DatabaseHelper {
 
     if (oldVersion < 38 && newVersion >= 38) {
       await ensureReferenceColumns(db);
+    }
+
+    if (oldVersion < 39 && newVersion >= 39) {
+      await ensureReturnLinkColumns(db);
+      await ensureReturnPermissions(db);
+    }
+  }
+
+  /// S2-01: additive links from a return to its original document and line.
+  /// No FOREIGN KEY clause (restores insert rows in id order without
+  /// remapping). Idempotent.
+  static Future<void> ensureReturnLinkColumns(DatabaseExecutor db) async {
+    const columns = {
+      'documents': 'original_document_id',
+      'document_items': 'original_item_id',
+    };
+    for (final e in columns.entries) {
+      final cols = await db.rawQuery('PRAGMA table_info(${e.key})');
+      if (cols.isEmpty) continue;
+      if (!cols.any((c) => c['name'] == e.value)) {
+        await db.execute('ALTER TABLE ${e.key} ADD COLUMN ${e.value} INTEGER');
+      }
+      if (e.key == 'documents') {
+        await db.execute(
+          'CREATE INDEX IF NOT EXISTS idx_documents_original ON documents(original_document_id)',
+        );
+      }
+    }
+  }
+
+  /// S2-01: grants the new return permissions to every role that already
+  /// holds the matching cancel permission (a return is a partial reversal),
+  /// so existing custom roles keep equivalent authority. Idempotent.
+  static Future<void> ensureReturnPermissions(DatabaseExecutor db) async {
+    final t = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='role_permissions'",
+    );
+    if (t.isEmpty) return;
+    const grants = {
+      PermissionRegistry.salesReturn: PermissionRegistry.salesCancel,
+      PermissionRegistry.purchasesReturn: PermissionRegistry.purchasesCancel,
+    };
+    for (final g in grants.entries) {
+      await db.rawInsert(
+        '''
+        INSERT OR IGNORE INTO role_permissions (role_id, permission_key)
+        SELECT role_id, ? FROM role_permissions WHERE permission_key = ?
+        ''',
+        [g.key, g.value],
+      );
     }
   }
 
@@ -4249,6 +4304,21 @@ class DatabaseHelper {
 
       await assertPeriodOpen(doc.date, txn: txn);
 
+      if (DocumentTypes.isReturn(doc.type)) {
+        if (payNowMethod != null) {
+          throw const ReturnDocumentException(
+            ReturnDocumentException.invalidReturn,
+            'payNowMethod',
+          );
+        }
+        return _insertReturnTxn(
+          txn,
+          doc,
+          items,
+          businessId: bRows.isNotEmpty ? (bRows.first['id'] as int? ?? 1) : 1,
+        );
+      }
+
       if (doc.type == 'purchase') {
         AccessGuard.require(PermissionRegistry.purchasesCreate);
       } else if (doc.type == 'payment_receipt' ||
@@ -4589,6 +4659,408 @@ class DatabaseHelper {
 
       return docId;
     });
+  }
+
+  // ========== Returns (S2-01) ==========
+
+  /// True when [documentId] has at least one non-cancelled return.
+  Future<bool> _hasActiveReturns(DatabaseExecutor txn, int documentId) async {
+    final rows = await txn.query(
+      'documents',
+      columns: ['id'],
+      where: 'original_document_id = ? AND type IN (?, ?) AND status != ?',
+      whereArgs: [
+        documentId,
+        DocumentTypes.salesReturn,
+        DocumentTypes.purchaseReturn,
+        DocumentStatus.cancelled,
+      ],
+      limit: 1,
+    );
+    return rows.isNotEmpty;
+  }
+
+  /// Returns and their originals: actions not supported before S2-02/S2-03
+  /// (editing/cancelling a return, editing/cancelling an original that has
+  /// active returns) are refused explicitly instead of silently corrupting
+  /// stock.
+  Future<void> _assertNoReturnConflict(
+    DatabaseExecutor txn,
+    Document doc,
+  ) async {
+    if (DocumentTypes.isReturn(doc.type)) {
+      throw ReturnDocumentException(
+        ReturnDocumentException.notSupportedYet,
+        doc.type,
+      );
+    }
+    if (doc.id != null && await _hasActiveReturns(txn, doc.id!)) {
+      throw ReturnDocumentException(
+        ReturnDocumentException.hasActiveReturns,
+        doc.documentNumber,
+      );
+    }
+  }
+
+  /// Creates a sales/purchase return inside [txn] (already period-checked).
+  /// Authoritative validation: original exists, is issued and of the right
+  /// type; each line points to an original line and the cumulative returned
+  /// quantity never exceeds the original quantity. Price and snapshot fields
+  /// (sale_unit, unit_conversion_factor, base_quantity, pricing_category,
+  /// tax) are copied from the original line, never taken from the input.
+  /// Stock moves through [StockLedger] at the ORIGINAL line cost.
+  Future<int> _insertReturnTxn(
+    Transaction txn,
+    Document doc,
+    List<DocumentItem> items, {
+    required int businessId,
+  }) async {
+    final isSales = doc.type == DocumentTypes.salesReturn;
+    AccessGuard.require(
+      isSales
+          ? PermissionRegistry.salesReturn
+          : PermissionRegistry.purchasesReturn,
+    );
+    if (doc.status != DocumentStatus.issued || doc.paid != 0) {
+      throw const ReturnDocumentException(
+        ReturnDocumentException.invalidReturn,
+        'a return is created issued and unpaid',
+      );
+    }
+    final originalId = doc.originalDocumentId;
+    if (originalId == null) {
+      throw const ReturnDocumentException(
+        ReturnDocumentException.originalNotFound,
+      );
+    }
+    final oRows = await txn.query(
+      'documents',
+      where: 'id = ?',
+      whereArgs: [originalId],
+    );
+    if (oRows.isEmpty) {
+      throw const ReturnDocumentException(
+        ReturnDocumentException.originalNotFound,
+      );
+    }
+    final original = Document.fromMap(oRows.first);
+    if (original.type != DocumentTypes.originalTypeFor(doc.type)) {
+      throw ReturnDocumentException(
+        ReturnDocumentException.originalWrongType,
+        original.type,
+      );
+    }
+    if (original.status == DocumentStatus.draft ||
+        original.status == DocumentStatus.cancelled) {
+      throw ReturnDocumentException(
+        ReturnDocumentException.originalNotIssued,
+        original.status,
+      );
+    }
+    final returnDay = DateTime(doc.date.year, doc.date.month, doc.date.day);
+    final originalDay = DateTime(
+      original.date.year,
+      original.date.month,
+      original.date.day,
+    );
+    if (original.currencyCode != doc.currencyCode ||
+        returnDay.isBefore(originalDay) ||
+        items.isEmpty) {
+      throw const ReturnDocumentException(
+        ReturnDocumentException.invalidReturn,
+        'currency, date or empty lines',
+      );
+    }
+
+    final originalLines = {
+      for (final r in await txn.query(
+        'document_items',
+        where: 'document_id = ?',
+        whereArgs: [originalId],
+      ))
+        r['id'] as int: r,
+    };
+    final alreadyReturned = <int, double>{};
+    final prevRows = await txn.rawQuery(
+      '''
+      SELECT di.original_item_id AS oid, COALESCE(SUM(di.quantity), 0) AS q
+      FROM document_items di
+      JOIN documents d ON d.id = di.document_id
+      WHERE d.original_document_id = ? AND d.type = ? AND d.status != ?
+        AND di.original_item_id IS NOT NULL
+      GROUP BY di.original_item_id
+      ''',
+      [originalId, doc.type, DocumentStatus.cancelled],
+    );
+    for (final r in prevRows) {
+      alreadyReturned[r['oid'] as int] = (r['q'] as num).toDouble();
+    }
+
+    final requested = <int, double>{};
+    for (final it in items) {
+      final oid = it.originalItemId;
+      final orig = oid == null ? null : originalLines[oid];
+      if (orig == null ||
+          (it.productId != null && it.productId != orig['product_id'])) {
+        throw ReturnDocumentException(
+          ReturnDocumentException.lineNotInOriginal,
+          '$oid',
+        );
+      }
+      MoneyUtils.requireValid(it.quantity, 'Quantity');
+      if (it.quantity <= 0) {
+        throw const ReturnDocumentException(
+          ReturnDocumentException.invalidReturn,
+          'quantity must be positive',
+        );
+      }
+      requested[oid!] = (requested[oid] ?? 0) + it.quantity;
+    }
+    const qtyEps = 1e-9;
+    for (final e in requested.entries) {
+      final origQty =
+          (originalLines[e.key]!['quantity'] as num?)?.toDouble() ?? 0;
+      if ((alreadyReturned[e.key] ?? 0) + e.value > origQty + qtyEps) {
+        throw ReturnDocumentException(
+          ReturnDocumentException.quantityExceeded,
+          'line ${e.key}',
+        );
+      }
+    }
+    final isFinalReturn = originalLines.entries.every((e) {
+      final origQty = (e.value['quantity'] as num?)?.toDouble() ?? 0;
+      return (alreadyReturned[e.key] ?? 0) + (requested[e.key] ?? 0) >=
+          origQty - qtyEps;
+    });
+
+    // Lines built from the original line (snapshot preserved).
+    final digits = Currency.decimalDigitsForCode(doc.currencyCode);
+    final lines = <DocumentItem>[];
+    for (final it in items) {
+      final orig = originalLines[it.originalItemId]!;
+      final origQty = (orig['quantity'] as num?)?.toDouble() ?? 0;
+      final factor =
+          (orig['unit_conversion_factor'] as num?)?.toDouble() ?? 1.0;
+      final origBase =
+          (orig['base_quantity'] as num?)?.toDouble() ?? origQty * factor;
+      final price = (orig['price'] as num?)?.toDouble() ?? 0;
+      final baseQty = MoneyUtils.round(
+        origQty > 0 ? origBase * it.quantity / origQty : it.quantity * factor,
+        6,
+      );
+      lines.add(
+        DocumentItem(
+          documentId: 0,
+          productId: orig['product_id'] as int?,
+          description: orig['description'] as String,
+          quantity: it.quantity,
+          price: price,
+          total: MoneyUtils.round(it.quantity * price, digits),
+          taxable: (orig['taxable'] as int?) == 1,
+          taxRate: (orig['tax_rate'] as num?)?.toDouble(),
+          pricingCategory: orig['pricing_category'] as String?,
+          saleUnit: orig['sale_unit'] as String?,
+          unitConversionFactor: factor,
+          baseQuantity: baseQty,
+          originalItemId: it.originalItemId,
+        ),
+      );
+    }
+
+    // Money: proportional share of the original's discount/tax/total; the
+    // final return takes the exact remainder so returns never drift from
+    // the original by rounding.
+    final subtotal = MoneyUtils.round(
+      lines.fold<double>(0, (s, l) => s + l.total),
+      digits,
+    );
+    double discount;
+    double taxAmount;
+    double total;
+    if (isFinalReturn) {
+      final prev = await txn.rawQuery(
+        '''
+        SELECT COALESCE(SUM(discount), 0) AS dc, COALESCE(SUM(tax_amount), 0) AS tx,
+               COALESCE(SUM(total), 0) AS tt
+        FROM documents
+        WHERE original_document_id = ? AND type = ? AND status != ?
+        ''',
+        [originalId, doc.type, DocumentStatus.cancelled],
+      );
+      discount = MoneyUtils.round(
+        original.discount - (prev.first['dc'] as num).toDouble(),
+        digits,
+      );
+      taxAmount = MoneyUtils.round(
+        original.taxAmount - (prev.first['tx'] as num).toDouble(),
+        digits,
+      );
+      total = MoneyUtils.round(
+        original.total - (prev.first['tt'] as num).toDouble(),
+        digits,
+      );
+    } else {
+      final ratio = original.subtotal.abs() > 1e-9
+          ? subtotal / original.subtotal
+          : 0.0;
+      discount = MoneyUtils.round(original.discount * ratio, digits);
+      taxAmount = MoneyUtils.round(original.taxAmount * ratio, digits);
+      total = MoneyUtils.round(original.total * ratio, digits);
+    }
+    for (final v in [subtotal, discount, taxAmount, total]) {
+      MoneyUtils.requireValid(v, 'Return amount');
+    }
+
+    // Purchase return: stock must be on hand (authoritative validator).
+    if (!isSales) {
+      await _assertSaleStockAvailable(txn, lines);
+    }
+
+    final docNumber = await getNextDocumentNumber(txn, doc.type);
+    final returnDoc = Document(
+      type: doc.type,
+      documentNumber: docNumber,
+      date: doc.date,
+      contactId: original.contactId,
+      recipientName: original.recipientName,
+      recipientPhone: original.recipientPhone,
+      reference: doc.reference,
+      subtotal: subtotal,
+      discount: discount,
+      taxRate: original.taxRate,
+      taxAmount: taxAmount,
+      total: total,
+      paid: 0,
+      remaining: 0,
+      notes: doc.notes,
+      status: DocumentStatus.issued,
+      currencyCode: doc.currencyCode,
+      originalDocumentId: originalId,
+    );
+    final docMap = returnDoc.toMap()
+      ..['created_by'] = AccessContext.currentUserId
+      ..['updated_by'] = AccessContext.currentUserId
+      ..['origin_device_id'] = AccessContext.currentDeviceId;
+    final docId = await txn.insert('documents', docMap);
+    await _lockCurrencyTxn(txn);
+
+    for (final line in lines) {
+      double? unitCost;
+      final pid = line.productId;
+      final orig = originalLines[line.originalItemId]!;
+      final baseQty = line.effectiveBaseQuantity;
+      if (pid != null && baseQty > 0) {
+        final pRows = await txn.query(
+          'products',
+          columns: ['type', 'stock_quantity', 'average_cost', 'cost_status'],
+          where: 'id = ?',
+          whereArgs: [pid],
+        );
+        if (pRows.isNotEmpty && pRows.first['type'] == Product.typeProduct) {
+          final currentStock =
+              (pRows.first['stock_quantity'] as num?)?.toDouble() ?? 0;
+          final currentAvg = (pRows.first['average_cost'] as num?)?.toDouble();
+          final avgKnown =
+              pRows.first['cost_status'] == Product.costStatusKnown &&
+              currentAvg != null;
+          final origQty = (orig['quantity'] as num?)?.toDouble() ?? 0;
+          final origBase =
+              (orig['base_quantity'] as num?)?.toDouble() ??
+              origQty *
+                  ((orig['unit_conversion_factor'] as num?)?.toDouble() ?? 1.0);
+          if (isSales) {
+            // Cost recorded on the original sale (per base unit).
+            unitCost =
+                (orig['unit_cost'] as num?)?.toDouble() ??
+                (orig['provisional_unit_cost'] as num?)?.toDouble();
+            if (unitCost == null) {
+              final mv = await txn.query(
+                'stock_movements',
+                columns: ['unit_cost'],
+                where:
+                    'reference_document_id = ? AND product_id = ? AND type = ? AND unit_cost IS NOT NULL',
+                whereArgs: [originalId, pid, StockMovement.typeSale],
+                limit: 1,
+              );
+              if (mv.isNotEmpty) {
+                unitCost = (mv.first['unit_cost'] as num).toDouble();
+              }
+            }
+          } else {
+            // Purchase line cost is per purchased unit; convert to base.
+            final c = (orig['unit_cost'] as num?)?.toDouble();
+            unitCost = (c != null && origBase > 0) ? c * origQty / origBase : c;
+          }
+          double? newAvg;
+          if (avgKnown && unitCost != null) {
+            if (isSales) {
+              newAvg = InventoryCostingService.calculateNewWeightedAverage(
+                currentStock: currentStock,
+                currentAvgCost: currentAvg,
+                incomingQty: baseQty,
+                incomingUnitCost: unitCost,
+              );
+            } else {
+              final left = currentStock - baseQty;
+              final value = currentStock * currentAvg - baseQty * unitCost;
+              if (left > 1e-9 && value >= 0) newAvg = value / left;
+            }
+          }
+          await _insertStockMovement(
+            txn,
+            applyToProduct: true,
+            updateAverageCost: newAvg != null,
+            newAverageCost: newAvg ?? currentAvg,
+            productId: pid,
+            type: isSales
+                ? StockMovement.typeSaleReturn
+                : StockMovement.typePurchaseReturn,
+            quantity: isSales ? baseQty : -baseQty,
+            unitCost: unitCost,
+            totalCost: unitCost == null ? null : baseQty * unitCost,
+            costStatus: unitCost == null
+                ? StockMovement.costStatusUnknown
+                : StockMovement.costStatusKnown,
+            provenance: doc.type,
+            referenceDocumentId: docId,
+            date: doc.date,
+          );
+        }
+      }
+      final row = line.toMap()
+        ..remove('id')
+        ..['document_id'] = docId
+        ..['unit_cost'] = unitCost
+        ..['total_cost'] = unitCost == null ? null : baseQty * unitCost;
+      await txn.insert('document_items', row);
+    }
+
+    final persistedItems = (await txn.query(
+      'document_items',
+      where: 'document_id = ?',
+      whereArgs: [docId],
+    )).map(DocumentItem.fromMap).toList();
+    // Posting rules for returns arrive in S2-02; PostingService currently
+    // produces no drafts for them (docs/DECISIONS.md D-S2-01).
+    await JournalWriter.postDocumentIssued(
+      txn,
+      returnDoc.copyWith(id: docId),
+      persistedItems,
+    );
+    await captureDocumentSealSnapshotTxn(
+      txn,
+      documentId: docId,
+      businessId: businessId,
+    );
+    await logAuditEvent(
+      'return_created',
+      entityType: 'document',
+      entityId: docId,
+      details:
+          'type=${doc.type} original=$originalId lines=${lines.length} total=$total',
+      txn: txn,
+    );
+    return docId;
   }
 
   /// Authoritative single delta routine for stock movements on document edits.
@@ -4937,6 +5409,22 @@ class DatabaseHelper {
   }) async {
     final db = await database;
     await db.transaction((txn) async {
+      // S2-01: returns and originals with active returns are not editable yet.
+      await _assertNoReturnConflict(txn, doc);
+      if (doc.id != null) {
+        final stored = await txn.query(
+          'documents',
+          columns: ['type'],
+          where: 'id = ?',
+          whereArgs: [doc.id],
+        );
+        if (stored.isNotEmpty &&
+            DocumentTypes.isReturn(stored.first['type'] as String)) {
+          throw const ReturnDocumentException(
+            ReturnDocumentException.notSupportedYet,
+          );
+        }
+      }
       if (doc.type == 'purchase') {
         AccessGuard.require(PermissionRegistry.purchasesEdit);
       } else {
@@ -5948,6 +6436,9 @@ class DatabaseHelper {
       if (doc.status == DocumentStatus.cancelled) {
         throw StateError('Document is already cancelled');
       }
+      // S2-01: cancelling a return (stock reversal) arrives with S2-02/S2-03;
+      // an original with active returns would restore returned stock twice.
+      await _assertNoReturnConflict(txn, doc);
 
       // Payment receipts & expense vouchers: reverse allocations and cancel
       if (doc.type == 'payment_receipt' || doc.type == 'expense_voucher') {
@@ -7465,6 +7956,11 @@ class DatabaseHelper {
       );
       if (rows.isEmpty) throw StateError('Document not found');
       final source = Document.fromMap(rows.first);
+      if (DocumentTypes.isReturn(source.type)) {
+        throw const ReturnDocumentException(
+          ReturnDocumentException.notSupportedYet,
+        );
+      }
 
       final bRows = await txn.query('businesses', limit: 1);
       final baseCurrency = bRows.isNotEmpty
@@ -7596,6 +8092,8 @@ class DatabaseHelper {
       'payment_receipt' => 'PAY',
       'expense_voucher' => 'EXP',
       'custom' => 'CUS',
+      DocumentTypes.salesReturn => 'SRT',
+      DocumentTypes.purchaseReturn => 'PRT',
       _ => 'DOC',
     };
     final rows = await txn.query(
