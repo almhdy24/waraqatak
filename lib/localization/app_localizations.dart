@@ -113,6 +113,13 @@ class AppLocalizations {
     'لسندات المصروف بدون مورد فقط',
     'For expense vouchers without a supplier only',
   );
+  // ========== RETURNS IN REPORTS (S2-15) ==========
+  String get returnsInReportsTitle =>
+      _t('خصم المرتجعات من التقارير', 'Net returns in reports');
+  String get returnsInReportsDesc => _t(
+    'تُخصم إشعارات الدائن والمدين من إجمالي المبيعات والمشتريات والضريبة في لوحة التحكم والتقارير',
+    'Credit and debit notes reduce sales, purchases and VAT totals on the dashboard and reports',
+  );
   // ========== CHEQUES (S2-14) ==========
   String get cheques => _t('الشيكات الآجلة', 'Post-dated cheques');
   String get addCheque => _t('تسجيل شيك', 'Register cheque');

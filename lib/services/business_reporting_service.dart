@@ -1527,6 +1527,9 @@ class BusinessReportingService {
     final db = await DatabaseHelper.instance.database;
     final biz = await DatabaseHelper.instance.getFirstBusiness();
     final effectiveCurrency = currencyCode ?? biz?.currencyCode ?? 'SDG';
+    // S2-15: credit/debit notes reduce output/input VAT when enabled.
+    final netReturns = await DatabaseHelper.instance
+        .isReturnsInReportsEnabled();
 
     final rows = await db.rawQuery(
       '''
@@ -1539,7 +1542,7 @@ class BusinessReportingService {
       FROM documents
       WHERE date >= ? AND date <= ?
         AND status NOT IN ('draft', 'cancelled')
-        AND type IN ('invoice', 'purchase')
+        AND type IN ('invoice', 'purchase'${netReturns ? ", 'sales_return', 'purchase_return'" : ''})
         AND (currency_code = ? OR currency_code IS NULL)
       GROUP BY type
       ''',
@@ -1572,6 +1575,22 @@ class BusinessReportingService {
         purchaseDiscount = disc;
         purchaseSubtotal = sub;
         purchaseCount = count;
+      }
+    }
+    // S2-15: subtract returns (counts stay invoice/purchase counts).
+    for (final r in rows) {
+      final t = r['type'] as String?;
+      final tax = (r['total_tax'] as num?)?.toDouble() ?? 0.0;
+      final disc = (r['total_discount'] as num?)?.toDouble() ?? 0.0;
+      final sub = (r['total_subtotal'] as num?)?.toDouble() ?? 0.0;
+      if (t == 'sales_return') {
+        salesTax -= tax;
+        salesDiscount -= disc;
+        salesSubtotal -= sub;
+      } else if (t == 'purchase_return') {
+        purchaseTax -= tax;
+        purchaseDiscount -= disc;
+        purchaseSubtotal -= sub;
       }
     }
 

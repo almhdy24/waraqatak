@@ -4031,6 +4031,37 @@ class DatabaseHelper {
     ''', args);
   }
 
+  // ========== Returns in reports (S2-15) ==========
+  /// app_settings key: 'true' = sales/purchase totals on the dashboard,
+  /// period summary and VAT/discount report are net of issued returns
+  /// (credit/debit notes) dated in the period. Default off: figures as
+  /// before S2-15 (returns only in the journal and as their own documents).
+  static const String returnsInReportsSetting = 'returns_in_reports_enabled';
+
+  Future<bool> isReturnsInReportsEnabled({DatabaseExecutor? txn}) async =>
+      (await getSetting(returnsInReportsSetting, txn: txn)) == 'true';
+
+  /// Requires `settings.manage`; audited.
+  Future<void> setReturnsInReports(bool enabled) async {
+    AccessGuard.require(PermissionRegistry.settingsManage);
+    final db = await database;
+    await db.transaction((txn) async {
+      final old = await isReturnsInReportsEnabled(txn: txn);
+      if (old == enabled) return;
+      await setSetting(
+        returnsInReportsSetting,
+        enabled ? 'true' : 'false',
+        txn: txn,
+      );
+      await AuditService.instance.logEvent(
+        txn,
+        'returns_in_reports_changed',
+        entityType: 'setting',
+        details: 'enabled=$old->$enabled',
+      );
+    });
+  }
+
   // ========== Cash shifts (S2-08) ==========
   /// app_settings key: 'true' = POS sales need an open shift of the seller
   /// and are linked to it (default off: no check, no link).
@@ -10238,9 +10269,13 @@ class DatabaseHelper {
       whereBuffer.write(' AND currency_code = ?');
       args.add(currencyCode);
     }
+    // S2-15: net of sales returns when returns_in_reports_enabled.
+    final netReturns = await isReturnsInReportsEnabled();
     final result = await db.rawQuery('''
       SELECT
-        SUM(CASE WHEN type = 'invoice' THEN total ELSE 0 END) as sales,
+        SUM(CASE WHEN type = 'invoice' THEN total
+                 ${netReturns ? "WHEN type = 'sales_return' THEN -total" : ''}
+                 ELSE 0 END) as sales,
         SUM(CASE WHEN type = 'invoice' THEN remaining ELSE 0 END) as outstanding
       FROM documents
       WHERE $whereBuffer
@@ -10282,12 +10317,16 @@ class DatabaseHelper {
     final toStr = to.toIso8601String();
 
     // 1. Period financial totals (sales & purchases) grouped by currency
+    // S2-15: net of returns when returns_in_reports_enabled.
+    final netReturns = await isReturnsInReportsEnabled();
     final finRows = await db.rawQuery(
       '''
       SELECT
         currency_code,
-        COALESCE(SUM(CASE WHEN type = 'invoice'  THEN total ELSE 0 END), 0) AS sales,
-        COALESCE(SUM(CASE WHEN type = 'purchase' THEN total ELSE 0 END), 0) AS purchases
+        COALESCE(SUM(CASE WHEN type = 'invoice'  THEN total
+          ${netReturns ? "WHEN type = 'sales_return' THEN -total" : ''} ELSE 0 END), 0) AS sales,
+        COALESCE(SUM(CASE WHEN type = 'purchase' THEN total
+          ${netReturns ? "WHEN type = 'purchase_return' THEN -total" : ''} ELSE 0 END), 0) AS purchases
       FROM documents
       WHERE status NOT IN ('${DocumentStatus.draft}', '${DocumentStatus.cancelled}')
         AND date >= ? AND date <= ?

@@ -46,6 +46,8 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
 
   // S2-08: POS sales need an open shift (default off).
   bool _requireOpenShift = false;
+  bool _returnsInReports = false; // S2-15
+  bool _returnsInReportsLoaded = false;
   bool _requireOpenShiftLoaded = false;
 
   // S2-09: stocktake maker/checker (default off).
@@ -81,6 +83,8 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
         .isCreditLimitBlocking();
     final requireOpenShift = await DatabaseHelper.instance
         .isOpenShiftRequired();
+    final returnsInReports = await DatabaseHelper.instance
+        .isReturnsInReportsEnabled();
     final stocktakeApproval = await DatabaseHelper.instance
         .isStocktakeApprovalRequired();
     final stocktakeSelf = await DatabaseHelper.instance
@@ -91,6 +95,7 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
       _stocktakeSelfApproval = _stocktakeSelfApprovalLoaded = stocktakeSelf;
       _requireOpenShift = requireOpenShift;
       _requireOpenShiftLoaded = requireOpenShift;
+      _returnsInReports = _returnsInReportsLoaded = returnsInReports;
       _creditLimitBlock = creditLimitBlock;
       _creditLimitBlockLoaded = creditLimitBlock;
       _business = business;
@@ -157,6 +162,10 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
       if (_creditLimitBlock != _creditLimitBlockLoaded) {
         await DatabaseHelper.instance.setCreditLimitBlocking(_creditLimitBlock);
         _creditLimitBlockLoaded = _creditLimitBlock;
+      }
+      if (_returnsInReports != _returnsInReportsLoaded) {
+        await DatabaseHelper.instance.setReturnsInReports(_returnsInReports);
+        _returnsInReportsLoaded = _returnsInReports;
       }
       if (_requireOpenShift != _requireOpenShiftLoaded) {
         await DatabaseHelper.instance.setRequireOpenShift(_requireOpenShift);
@@ -512,6 +521,14 @@ class _FinancialSettingsScreenState extends State<FinancialSettingsScreen> {
               subtitle: Text(l10n.requireOpenShiftDesc),
               contentPadding: EdgeInsets.zero,
               onChanged: (v) => setState(() => _requireOpenShift = v),
+            ),
+            // S2-15: net-of-returns report totals (default off).
+            SwitchListTile(
+              value: _returnsInReports,
+              title: Text(l10n.returnsInReportsTitle),
+              subtitle: Text(l10n.returnsInReportsDesc),
+              contentPadding: EdgeInsets.zero,
+              onChanged: (v) => setState(() => _returnsInReports = v),
             ),
             const SizedBox(height: 24),
 
