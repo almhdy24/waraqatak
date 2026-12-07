@@ -137,3 +137,11 @@ A document never commits without its journal entries. A posting bug blocks the s
 - **Permission** `installments.manage` (accountant template, manager); viewing follows the invoice screen; overdue list/alert needs `reports.view_receivables`. v46 grants it once to roles and user overrides holding `sales.apply_deposit` (`DatabaseHelper.grantPermissionLike`, also copies deny overrides).
 - **Backup.** Exported; restore always clears current plans (they point at the documents being replaced), then inserts the backup's plans if present.
 - **Gaps.** Editing the invoice total after a plan does not re-split (allocation clamps; cancel and re-create). No reminders/notifications. No widget test of the dialog/card.
+
+## D-S2-13 — Price/cost history (2026-12-06)
+
+- **Triggers, not call sites.** `products` prices/average cost are written from many places (product form, bulk pricing + UI undo, reference repricing batch, StockLedger, costing/repair services). SQLite AFTER UPDATE triggers (`trg_products_history_<field>`, `WHEN OLD IS NOT NEW`) record each change inside the same transaction, so a rolled-back change leaves no row and no writer can be missed. StockLedger is untouched (INV-16).
+- **Context.** `price_history_context` (single row) holds source/reason/user while a known writer runs (`PriceHistoryService.withContext`, nestable, restored in `finally`, always inside the writer's transaction; cleared on open as a safety net). Without context, source is NULL and shown as "Automatic (stock/cost)".
+- **Append-only.** UPDATE on `price_history` aborts; DELETE aborts unless the context is `restore` (backup restore replaces products, so it replaces their history). Insert of products records nothing (history starts at the first change).
+- **Visibility.** sale/wholesale rows need `products.view`; purchase price and average cost need `products.view_cost` (filtered in the service).
+- **Gaps.** Unit (product_units) prices not tracked; automatic rows have no user; list only (no chart).
