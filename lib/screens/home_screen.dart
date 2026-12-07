@@ -25,6 +25,7 @@ import '../widgets/status_badge.dart';
 import 'activation_screen.dart';
 import 'business_alerts_screen.dart';
 import 'cash_shift_screen.dart';
+import 'cheques_screen.dart';
 import 'business_setup_screen.dart';
 import 'custom_document_screen.dart';
 import 'document_detail_screen.dart';
@@ -719,6 +720,26 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       onPressed: () => _openScreen(const CashShiftScreen()),
                       icon: const Icon(Icons.point_of_sale_outlined),
                       label: Text(l10n.cashShifts),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: primaryColor,
+                        side: BorderSide(
+                          color: primaryColor.withValues(alpha: 0.4),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                    ),
+                  ),
+                ),
+
+                // S2-14: cheques register shortcut
+                PermissionGate(
+                  permission: PermissionRegistry.chequesManage,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: OutlinedButton.icon(
+                      onPressed: () => _openScreen(const ChequesScreen()),
+                      icon: const Icon(Icons.money_outlined),
+                      label: Text(l10n.cheques),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: primaryColor,
                         side: BorderSide(

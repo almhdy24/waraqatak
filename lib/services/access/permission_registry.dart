@@ -68,6 +68,7 @@ abstract final class PermissionRegistry {
   static const String expensesView = 'expenses.view';
   static const String expensesManageCategories =
       'expenses.manage_categories'; // S2-05
+  static const String chequesManage = 'cheques.manage'; // S2-14
 
   // Cash shifts (S2-08)
   static const String shiftsOpen = 'shifts.open';
@@ -183,6 +184,11 @@ abstract final class PermissionRegistry {
     PermissionItem(
       key: expensesManageCategories,
       group: PermissionGroup.payments,
+    ),
+    PermissionItem(
+      key: chequesManage,
+      group: PermissionGroup.payments,
+      isSensitive: true,
     ),
     PermissionItem(key: shiftsOpen, group: PermissionGroup.payments),
     PermissionItem(key: shiftsClose, group: PermissionGroup.payments),

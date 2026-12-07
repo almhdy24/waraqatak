@@ -48,7 +48,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 47;
+  static const int dbVersion = 48;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -536,6 +536,7 @@ class DatabaseHelper {
     await ensureExpenseCategories(db); // S2-05 (table, seeds, category_id)
     await ensureCashShifts(db); // S2-08 (table + documents.shift_id)
     await ensureInstallments(db); // S2-12
+    await ensureCheques(db); // S2-14
     if (version >= 27) {
       await db.execute(
         'CREATE UNIQUE INDEX IF NOT EXISTS idx_documents_type_docnum_unique ON documents(type, document_number)',
@@ -1721,6 +1722,52 @@ class DatabaseHelper {
     if (oldVersion < 47 && newVersion >= 47) {
       await ensurePriceHistory(db);
     }
+
+    if (oldVersion < 48 && newVersion >= 48) {
+      await ensureCheques(db);
+      await grantPermissionLike(
+        db,
+        PermissionRegistry.chequesManage,
+        PermissionRegistry.vouchersCreate,
+      );
+    }
+  }
+
+  /// S2-14: post-dated cheques register. Registering a cheque writes no
+  /// money; clearing records a normal payment (receipt / voucher via
+  /// [recordPaymentInTxn] or FIFO) and stores its document ids. No FOREIGN
+  /// KEY clauses (restore inserts rows in id order). Idempotent.
+  static Future<void> ensureCheques(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cheques (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        direction TEXT NOT NULL,
+        contact_id INTEGER NOT NULL,
+        cheque_number TEXT NOT NULL,
+        bank_name TEXT,
+        amount REAL NOT NULL,
+        due_date TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        document_id INTEGER,
+        notes TEXT,
+        payment_document_ids TEXT,
+        created_at TEXT NOT NULL,
+        created_by TEXT,
+        cleared_at TEXT,
+        cleared_by TEXT,
+        bounced_at TEXT,
+        bounced_by TEXT,
+        cancelled_at TEXT,
+        cancelled_by TEXT
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_cheques_status_due '
+      'ON cheques(status, due_date)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_cheques_contact ON cheques(contact_id)',
+    );
   }
 
   /// Product columns tracked by `price_history` (S2-13).
@@ -9005,6 +9052,24 @@ class DatabaseHelper {
     );
   }
 
+  /// S2-14: [_recordPaymentTxn] for callers that already hold a transaction
+  /// (cheque clearing). The caller enforces `payments.record`.
+  Future<int> recordPaymentInTxn(
+    Transaction txn, {
+    required int documentId,
+    required double amount,
+    String? paymentMethod,
+    String? notes,
+    String? reference,
+  }) => _recordPaymentTxn(
+    txn,
+    documentId: documentId,
+    amount: amount,
+    paymentMethod: paymentMethod,
+    notes: notes,
+    reference: reference,
+  );
+
   /// Records a payment against an invoice/purchase inside [txn]: creates the
   /// linked receipt/voucher, the payment row, and updates paid/remaining/status.
   Future<int> _recordPaymentTxn(
@@ -9236,7 +9301,32 @@ class DatabaseHelper {
     AccessGuard.require(PermissionRegistry.paymentsRecord);
     MoneyUtils.requireValid(amount, 'Payment amount');
     final db = await database;
-    return db.transaction((txn) async {
+    return db.transaction(
+      (txn) => recordFifoPaymentInTxn(
+        txn,
+        contactId: contactId,
+        documentType: documentType,
+        amount: amount,
+        paymentMethod: paymentMethod,
+        notes: notes,
+        reference: reference,
+      ),
+    );
+  }
+
+  /// FIFO allocation of [amount] over the contact's open [documentType]
+  /// documents inside [txn] (S2-14: also used by cheque clearing). The
+  /// caller enforces `payments.record`.
+  Future<List<int>> recordFifoPaymentInTxn(
+    Transaction txn, {
+    required int contactId,
+    required String documentType,
+    required double amount,
+    String? paymentMethod,
+    String? notes,
+    String? reference,
+  }) async {
+    {
       final now = DateTime.now();
       await assertPeriodOpen(now, txn: txn);
 
@@ -9276,7 +9366,7 @@ class DatabaseHelper {
         receiptIds.add(receiptId);
       }
       return receiptIds;
-    });
+    }
   }
 
   /// Consistent read-only snapshot of everything the derived accounting

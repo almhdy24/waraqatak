@@ -4,6 +4,7 @@ import '../models/cash_shift.dart';
 import '../models/contact.dart';
 import '../models/document.dart';
 import '../models/document_payment.dart';
+import '../models/cheque.dart';
 import '../models/installment.dart';
 import 'format_utils.dart';
 import '../models/reference_pricing_types.dart';
@@ -42,6 +43,10 @@ class ErrorUtils {
 
     if (error is StocktakeApprovalException) {
       return l10n.stocktakeApprovalErrorMessage(error.code);
+    }
+
+    if (error is ChequeException) {
+      return l10n.chequeErrorMessage(error.code);
     }
 
     if (error is InstallmentException) {

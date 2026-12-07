@@ -8,6 +8,7 @@ import 'access/access_context.dart';
 import 'access/access_guard.dart';
 import 'access/audit_service.dart';
 import 'access/permission_registry.dart';
+import 'cheque_service.dart';
 import 'installment_service.dart';
 
 /// S2-10: kinds of local business alerts.
@@ -18,6 +19,7 @@ enum BusinessAlertType {
   shiftLeftOpen,
   booksNotClosed,
   overdueInstallments, // S2-12
+  chequesDue, // S2-14
 }
 
 /// One computed alert with the number of affected records.
@@ -58,6 +60,7 @@ class BusinessAlertsService {
     BusinessAlertType.booksNotClosed => PermissionRegistry.accountingPeriodLock,
     BusinessAlertType.overdueInstallments =>
       PermissionRegistry.reportsViewReceivables,
+    BusinessAlertType.chequesDue => PermissionRegistry.chequesManage,
   };
 
   Future<bool> isEnabled(BusinessAlertType t, {DatabaseExecutor? txn}) async =>
@@ -223,6 +226,11 @@ class BusinessAlertsService {
         return BusinessAlert(
           t,
           await InstallmentService.instance.countOverdue(now: now),
+        );
+      case BusinessAlertType.chequesDue:
+        return BusinessAlert(
+          t,
+          await ChequeService.instance.countDue(now: now),
         );
     }
   }

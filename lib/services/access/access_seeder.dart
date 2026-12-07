@@ -68,6 +68,7 @@ abstract final class AccessSeeder {
           PermissionRegistry.vouchersCreate,
           PermissionRegistry.expensesView,
           PermissionRegistry.expensesManageCategories,
+          PermissionRegistry.chequesManage,
           PermissionRegistry.shiftsOpen,
           PermissionRegistry.shiftsClose,
           PermissionRegistry.shiftsViewAll,

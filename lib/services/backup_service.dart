@@ -1114,6 +1114,14 @@ class BackupService {
             }
           }
         }
+        // S2-14: cheques reference the replaced contacts/documents.
+        await txn.delete('cheques');
+        if (data.containsKey('cheques') && data['cheques'] is List) {
+          final chCols = await getTableCols('cheques');
+          for (final row in _convertRows(data['cheques'])) {
+            await txn.insert('cheques', sanitizeRow(row, chCols));
+          }
+        }
         // S2-13: price history is append-only; only a restore may replace
         // it (the delete guard trigger checks the 'restore' context).
         if (await tableExists('price_history')) {
@@ -1491,6 +1499,7 @@ class BackupService {
         'installment_plans': await txn.query('installment_plans'),
         'installments': await txn.query('installments'),
         'price_history': await txn.query('price_history'),
+        'cheques': await txn.query('cheques'),
         'stocktake_sessions': await txn.query('stocktake_sessions'),
         'stocktake_items': await txn.query('stocktake_items'),
         'audit_log': const <Map<String, Object?>>[],

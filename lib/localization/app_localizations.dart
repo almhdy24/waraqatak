@@ -113,6 +113,57 @@ class AppLocalizations {
     'لسندات المصروف بدون مورد فقط',
     'For expense vouchers without a supplier only',
   );
+  // ========== CHEQUES (S2-14) ==========
+  String get cheques => _t('الشيكات الآجلة', 'Post-dated cheques');
+  String get addCheque => _t('تسجيل شيك', 'Register cheque');
+  String get chequeReceived => _t('شيك وارد من عميل', 'Received from customer');
+  String get chequeIssued => _t('شيك صادر لمورد', 'Issued to supplier');
+  String get chequeNumber => _t('رقم الشيك', 'Cheque number');
+  String get chequeBank => _t('البنك', 'Bank');
+  String get chequeDueDate => _t('تاريخ الاستحقاق', 'Due date');
+  String get chequeParty => _t('العميل / المورد', 'Customer / supplier');
+  String get chequeLinkedDocument =>
+      _t('الفاتورة المرتبطة (اختياري)', 'Linked invoice (optional)');
+  String get chequeNoLinkedDocument =>
+      _t('بدون ربط (الأقدم أولاً)', 'Not linked (oldest first)');
+  String get clearCheque => _t('تحصيل / صرف', 'Clear');
+  String get bounceCheque => _t('ارتداد', 'Bounced');
+  String get cancelCheque => _t('إلغاء الشيك', 'Cancel cheque');
+  String get clearChequeConfirm => _t(
+    'سيُسجّل سند دفع فعلي بقيمة الشيك عبر البنك.',
+    'A real payment for the cheque amount will be recorded through the bank.',
+  );
+  String get noCheques => _t('لا توجد شيكات', 'No cheques');
+  String chequeStatusLabel(String s) => switch (s) {
+    'cleared' => _t('محصّل', 'Cleared'),
+    'bounced' => _t('مرتد', 'Bounced'),
+    'cancelled' => _t('ملغى', 'Cancelled'),
+    _ => _t('قيد الانتظار', 'Pending'),
+  };
+  String chequeErrorMessage(String code) => switch (code) {
+    'not_pending' => _t(
+      'يمكن تنفيذ هذا الإجراء على الشيكات قيد الانتظار فقط',
+      'Only pending cheques can be changed',
+    ),
+    'invalid_amount' => _t('مبلغ الشيك غير صالح', 'Invalid cheque amount'),
+    'invalid_data' => _t(
+      'أكمل رقم الشيك والطرف',
+      'Enter the cheque number and the party',
+    ),
+    'invalid_document' => _t(
+      'المستند المرتبط غير صالح لهذا الشيك',
+      'The linked document is not valid for this cheque',
+    ),
+    'exceeds_balance' => _t(
+      'مبلغ الشيك أكبر من الرصيد المفتوح',
+      'The cheque amount exceeds the open balance',
+    ),
+    'not_due_yet' => _t(
+      'لا يمكن تحصيل الشيك قبل تاريخ استحقاقه',
+      'The cheque cannot be cleared before its due date',
+    ),
+    _ => _t('الشيك غير موجود', 'Cheque not found'),
+  };
   // ========== PRICE HISTORY (S2-13) ==========
   String get priceHistory => _t('سجل الأسعار', 'Price history');
   String get noPriceHistory =>
@@ -272,6 +323,7 @@ class AppLocalizations {
     'shiftLeftOpen' => _t('ورديات لم تُغلق', 'Shifts left open'),
     'booksNotClosed' => _t('إقفال الفترة', 'Period closing'),
     'overdueInstallments' => _t('أقساط متأخرة', 'Overdue installments'),
+    'chequesDue' => _t('شيكات مستحقة', 'Cheques due'),
     _ => type,
   };
   String alertMessage(String type, String count, String date) =>
@@ -299,6 +351,10 @@ class AppLocalizations {
         'overdueInstallments' => _t(
           '$count قسط تجاوز تاريخ استحقاقه ولم يُسدد',
           '$count installments are past their due date and unpaid',
+        ),
+        'chequesDue' => _t(
+          '$count شيك حل تاريخ استحقاقه ولم يُحصّل أو يُصرف',
+          '$count cheques have reached their due date and are not cleared',
         ),
         _ => count,
       };
@@ -3899,6 +3955,12 @@ class AppLocalizations {
     'عرض ورديات جميع المستخدمين وإغلاقها',
     'View and close the shifts of all users',
   );
+  String get perm_cheques_manage_name =>
+      _t('إدارة الشيكات الآجلة', 'Manage Post-dated Cheques');
+  String get perm_cheques_manage_desc => _t(
+    'تسجيل الشيكات وتحصيلها أو صرفها وتسجيل ارتدادها',
+    'Register cheques, clear them into payments and mark bounced ones',
+  );
   String get perm_installments_manage_name =>
       _t('إدارة خطط الأقساط', 'Manage Installment Plans');
   String get perm_installments_manage_desc => _t(
@@ -4136,6 +4198,8 @@ class AppLocalizations {
         return perm_sales_apply_deposit_name;
       case 'installments.manage':
         return perm_installments_manage_name;
+      case 'cheques.manage':
+        return perm_cheques_manage_name;
       case 'dashboard.view_totals':
         return perm_dashboard_view_totals_name;
       case 'reports.view_sales':
@@ -4265,6 +4329,8 @@ class AppLocalizations {
         return perm_sales_apply_deposit_desc;
       case 'installments.manage':
         return perm_installments_manage_desc;
+      case 'cheques.manage':
+        return perm_cheques_manage_desc;
       case 'dashboard.view_totals':
         return perm_dashboard_view_totals_desc;
       case 'reports.view_sales':
