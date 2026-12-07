@@ -145,3 +145,9 @@ A document never commits without its journal entries. A posting bug blocks the s
 - **Append-only.** UPDATE on `price_history` aborts; DELETE aborts unless the context is `restore` (backup restore replaces products, so it replaces their history). Insert of products records nothing (history starts at the first change).
 - **Visibility.** sale/wholesale rows need `products.view`; purchase price and average cost need `products.view_cost` (filtered in the service).
 - **Gaps.** Unit (product_units) prices not tracked; automatic rows have no user; list only (no chart).
+
+## D-S2-14 — Post-dated cheques (2026-12-06)
+
+- Pending cheques are memo only. Clearing calls the same payment code as receipts/FIFO (`recordPaymentInTxn` / `recordFifoPaymentInTxn`, no new posting rule) inside the cheque transaction, method `bank` (1120), reference = cheque number; the payment is dated at clearing time and the period lock applies. Clearing before the due date is refused; amounts above the open balance are refused (no unallocated advance).
+- Bounce/cancel only from pending. A cheque bouncing after it was cleared is handled by cancelling its receipt/voucher (append-only reversal); ids are stored in `payment_document_ids`.
+- Permission `cheques.manage` (sensitive; accountant, manager); clearing also needs `payments.record`. v48 grants it once from `vouchers.create` (roles + user overrides).
