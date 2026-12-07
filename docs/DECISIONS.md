@@ -151,3 +151,8 @@ A document never commits without its journal entries. A posting bug blocks the s
 - Pending cheques are memo only. Clearing calls the same payment code as receipts/FIFO (`recordPaymentInTxn` / `recordFifoPaymentInTxn`, no new posting rule) inside the cheque transaction, method `bank` (1120), reference = cheque number; the payment is dated at clearing time and the period lock applies. Clearing before the due date is refused; amounts above the open balance are refused (no unallocated advance).
 - Bounce/cancel only from pending. A cheque bouncing after it was cleared is handled by cancelling its receipt/voucher (append-only reversal); ids are stored in `payment_document_ids`.
 - Permission `cheques.manage` (sensitive; accountant, manager); clearing also needs `payments.record`. v48 grants it once from `vouchers.create` (roles + user overrides).
+
+## D-S2-15 — Net-of-returns report totals (2026-12-06)
+
+- Flag `returns_in_reports_enabled`, default OFF so existing users see unchanged figures; ON subtracts issued (non-cancelled) returns dated in the period from sales/purchases (dashboard, period summary) and from tax/discount/subtotal in the VAT report. Returns are dated on their own date (not the original invoice's). Product/customer profit reports and journal statements unchanged (the journal already includes returns).
+- Flags after Stage 2: see `docs/AUDIT_REPORT.md` section 9.

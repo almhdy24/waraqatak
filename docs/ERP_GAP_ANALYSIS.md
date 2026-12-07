@@ -1,6 +1,6 @@
 # Waraqatak — ERP Gap Analysis (mobile ERP for Sudanese/Arabic SMEs)
 
-Date: 2026-11-29 · Baseline: 1.3.0+31, dbVersion 34. ✅ complete · 🟡 partial · ❌ missing.
+Date: 2026-11-29 (statuses updated after Stage 2, 2026-12) · Baseline: 1.3.0+31, dbVersion 34. ✅ complete · 🟡 partial · ❌ missing.
 Evidence = file/screen found by reading code, or "not found" (grep over `lib/`). Priority Must/Should/Nice · Effort S/M/L.
 Design constraint already decided in the repo: **one base currency per install** (`docs/single_currency_design.md`), so multi-currency is ❌ *by design*, not a bug.
 
@@ -13,20 +13,20 @@ Design constraint already decided in the repo: **one base currency per install**
 | Sales orders | ❌ | not found | Should | M |
 | Delivery notes | ❌ | not found | Nice | M |
 | Invoices (issue/edit/cancel, tax, discount, upfront pay) | ✅ | `invoice_screen.dart`, `document_service.dart` | — | — |
-| Sales returns / credit notes | ❌ | no doc type, no posting (`posting_service.dart` switch has 4 types) | **Must** | M |
+| Sales returns / credit notes | ✅ | S2-01..03 (`sales_return`, posting, UI) | — | — |
 | Recurring invoices | ❌ | not found | Nice | M |
 | Customer price lists | 🟡 | `contacts.pricing_category` retail/wholesale; `bulk_pricing_screen.dart` | Should | M |
-| Installments | ❌ | not found | Should (credit sales are core in SD) | M |
-| POS + shifts/cash drawer | 🟡 | `quick_sale_screen.dart`, `daily_closing_report_screen.dart`; no open/close shift | Should | M |
-| Receipt printing | 🟡 | PDF 80 mm (`PaperSize.thermal80mm`, `quick_sale_screen.dart:1206`); no Bluetooth/ESC-POS | Should | M |
+| Installments | ✅ | S2-12 `installment_service.dart` (schedule, derived paid, overdue alert) | — | — |
+| POS + shifts/cash drawer | ✅ | S2-08 `cash_shift_screen.dart` | — | — |
+| Receipt printing | 🟡 | PDF 80 mm + ESC/POS 58/80 mm raw file (S2-11); Bluetooth transport missing (no plugin) | Should | S |
 
 ### Purchases
 | Capability | St | Evidence | Pri | Eff |
 |---|---|---|---|---|
 | Purchase orders / goods receipt | ❌ | not found | Nice | M |
 | Supplier bills | ✅ | `purchase_screen.dart` | — | — |
-| Purchase returns / debit notes | ❌ | not found | **Must** | M |
-| Supplier payments (FIFO) & statements | 🟡 | vouchers + `payment_allocator.dart`; statements built for customers (`customer_statement_service.dart`), `supplier_report_screen.dart` | Should | S |
+| Purchase returns / debit notes | ✅ | S2-01..03 (`purchase_return`) | — | — |
+| Supplier payments (FIFO) & statements | ✅ | S2-07 supplier statements | — | — |
 | Landed costs | ❌ | not found | Nice | M |
 
 ### Inventory
@@ -37,7 +37,7 @@ Design constraint already decided in the repo: **one base currency per install**
 | Serial numbers | ❌ | not found | Nice | M |
 | Reorder points & suggestions | 🟡 | `min_stock`, `low_stock_report_screen.dart`, `advanced_inventory_analytics_screen.dart` (reorderSuggestion) | — | S |
 | Stock valuation report | ✅ | `inventory_report_screen.dart` (valuation, at cost) | — | — |
-| Stocktake with approval | 🟡 | `stocktake_screen.dart`, `stocktakeFinalize` permission; no maker/checker | Should | S |
+| Stocktake with approval | ✅ | S2-09 maker/checker (opt-in) | — | — |
 | Units / packaging | ✅ | `product_units`, wholesale min-qty | — | — |
 | Variants / bundles | ❌ | not found | Nice | L |
 | Costing | 🟡 | weighted average only; no FIFO/lots | Should | L |
@@ -50,7 +50,7 @@ Design constraint already decided in the repo: **one base currency per install**
 | General ledger (per-account drill-down) | 🟡 | trial balance/IS/BS tabs (`accounting_screen.dart:500-503`); no per-account ledger view found | Must | S |
 | Trial balance / income statement / balance sheet | ✅ | `AccountingReports` | — | — |
 | Cash-flow statement | 🟡 | `getPaymentMethodCashFlow`, daily closing; no statement of cash flows | Should | M |
-| Expenses with categories | 🟡 | `expense_voucher` → single 6100 account | **Must** | M |
+| Expenses with categories | 🟡 | S2-05 categories (reporting); still one 6100 account (S3) | Should | M |
 | Bank / cash / mobile-money accounts + reconciliation | 🟡 | payment methods (Bankak, Fawry, O-Cash) all map to 1120 (`ledger.dart:63`); no reconciliation | **Must** | M |
 | Owner equity / drawings | ❌ | only 3100 opening equity | Must | S |
 | Fixed assets & depreciation | ❌ | not found | Nice | M |
@@ -58,13 +58,13 @@ Design constraint already decided in the repo: **one base currency per install**
 | VAT return | 🟡 | `tax_discount_report_screen.dart`; no return filing view | Should | S |
 | Year-end closing | ❌ | period lock only (`period_closing_screen.dart`), no closing entries/retained earnings | Must | M |
 | Opening-balances wizard (AR/AP/cash/bank) | 🟡 | opening *stock* only (`opening_stock` reason) | Must | M |
-| Customer deposits (2130) applied to invoices | 🟡 | posted (`posting_service.dart:386-393`); no apply flow found | Should | M |
+| Customer deposits (2130) applied to invoices | ✅ | S2-06 apply flow | — | — |
 
 ### Contacts / CRM
 | Capability | St | Evidence | Pri | Eff |
 |---|---|---|---|---|
 | Customers + suppliers unified | ✅ | `contacts.type` | — | — |
-| Credit limits | ❌ | `credit_limit` not found | **Must** | S |
+| Credit limits | ✅ | S2-04 warn/block | — | — |
 | Payment reminders (WhatsApp/SMS) | 🟡 | WhatsApp one-tap from aging report (CHANGELOG 1.3.0); no scheduled/SMS | Should | S |
 | Statements sharing | ✅ | `customer_statement_dialog.dart`, PDF builder | — | — |
 | Customer groups | 🟡 | pricing_category only | Nice | S |
@@ -93,7 +93,7 @@ Design constraint already decided in the repo: **one base currency per install**
 | Aging | ✅ | `aging_report_screen.dart` | — | — |
 | Forecasting | ❌ | not found | Nice | M |
 | Scheduled daily closing report | 🟡 | manual report only | Nice | S |
-| Notifications | 🟡 | server inbox (`notifications_inbox_screen.dart`) + licence reminders; no business alerts (low stock, overdue) | Should | S |
+| Notifications | 🟡 | S2-10 in-app business alerts; no push/local notifications | Should | S |
 | Onboarding / in-app help | 🟡 | `business_setup_screen.dart`; no guided tour [not verified] | Should | S |
 | Multi-currency | ❌ by design | single-currency policy; reference prices only | — | — |
 | Multi-language AR/EN, offline | ✅ | `localization/`, offline-first | — | — |
@@ -101,9 +101,9 @@ Design constraint already decided in the repo: **one base currency per install**
 ### Essential, not in your list
 | Capability | St | Why | Pri | Eff |
 |---|---|---|---|---|
-| Post-dated cheques register | ❌ | common SD payment instrument | Should | M |
-| Payment reference capture (Bankak/transfer ref no.) | ❌ not found | reconciliation & disputes | Must | S |
-| Price/cost history & price-update tool for inflation | 🟡 `bulk_pricing_screen.dart` | SDG volatility | Should | S |
+| Post-dated cheques register | ✅ | S2-14 `cheque_service.dart` | — | — |
+| Payment reference capture (Bankak/transfer ref no.) | ✅ S1-16 | reconciliation & disputes | — | — |
+| Price/cost history & price-update tool for inflation | ✅ S2-13 history + bulk pricing reason | SDG volatility | — | — |
 | Barcode label printing | ❌ | scanning exists (`barcode_scanner_screen.dart`), printing not | Nice | S |
 | Accountant export (journal CSV / SOCPA-style TB) | 🟡 CSV exists, no journal export | external accountant workflow | Should | S |
 | Integrity self-check surfaced to users | 🟡 diagnostic screen exists | trust | Should | S |

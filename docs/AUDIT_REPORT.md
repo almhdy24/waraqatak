@@ -153,3 +153,27 @@ Licensing/activation internals, Google Drive flow, PDF rendering, CSV import det
 | New | FIXED | journal repair tool (S1-13); derived-vs-journal diff report + switch prompt (S1-14); payment reference (S1-16) |
 
 Independent agent reviews of the Stage 1 work found and led to fixes of: 1 P0 (repair tool vs legacy standalone payments), several P1/P2 (see PROGRESS.md S1-R1/S1-R2).
+
+## 9. Status after Stage 2 (updated 2026-12)
+
+Schema v39 → v48, all additive and idempotent, each with a seeded-old-DB migration test. Details per task in `docs/PROGRESS.md` and `docs/DECISIONS.md` (D-S2-xx).
+
+| Capability | Status | Notes |
+|---|---|---|
+| Sales/purchase returns, credit/debit notes (S2-01..03, R1..R3) | DONE | posting + derived ledger + repair + fuzz (zero drift) |
+| Credit limits (S2-04) | DONE | warn/block + audited override |
+| Expense categories (S2-05) | DONE | reporting only (6100) |
+| Customer deposits applied to invoices (S2-06, R4) | DONE | Dr 2130 / Cr 1130, timeline check |
+| Supplier statements (S2-07) | DONE | gap: unallocated supplier payment shown as payment (6100) |
+| Cash shifts (S2-08) | DONE | gap: back-dated documents outside the window (S2-R5) |
+| Stocktake maker/checker (S2-09) | DONE | opt-in |
+| Business alerts (S2-10) | DONE | local, no notifications; + overdue installments, due cheques |
+| Thermal printing (S2-11) | PARTIAL | ESC/POS encoder + share raw file; Bluetooth transport BLOCKED (no plugin, needs device test) |
+| Installments (S2-12) | DONE | schedule only; paid derived from invoice balance |
+| Price/cost history (S2-13) | DONE | DB triggers, append-only |
+| Post-dated cheques (S2-14) | DONE | clearing = normal payment flow |
+| Net-of-returns reports (S2-15) | DONE behind flag | `returns_in_reports_enabled`, default OFF |
+
+Feature flags / settings after Stage 2 (app_settings): `credit_limit_block` OFF, `require_open_shift` OFF, `stocktake_approval_required` OFF, `stocktake_self_approval` OFF, `returns_in_reports_enabled` OFF, `alert_<type>_enabled` ON (each), `alert_overdue_days` 30, `journal_reports_enabled` ON for fresh installs only (S1-14).
+
+Guards run at every Stage 2 commit: units/wholesale + accounting backbone invariants, architecture, document-edit, single-stock-writer, swallowed-catch, hardcoded-text, screen-policy guards, journal fuzz parity (10 seeds). Not verified: real devices, printers, full test suite.
