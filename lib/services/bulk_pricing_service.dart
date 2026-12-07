@@ -1,9 +1,12 @@
+import 'package:sqflite/sqflite.dart' show Transaction;
+
 import '../core/catalog_events.dart';
 import '../database/database_helper.dart';
 import '../database/reference_pricing_dao.dart';
 import 'access/access_guard.dart';
 import 'access/audit_service.dart';
 import 'access/permission_registry.dart';
+import 'price_history_service.dart';
 import '../models/product.dart';
 import '../models/reference_pricing_types.dart';
 
@@ -219,6 +222,7 @@ class BulkPricingService {
     required BulkPriceOpType opType,
     required double opValue,
     required BulkPriceTarget target,
+    String? reason,
   }) async {
     AccessGuard.require(PermissionRegistry.pricingManage);
     final validItems = items.where((it) => it.isValid).toList();
@@ -235,7 +239,51 @@ class BulkPricingService {
     int affectedCount = 0;
     int totalSkippedCount = 0;
 
-    await db.transaction((txn) async {
+    await db.transaction(
+      (txn) => PriceHistoryService.withContext(
+        txn,
+        source: PriceHistorySources.bulkPricing,
+        reason: reason,
+        body: () => _applyBatchTxn(
+          txn,
+          validItems,
+          target,
+          opType,
+          opValue,
+          reason,
+          (a, s) {
+            affectedCount = a;
+            totalSkippedCount = s;
+          },
+        ),
+      ),
+    );
+
+    if (affectedCount > 0) {
+      CatalogEvents.notifyPricesChanged();
+    }
+
+    return BulkPriceResult(
+      affectedCount: affectedCount,
+      opType: opType,
+      opValue: opValue,
+      target: target,
+      skippedCount: totalSkippedCount,
+    );
+  }
+
+  Future<void> _applyBatchTxn(
+    Transaction txn,
+    List<BulkPricePreviewItem> validItems,
+    BulkPriceTarget target,
+    BulkPriceOpType opType,
+    double opValue,
+    String? reason,
+    void Function(int affected, int skipped) report,
+  ) async {
+    int affectedCount = 0;
+    int totalSkippedCount = 0;
+    {
       final now = DateTime.now().toIso8601String();
       final productIds = validItems.map((it) => it.product.id!).toList();
       final flagsMap = await ReferencePricingDao.getReferenceDrivenFlags(
@@ -298,21 +346,11 @@ class BulkPricingService {
           entityType: 'products_batch',
           entityId: affectedCount,
           details:
-              'affected_count=$affectedCount op=${opType.name} value=$opValue target=${target.name}',
+              'affected_count=$affectedCount op=${opType.name} value=$opValue target=${target.name}'
+              '${(reason ?? '').trim().isEmpty ? '' : ' reason="${reason!.trim()}"'}',
         );
       }
-    });
-
-    if (affectedCount > 0) {
-      CatalogEvents.notifyPricesChanged();
     }
-
-    return BulkPriceResult(
-      affectedCount: affectedCount,
-      opType: opType,
-      opValue: opValue,
-      target: target,
-      skippedCount: totalSkippedCount,
-    );
+    report(affectedCount, totalSkippedCount);
   }
 }

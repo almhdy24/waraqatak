@@ -1,6 +1,7 @@
 /// Application service for reference pricing and exchange rates management.
 library;
 
+import 'price_history_service.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/catalog_events.dart';
@@ -156,7 +157,12 @@ abstract final class ReferencePricingService {
           newRate,
           DateTime.now(),
         );
-        final counts = await ReferencePricingDao.repriceCurrency(txn, code);
+        final counts = await PriceHistoryService.withContext(
+          txn,
+          source: PriceHistorySources.referencePricing,
+          reason: code,
+          body: () => ReferencePricingDao.repriceCurrency(txn, code),
+        );
         affectedProducts = counts.products;
         affectedUnits = counts.units;
 
@@ -215,7 +221,12 @@ abstract final class ReferencePricingService {
       await db.transaction((txn) async {
         currencies = await ReferencePricingDao.currenciesInUse(txn);
         for (final code in currencies) {
-          final counts = await ReferencePricingDao.repriceCurrency(txn, code);
+          final counts = await PriceHistoryService.withContext(
+            txn,
+            source: PriceHistorySources.referencePricing,
+            reason: code,
+            body: () => ReferencePricingDao.repriceCurrency(txn, code),
+          );
           totalProducts += counts.products;
           totalUnits += counts.units;
         }

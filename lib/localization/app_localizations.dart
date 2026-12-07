@@ -113,6 +113,26 @@ class AppLocalizations {
     'لسندات المصروف بدون مورد فقط',
     'For expense vouchers without a supplier only',
   );
+  // ========== PRICE HISTORY (S2-13) ==========
+  String get priceHistory => _t('سجل الأسعار', 'Price history');
+  String get noPriceHistory =>
+      _t('لا توجد تغييرات مسجلة', 'No recorded changes');
+  String get priceChangeReason =>
+      _t('سبب التغيير (اختياري)', 'Reason for the change (optional)');
+  String priceHistoryField(String f) => switch (f) {
+    'sale_price' => _t('سعر البيع', 'Sale price'),
+    'purchase_price' => _t('سعر الشراء', 'Purchase price'),
+    'wholesale_price' => _t('سعر الجملة', 'Wholesale price'),
+    'average_cost' => _t('متوسط التكلفة', 'Average cost'),
+    _ => f,
+  };
+  String priceHistorySource(String? s) => switch (s) {
+    'product_edit' => _t('تعديل الصنف', 'Product edit'),
+    'bulk_pricing' => _t('تعديل جماعي للأسعار', 'Bulk price update'),
+    'bulk_pricing_undo' => _t('تراجع عن تعديل جماعي', 'Bulk update undone'),
+    'reference_pricing' => _t('سعر الصرف', 'Exchange rate'),
+    _ => _t('تلقائي (مخزون/تكلفة)', 'Automatic (stock/cost)'),
+  };
   // ========== INSTALLMENTS (S2-12) ==========
   String get installments => _t('الأقساط', 'Installments');
   String get installmentPlan => _t('خطة الأقساط', 'Installment plan');

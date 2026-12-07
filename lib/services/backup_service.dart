@@ -1,3 +1,4 @@
+import 'price_history_service.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -1113,6 +1114,24 @@ class BackupService {
             }
           }
         }
+        // S2-13: price history is append-only; only a restore may replace
+        // it (the delete guard trigger checks the 'restore' context).
+        if (await tableExists('price_history')) {
+          await PriceHistoryService.withContext(
+            txn,
+            source: PriceHistorySources.restore,
+            body: () async {
+              await txn.delete('price_history');
+              if (data.containsKey('price_history') &&
+                  data['price_history'] is List) {
+                final cols = await getTableCols('price_history');
+                for (final row in _convertRows(data['price_history'])) {
+                  await txn.insert('price_history', sanitizeRow(row, cols));
+                }
+              }
+            },
+          );
+        }
         // stocktake_sessions is optional (absent in backups created before v16)
         if (data.containsKey('stocktake_sessions') &&
             data['stocktake_sessions'] is List) {
@@ -1471,6 +1490,7 @@ class BackupService {
         'cash_shifts': await txn.query('cash_shifts'),
         'installment_plans': await txn.query('installment_plans'),
         'installments': await txn.query('installments'),
+        'price_history': await txn.query('price_history'),
         'stocktake_sessions': await txn.query('stocktake_sessions'),
         'stocktake_items': await txn.query('stocktake_items'),
         'audit_log': const <Map<String, Object?>>[],

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:sqflite/sqflite.dart' show Transaction;
 import '../core/catalog_events.dart';
 import '../database/database_helper.dart';
 import '../localization/app_localizations.dart';
 import '../models/product.dart';
 import '../services/access/audit_service.dart';
 import '../services/bulk_pricing_service.dart';
+import '../services/price_history_service.dart';
 import '../services/feature_access.dart';
 import '../services/license_service.dart';
 import '../utils/arabic_search_utils.dart';
@@ -174,15 +176,29 @@ class _BulkPricingScreenState extends State<BulkPricingScreen> {
           _productIdsWithCustomUnits.contains(it.product.id!),
     );
 
+    final reasonCtrl = TextEditingController();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.confirmPriceUpdate),
-        content: Text(
-          '${l10n.selectProducts}: ${selectedItems.length}\n'
-          '${l10n.operationType}: ${_getOpLabel(_opType, l10n)} ($val)\n'
-          '${l10n.targetPrice}: ${_getTargetLabel(_target, l10n)}'
-          '${hasCustomUnits ? '\n\n${l10n.bulkPricingCustomUnitsWarning}' : ''}',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${l10n.selectProducts}: ${selectedItems.length}\n'
+              '${l10n.operationType}: ${_getOpLabel(_opType, l10n)} ($val)\n'
+              '${l10n.targetPrice}: ${_getTargetLabel(_target, l10n)}'
+              '${hasCustomUnits ? '\n\n${l10n.bulkPricingCustomUnitsWarning}' : ''}',
+            ),
+            const SizedBox(height: 8),
+            // S2-13: stored with each price history row.
+            TextField(
+              controller: reasonCtrl,
+              maxLength: 200,
+              decoration: InputDecoration(labelText: l10n.priceChangeReason),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -197,6 +213,8 @@ class _BulkPricingScreenState extends State<BulkPricingScreen> {
       ),
     );
 
+    final reason = reasonCtrl.text;
+    reasonCtrl.dispose();
     if (!mounted) return;
     if (confirmed == true) {
       final revertSnapshots = selectedItems.map((it) => it.product).toList();
@@ -207,6 +225,7 @@ class _BulkPricingScreenState extends State<BulkPricingScreen> {
           opType: _opType,
           opValue: val,
           target: _target,
+          reason: reason,
         );
         if (!mounted) return;
         await _load();
@@ -245,31 +264,13 @@ class _BulkPricingScreenState extends State<BulkPricingScreen> {
     setState(() => _loading = true);
     try {
       final db = await DatabaseHelper.instance.database;
-      await db.transaction((txn) async {
-        final now = DateTime.now().toIso8601String();
-        for (final p in previousSnapshots) {
-          if (p.id == null) continue;
-          await txn.update(
-            'products',
-            {
-              'sale_price': p.salePrice,
-              'purchase_price': p.purchasePrice,
-              'wholesale_price': p.wholesalePrice,
-              'updated_at': now,
-            },
-            where: 'id = ?',
-            whereArgs: [p.id],
-          );
-        }
-        await AuditService.instance.logEvent(
+      await db.transaction(
+        (txn) => PriceHistoryService.withContext(
           txn,
-          'bulk_pricing_undo',
-          entityType: 'products_batch',
-          entityId: previousSnapshots.length,
-          details:
-              'reverted ${previousSnapshots.length} products to previous prices',
-        );
-      });
+          source: PriceHistorySources.bulkPricingUndo,
+          body: () => _undoTxn(txn, previousSnapshots),
+        ),
+      );
       CatalogEvents.notifyPricesChanged();
       if (!mounted) return;
       AppSnackBar.show(
@@ -287,6 +288,35 @@ class _BulkPricingScreenState extends State<BulkPricingScreen> {
       );
       setState(() => _loading = false);
     }
+  }
+
+  Future<void> _undoTxn(
+    Transaction txn,
+    List<Product> previousSnapshots,
+  ) async {
+    final now = DateTime.now().toIso8601String();
+    for (final p in previousSnapshots) {
+      if (p.id == null) continue;
+      await txn.update(
+        'products',
+        {
+          'sale_price': p.salePrice,
+          'purchase_price': p.purchasePrice,
+          'wholesale_price': p.wholesalePrice,
+          'updated_at': now,
+        },
+        where: 'id = ?',
+        whereArgs: [p.id],
+      );
+    }
+    await AuditService.instance.logEvent(
+      txn,
+      'bulk_pricing_undo',
+      entityType: 'products_batch',
+      entityId: previousSnapshots.length,
+      details:
+          'reverted ${previousSnapshots.length} products to previous prices',
+    );
   }
 
   String _getOpLabel(BulkPriceOpType op, AppLocalizations l10n) {

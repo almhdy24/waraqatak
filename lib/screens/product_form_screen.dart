@@ -1,3 +1,4 @@
+import 'price_history_screen.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -1227,6 +1228,20 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           title: Text(title),
           centerTitle: true,
           actions: [
+            if (!isNew)
+              IconButton(
+                icon: const Icon(Icons.history_outlined),
+                tooltip: l10n.priceHistory,
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => PriceHistoryScreen(
+                      productId: widget.product!.id!,
+                      productName: widget.product!.name,
+                    ),
+                  ),
+                ),
+              ),
             if (!isNew && canDelete)
               IconButton(
                 icon: const Icon(Icons.delete_outline),

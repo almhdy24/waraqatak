@@ -38,6 +38,7 @@ import '../services/access/access_context.dart';
 import '../services/access/access_guard.dart';
 import '../services/access/access_seeder.dart';
 import '../services/access/audit_service.dart';
+import '../services/price_history_service.dart';
 import '../services/access/permission_registry.dart';
 import '../services/access/session_manager.dart';
 import '../models/digital_seal.dart';
@@ -47,7 +48,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 46;
+  static const int dbVersion = 47;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -88,6 +89,16 @@ class DatabaseHelper {
       await ensureSettlementKindMarker(db);
     } catch (e) {
       debugPrint('Settlement-kind marker backfill error: $e');
+    }
+    try {
+      // S2-13: the history context lives only inside a transaction; never
+      // carry one over (a stale 'restore' would suppress history rows).
+      final t = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='price_history_context'",
+      );
+      if (t.isNotEmpty) await db.delete('price_history_context');
+    } catch (e) {
+      debugPrint('Price history context reset error: $e');
     }
     try {
       final appSettingsExists = await db.rawQuery(
@@ -774,6 +785,7 @@ class DatabaseHelper {
       )
     ''');
     await seedDefaultSettings(db);
+    await ensurePriceHistory(db); // S2-13
 
     if (version >= 29) {
       await AccessDao.createAccessControlTables(db);
@@ -1704,6 +1716,88 @@ class DatabaseHelper {
         PermissionRegistry.installmentsManage,
         PermissionRegistry.salesApplyDeposit,
       );
+    }
+
+    if (oldVersion < 47 && newVersion >= 47) {
+      await ensurePriceHistory(db);
+    }
+  }
+
+  /// Product columns tracked by `price_history` (S2-13).
+  static const List<String> priceHistoryFields = [
+    'sale_price',
+    'purchase_price',
+    'wholesale_price',
+    'average_cost',
+  ];
+
+  /// S2-13: append-only `price_history` written by AFTER UPDATE triggers on
+  /// `products` (one row per changed tracked column, same transaction as
+  /// the change, whatever code path made it). `price_history_context`
+  /// (single row id=1) carries source/reason/user set by the writer
+  /// (`PriceHistoryService.withContext`). UPDATE on history is refused;
+  /// DELETE only while the context source is 'restore'. Idempotent; only
+  /// columns present on this DB get a trigger.
+  static Future<void> ensurePriceHistory(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS price_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        product_id INTEGER NOT NULL,
+        field TEXT NOT NULL,
+        old_value REAL,
+        new_value REAL,
+        changed_at TEXT NOT NULL,
+        source TEXT,
+        reason TEXT,
+        user_id TEXT
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_price_history_product '
+      'ON price_history(product_id, id)',
+    );
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS price_history_context (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        source TEXT,
+        reason TEXT,
+        user_id TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TRIGGER IF NOT EXISTS trg_price_history_no_update
+      BEFORE UPDATE ON price_history
+      BEGIN
+        SELECT RAISE(ABORT, 'price_history is append-only');
+      END
+    ''');
+    await db.execute('''
+      CREATE TRIGGER IF NOT EXISTS trg_price_history_no_delete
+      BEFORE DELETE ON price_history
+      WHEN COALESCE((SELECT source FROM price_history_context WHERE id = 1), '') != 'restore'
+      BEGIN
+        SELECT RAISE(ABORT, 'price_history is append-only');
+      END
+    ''');
+    final cols = await db.rawQuery('PRAGMA table_info(products)');
+    for (final f in priceHistoryFields) {
+      if (!cols.any((c) => c['name'] == f)) continue;
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS trg_products_history_$f
+        AFTER UPDATE OF $f ON products
+        WHEN OLD.$f IS NOT NEW.$f
+          AND COALESCE((SELECT source FROM price_history_context WHERE id = 1), '') != 'restore'
+        BEGIN
+          INSERT INTO price_history
+            (product_id, field, old_value, new_value, changed_at, source, reason, user_id)
+          VALUES (
+            NEW.id, '$f', OLD.$f, NEW.$f, strftime('%Y-%m-%dT%H:%M:%f', 'now', 'localtime'),
+            (SELECT source FROM price_history_context WHERE id = 1),
+            (SELECT reason FROM price_history_context WHERE id = 1),
+            (SELECT user_id FROM price_history_context WHERE id = 1)
+          );
+        END
+      ''');
     }
   }
 
@@ -4413,7 +4507,22 @@ class DatabaseHelper {
     return id;
   }
 
+  /// S2-13: product edits record price/cost history as 'product_edit'.
   Future<int> _updateProductTxn(
+    DatabaseExecutor txn,
+    Product p, {
+    required bool allowClearReferencePricing,
+  }) => PriceHistoryService.withContext(
+    txn,
+    source: PriceHistorySources.productEdit,
+    body: () => _updateProductTxnRaw(
+      txn,
+      p,
+      allowClearReferencePricing: allowClearReferencePricing,
+    ),
+  );
+
+  Future<int> _updateProductTxnRaw(
     DatabaseExecutor txn,
     Product p, {
     required bool allowClearReferencePricing,
