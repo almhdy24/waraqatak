@@ -156,3 +156,9 @@ A document never commits without its journal entries. A posting bug blocks the s
 
 - Flag `returns_in_reports_enabled`, default OFF so existing users see unchanged figures; ON subtracts issued (non-cancelled) returns dated in the period from sales/purchases (dashboard, period summary) and from tax/discount/subtotal in the VAT report. Returns are dated on their own date (not the original invoice's). Product/customer profit reports and journal statements unchanged (the journal already includes returns).
 - Flags after Stage 2: see `docs/AUDIT_REPORT.md` section 9.
+
+## D-S2-R5 — Review fixes (2026-12-08)
+
+- Shift window uses the wall-clock insert time (`recorded_at`, set by AFTER INSERT triggers so no writer is missed); pre-v49 rows fall back to the business date. Restore clears all current cash shifts (derived from replaced documents; the safety backup keeps them) and nulls stamps written during the restore.
+- `ensureStage2Permissions` narrowed for DBs still below v45; DBs already past v45 keep what they got (automatic revocation could remove deliberate grants) — owners can revoke in the roles screen.
+- Credit-limit alert cached 2 min per (db, user, max doc id, max payment id, sum of limits); an invoice edit that changes balances without new rows may show stale within the TTL.
