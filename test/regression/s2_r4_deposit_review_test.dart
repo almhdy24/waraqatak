@@ -355,12 +355,12 @@ void main() {
         PermissionRegistry.shiftsViewAll,
       ]),
     );
+    expect(await perms('boss'), contains(PermissionRegistry.contactsSetCreditLimit));
+    // S2-R5: least privilege, the sensitive override is no longer derived
+    // from sales.delete (owners grant it explicitly).
     expect(
       await perms('boss'),
-      containsAll([
-        PermissionRegistry.salesOverrideCreditLimit,
-        PermissionRegistry.contactsSetCreditLimit,
-      ]),
+      isNot(contains(PermissionRegistry.salesOverrideCreditLimit)),
     );
     await old.close();
     dir.deleteSync(recursive: true);

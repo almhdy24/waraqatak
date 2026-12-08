@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../localization/app_localizations.dart';
 import '../services/access/access_guard.dart';
 import '../services/access/permission_registry.dart';
+import '../services/access/screen_access_policy.dart';
 import '../services/business_alerts_service.dart';
 import '../utils/error_utils.dart';
 import '../utils/format_utils.dart';
@@ -219,7 +220,13 @@ class _BusinessAlertsScreenState extends State<BusinessAlertsScreen> {
                                 color: warn,
                               ),
                             ),
-                            onTap: () => _open(a.type),
+                            // S2-R5: only link to screens the user may open.
+                            onTap:
+                                ScreenAccessPolicy.canAccess(
+                                  _target(a.type).runtimeType,
+                                )
+                                ? () => _open(a.type)
+                                : null,
                           ),
                         ),
                     ],

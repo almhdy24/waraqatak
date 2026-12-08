@@ -948,6 +948,12 @@ class BackupService {
           Set<String> cols,
         ) => Map.fromEntries(row.entries.where((e) => cols.contains(e.key)));
 
+        // S2-R5: rows inserted below get recorded_at = now from the insert
+        // trigger when the backup has none; cleared again after the restore
+        // so restored history never looks recorded inside an open shift.
+        final restoreStart = DateTime.now()
+            .subtract(const Duration(seconds: 1))
+            .toIso8601String();
         if (await tableExists('journal_lines')) {
           await txn.delete('journal_lines');
         }
@@ -1093,9 +1099,11 @@ class BackupService {
             await txn.insert('expense_categories', sanitizeRow(row, ecCols));
           }
         }
-        // S2-08: cash_shifts is optional (absent before v43).
+        // S2-08: cash_shifts is optional (absent before v43). S2-R5: current
+        // shifts are always cleared: they were computed from the documents
+        // being replaced (the pre-restore safety backup keeps them).
+        await txn.delete('cash_shifts');
         if (data.containsKey('cash_shifts') && data['cash_shifts'] is List) {
-          await txn.delete('cash_shifts');
           final csCols = await getTableCols('cash_shifts');
           for (final row in _convertRows(data['cash_shifts'])) {
             await txn.insert('cash_shifts', sanitizeRow(row, csCols));
@@ -1112,6 +1120,15 @@ class BackupService {
             for (final row in _convertRows(data[t])) {
               await txn.insert(t, sanitizeRow(row, cols));
             }
+          }
+        }
+        for (final t in const ['documents', 'document_payments']) {
+          final cols = await getTableCols(t);
+          if (cols.contains('recorded_at')) {
+            await txn.rawUpdate(
+              'UPDATE $t SET recorded_at = NULL WHERE recorded_at >= ?',
+              [restoreStart],
+            );
           }
         }
         // S2-14: cheques reference the replaced contacts/documents.

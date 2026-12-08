@@ -48,7 +48,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 48;
+  static const int dbVersion = 49;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -787,6 +787,7 @@ class DatabaseHelper {
     ''');
     await seedDefaultSettings(db);
     await ensurePriceHistory(db); // S2-13
+    await ensureStage2ReviewSchema(db); // S2-R5 (after all tables)
 
     if (version >= 29) {
       await AccessDao.createAccessControlTables(db);
@@ -1731,6 +1732,47 @@ class DatabaseHelper {
         PermissionRegistry.vouchersCreate,
       );
     }
+
+    if (oldVersion < 49 && newVersion >= 49) {
+      await ensureStage2ReviewSchema(db);
+    }
+  }
+
+  /// S2-R5 (additive, idempotent):
+  /// - `recorded_at` on documents and document_payments, stamped with the
+  ///   wall-clock insert time by AFTER INSERT triggers (every writer), so
+  ///   cash shifts count money by when it was recorded, not by the business
+  ///   date (back-dated vouchers/edits). Existing rows stay NULL (shift
+  ///   window falls back to the business date).
+  /// - `stocktake_items.counted_by` (who entered each count).
+  /// - index on documents(date) for date-range scans (alerts, reports).
+  static Future<void> ensureStage2ReviewSchema(DatabaseExecutor db) async {
+    for (final t in const ['documents', 'document_payments']) {
+      final cols = await db.rawQuery('PRAGMA table_info($t)');
+      if (cols.isEmpty) continue;
+      if (!cols.any((c) => c['name'] == 'recorded_at')) {
+        await db.execute('ALTER TABLE $t ADD COLUMN recorded_at TEXT');
+      }
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS trg_${t}_recorded_at
+        AFTER INSERT ON $t
+        WHEN NEW.recorded_at IS NULL
+        BEGIN
+          UPDATE $t SET recorded_at = strftime('%Y-%m-%dT%H:%M:%f', 'now', 'localtime')
+          WHERE id = NEW.id;
+        END
+      ''');
+    }
+    final st = await db.rawQuery('PRAGMA table_info(stocktake_items)');
+    if (st.isNotEmpty && !st.any((c) => c['name'] == 'counted_by')) {
+      await db.execute('ALTER TABLE stocktake_items ADD COLUMN counted_by TEXT');
+    }
+    final d = await db.rawQuery('PRAGMA table_info(documents)');
+    if (d.isNotEmpty) {
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_documents_date ON documents(date)',
+      );
+    }
   }
 
   /// S2-14: post-dated cheques register. Registering a cheque writes no
@@ -1948,23 +1990,17 @@ class DatabaseHelper {
   /// credit limit (manager), vouchers.create -> expense categories,
   /// sales.create -> open/close shift, reports.view_financials -> all shifts.
   static Future<void> ensureStage2Permissions(DatabaseExecutor db) async {
-    final t = await db.rawQuery(
-      "SELECT name FROM sqlite_master WHERE type='table' AND name='role_permissions'",
-    );
-    if (t.isEmpty) return;
+    // S2-R5: least privilege. Only mappings where the old permission already
+    // implies the same authority; user overrides are copied too. Sensitive
+    // extras (credit-limit override, expense categories) are not granted
+    // automatically any more: owners assign them explicitly. DBs already
+    // past v45 keep what they received (revoking could remove deliberate
+    // assignments).
     const grants = [
       (PermissionRegistry.salesApplyDeposit, PermissionRegistry.salesRefund),
       (
-        PermissionRegistry.salesOverrideCreditLimit,
-        PermissionRegistry.salesDelete,
-      ),
-      (
         PermissionRegistry.contactsSetCreditLimit,
         PermissionRegistry.contactsDelete,
-      ),
-      (
-        PermissionRegistry.expensesManageCategories,
-        PermissionRegistry.vouchersCreate,
       ),
       (PermissionRegistry.shiftsOpen, PermissionRegistry.salesCreate),
       (PermissionRegistry.shiftsClose, PermissionRegistry.salesCreate),
@@ -1974,13 +2010,7 @@ class DatabaseHelper {
       ),
     ];
     for (final g in grants) {
-      await db.rawInsert(
-        '''
-        INSERT OR IGNORE INTO role_permissions (role_id, permission_key)
-        SELECT role_id, ? FROM role_permissions WHERE permission_key = ?
-        ''',
-        [g.$1, g.$2],
-      );
+      await grantPermissionLike(db, g.$1, g.$2);
     }
   }
 
@@ -4185,7 +4215,8 @@ class DatabaseHelper {
         AND (d.currency_code = ? OR d.currency_code IS NULL)
         AND COALESCE(dp.payment_method, 'cash') = 'cash'
         AND dp.created_by = ?
-        AND dp.date >= ? AND dp.date <= ?
+        AND COALESCE(dp.recorded_at, dp.date) >= ?
+        AND COALESCE(dp.recorded_at, dp.date) <= ?
         AND $nonReturnPaymentSql
       ''',
       [base, user, from, to],
@@ -4202,7 +4233,8 @@ class DatabaseHelper {
         AND COALESCE(v.payment_method, 'cash') = 'cash'
         AND v.paid > 0
         AND v.created_by = ?
-        AND v.date >= ? AND v.date <= ?
+        AND COALESCE(v.recorded_at, v.date) >= ?
+        AND COALESCE(v.recorded_at, v.date) <= ?
         AND (v.type IN ('sales_return', 'purchase_return') OR v.id NOT IN (
           SELECT DISTINCT receipt_document_id FROM document_payments
           WHERE receipt_document_id IS NOT NULL))
@@ -7038,6 +7070,25 @@ class DatabaseHelper {
           : 0.0;
 
       final newIsDraft = doc.status == DocumentStatus.draft;
+      // S2-R5: same legacy draft-linked receipt guard as issueDocument.
+      if (oldStatus == DocumentStatus.draft &&
+          !newIsDraft &&
+          oldType == 'invoice') {
+        final linked = await txn.query(
+          'documents',
+          columns: ['id'],
+          where:
+              "type = 'payment_receipt' AND related_document_id = ? "
+              'AND status NOT IN (?, ?)',
+          whereArgs: [oldDoc.id, DocumentStatus.draft, DocumentStatus.cancelled],
+          limit: 1,
+        );
+        if (linked.isNotEmpty) {
+          throw const CustomerDepositException(
+            CustomerDepositException.draftInvoiceReceipt,
+          );
+        }
+      }
       if (oldStatus == DocumentStatus.draft && !newIsDraft) {
         if (doc.currencyCode != baseCurrency) {
           throw ArgumentError(
@@ -11383,30 +11434,38 @@ class DatabaseHelper {
     AccessGuard.require(PermissionRegistry.stocktakeManage);
     final db = await database;
     // S2-09: counts are frozen once submitted (and after completion).
-    final st = await db.rawQuery(
-      'SELECT s.status FROM stocktake_items i '
-      'JOIN stocktake_sessions s ON s.id = i.session_id WHERE i.id = ?',
-      [itemId],
-    );
-    if (st.isNotEmpty &&
-        st.first['status'] != StocktakeSession.statusInProgress &&
-        st.first['status'] != StocktakeSession.statusDraft) {
-      throw const StocktakeApprovalException(
-        StocktakeApprovalException.notActive,
+    // S2-R5: check and write in one transaction; record who counted.
+    return db.transaction((txn) async {
+      final st = await txn.rawQuery(
+        'SELECT s.status FROM stocktake_items i '
+        'JOIN stocktake_sessions s ON s.id = i.session_id WHERE i.id = ?',
+        [itemId],
       );
-    }
-    return db.update(
-      'stocktake_items',
-      {
-        'counted_quantity': countedQuantity,
-        'notes': notes,
-        'status': countedQuantity != null
-            ? StocktakeItem.statusCounted
-            : StocktakeItem.statusPending,
-      },
-      where: 'id = ?',
-      whereArgs: [itemId],
-    );
+      if (st.isNotEmpty &&
+          st.first['status'] != StocktakeSession.statusInProgress &&
+          st.first['status'] != StocktakeSession.statusDraft) {
+        throw const StocktakeApprovalException(
+          StocktakeApprovalException.notActive,
+        );
+      }
+      final cols = await txn.rawQuery('PRAGMA table_info(stocktake_items)');
+      return txn.update(
+        'stocktake_items',
+        {
+          'counted_quantity': countedQuantity,
+          'notes': notes,
+          'status': countedQuantity != null
+              ? StocktakeItem.statusCounted
+              : StocktakeItem.statusPending,
+          if (cols.any((c) => c['name'] == 'counted_by'))
+            'counted_by': countedQuantity != null
+                ? AccessContext.currentUserId
+                : null,
+        },
+        where: 'id = ?',
+        whereArgs: [itemId],
+      );
+    });
   }
 
   // ---------- S2-09: stocktake maker/checker ----------
@@ -11589,10 +11648,18 @@ class DatabaseHelper {
         final selfOk =
             !SessionManager.instance.isMultiUserEnabled ||
             await isStocktakeSelfApprovalAllowed(txn: txn);
-        if (session.submittedBy == me && !selfOk) {
-          throw const StocktakeApprovalException(
-            StocktakeApprovalException.selfApproval,
+        if (!selfOk) {
+          // S2-R5: a user who entered counts may not approve them either.
+          final counted = await txn.rawQuery(
+            'SELECT 1 FROM stocktake_items WHERE session_id = ? '
+            'AND counted_by = ? LIMIT 1',
+            [sessionId, me],
           );
+          if (session.submittedBy == me || counted.isNotEmpty) {
+            throw const StocktakeApprovalException(
+              StocktakeApprovalException.selfApproval,
+            );
+          }
         }
       } else if (await isStocktakeApprovalRequired(txn: txn)) {
         throw const StocktakeApprovalException(

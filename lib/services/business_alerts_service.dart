@@ -63,6 +63,14 @@ class BusinessAlertsService {
     BusinessAlertType.chequesDue => PermissionRegistry.chequesManage,
   };
 
+  /// S2-R5: the credit-limit alert is recomputed at most this often per
+  /// user (it needs one balance query per candidate customer).
+  static const Duration creditLimitCacheTtl = Duration(minutes: 2);
+  ({String user, DateTime at, int count})? _creditCache;
+
+  /// Drops cached alert figures (tests; after bulk changes).
+  void invalidateCache() => _creditCache = null;
+
   Future<bool> isEnabled(BusinessAlertType t, {DatabaseExecutor? txn}) async =>
       (await DatabaseHelper.instance.getSetting(enabledSetting(t), txn: txn)) !=
       'false';
@@ -162,11 +170,31 @@ class BusinessAlertsService {
         ''');
         return BusinessAlert(t, (r.first['n'] as num?)?.toInt() ?? 0);
       case BusinessAlertType.creditLimitExceeded:
-        final rows = await db.query(
-          'contacts',
-          columns: ['id', 'credit_limit'],
-          where: 'credit_limit IS NOT NULL',
-        );
+        // S2-R5: throttled (home reloads often) and set-based prefilter:
+        // deposits only lower the open balance, so only customers whose
+        // open invoices alone exceed the limit can be over it.
+        final fp = await db.rawQuery('''
+          SELECT (SELECT COALESCE(MAX(id), 0) FROM documents) AS d,
+                 (SELECT COALESCE(MAX(id), 0) FROM document_payments) AS p,
+                 (SELECT COALESCE(SUM(credit_limit), 0) FROM contacts) AS l
+        ''');
+        final user =
+            '${identityHashCode(db)}|${AccessContext.currentUserId}|'
+            '${fp.first['d']}|${fp.first['p']}|${fp.first['l']}';
+        final cached = _creditCache;
+        if (cached != null &&
+            cached.user == user &&
+            now.difference(cached.at).abs() < creditLimitCacheTtl) {
+          return BusinessAlert(t, cached.count);
+        }
+        final rows = await db.rawQuery('''
+          SELECT c.id FROM contacts c
+          WHERE c.credit_limit IS NOT NULL
+            AND (SELECT COALESCE(SUM(d.remaining), 0) FROM documents d
+                 WHERE d.contact_id = c.id AND d.type = 'invoice'
+                   AND d.status NOT IN ('${DocumentStatus.draft}', '${DocumentStatus.cancelled}'))
+                > c.credit_limit
+        ''');
         final b = await db.query(
           'businesses',
           columns: ['currency_code'],
@@ -185,6 +213,7 @@ class BusinessAlertsService {
             n++;
           }
         }
+        _creditCache = (user: user, at: now, count: n);
         return BusinessAlert(t, n);
       case BusinessAlertType.shiftLeftOpen:
         // Open shifts started before today: the current user's, or everyone's
@@ -207,13 +236,14 @@ class BusinessAlertsService {
           return BusinessAlert(t, 0);
         }
         final from = closed?.add(const Duration(days: 1)).toIso8601String();
+        // S2-R5: EXISTS over the date range (idx_documents_date), not COUNT.
         final r = await db.rawQuery(
           '''
-          SELECT COUNT(*) AS n FROM documents
-          WHERE status NOT IN ('${DocumentStatus.draft}', '${DocumentStatus.cancelled}')
-            AND type NOT IN ('quotation', 'custom')
-            AND date < ?
+          SELECT EXISTS (SELECT 1 FROM documents
+          WHERE date < ?
             ${from == null ? '' : 'AND date >= ?'}
+            AND status NOT IN ('${DocumentStatus.draft}', '${DocumentStatus.cancelled}')
+            AND type NOT IN ('quotation', 'custom')) AS n
           ''',
           [
             monthEnd.add(const Duration(days: 1)).toIso8601String(),
