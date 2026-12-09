@@ -121,6 +121,7 @@ abstract final class PermissionRegistry {
   static const String accountsManage = 'accounts.manage'; // S3-02
   static const String accountsReconcile = 'accounts.reconcile'; // S3-04
   static const String journalManual = 'journal.manual'; // S3-06
+  static const String equityRecord = 'equity.record'; // S3-07
 
   // Settings
   static const String settingsManage = 'settings.manage';
@@ -325,6 +326,11 @@ abstract final class PermissionRegistry {
     ),
     PermissionItem(
       key: journalManual,
+      group: PermissionGroup.system,
+      isSensitive: true,
+    ),
+    PermissionItem(
+      key: equityRecord,
       group: PermissionGroup.system,
       isSensitive: true,
     ),

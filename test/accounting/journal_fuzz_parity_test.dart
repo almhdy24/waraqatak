@@ -191,6 +191,7 @@ void main() {
       final rj = Random(seed + 4000);
       final manualIds = <int>[];
       var manualOps = 0;
+      var equityOps = 0;
       const manualAccounts = [
         '1110',
         '1120',
@@ -204,6 +205,20 @@ void main() {
         '6100',
       ];
       for (var step = 0; step < 100; step++) {
+        if (rj.nextInt(7) == 0) {
+          // S3-07: owner drawing / capital contribution vouchers.
+          final drawing = rj.nextBool();
+          final vid = await DocumentService.createDocument(
+            type: drawing ? 'expense_voucher' : 'payment_receipt',
+            business: business,
+            items: const [],
+            paid: (1 + rj.nextInt(9000)) / 100.0,
+            paymentMethod: rj.nextBool() ? 'cash' : 'bankak',
+            equityKind: drawing ? 'drawing' : 'contribution',
+          );
+          if (rj.nextInt(4) == 0) await DocumentService.cancelDocument(vid);
+          equityOps++;
+        }
         if (rj.nextInt(5) == 0) {
           if (manualIds.isNotEmpty && rj.nextInt(3) == 0) {
             await ManualJournalService.reverse(
@@ -546,6 +561,7 @@ void main() {
       expect(depositOps, greaterThan(20));
       expect(remaps, greaterThan(5));
       expect(manualOps, greaterThan(5));
+      expect(equityOps, greaterThan(3));
       expect(
         await (await db.database).query(
           'journal_entries',

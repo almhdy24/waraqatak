@@ -64,6 +64,10 @@ class Document {
 
   /// Standalone expense vouchers only: `expense_categories.id` (S2-05).
   final int? categoryId;
+
+  /// S3-07: 'drawing' (owner drawing voucher) / 'contribution' (capital
+  /// contribution receipt) on standalone vouchers; null otherwise.
+  final String? equityKind;
   final String status;
   final String currencyCode;
 
@@ -89,6 +93,7 @@ class Document {
     this.relatedDocumentId,
     this.originalDocumentId,
     this.categoryId,
+    this.equityKind,
     this.status = 'issued',
     this.currencyCode = 'SDG',
   });
@@ -117,6 +122,7 @@ class Document {
     'related_document_id': relatedDocumentId,
     if (originalDocumentId != null) 'original_document_id': originalDocumentId,
     if (categoryId != null) 'category_id': categoryId,
+    if (equityKind != null) 'equity_kind': equityKind,
     'status': status,
     'currency_code': currencyCode,
   };
@@ -145,6 +151,7 @@ class Document {
     relatedDocumentId: map['related_document_id'] as int?,
     originalDocumentId: map['original_document_id'] as int?,
     categoryId: map['category_id'] as int?,
+    equityKind: map['equity_kind'] as String?,
     status: map['status'] as String? ?? 'issued',
     currencyCode: map['currency_code'] as String? ?? 'SDG',
   );
@@ -171,6 +178,7 @@ class Document {
     int? relatedDocumentId,
     int? originalDocumentId,
     int? categoryId,
+    String? equityKind,
     String? status,
     String? currencyCode,
   }) => Document(
@@ -195,6 +203,7 @@ class Document {
     relatedDocumentId: relatedDocumentId ?? this.relatedDocumentId,
     originalDocumentId: originalDocumentId ?? this.originalDocumentId,
     categoryId: categoryId ?? this.categoryId,
+    equityKind: equityKind ?? this.equityKind,
     status: status ?? this.status,
     currencyCode: currencyCode ?? this.currencyCode,
   );

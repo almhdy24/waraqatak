@@ -1329,7 +1329,8 @@ class BusinessReportingService {
       '''
       SELECT
         v.paid AS amount,
-        COALESCE(v.payment_method, 'cash') AS payment_method
+        COALESCE(v.payment_method, 'cash') AS payment_method,
+        v.equity_kind AS equity_kind
       FROM documents v
       WHERE v.type = 'expense_voucher'
         AND v.status NOT IN ('draft', 'cancelled')
@@ -1342,7 +1343,8 @@ class BusinessReportingService {
     for (final r in expenseRows) {
       final amt = (r['amount'] as num?)?.toDouble() ?? 0.0;
       final method = (r['payment_method'] as String?)?.toLowerCase() ?? 'cash';
-      expenseVouchers += amt;
+      // S3-07: owner drawings are cash out but not an expense.
+      if (r['equity_kind'] == null) expenseVouchers += amt;
       disbursementsByMethod[method] =
           (disbursementsByMethod[method] ?? 0.0) + amt;
       totalDisbursed += amt;
@@ -1370,7 +1372,8 @@ class BusinessReportingService {
             (disbursementsByMethod[method] ?? 0.0) + amt;
         totalDisbursed += amt;
       } else {
-        collectionsByMethod[method] = (collectionsByMethod[method] ?? 0.0) + amt;
+        collectionsByMethod[method] =
+            (collectionsByMethod[method] ?? 0.0) + amt;
         totalCollected += amt;
       }
     }

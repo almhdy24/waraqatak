@@ -106,6 +106,9 @@ class Accounts {
   static const vatOutput = Account('2120', AccountType.liability);
   static const customerDeposits = Account('2130', AccountType.liability);
   static const openingEquity = Account('3100', AccountType.equity);
+  // S3-07: owner equity movements (contra-equity drawings, contributions).
+  static const ownerDrawings = Account('3200', AccountType.equity);
+  static const ownerContributions = Account('3300', AccountType.equity);
   static const salesRevenue = Account('4100', AccountType.revenue);
   static const otherIncome = Account('4900', AccountType.revenue);
   static const cogs = Account('5100', AccountType.expense);
@@ -127,6 +130,8 @@ class Accounts {
     vatOutput,
     customerDeposits,
     openingEquity,
+    ownerDrawings,
+    ownerContributions,
     salesRevenue,
     otherIncome,
     cogs,
@@ -808,7 +813,9 @@ class LedgerBuilder {
             parent.status == DocumentStatus.draft);
 
     final Account creditAccount;
-    if (isParentCancelledOrDraftInvoice) {
+    if (d.equityKind == 'contribution') {
+      creditAccount = Accounts.ownerContributions; // S3-07
+    } else if (isParentCancelledOrDraftInvoice) {
       // Customer advance / credit balance owed back to customer
       creditAccount = Accounts.customerDeposits;
     } else if (d.id != null && activeLinkIds.contains(d.id!)) {
@@ -852,7 +859,9 @@ class LedgerBuilder {
             parent.status == DocumentStatus.draft);
 
     final Account debitAccount;
-    if (isParentCancelledOrDraftPurchase) {
+    if (d.equityKind == 'drawing') {
+      debitAccount = Accounts.ownerDrawings; // S3-07
+    } else if (isParentCancelledOrDraftPurchase) {
       // Supplier advance / refund receivable owed back by supplier
       debitAccount = Accounts.receivables;
     } else if (d.id != null && activeLinkIds.contains(d.id!)) {
@@ -1491,6 +1500,23 @@ class AccountingReports {
   /// Ledger of [account]: opening balance before [from], then each line in
   /// range with a running balance. S3-05: [contactId] keeps only the lines
   /// of that customer/supplier (opening included).
+  /// S3-07: owner equity movements in [from]..[to]: capital contributions
+  /// (credit to 3300) and drawings (debit to 3200), net of reversals.
+  static ({double contributions, double drawings}) equityMovements(
+    List<JournalEntry> entries, {
+    DateTime? from,
+    DateTime? to,
+  }) {
+    double c = 0, d = 0;
+    for (final e in entries.where((e) => _inRange(e.date, from, to))) {
+      for (final l in e.lines) {
+        if (l.account == Accounts.ownerContributions) c += l.credit - l.debit;
+        if (l.account == Accounts.ownerDrawings) d += l.debit - l.credit;
+      }
+    }
+    return (contributions: c, drawings: d);
+  }
+
   static GeneralLedger generalLedger(
     List<JournalEntry> entries,
     Account account, {

@@ -594,6 +594,11 @@ class _AccountingScreenState extends State<AccountingScreen>
                       ),
                       asOf: asOf,
                       symbol: symbol,
+                      movements: AccountingReports.equityMovements(
+                        entries,
+                        from: _range.from,
+                        to: _range.to,
+                      ),
                     ),
                     _TrialBalanceView(
                       trial: AccountingReports.trialBalance(
@@ -929,10 +934,14 @@ class _BalanceSheetView extends StatelessWidget {
   final BalanceSheet sheet;
   final String asOf;
   final String symbol;
+
+  /// S3-07: owner contributions / drawings of the selected period.
+  final ({double contributions, double drawings})? movements;
   const _BalanceSheetView({
     required this.sheet,
     required this.asOf,
     required this.symbol,
+    this.movements,
   });
 
   @override
@@ -969,6 +978,16 @@ class _BalanceSheetView extends StatelessWidget {
             _Row(l10n.total, b.totalEquity, bold: true, divider: true),
           ],
         ),
+        if (movements != null &&
+            (movements!.contributions.abs() >= 0.005 ||
+                movements!.drawings.abs() >= 0.005))
+          _Section(
+            title: l10n.equityMovementsPeriod,
+            children: [
+              _Row(l10n.accountName('3300'), movements!.contributions),
+              _Row(l10n.accountName('3200'), -movements!.drawings),
+            ],
+          ),
         _TotalCard(
           l10n.totalLiabilitiesEquity,
           b.totalLiabilities + b.totalEquity,

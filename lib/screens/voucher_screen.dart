@@ -4,6 +4,8 @@ import '../database/database_helper.dart';
 import '../localization/app_localizations.dart';
 import '../models/business.dart';
 import '../models/contact.dart';
+import '../services/access/access_guard.dart';
+import '../services/access/permission_registry.dart';
 import '../services/document_service.dart';
 import '../models/currency.dart';
 import '../models/payment_method.dart';
@@ -46,6 +48,8 @@ class _VoucherScreenState extends State<VoucherScreen> {
   // S2-05: expense category (standalone expense vouchers only).
   List<Map<String, Object?>> _categories = const [];
   int? _categoryId;
+  // S3-07: owner drawing / capital contribution (no contact).
+  bool _ownerEquity = false;
 
   int _balanceQuerySeq = 0;
   bool _isLoadingBalance = false;
@@ -272,7 +276,10 @@ class _VoucherScreenState extends State<VoucherScreen> {
           date: _voucherDate,
           paymentMethod: _paymentMethod,
           reference: _referenceController.text,
-          categoryId: isReceipt ? null : _categoryId,
+          categoryId: isReceipt || _ownerEquity ? null : _categoryId,
+          equityKind: _ownerEquity
+              ? (isReceipt ? 'contribution' : 'drawing')
+              : null,
         );
         if (!mounted) return;
         Navigator.pushReplacement(
@@ -540,7 +547,20 @@ class _VoucherScreenState extends State<VoucherScreen> {
                           },
                         ),
                         _buildBalancePreview(l10n),
+                        if (_selectedContact == null &&
+                            AccessGuard.can(PermissionRegistry.equityRecord))
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: _ownerEquity,
+                            title: Text(
+                              isReceipt
+                                  ? l10n.ownerContributionReceipt
+                                  : l10n.ownerDrawingVoucher,
+                            ),
+                            onChanged: (v) => setState(() => _ownerEquity = v),
+                          ),
                         if (!isReceipt &&
+                            !_ownerEquity &&
                             _selectedContact == null &&
                             _categories.isNotEmpty) ...[
                           const SizedBox(height: 12),

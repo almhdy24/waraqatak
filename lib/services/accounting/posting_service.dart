@@ -746,7 +746,9 @@ class PostingService {
 
     final moneyAccount = _money(doc);
     final String creditAccountCode;
-    if (parentDoc != null) {
+    if (doc.equityKind == 'contribution') {
+      creditAccountCode = Accounts.ownerContributions.code; // S3-07
+    } else if (parentDoc != null) {
       if (parentDoc.status == DocumentStatus.cancelled ||
           parentDoc.status == DocumentStatus.draft) {
         creditAccountCode =
@@ -802,7 +804,9 @@ class PostingService {
 
     final moneyAccount = _money(doc);
     final String debitAccountCode;
-    if (parentDoc != null) {
+    if (doc.equityKind == 'drawing') {
+      debitAccountCode = Accounts.ownerDrawings.code; // S3-07
+    } else if (parentDoc != null) {
       if (parentDoc.status == DocumentStatus.cancelled ||
           parentDoc.status == DocumentStatus.draft) {
         debitAccountCode =

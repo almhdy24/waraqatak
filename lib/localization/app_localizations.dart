@@ -297,6 +297,15 @@ class AppLocalizations {
     'not_found' => _t('القيد غير موجود', 'Entry not found'),
     _ => _t('تعذر ترحيل القيد', 'Could not post the entry'),
   };
+  // S3-07: owner equity
+  String get ownerDrawingVoucher =>
+      _t('سحب شخصي للمالك (ليس مصروفاً)', 'Owner drawing (not an expense)');
+  String get ownerContributionReceipt => _t(
+    'مساهمة رأس مال من المالك (ليست إيراداً)',
+    'Capital contribution by the owner (not income)',
+  );
+  String get equityMovementsPeriod =>
+      _t('حركات حقوق الملكية خلال الفترة', 'Equity movements in the period');
   // S3-05
   String get openSourceDocument =>
       _t('فتح المستند المصدر', 'Open source document');
@@ -2360,6 +2369,8 @@ class AppLocalizations {
     '2120' => _t('ضريبة مستحقة (مخرجات)', 'Tax Payable (Output)'),
     '2130' => _t('دفعات مقدمة من العملاء', 'Customer Deposits'),
     '3100' => _t('رأس المال / أرصدة افتتاحية', 'Opening Balance Equity'),
+    '3200' => _t('مسحوبات المالك', 'Owner Drawings'),
+    '3300' => _t('مساهمات رأس المال', 'Capital Contributions'),
     '4100' => _t('إيرادات المبيعات', 'Sales Revenue'),
     '4900' => _t('إيرادات أخرى', 'Other Income'),
     '5100' => _t('تكلفة البضاعة المباعة', 'Cost of Goods Sold'),
@@ -4264,6 +4275,12 @@ class AppLocalizations {
     'ترحيل قيود يدوية متوازنة وعكسها (لا تعديل ولا حذف)',
     'Post balanced manual entries and reverse them (no edit or delete)',
   );
+  String get perm_equity_record_name =>
+      _t('مسحوبات ومساهمات المالك', 'Owner Drawings & Contributions');
+  String get perm_equity_record_desc => _t(
+    'تسجيل سحب المالك من النقدية/البنك أو إيداعه رأس مال',
+    'Record owner drawings from cash/bank or capital contributions',
+  );
   String get perm_settings_manage_name => _t(
     'تعديل بيانات النشاط التجاري والإعدادات العامة',
     'Business Profile and General Settings',
@@ -4429,6 +4446,8 @@ class AppLocalizations {
         return perm_accounts_reconcile_name;
       case 'journal.manual':
         return perm_journal_manual_name;
+      case 'equity.record':
+        return perm_equity_record_name;
       case 'settings.manage':
         return perm_settings_manage_name;
       case 'payment_methods.manage':
@@ -4566,6 +4585,8 @@ class AppLocalizations {
         return perm_accounts_reconcile_desc;
       case 'journal.manual':
         return perm_journal_manual_desc;
+      case 'equity.record':
+        return perm_equity_record_desc;
       case 'settings.manage':
         return perm_settings_manage_desc;
       case 'payment_methods.manage':

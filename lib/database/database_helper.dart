@@ -50,7 +50,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 55;
+  static const int dbVersion = 56;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -539,6 +539,7 @@ class DatabaseHelper {
     await ensureCashShifts(db); // S2-08 (table + documents.shift_id)
     await ensureInstallments(db); // S2-12
     await ensureCheques(db); // S2-14
+    await ensureEquityKindColumn(db); // S3-07
     if (version >= 27) {
       await db.execute(
         'CREATE UNIQUE INDEX IF NOT EXISTS idx_documents_type_docnum_unique ON documents(type, document_number)',
@@ -1781,6 +1782,12 @@ class DatabaseHelper {
       // template only, via AccessSeeder).
       await ensureManualJournal(db);
     }
+
+    if (oldVersion < 56 && newVersion >= 56) {
+      // S3-07: system accounts 3200/3300 + documents.equity_kind.
+      await ensureChartOfAccounts(db);
+      await ensureEquityKindColumn(db);
+    }
   }
 
   /// S2-R6: an active installment plan splits the invoice balance at plan
@@ -1912,6 +1919,16 @@ class DatabaseHelper {
       'CREATE UNIQUE INDEX IF NOT EXISTS idx_reconciliation_items_key '
       'ON reconciliation_items(account_code, item_key)',
     );
+  }
+
+  /// S3-07: `documents.equity_kind` ('drawing' on a standalone expense
+  /// voucher = Dr 3200 owner drawings; 'contribution' on a standalone
+  /// receipt = Cr 3300 owner contributions). Additive, idempotent.
+  static Future<void> ensureEquityKindColumn(DatabaseExecutor db) async {
+    final cols = await db.rawQuery('PRAGMA table_info(documents)');
+    if (cols.isNotEmpty && !cols.any((c) => c['name'] == 'equity_kind')) {
+      await db.execute('ALTER TABLE documents ADD COLUMN equity_kind TEXT');
+    }
   }
 
   /// S3-06: manual journal entries. The source of truth (like documents for
@@ -2842,6 +2859,22 @@ class DatabaseHelper {
         'code': '3100',
         'name_ar': 'رأس المال / أرصدة افتتاحية',
         'name_en': 'Opening balance equity',
+        'type': 'equity',
+        'normal_side': 'credit',
+        'is_system': 1,
+      },
+      {
+        'code': '3200',
+        'name_ar': 'مسحوبات المالك',
+        'name_en': 'Owner drawings',
+        'type': 'equity',
+        'normal_side': 'credit',
+        'is_system': 1,
+      },
+      {
+        'code': '3300',
+        'name_ar': 'مساهمات رأس المال',
+        'name_en': 'Capital contributions',
         'type': 'equity',
         'normal_side': 'credit',
         'is_system': 1,
@@ -4346,6 +4379,7 @@ class DatabaseHelper {
     final db = await database;
     final where = StringBuffer(
       "d.type = 'expense_voucher' AND d.contact_id IS NULL "
+      "AND d.equity_kind IS NULL " // S3-07: owner drawings are not expenses
       "AND d.status NOT IN ('${DocumentStatus.draft}', '${DocumentStatus.cancelled}')",
     );
     final args = <Object?>[];
@@ -5809,9 +5843,28 @@ class DatabaseHelper {
         notes: doc.notes,
         relatedDocumentId: doc.relatedDocumentId,
         categoryId: doc.categoryId,
+        equityKind: doc.equityKind,
         status: doc.status,
         currencyCode: doc.currencyCode,
       );
+      if (doc.equityKind != null) {
+        // S3-07: owner equity vouchers are standalone, base currency.
+        final ok =
+            (doc.equityKind == 'drawing' && doc.type == 'expense_voucher') ||
+            (doc.equityKind == 'contribution' && doc.type == 'payment_receipt');
+        final base = (await txn.query(
+          'businesses',
+          columns: ['currency_code'],
+          limit: 1,
+        )).firstOrNull?['currency_code'];
+        if (!ok ||
+            contactId != null ||
+            doc.relatedDocumentId != null ||
+            doc.categoryId != null ||
+            (base != null && doc.currencyCode != base)) {
+          throw ArgumentError('Invalid owner equity voucher');
+        }
+      }
       if (doc.categoryId != null) {
         // S2-05: only standalone expense vouchers carry a category.
         if (doc.type != 'expense_voucher' || contactId != null) {
@@ -7315,6 +7368,11 @@ class DatabaseHelper {
       if (existingRows.isEmpty) throw StateError('Document not found');
 
       final oldDoc = Document.fromMap(existingRows.first);
+      if (oldDoc.equityKind != null) {
+        // S3-07: owner equity vouchers are corrected by cancelling them
+        // (append-only reversal) and recording a new one.
+        throw StateError('Owner equity vouchers cannot be edited');
+      }
       await assertPeriodOpen(oldDoc.date, txn: txn);
       await assertPeriodOpen(doc.date, txn: txn);
       final oldType = oldDoc.type;

@@ -316,7 +316,11 @@ class DocumentService {
     bool overrideCreditLimit = false,
     int? categoryId,
     bool posSale = false,
+    String? equityKind, // S3-07
   }) async {
+    if (equityKind != null) {
+      AccessGuard.require(PermissionRegistry.equityRecord);
+    }
     if (type == 'purchase') {
       AccessGuard.require(PermissionRegistry.purchasesCreate);
     } else if (type == 'payment_receipt' || type == 'expense_voucher') {
@@ -514,6 +518,7 @@ class DocumentService {
       notes: notes,
       relatedDocumentId: relatedDocumentId,
       categoryId: categoryId,
+      equityKind: equityKind,
       status: status,
       currencyCode: business.currencyCode,
     );
