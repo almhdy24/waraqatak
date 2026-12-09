@@ -8,7 +8,9 @@ import '../../models/date_range_filter.dart';
 import '../../services/access/access_guard.dart';
 import '../../services/access/permission_registry.dart';
 import '../../services/accounting/ledger.dart';
+import '../../utils/format_utils.dart';
 import '../bank_reconciliation_screen.dart';
+import '../document_detail_screen.dart';
 import '../chart_of_accounts_screen.dart';
 import '../../services/accounting/ledger_service.dart';
 import '../../services/csv_service.dart';
@@ -25,13 +27,14 @@ import '../../widgets/responsive.dart';
 import 'report_date_filter.dart';
 import 'reports_date_scope.dart';
 
-final _amountFmt = NumberFormat('#,##0.00');
 final _dateFmt = DateFormat('dd/MM/yy');
 
 /// Accounting amounts: negatives in parentheses, tiny residues shown as 0.
 String formatAmount(double v) {
-  if (v.abs() < 0.005) return _amountFmt.format(0);
-  return v < 0 ? '(${_amountFmt.format(-v)})' : _amountFmt.format(v);
+  if (v.abs() < 0.005) return FormatUtils.formatMoney(0);
+  return v < 0
+      ? '(${FormatUtils.formatMoney(-v)})'
+      : FormatUtils.formatMoney(v);
 }
 
 String entrySourceLabel(EntrySource s, AppLocalizations l10n) => switch (s) {
@@ -597,6 +600,17 @@ class _AccountingScreenState extends State<AccountingScreen>
                       ),
                       asOf: asOf,
                       symbol: symbol,
+                      onOpen: (a) => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => AccountLedgerScreen(
+                            entries: entries,
+                            account: a,
+                            range: _range,
+                            symbol: symbol,
+                          ),
+                        ),
+                      ),
                     ),
                     _AccountsView(
                       entries: entries,
@@ -968,10 +982,14 @@ class _TrialBalanceView extends StatelessWidget {
   final TrialBalance trial;
   final String asOf;
   final String symbol;
+
+  /// S3-05: drill-down to the account ledger.
+  final ValueChanged<Account>? onOpen;
   const _TrialBalanceView({
     required this.trial,
     required this.asOf,
     required this.symbol,
+    this.onOpen,
   });
 
   @override
@@ -984,6 +1002,7 @@ class _TrialBalanceView extends StatelessWidget {
         if ((r.debit - r.credit).abs() >= 0.005)
           (r.account, r.debit - r.credit),
     ];
+    final accountByCode = {for (final r in rows) r.$1.code: r.$1};
     final totalDebit = rows.fold(0.0, (s, r) => r.$2 > 0 ? s + r.$2 : s);
     final totalCredit = rows.fold(0.0, (s, r) => r.$2 < 0 ? s - r.$2 : s);
     const numStyle = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
@@ -995,21 +1014,26 @@ class _TrialBalanceView extends StatelessWidget {
       String debit,
       String credit, {
       TextStyle style = numStyle,
-    }) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          SizedBox(width: 44, child: Text(code, style: style)),
-          Expanded(child: Text(name, style: style)),
-          SizedBox(
-            width: 96,
-            child: Text(debit, style: style, textAlign: TextAlign.end),
-          ),
-          SizedBox(
-            width: 96,
-            child: Text(credit, style: style, textAlign: TextAlign.end),
-          ),
-        ],
+    }) => InkWell(
+      onTap: onOpen == null || accountByCode[code] == null
+          ? null
+          : () => onOpen!(accountByCode[code]!),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            SizedBox(width: 44, child: Text(code, style: style)),
+            Expanded(child: Text(name, style: style)),
+            SizedBox(
+              width: 96,
+              child: Text(debit, style: style, textAlign: TextAlign.end),
+            ),
+            SizedBox(
+              width: 96,
+              child: Text(credit, style: style, textAlign: TextAlign.end),
+            ),
+          ],
+        ),
       ),
     );
 
@@ -1167,12 +1191,16 @@ class _AccountsView extends StatelessWidget {
 }
 
 /// Ledger of one account for a period: opening balance, movements with a
-/// running balance, closing balance. Tapping a line shows the full entry.
-class AccountLedgerScreen extends StatelessWidget {
+/// running balance, closing balance. S3-05: own date range, contact filter,
+/// link-through to the source document, CSV/PDF export. Reads the same book
+/// as the parent screen (journal when reports read the journal, derived
+/// ledger otherwise).
+class AccountLedgerScreen extends StatefulWidget {
   final List<JournalEntry> entries;
   final Account account;
   final DateRangeFilter range;
   final String symbol;
+  final int? contactId;
 
   const AccountLedgerScreen({
     super.key,
@@ -1180,17 +1208,55 @@ class AccountLedgerScreen extends StatelessWidget {
     required this.account,
     required this.range,
     required this.symbol,
+    this.contactId,
   });
+
+  @override
+  State<AccountLedgerScreen> createState() => _AccountLedgerScreenState();
+}
+
+class _AccountLedgerScreenState extends State<AccountLedgerScreen> {
+  late DateRangeFilter _range = widget.range;
+  late int? _contactId = widget.contactId;
+  Map<int, String> _contactNames = const {};
+
+  Account get account => widget.account;
+  DateRangeFilter get range => _range;
+  String get symbol => widget.symbol;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadContacts();
+  }
+
+  Future<void> _loadContacts() async {
+    final ids = GeneralLedger.contactsOf(widget.entries, account);
+    if (ids.isEmpty) return;
+    try {
+      final all = await DatabaseHelper.instance.getAllContacts();
+      if (!mounted) return;
+      setState(
+        () => _contactNames = {
+          for (final c in all)
+            if (c.id != null && ids.contains(c.id)) c.id!: c.name,
+        },
+      );
+    } catch (e) {
+      debugPrint('[Waraqatak] ledger contact names failed: $e');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final gl = AccountingReports.generalLedger(
-      entries,
+      widget.entries,
       account,
       from: range.from,
       to: range.to,
+      contactId: _contactId,
     );
     return ScreenAccessGate(
       screenType: AccountLedgerScreen,
@@ -1213,6 +1279,25 @@ class AccountLedgerScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(12),
             children: [
+              ReportDateFilter(
+                range: _range,
+                onChanged: (r) => setState(() => _range = r),
+              ),
+              if (_contactNames.isNotEmpty)
+                DropdownButtonFormField<int?>(
+                  initialValue: _contactId,
+                  decoration: InputDecoration(labelText: l10n.contact),
+                  items: [
+                    DropdownMenuItem<int?>(value: null, child: Text(l10n.all)),
+                    for (final e in _contactNames.entries)
+                      DropdownMenuItem<int?>(
+                        value: e.key,
+                        child: Text(e.value),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() => _contactId = v),
+                ),
+              const SizedBox(height: 8),
               _Header(
                 '${l10n.accountStatement} · ${range.label(l10n)}',
                 symbol,
@@ -1242,7 +1327,7 @@ class AccountLedgerScreen extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    subtitle: Text(_dateFmt.format(line.entry.date)),
+                    subtitle: Text(FormatUtils.formatDate(line.entry.date)),
                     trailing: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.end,
@@ -1278,10 +1363,15 @@ class AccountLedgerScreen extends StatelessWidget {
     );
   }
 
+  String _title(AppLocalizations l10n) {
+    final c = _contactId == null ? null : _contactNames[_contactId];
+    return '${l10n.accountStatement} - ${l10n.accountName(account.code)} '
+        '(${account.code})${c == null ? '' : ' - $c'}';
+  }
+
   PdfReportData _buildPdfData(AppLocalizations l10n, GeneralLedger gl) {
     return PdfReportData(
-      title:
-          '${l10n.accountStatement} - ${l10n.accountName(account.code)} (${account.code})',
+      title: _title(l10n),
       dateRange: range.label(l10n),
       summaryCards: [
         PdfReportSummaryCard(
@@ -1315,7 +1405,7 @@ class AccountLedgerScreen extends StatelessWidget {
       rows: gl.lines
           .map(
             (l) => [
-              _dateFmt.format(l.entry.date),
+              FormatUtils.formatDate(l.entry.date),
               '${entrySourceLabel(l.entry.source, l10n)} ${l.entry.reference}',
               l.debit > 0 ? formatAmount(l.debit) : '—',
               l.credit > 0 ? formatAmount(l.credit) : '—',
@@ -1362,7 +1452,7 @@ class AccountLedgerScreen extends StatelessWidget {
 
   Future<void> _shareWhatsApp(AppLocalizations l10n, GeneralLedger gl) async {
     final text =
-        '${l10n.accountStatement} - ${l10n.accountName(account.code)} (${account.code})\n'
+        '${_title(l10n)}\n'
         '${range.label(l10n)}\n'
         '${l10n.openingBalance}: ${formatAmount(gl.openingBalance)} $symbol\n'
         '${l10n.closingBalance}: ${formatAmount(gl.closingBalance)} $symbol';
@@ -1374,24 +1464,11 @@ class AccountLedgerScreen extends StatelessWidget {
     AppLocalizations l10n,
     GeneralLedger gl,
   ) async {
-    final headers = [
-      l10n.date,
-      l10n.documentNumber,
-      l10n.debit,
-      l10n.credit,
-      l10n.accountBalance,
-    ];
-    final csvRows = gl.lines
-        .map(
-          (l) => [
-            l.entry.date,
-            '${entrySourceLabel(l.entry.source, l10n)} ${l.entry.reference}',
-            l.debit,
-            l.credit,
-            l.runningBalance,
-          ],
-        )
-        .toList();
+    final (headers, csvRows) = ledgerCsvRows(
+      gl,
+      l10n,
+      contactNames: _contactNames,
+    );
     try {
       final bytes = CsvService.instance.exportReportToCsv(
         headers: headers,
@@ -1420,7 +1497,7 @@ class AccountLedgerScreen extends StatelessWidget {
   ) {
     ReportExportMenu.show(
       context: context,
-      title: '${l10n.accountStatement} - ${l10n.accountName(account.code)}',
+      title: _title(l10n),
       onPrintPdf: () => _exportPdf(context, l10n, gl, isShare: false),
       onSharePdf: () => _exportPdf(context, l10n, gl, isShare: true),
       onShareWhatsApp: () => _shareWhatsApp(l10n, gl),
@@ -1430,6 +1507,7 @@ class AccountLedgerScreen extends StatelessWidget {
 
   void _showEntry(BuildContext context, JournalEntry entry) {
     final l10n = AppLocalizations.of(context);
+    final docId = entry.linkedDocumentId;
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -1444,7 +1522,7 @@ class AccountLedgerScreen extends StatelessWidget {
                 '${l10n.journalEntry} · ${entrySourceLabel(entry.source, l10n)} · ${entry.reference}',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              Text(_dateFmt.format(entry.date)),
+              Text(FormatUtils.formatDate(entry.date)),
               const Divider(),
               for (final l in entry.lines)
                 Padding(
@@ -1500,10 +1578,65 @@ class AccountLedgerScreen extends StatelessWidget {
                   ),
                 ],
               ),
+              // S3-05: link-through to the source document.
+              if (docId != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.open_in_new),
+                    label: Text(l10n.openSourceDocument),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              DocumentDetailScreen(documentId: docId),
+                        ),
+                      );
+                    },
+                  ),
+                ),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// S3-05: CSV of a ledger (header + rows): dates and amounts formatted via
+/// FormatUtils (no grouping in amounts so spreadsheets parse them).
+(List<String>, List<List<String>>) ledgerCsvRows(
+  GeneralLedger gl,
+  AppLocalizations l10n, {
+  Map<int, String> contactNames = const {},
+}) {
+  String n(double v) => FormatUtils.formatDecimal(v);
+  return (
+    [
+      l10n.date,
+      l10n.documentNumber,
+      l10n.contact,
+      l10n.debit,
+      l10n.credit,
+      l10n.accountBalance,
+    ],
+    [
+      ['', l10n.openingBalance, '', '', '', n(gl.openingBalance)],
+      for (final l in gl.lines)
+        [
+          FormatUtils.formatDate(l.entry.date),
+          '${entrySourceLabel(l.entry.source, l10n)} ${l.entry.reference}',
+          {
+            for (final jl in l.entry.lines)
+              if (jl.account == gl.account && jl.contactId != null)
+                contactNames[jl.contactId] ?? '',
+          }.join(' '),
+          n(l.debit),
+          n(l.credit),
+          n(l.runningBalance),
+        ],
+    ],
+  );
 }

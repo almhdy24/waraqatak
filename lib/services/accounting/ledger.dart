@@ -298,6 +298,17 @@ class JournalEntry {
 
   double get totalDebit => lines.fold(0, (s, l) => s + l.debit);
   double get totalCredit => lines.fold(0, (s, l) => s + l.credit);
+
+  /// S3-05: the document a ledger line opens (link-through), or null when
+  /// the entry is not keyed by a document (stock adjustments / opening
+  /// stock are keyed by movement or product, deposit applications by
+  /// payment row).
+  int? get linkedDocumentId => switch (source) {
+    EntrySource.stockAdjustment ||
+    EntrySource.openingStock ||
+    EntrySource.depositApplication => null,
+    _ => documentId,
+  };
 }
 
 /// Everything the ledger is derived from (read-only snapshot).
@@ -1365,6 +1376,13 @@ class GeneralLedger {
   final double openingBalance;
   final List<LedgerLine> lines;
   const GeneralLedger(this.account, this.openingBalance, this.lines);
+
+  /// S3-05: contacts that appear on [account]'s lines (filter choices).
+  static Set<int> contactsOf(List<JournalEntry> entries, Account account) => {
+    for (final e in entries)
+      for (final l in e.lines)
+        if (l.account == account && l.contactId != null) l.contactId!,
+  };
   double get closingBalance =>
       lines.isEmpty ? openingBalance : lines.last.runningBalance;
 }
@@ -1461,18 +1479,26 @@ class AccountingReports {
     );
   }
 
+  /// Ledger of [account]: opening balance before [from], then each line in
+  /// range with a running balance. S3-05: [contactId] keeps only the lines
+  /// of that customer/supplier (opening included).
   static GeneralLedger generalLedger(
     List<JournalEntry> entries,
     Account account, {
     DateTime? from,
     DateTime? to,
+    int? contactId,
   }) {
     double signed(JournalLine l) =>
         account.debitNormal ? l.debit - l.credit : l.credit - l.debit;
     double opening = 0;
     final lines = <LedgerLine>[];
     for (final e in entries) {
-      for (final l in e.lines.where((l) => l.account == account)) {
+      for (final l in e.lines.where(
+        (l) =>
+            l.account == account &&
+            (contactId == null || l.contactId == contactId),
+      )) {
         if (from != null && e.date.isBefore(from)) {
           opening += signed(l);
         } else if (_inRange(e.date, from, to)) {

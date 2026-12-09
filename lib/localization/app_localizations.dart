@@ -253,6 +253,9 @@ class AppLocalizations {
     'not_found' => _t('غير موجود', 'Not found'),
     _ => _t('تعذرت عملية المطابقة', 'Reconciliation failed'),
   };
+  // S3-05
+  String get openSourceDocument =>
+      _t('فتح المستند المصدر', 'Open source document');
   // S3-03
   String get postingAccount => _t('حساب الترحيل', 'Posting account');
   String get postingAccountHint => _t(

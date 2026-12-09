@@ -197,10 +197,12 @@ class LedgerService {
         e.source_type,
         e.source_id,
         e.memo,
+        e.settlement_kind,
         l.id as line_id,
         l.account_code,
         l.debit_minor,
-        l.credit_minor
+        l.credit_minor,
+        l.contact_id
       FROM journal_entries e
       LEFT JOIN journal_lines l ON e.id = l.entry_id
       ORDER BY e.effective_date ASC, e.id ASC, l.id ASC
@@ -218,6 +220,7 @@ class LedgerService {
           sourceType: (r['source_type'] as String?) ?? '',
           sourceId: r['source_id'] as int?,
           memo: r['memo'] as String?,
+          settlementKind: r['settlement_kind'] as String?,
         ),
       );
 
@@ -233,6 +236,7 @@ class LedgerService {
             acct,
             debit: MoneyUtils.fromMinorUnits(drMinor, decimalDigits),
             credit: MoneyUtils.fromMinorUnits(crMinor, decimalDigits),
+            contactId: (r['contact_id'] as num?)?.toInt(), // S3-05
           ),
         );
       }
@@ -254,8 +258,12 @@ class LedgerService {
           reference: acc.entryNo.isNotEmpty
               ? acc.entryNo
               : (acc.memo ?? 'JE-${acc.id}'),
-          // S2-06: deposit applications are keyed by payment row id.
-          documentId: acc.sourceType == 'deposit_application'
+          // S2-06: deposit applications are keyed by payment row id; S3-05:
+          // so are standalone payments (never a document link).
+          documentId:
+              acc.sourceType == 'deposit_application' ||
+                  (acc.sourceType == 'payment' &&
+                      acc.settlementKind == 'standalone')
               ? null
               : acc.sourceId,
           sourceId: acc.sourceId,
@@ -315,9 +323,11 @@ class _EntryAccumulator {
   final String sourceType;
   final int? sourceId;
   final String? memo;
+  final String? settlementKind;
   final List<JournalLine> lines = [];
 
   _EntryAccumulator({
+    this.settlementKind,
     required this.id,
     required this.entryNo,
     required this.effectiveDate,
