@@ -162,3 +162,20 @@ A document never commits without its journal entries. A posting bug blocks the s
 - Shift window uses the wall-clock insert time (`recorded_at`, set by AFTER INSERT triggers so no writer is missed); pre-v49 rows fall back to the business date. Restore clears all current cash shifts (derived from replaced documents; the safety backup keeps them) and nulls stamps written during the restore.
 - `ensureStage2Permissions` narrowed for DBs still below v45; DBs already past v45 keep what they got (automatic revocation could remove deliberate grants) — owners can revoke in the roles screen.
 - Credit-limit alert cached 2 min per (db, user, max doc id, max payment id, sum of limits); an invoice edit that changes balances without new rows may show stale within the TTL.
+
+## D-S3-01 — Table-driven chart of accounts (2026-12-09)
+
+- The existing `accounts` table (since v25) is the chart; v50 only adds `parent` and `is_active` and guarantees every `Accounts.all` constant (is_system=1, names never overwritten). `Accounts.*` constants stay the immutable system codes/types; table rows add names and user accounts (`Accounts.setChart`, loaded by `LedgerService.load/buildDerived`). System account names stay the localized constants (l10n), user account names come from the table.
+- `Account` equality is by code. Unknown codes in the persisted journal still fall back to 6100 (cannot happen: FK on journal_lines.account_code).
+
+## D-S3-02 — Chart management rules (2026-12-09)
+
+- Only `is_system=0` accounts are editable. Code = 4 digits inside its type's range (asset 1000-1999, liability 2000-2999, equity 3000-3999, revenue 4000-4999, expense 5000-6999); type never changes (bound to the code). Delete only when no journal line, child or payment-method mapping uses it; otherwise deactivate (history and balances unchanged).
+- `accounts.manage` (sensitive): accountant + manager templates; v51 grants it to roles/overrides holding `accounting.period_lock` (least privilege).
+
+## D-S3-03 — Account per payment method (2026-12-09)
+
+- Effective-dated by wall-clock record time, not business date: a mapping change applies to documents whose `recorded_at` (S2-R5 insert trigger) is at or after the change; earlier documents (and all pre-v49 rows, NULL stamp) keep the legacy rule (cash 1110, others 1120) or the previous mapping. Posting (live, edit re-post, repair) and the derived ledger (reports, backfill, parity) resolve with the same rule, so no existing entry is rewritten (journal append-only, closed periods untouched) and parity stays exact. Editing an old document keeps its original account.
+- Settlements from payment rows without a receipt use the owning document's stamp. Stamps are compared as text in the SQLite `localtime` format of the trigger (`DatabaseHelper.recordedAtNowSql`).
+- Eligible accounts: active asset accounts except 1130/1140/1150. Requires `accounts.manage`. Restore replaces the history with the backup's (none in older backups = legacy) and re-syncs `payment_methods.account_code`; restore now clears only trigger-added stamps (by id) instead of everything newer than restore start minus 1 s.
+

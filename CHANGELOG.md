@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Stage 3 — accounting
+- **Chart of accounts from the database (S3-01, schema v50 additive):** the chart of accounts is now read from the accounts table (parent and active flag added; system accounts re-seeded and locked). Figures unchanged.
+- **Manage the chart of accounts (S3-02, schema v51):** add your own accounts (4-digit code in the range of their type), rename, deactivate, or delete them while unused; system accounts are read-only. New audited permission, given once to roles that can close accounting periods.
+- **Account per payment method (S3-03, schema v52 additive):** each payment method (cash, Bankak, Fawry, bank...) can post to its own cash/bank account, chosen in Payment Methods settings. A change applies only to documents recorded afterwards; older entries and closed periods stay as they are. Restoring a backup right after recording no longer drops the record time of the latest documents.
+
 ### Stage 2 — returns
 - **Returns foundation (S2-01, schema v39 additive):** new `sales_return` / `purchase_return` documents (SRT-/PRT- numbers) linked to the original invoice/purchase and line; returned quantity capped per line, unit snapshots kept, period lock honoured, stock back in/out at the original cost via `StockLedger`; new `sales.return` / `purchases.return` permissions; audit-logged. UI (S2-03) to follow.
 - **Returns review fixes (S2-R1):** return amounts allocated cumulatively in minor units (never negative, sum exactly to the original, header identity kept); cost rules aligned with purchases; deterministic original-cost lookup; purchase returns remove exactly the purchased units; return errors shown localized.
