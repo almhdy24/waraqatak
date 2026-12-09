@@ -408,7 +408,14 @@ class JournalBackfillService {
       journalMap[code] = acct.debitNormal ? (dr - cr) : (cr - dr);
     }
 
-    for (final acct in Accounts.all) {
+    // S3-01: every system account plus any account (user accounts) that has
+    // lines on either side.
+    final toCheck = <Account>{
+      ...Accounts.all,
+      ...derivedTB.rows.map((r) => r.account),
+      ...journalMap.keys.map(Accounts.byCode),
+    };
+    for (final acct in toCheck) {
       // 5900 only exists in the persisted journal (explicit, audited rounding
       // lines from the backfill); the derived ledger never produces it.
       if (acct.code == Accounts.roundingDifference.code) continue;

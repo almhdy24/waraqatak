@@ -1190,6 +1190,8 @@ class BackupService {
           } else {
             await DatabaseHelper.seedAccounts(txn);
           }
+          // S3-01: old backups lack parent/is_active or newer system rows.
+          await DatabaseHelper.ensureChartOfAccounts(txn);
         }
 
         // Settings: restore or re-seed

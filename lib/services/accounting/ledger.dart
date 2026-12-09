@@ -18,6 +18,57 @@ class Account {
   /// Assets and expenses increase on the debit side.
   bool get debitNormal =>
       type == AccountType.asset || type == AccountType.expense;
+
+  /// S3-01: an account is identified by its code (system constants and
+  /// accounts loaded from the `accounts` table compare equal).
+  @override
+  bool operator ==(Object other) => other is Account && other.code == code;
+
+  @override
+  int get hashCode => code.hashCode;
+}
+
+/// S3-01: one row of the `accounts` table (chart of accounts).
+class ChartAccount {
+  final String code;
+  final String nameAr;
+  final String nameEn;
+  final AccountType type;
+  final String? parent;
+  final bool isSystem;
+  final bool isActive;
+
+  const ChartAccount({
+    required this.code,
+    required this.nameAr,
+    required this.nameEn,
+    required this.type,
+    this.parent,
+    this.isSystem = false,
+    this.isActive = true,
+  });
+
+  Account get account => Account(code, type);
+
+  String name(bool isArabic) => isArabic ? nameAr : nameEn;
+
+  /// Parses a table row; null when the type is unknown (never guessed).
+  static ChartAccount? fromRow(Map<String, Object?> r) {
+    final type = AccountType.values
+        .where((t) => t.name == r['type'])
+        .firstOrNull;
+    final code = r['code'] as String?;
+    if (type == null || code == null) return null;
+    return ChartAccount(
+      code: code,
+      nameAr: (r['name_ar'] as String?) ?? code,
+      nameEn: (r['name_en'] as String?) ?? code,
+      type: type,
+      parent: r['parent'] as String?,
+      isSystem: ((r['is_system'] as num?) ?? 1).toInt() == 1,
+      isActive: ((r['is_active'] as num?) ?? 1).toInt() == 1,
+    );
+  }
 }
 
 /// Standard chart of accounts used by the derived ledger. Codes follow the
@@ -64,7 +115,44 @@ class Accounts {
     roundingDifference,
   ];
 
-  static Account byCode(String code) => all.firstWhere((a) => a.code == code);
+  static final Map<String, Account> _systemByCode = {
+    for (final a in all) a.code: a,
+  };
+
+  /// S3-01: chart rows loaded from the `accounts` table (system + user).
+  /// System accounts keep their constant type whatever the table says.
+  static Map<String, ChartAccount> _chart = const {};
+
+  /// Replaces the loaded chart (see ChartOfAccountsService.load).
+  static void setChart(Iterable<ChartAccount> rows) {
+    _chart = {for (final r in rows) r.code: r};
+  }
+
+  /// Loaded chart rows ordered by code (empty until loaded).
+  static List<ChartAccount> get chartRows =>
+      _chart.values.toList()..sort((a, b) => a.code.compareTo(b.code));
+
+  /// Chart row of [code], when loaded.
+  static ChartAccount? chartRow(String code) => _chart[code];
+
+  /// System accounts followed by loaded user accounts, ordered by code.
+  static List<Account> get chart {
+    final out = <String, Account>{for (final a in all) a.code: a};
+    for (final r in _chart.values) {
+      out.putIfAbsent(r.code, () => r.account);
+    }
+    return out.values.toList()..sort((a, b) => a.code.compareTo(b.code));
+  }
+
+  /// System constant or loaded user account; null when unknown.
+  static Account? tryByCode(String code) =>
+      _systemByCode[code] ?? _chart[code]?.account;
+
+  static Account byCode(String code) {
+    final a = tryByCode(code);
+    if (a == null) throw StateError('Unknown account $code');
+    return a;
+  }
 
   /// Payment method key → cash account. 'cash' is the till; every other
   /// method (bank transfer, wallets, cards…) goes to banks & e-wallets.
@@ -1204,8 +1292,13 @@ class AccountingReports {
     DateTime? to,
   }) {
     final sums = _sums(entries.where((e) => _inRange(e.date, from, to)));
+    // System accounts in their usual order, then any other account that has
+    // lines (S3-01 user accounts), ordered by code.
+    final extra =
+        sums.keys.where((a) => !Accounts.all.contains(a)).toList()
+          ..sort((a, b) => a.code.compareTo(b.code));
     return TrialBalance([
-      for (final a in Accounts.all)
+      for (final a in [...Accounts.all, ...extra])
         if (sums[a] != null) AccountBalance(a, sums[a]!.$1, sums[a]!.$2),
     ]);
   }

@@ -23,6 +23,7 @@ import '../models/product_unit.dart';
 import '../models/stocktake.dart';
 import '../services/accounting/journal_draft.dart';
 import '../services/accounting/journal_writer.dart';
+import '../services/accounting/ledger.dart';
 import '../services/accounting/stock_ledger.dart';
 import '../services/inventory_costing_service.dart';
 import '../services/payment_allocator.dart';
@@ -48,7 +49,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 49;
+  static const int dbVersion = 50;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -729,6 +730,7 @@ class DatabaseHelper {
       )
     ''');
     await seedAccounts(db);
+    await ensureChartOfAccounts(db); // S3-01
 
     await db.execute('''
       CREATE TABLE IF NOT EXISTS journal_entries (
@@ -1736,6 +1738,45 @@ class DatabaseHelper {
     if (oldVersion < 49 && newVersion >= 49) {
       await ensureStage2ReviewSchema(db);
     }
+
+    if (oldVersion < 50 && newVersion >= 50) {
+      await ensureChartOfAccounts(db);
+    }
+  }
+
+  /// S3-01: table-driven chart of accounts. Additive and idempotent:
+  /// `accounts.parent` + `accounts.is_active` (default 1), every system
+  /// account of [Accounts.all] present (INSERT OR IGNORE, names never
+  /// overwritten) and flagged `is_system = 1`. User rows are untouched.
+  /// Skipped when the table does not exist.
+  static Future<void> ensureChartOfAccounts(DatabaseExecutor db) async {
+    final cols = await db.rawQuery('PRAGMA table_info(accounts)');
+    if (cols.isEmpty) return;
+    if (!cols.any((c) => c['name'] == 'parent')) {
+      await db.execute('ALTER TABLE accounts ADD COLUMN parent TEXT');
+    }
+    if (!cols.any((c) => c['name'] == 'is_active')) {
+      await db.execute(
+        'ALTER TABLE accounts ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1',
+      );
+    }
+    await seedAccounts(db);
+    for (final a in Accounts.all) {
+      // Every constant must exist even if the named seed list lags behind.
+      await db.insert('accounts', {
+        'code': a.code,
+        'name_ar': a.code,
+        'name_en': a.code,
+        'type': a.type.name,
+        'normal_side': a.debitNormal ? 'debit' : 'credit',
+        'is_system': 1,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+    final codes = Accounts.all.map((a) => "'${a.code}'").join(',');
+    await db.rawUpdate(
+      'UPDATE accounts SET is_system = 1, is_active = 1 '
+      'WHERE code IN ($codes) AND (is_system != 1 OR is_active != 1)',
+    );
   }
 
   /// S2-R5 (additive, idempotent):

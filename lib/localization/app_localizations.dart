@@ -1,6 +1,7 @@
 // ignore_for_file: non_constant_identifier_names
 
 import 'package:flutter/material.dart';
+import '../services/accounting/ledger.dart';
 import '../utils/format_utils.dart';
 
 class LanguageProvider extends InheritedWidget {
@@ -2191,7 +2192,7 @@ class AppLocalizations {
     '5200' => _t('عجز وتسويات المخزون', 'Inventory Adjustments'),
     '6100' => _t('المصروفات التشغيلية', 'Operating Expenses'),
     '5900' => _t('فروقات التقريب', 'Rounding differences'),
-    _ => code,
+    _ => Accounts.chartRow(code)?.name(isArabic) ?? code, // S3-01 table
   };
 
   // ========== IN-APP NOTIFICATIONS & OPS ==========

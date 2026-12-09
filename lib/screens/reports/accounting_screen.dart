@@ -246,7 +246,7 @@ class _AccountingScreenState extends State<AccountingScreen>
             .toList(),
       );
     } else {
-      final accounts = Accounts.all;
+      final accounts = Accounts.chart;
       return PdfReportData(
         title: l10n.chartOfAccounts,
         dateRange: asOf,
@@ -338,7 +338,7 @@ class _AccountingScreenState extends State<AccountingScreen>
           '${l10n.debit}: ${formatAmount(tb.totalDebit)} $symbol\n'
           '${l10n.credit}: ${formatAmount(tb.totalCredit)} $symbol';
     } else {
-      text = '${l10n.chartOfAccounts} · $asOf\n${Accounts.all.length} accounts';
+      text = '${l10n.chartOfAccounts} · $asOf\n${Accounts.chart.length} accounts';
     }
     await PdfService.shareText(text: text);
   }
@@ -409,7 +409,7 @@ class _AccountingScreenState extends State<AccountingScreen>
           'trial_balance_${DateFormat('yyyyMMdd').format(DateTime.now())}.csv';
     } else {
       headers = [l10n.accountCode, l10n.accountColumn, l10n.status];
-      rows = Accounts.all
+      rows = Accounts.chart
           .map(
             (a) => [
               a.code,
@@ -1089,7 +1089,7 @@ class _AccountsView extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       children: [
         _Header(asOf, symbol),
-        for (final a in Accounts.all)
+        for (final a in Accounts.chart)
           Card(
             elevation: 0,
             margin: const EdgeInsets.only(bottom: 6),

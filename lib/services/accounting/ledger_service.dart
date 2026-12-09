@@ -5,6 +5,7 @@ import '../../database/database_helper.dart';
 import '../../models/currency.dart';
 import '../../models/document_item.dart';
 import '../../utils/money_utils.dart';
+import 'chart_of_accounts_service.dart';
 import 'ledger.dart';
 
 /// The journal of one currency's books.
@@ -78,6 +79,7 @@ class LedgerService {
     DatabaseExecutor? executor,
   }) async {
     final db = DatabaseHelper.instance;
+    await ChartOfAccountsService.load(executor: executor); // S3-01
     final business = await db.getFirstBusiness(txn: executor);
     final data = await db.getLedgerData(txn: executor);
     final base = business?.currencyCode ?? 'SDG';
@@ -150,6 +152,7 @@ class LedgerService {
     final base = business?.currencyCode ?? 'SDG';
 
     final rawDb = await db.database;
+    await ChartOfAccountsService.load(executor: rawDb); // S3-01
     final docCurrencyRows = await rawDb.rawQuery('SELECT DISTINCT currency_code FROM documents');
     final currencies = <String>{
       base,
@@ -209,10 +212,9 @@ class LedgerService {
 
       final accountCode = r['account_code'] as String?;
       if (accountCode != null) {
-        final acct = Accounts.all.firstWhere(
-          (a) => a.code == accountCode,
-          orElse: () => Accounts.operatingExpenses,
-        );
+        // S3-01: user accounts resolve through the loaded chart.
+        final acct =
+            Accounts.tryByCode(accountCode) ?? Accounts.operatingExpenses;
         final drMinor = (r['debit_minor'] as num?)?.toInt() ?? 0;
         final crMinor = (r['credit_minor'] as num?)?.toInt() ?? 0;
         acc.lines.add(JournalLine(

@@ -73,7 +73,11 @@ class JournalDiffReport {
       digits,
     );
     final rows = [
-      for (final a in Accounts.all)
+      for (final a in <Account>{
+        ...Accounts.all,
+        ...dTb.rows.map((r) => r.account),
+        ...jTb.rows.map((r) => r.account),
+      })
         JournalDiffRow(a, minor(dTb, a), minor(jTb, a)),
     ]..removeWhere((r) => r.derivedMinor == 0 && r.journalMinor == 0);
     final dIs = AccountingReports.incomeStatement(
