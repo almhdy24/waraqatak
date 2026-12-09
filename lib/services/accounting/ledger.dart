@@ -39,6 +39,7 @@ class ChartOfAccountsException implements Exception {
   static const String hasJournalLines = 'has_journal_lines';
   static const String invalidParent = 'invalid_parent';
   static const String inUse = 'in_use';
+  static const String notMoneyAccount = 'not_money_account'; // S3-03
 
   final String code;
   const ChartOfAccountsException(this.code);
@@ -173,10 +174,74 @@ class Accounts {
     return a;
   }
 
-  /// Payment method key → cash account. 'cash' is the till; every other
-  /// method (bank transfer, wallets, cards…) goes to banks & e-wallets.
-  static Account forPaymentMethod(String? method) =>
-      method == null || method == 'cash' ? cash : bank;
+  /// Payment method key → money account. Legacy rule (and default): 'cash'
+  /// is the till; every other method (bank transfer, wallets, cards…) goes
+  /// to banks & e-wallets. S3-03: with [map], a method mapped to its own
+  /// account (effective from a wall-clock time) uses that account for
+  /// documents recorded at or after the change ([at] = the document's
+  /// `recorded_at`); older documents keep the legacy/previous account.
+  static Account forPaymentMethod(
+    String? method, {
+    PaymentAccountMap? map,
+    String? at,
+  }) =>
+      map?.resolve(method, at) ??
+      (method == null || method == 'cash' ? cash : bank);
+
+  /// The legacy/default account code of a method (no mapping).
+  static String defaultCodeForMethod(String? method) =>
+      forPaymentMethod(method).code;
+}
+
+/// S3-03: one change of a payment method's money account, effective for
+/// documents recorded at or after [effectiveAt] (same text format as
+/// `documents.recorded_at`).
+class PaymentAccountChange {
+  final String method;
+  final Account account;
+  final String effectiveAt;
+  const PaymentAccountChange(this.method, this.account, this.effectiveAt);
+}
+
+/// S3-03: effective-dated payment method → account mapping. Pure data (safe
+/// to send to an isolate). Empty = legacy rule for every document.
+class PaymentAccountMap {
+  final Map<String, List<PaymentAccountChange>> _byMethod;
+
+  const PaymentAccountMap.empty() : _byMethod = const {};
+
+  PaymentAccountMap(Iterable<PaymentAccountChange> changes)
+    : _byMethod = _group(changes);
+
+  static Map<String, List<PaymentAccountChange>> _group(
+    Iterable<PaymentAccountChange> changes,
+  ) {
+    final m = <String, List<PaymentAccountChange>>{};
+    for (final c in changes) {
+      m.putIfAbsent(c.method, () => []).add(c);
+    }
+    for (final l in m.values) {
+      l.sort((a, b) => a.effectiveAt.compareTo(b.effectiveAt));
+    }
+    return m;
+  }
+
+  bool get isEmpty => _byMethod.isEmpty;
+
+  /// Account in force for [method] at [at]; null = legacy rule (no change
+  /// before [at], or a document without `recorded_at`, i.e. recorded before
+  /// any mapping could exist).
+  Account? resolve(String? method, String? at) {
+    if (method == null || at == null) return null;
+    final list = _byMethod[method];
+    if (list == null) return null;
+    Account? out;
+    for (final c in list) {
+      if (c.effectiveAt.compareTo(at) > 0) break;
+      out = c.account;
+    }
+    return out;
+  }
 }
 
 class JournalLine {
@@ -252,6 +317,11 @@ class LedgerInput {
   /// KWD/BHD/…); costs are rounded per event exactly like the journal does.
   final int decimalDigits;
 
+  /// S3-03: payment method → account changes, and `recorded_at` per
+  /// document id (documents without one predate any mapping).
+  final PaymentAccountMap paymentAccounts;
+  final Map<int, String> recordedAt;
+
   const LedgerInput({
     required this.documents,
     required this.itemsByDocument,
@@ -260,6 +330,8 @@ class LedgerInput {
     this.payments = const [],
     this.productPricesApply = true,
     this.decimalDigits = 2,
+    this.paymentAccounts = const PaymentAccountMap.empty(),
+    this.recordedAt = const {},
   });
 }
 
@@ -292,7 +364,28 @@ class LedgerBuilder {
 
   static const _eps = 1e-9;
 
+  /// Input of the build in progress (build is synchronous; used to resolve
+  /// money accounts in the per-document helpers).
+  static LedgerInput? _current;
+
+  static Account _money(Document d, String? method) =>
+      Accounts.forPaymentMethod(
+        method,
+        map: _current?.paymentAccounts,
+        at: d.id == null ? null : _current?.recordedAt[d.id],
+      );
+
   static List<JournalEntry> build(LedgerInput input) {
+    final previous = _current;
+    _current = input;
+    try {
+      return _build(input);
+    } finally {
+      _current = previous;
+    }
+  }
+
+  static List<JournalEntry> _build(LedgerInput input) {
     final entries = <JournalEntry>[];
     final docs = input.documents
         .where(
@@ -505,7 +598,7 @@ class LedgerBuilder {
     String? method,
     double amount,
   ) {
-    final money = Accounts.forPaymentMethod(method);
+    final money = _money(d, method);
     final isSale = d.type == 'invoice';
     return JournalEntry(
       date: date,
@@ -598,10 +691,7 @@ class LedgerBuilder {
               debit: d.paid,
               contactId: d.contactId,
             ),
-            JournalLine(
-              Accounts.forPaymentMethod(d.paymentMethod),
-              credit: d.paid,
-            ),
+            JournalLine(_money(d, d.paymentMethod), credit: d.paid),
           ],
         ),
       );
@@ -670,10 +760,7 @@ class LedgerBuilder {
           documentId: d.id,
           reference: d.documentNumber,
           lines: [
-            JournalLine(
-              Accounts.forPaymentMethod(d.paymentMethod),
-              debit: d.paid,
-            ),
+            JournalLine(_money(d, d.paymentMethod), debit: d.paid),
             JournalLine(
               Accounts.payables,
               credit: d.paid,
@@ -722,10 +809,7 @@ class LedgerBuilder {
         documentId: d.id,
         reference: d.documentNumber,
         lines: [
-          JournalLine(
-            Accounts.forPaymentMethod(d.paymentMethod),
-            debit: d.total,
-          ),
+          JournalLine(_money(d, d.paymentMethod), debit: d.total),
           JournalLine(creditAccount, credit: d.total, contactId: d.contactId),
         ],
       ),
@@ -767,10 +851,7 @@ class LedgerBuilder {
         reference: d.documentNumber,
         lines: [
           JournalLine(debitAccount, debit: d.total, contactId: d.contactId),
-          JournalLine(
-            Accounts.forPaymentMethod(d.paymentMethod),
-            credit: d.total,
-          ),
+          JournalLine(_money(d, d.paymentMethod), credit: d.total),
         ],
       ),
     );
@@ -1313,9 +1394,8 @@ class AccountingReports {
     final sums = _sums(entries.where((e) => _inRange(e.date, from, to)));
     // System accounts in their usual order, then any other account that has
     // lines (S3-01 user accounts), ordered by code.
-    final extra =
-        sums.keys.where((a) => !Accounts.all.contains(a)).toList()
-          ..sort((a, b) => a.code.compareTo(b.code));
+    final extra = sums.keys.where((a) => !Accounts.all.contains(a)).toList()
+      ..sort((a, b) => a.code.compareTo(b.code));
     return TrialBalance([
       for (final a in [...Accounts.all, ...extra])
         if (sums[a] != null) AccountBalance(a, sums[a]!.$1, sums[a]!.$2),

@@ -950,10 +950,8 @@ class BackupService {
 
         // S2-R5: rows inserted below get recorded_at = now from the insert
         // trigger when the backup has none; cleared again after the restore
-        // so restored history never looks recorded inside an open shift.
-        final restoreStart = DateTime.now()
-            .subtract(const Duration(seconds: 1))
-            .toIso8601String();
+        // (by id, S3-03) so restored history never looks recorded inside an
+        // open shift.
         if (await tableExists('journal_lines')) {
           await txn.delete('journal_lines');
         }
@@ -1125,11 +1123,46 @@ class BackupService {
         for (final t in const ['documents', 'document_payments']) {
           final cols = await getTableCols(t);
           if (cols.contains('recorded_at')) {
-            await txn.rawUpdate(
-              'UPDATE $t SET recorded_at = NULL WHERE recorded_at >= ?',
-              [restoreStart],
-            );
+            // S3-03: clear exactly the stamps the insert trigger added
+            // (backup rows without recorded_at), by id. A time comparison
+            // also cleared genuine stamps of rows recorded just before the
+            // restore (1 s slack), which moved their payment-method account
+            // resolution (parity drift).
+            final ids = <int>[
+              if (data[t] is List)
+                for (final row in _convertRows(data[t]))
+                  if (row['recorded_at'] == null && row['id'] is num)
+                    (row['id'] as num).toInt(),
+            ];
+            for (var i = 0; i < ids.length; i += 500) {
+              final chunk = ids.sublist(
+                i,
+                i + 500 > ids.length ? ids.length : i + 500,
+              );
+              await txn.rawUpdate(
+                'UPDATE $t SET recorded_at = NULL '
+                'WHERE id IN (${List.filled(chunk.length, '?').join(',')})',
+                chunk,
+              );
+            }
           }
+        }
+        // S3-03: the mapping history belongs to the restored documents
+        // (their recorded_at); never keep the current device's history.
+        if (await tableExists('payment_method_account_history')) {
+          await txn.delete('payment_method_account_history');
+          if (data['payment_method_account_history'] is List) {
+            final hCols = await getTableCols('payment_method_account_history');
+            for (final row in _convertRows(
+              data['payment_method_account_history'],
+            )) {
+              await txn.insert(
+                'payment_method_account_history',
+                sanitizeRow(row, hCols),
+              );
+            }
+          }
+          await DatabaseHelper.ensurePaymentMethodAccounts(txn);
         }
         // S2-14: cheques reference the replaced contacts/documents.
         await txn.delete('cheques');
@@ -1339,7 +1372,9 @@ class BackupService {
           } catch (e) {
             // The restore itself succeeded, but the journal could not be
             // rebuilt: flag it so diagnostics / the repair tool surface it.
-            debugPrint('[Waraqatak] legacy-restore journal backfill failed: $e');
+            debugPrint(
+              '[Waraqatak] legacy-restore journal backfill failed: $e',
+            );
             try {
               await DatabaseHelper.instance.setSetting(
                 'journal_parity_failed_at',
@@ -1519,6 +1554,9 @@ class BackupService {
         'installments': await txn.query('installments'),
         'price_history': await txn.query('price_history'),
         'cheques': await txn.query('cheques'),
+        'payment_method_account_history': await txn.query(
+          'payment_method_account_history',
+        ),
         'stocktake_sessions': await txn.query('stocktake_sessions'),
         'stocktake_items': await txn.query('stocktake_items'),
         'audit_log': const <Map<String, Object?>>[],

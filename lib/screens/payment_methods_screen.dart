@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import '../database/database_helper.dart';
 import '../localization/app_localizations.dart';
 import '../models/payment_method.dart';
+import '../services/access/access_guard.dart';
+import '../services/access/permission_registry.dart';
+import '../services/accounting/chart_of_accounts_service.dart';
+import '../services/accounting/ledger.dart';
+import '../services/accounting/payment_account_service.dart';
 import '../utils/currency_utils.dart';
 import '../utils/error_utils.dart';
 import '../widgets/app_error_state.dart';
@@ -49,13 +54,19 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
     if (method.isEnabled) {
       final enabledCount = _methods.where((m) => m.isEnabled).length;
       if (enabledCount <= 1) {
-        AppSnackBar.show(context, l10n.cannotDisableLastMethod,
-            severity: AppSnackBarSeverity.warning);
+        AppSnackBar.show(
+          context,
+          l10n.cannotDisableLastMethod,
+          severity: AppSnackBarSeverity.warning,
+        );
         return;
       }
       if (method.isDefault) {
-        AppSnackBar.show(context, l10n.cannotDisableDefaultMethod,
-            severity: AppSnackBarSeverity.warning);
+        AppSnackBar.show(
+          context,
+          l10n.cannotDisableDefaultMethod,
+          severity: AppSnackBarSeverity.warning,
+        );
         return;
       }
     }
@@ -66,8 +77,11 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      AppSnackBar.show(context, ErrorUtils.toFriendlyMessage(e, l10n),
-          severity: AppSnackBarSeverity.error);
+      AppSnackBar.show(
+        context,
+        ErrorUtils.toFriendlyMessage(e, l10n),
+        severity: AppSnackBarSeverity.error,
+      );
       return;
     }
     await _load();
@@ -78,13 +92,65 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
     await _load();
   }
 
+  /// S3-03: choose the money account of [method] (future documents only).
+  Future<void> _chooseAccount(PaymentMethod method) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final rows = (await ChartOfAccountsService.load())
+          .where(PaymentAccountService.isEligible)
+          .toList();
+      if (!mounted) return;
+      final current =
+          method.accountCode ?? Accounts.defaultCodeForMethod(method.key);
+      final picked = await showDialog<String>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: Text(l10n.postingAccount),
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                l10n.postingAccountHint,
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+            ),
+            for (final a in rows)
+              ListTile(
+                leading: Icon(
+                  a.code == current
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                ),
+                title: Text('${a.code} · ${l10n.accountName(a.code)}'),
+                onTap: () => Navigator.pop(ctx, a.code),
+              ),
+          ],
+        ),
+      );
+      if (picked == null || picked == current) return;
+      await PaymentAccountService.setAccount(method.key, picked);
+      if (!mounted) return;
+      AppSnackBar.show(
+        context,
+        l10n.operationSuccessful,
+        severity: AppSnackBarSeverity.success,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      AppSnackBar.show(
+        context,
+        ErrorUtils.getFriendlyErrorMessage(e, l10n: l10n),
+        severity: AppSnackBarSeverity.error,
+      );
+    }
+    await _load();
+  }
+
   Future<void> _addCustom() async {
     final l10n = AppLocalizations.of(context);
     final result = await showDialog<({String ar, String en})>(
       context: context,
-      builder: (_) => _CustomPaymentMethodDialog(
-        title: l10n.addPaymentMethod,
-      ),
+      builder: (_) => _CustomPaymentMethodDialog(title: l10n.addPaymentMethod),
     );
     if (result == null || !mounted) return;
     final ar = result.ar;
@@ -194,6 +260,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
     }
 
     final predefined = _methods.where((m) => m.isPredefined).toList();
+    final canMapAccounts = AccessGuard.can(PermissionRegistry.accountsManage);
     final custom = _methods.where((m) => !m.isPredefined).toList();
 
     return Scaffold(
@@ -236,6 +303,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                 onSetDefault: method.isEnabled && !method.isDefault
                     ? () => _setDefault(method)
                     : null,
+                onAccount: canMapAccounts ? () => _chooseAccount(method) : null,
               ),
             ),
             const SizedBox(height: 12),
@@ -283,6 +351,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                 onSetDefault: method.isEnabled && !method.isDefault
                     ? () => _setDefault(method)
                     : null,
+                onAccount: canMapAccounts ? () => _chooseAccount(method) : null,
                 onEdit: () => _editCustom(method),
                 onDelete: () => _deleteCustom(method),
               ),
@@ -302,6 +371,7 @@ class _MethodTile extends StatelessWidget {
   final VoidCallback? onSetDefault;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+  final VoidCallback? onAccount;
 
   const _MethodTile({
     required this.method,
@@ -310,11 +380,14 @@ class _MethodTile extends StatelessWidget {
     this.onSetDefault,
     this.onEdit,
     this.onDelete,
+    this.onAccount,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final accountCode =
+        method.accountCode ?? Accounts.defaultCodeForMethod(method.key);
     final label = CurrencyUtils.getPaymentMethodLabel(
       method.key,
       l10n,
@@ -382,7 +455,17 @@ class _MethodTile extends StatelessWidget {
               ),
           ],
         ),
-        trailing: (onSetDefault != null || onEdit != null || onDelete != null)
+        subtitle: Text(
+          '${l10n.postingAccount}: $accountCode · ${l10n.accountName(accountCode)}',
+          style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing:
+            (onSetDefault != null ||
+                onEdit != null ||
+                onDelete != null ||
+                onAccount != null)
             ? PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert, size: 20),
                 tooltip: MaterialLocalizations.of(context).showMenuTooltip,
@@ -390,8 +473,20 @@ class _MethodTile extends StatelessWidget {
                   if (val == 'default') onSetDefault?.call();
                   if (val == 'edit') onEdit?.call();
                   if (val == 'delete') onDelete?.call();
+                  if (val == 'account') onAccount?.call();
                 },
                 itemBuilder: (ctx) => [
+                  if (onAccount != null)
+                    PopupMenuItem(
+                      value: 'account',
+                      child: Row(
+                        children: [
+                          const Icon(Icons.account_balance_outlined, size: 18),
+                          const SizedBox(width: 8),
+                          Text(l10n.postingAccount),
+                        ],
+                      ),
+                    ),
                   if (onSetDefault != null)
                     PopupMenuItem(
                       value: 'default',
@@ -530,4 +625,3 @@ class _CustomPaymentMethodDialogState
     );
   }
 }
-

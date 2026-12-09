@@ -42,6 +42,45 @@ class PostingService {
     Document? parentDoc,
     bool isAllocated = false,
     double? upfrontPaid,
+
+    /// S3-03: money account of [doc]'s payment method in force when the
+    /// document was recorded (JournalWriter resolves it); null = legacy rule.
+    Account? moneyAccount,
+  }) {
+    final previous = _moneyOverride;
+    _moneyOverride = moneyAccount;
+    try {
+      return _postDocumentIssued(
+        doc: doc,
+        items: items,
+        products: products,
+        nextEntryNo: nextEntryNo,
+        now: now,
+        origin: origin,
+        parentDoc: parentDoc,
+        isAllocated: isAllocated,
+        upfrontPaid: upfrontPaid,
+      );
+    } finally {
+      _moneyOverride = previous;
+    }
+  }
+
+  static Account? _moneyOverride;
+
+  static Account _money(Document doc) =>
+      _moneyOverride ?? Accounts.forPaymentMethod(doc.paymentMethod);
+
+  static List<JournalEntryDraft> _postDocumentIssued({
+    required Document doc,
+    required List<DocumentItem> items,
+    required Map<int, Product> products,
+    required String Function(String prefix) nextEntryNo,
+    DateTime? now,
+    String origin = 'live',
+    Document? parentDoc,
+    bool isAllocated = false,
+    double? upfrontPaid,
   }) {
     // Drafts and quotations post nothing
     if (doc.status == DocumentStatus.draft ||
@@ -195,7 +234,7 @@ class PostingService {
         decimalDigits,
       );
       if (paidMinor > 0) {
-        final moneyAccount = Accounts.forPaymentMethod(doc.paymentMethod);
+        final moneyAccount = _money(doc);
         out.add(
           JournalEntryDraft(
             entryNo: nextEntryNo('JE-PAY'),
@@ -241,7 +280,8 @@ class PostingService {
       var unitCost = it.unitCost;
       var provisional = false;
       if (unitCost == null || unitCost <= 0.000000001) {
-        final est = it.provisionalUnitCost ??
+        final est =
+            it.provisionalUnitCost ??
             (p.costStatus == Product.costStatusKnown ? p.averageCost : null);
         if (est != null && est > 0.000000001) {
           unitCost = est;
@@ -359,7 +399,7 @@ class PostingService {
       decimalDigits,
     );
     if (paidMinor > 0) {
-      final moneyAccount = Accounts.forPaymentMethod(doc.paymentMethod);
+      final moneyAccount = _money(doc);
       out.add(
         JournalEntryDraft(
           entryNo: nextEntryNo('JE-PAY'),
@@ -509,7 +549,7 @@ class PostingService {
                 contactId: doc.contactId,
               ),
               JournalLineDraft(
-                accountCode: Accounts.forPaymentMethod(doc.paymentMethod).code,
+                accountCode: _money(doc).code,
                 creditMinor: refundMinor,
               ),
             ],
@@ -677,7 +717,7 @@ class PostingService {
           origin: origin,
           lines: [
             JournalLineDraft(
-              accountCode: Accounts.forPaymentMethod(doc.paymentMethod).code,
+              accountCode: _money(doc).code,
               debitMinor: refundMinor,
             ),
             JournalLineDraft(
@@ -704,7 +744,7 @@ class PostingService {
     final totalMinor = MoneyUtils.toMinorUnits(doc.total, decimalDigits);
     if (totalMinor <= 0) return;
 
-    final moneyAccount = Accounts.forPaymentMethod(doc.paymentMethod);
+    final moneyAccount = _money(doc);
     final String creditAccountCode;
     if (parentDoc != null) {
       if (parentDoc.status == DocumentStatus.cancelled ||
@@ -760,7 +800,7 @@ class PostingService {
     final totalMinor = MoneyUtils.toMinorUnits(doc.total, decimalDigits);
     if (totalMinor <= 0) return;
 
-    final moneyAccount = Accounts.forPaymentMethod(doc.paymentMethod);
+    final moneyAccount = _money(doc);
     final String debitAccountCode;
     if (parentDoc != null) {
       if (parentDoc.status == DocumentStatus.cancelled ||

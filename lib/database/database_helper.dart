@@ -49,7 +49,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 51;
+  static const int dbVersion = 52;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -790,6 +790,7 @@ class DatabaseHelper {
     await seedDefaultSettings(db);
     await ensurePriceHistory(db); // S2-13
     await ensureStage2ReviewSchema(db); // S2-R5 (after all tables)
+    await ensurePaymentMethodAccounts(db); // S3-03
 
     if (version >= 29) {
       await AccessDao.createAccessControlTables(db);
@@ -1752,6 +1753,53 @@ class DatabaseHelper {
         PermissionRegistry.accountingPeriodLock,
       );
     }
+
+    if (oldVersion < 52 && newVersion >= 52) {
+      await ensurePaymentMethodAccounts(db);
+    }
+  }
+
+  /// Wall-clock stamp in the exact format of the `recorded_at` triggers
+  /// (S2-R5), so mapping changes compare with document stamps as text.
+  static const String recordedAtNowSql =
+      "strftime('%Y-%m-%dT%H:%M:%f', 'now', 'localtime')";
+
+  /// S3-03: account per payment method. Additive and idempotent:
+  /// - `payment_method_account_history` (append-only in practice): each
+  ///   change of a method's money account, effective for documents whose
+  ///   `recorded_at` is at or after `effective_at`. Empty = legacy rule
+  ///   (cash -> 1110, others -> 1120), so old data and figures are unchanged.
+  /// - `payment_methods.account_code`: the account currently in force (for
+  ///   display), always re-synced from the history (latest row) or the
+  ///   legacy default, also after a restore.
+  static Future<void> ensurePaymentMethodAccounts(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS payment_method_account_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        method_key TEXT NOT NULL,
+        account_code TEXT NOT NULL,
+        effective_at TEXT NOT NULL,
+        changed_by TEXT
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_pm_account_history '
+      'ON payment_method_account_history(method_key, effective_at)',
+    );
+    final cols = await db.rawQuery('PRAGMA table_info(payment_methods)');
+    if (cols.isEmpty) return;
+    if (!cols.any((c) => c['name'] == 'account_code')) {
+      await db.execute(
+        'ALTER TABLE payment_methods ADD COLUMN account_code TEXT',
+      );
+    }
+    await db.rawUpdate('''
+      UPDATE payment_methods SET account_code = COALESCE(
+        (SELECT h.account_code FROM payment_method_account_history h
+         WHERE h.method_key = payment_methods.key
+         ORDER BY h.effective_at DESC, h.id DESC LIMIT 1),
+        CASE WHEN key = 'cash' THEN ? ELSE ? END)
+    ''', [Accounts.cash.code, Accounts.bank.code]);
   }
 
   /// S3-01: table-driven chart of accounts. Additive and idempotent:

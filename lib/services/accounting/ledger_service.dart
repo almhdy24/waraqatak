@@ -7,6 +7,7 @@ import '../../models/document_item.dart';
 import '../../utils/money_utils.dart';
 import 'chart_of_accounts_service.dart';
 import 'ledger.dart';
+import 'payment_account_service.dart';
 
 /// The journal of one currency's books.
 class LedgerBook {
@@ -32,7 +33,8 @@ class LedgerBook {
 class LedgerService {
   LedgerService._();
 
-  static const String settingKeyJournalReportsEnabled = 'journal_reports_enabled';
+  static const String settingKeyJournalReportsEnabled =
+      'journal_reports_enabled';
 
   /// Returns whether reports read from the persisted journal.
   static Future<bool> isJournalReportsEnabled({DatabaseExecutor? txn}) async {
@@ -50,15 +52,16 @@ class LedgerService {
       (await DatabaseHelper.instance.getSetting(settingKeySwitchPromptDone)) ==
       'true';
 
-  static Future<void> markSwitchPromptDone() => DatabaseHelper.instance
-      .setSetting(settingKeySwitchPromptDone, 'true');
+  static Future<void> markSwitchPromptDone() =>
+      DatabaseHelper.instance.setSetting(settingKeySwitchPromptDone, 'true');
 
   /// Turns journal-sourced reports ON for a fresh install: only when the
   /// database holds no document yet. Never changes an existing install.
   static Future<bool> enableForFreshInstall() async {
     final raw = await DatabaseHelper.instance.database;
-    final n = (await raw.rawQuery('SELECT COUNT(*) AS c FROM documents'))
-        .first['c'] as num;
+    final n =
+        (await raw.rawQuery('SELECT COUNT(*) AS c FROM documents')).first['c']
+            as num;
     if (n.toInt() != 0) return false;
     await setJournalReportsEnabled(true);
     await markSwitchPromptDone();
@@ -82,6 +85,12 @@ class LedgerService {
     await ChartOfAccountsService.load(executor: executor); // S3-01
     final business = await db.getFirstBusiness(txn: executor);
     final data = await db.getLedgerData(txn: executor);
+    // S3-03: payment method -> account changes + document recorded times.
+    final ex = executor ?? await db.database;
+    final paymentAccounts = await PaymentAccountService.loadMap(ex);
+    final recordedAt = paymentAccounts.isEmpty
+        ? const <int, String>{}
+        : await PaymentAccountService.loadRecordedAt(ex);
     final base = business?.currencyCode ?? 'SDG';
 
     final currencies = <String>{
@@ -113,10 +122,10 @@ class LedgerService {
           if (p.id != null) p.id!: p,
       },
       stockMovements: isBase ? data.movements : const [],
-      payments: data.payments
-          .where((p) => ids.contains(p.documentId))
-          .toList(),
+      payments: data.payments.where((p) => ids.contains(p.documentId)).toList(),
       productPricesApply: isBase,
+      paymentAccounts: paymentAccounts,
+      recordedAt: recordedAt,
     );
 
     List<JournalEntry> entries;
@@ -153,7 +162,9 @@ class LedgerService {
 
     final rawDb = await db.database;
     await ChartOfAccountsService.load(executor: rawDb); // S3-01
-    final docCurrencyRows = await rawDb.rawQuery('SELECT DISTINCT currency_code FROM documents');
+    final docCurrencyRows = await rawDb.rawQuery(
+      'SELECT DISTINCT currency_code FROM documents',
+    );
     final currencies = <String>{
       base,
       ...docCurrencyRows
@@ -217,11 +228,13 @@ class LedgerService {
             Accounts.tryByCode(accountCode) ?? Accounts.operatingExpenses;
         final drMinor = (r['debit_minor'] as num?)?.toInt() ?? 0;
         final crMinor = (r['credit_minor'] as num?)?.toInt() ?? 0;
-        acc.lines.add(JournalLine(
-          acct,
-          debit: MoneyUtils.fromMinorUnits(drMinor, decimalDigits),
-          credit: MoneyUtils.fromMinorUnits(crMinor, decimalDigits),
-        ));
+        acc.lines.add(
+          JournalLine(
+            acct,
+            debit: MoneyUtils.fromMinorUnits(drMinor, decimalDigits),
+            credit: MoneyUtils.fromMinorUnits(crMinor, decimalDigits),
+          ),
+        );
       }
     }
 
@@ -234,16 +247,21 @@ class LedgerService {
         date = DateTime.now();
       }
 
-      entries.add(JournalEntry(
-        date: date,
-        source: _mapSourceType(acc.sourceType),
-        reference: acc.entryNo.isNotEmpty ? acc.entryNo : (acc.memo ?? 'JE-${acc.id}'),
-        // S2-06: deposit applications are keyed by payment row id.
-        documentId:
-            acc.sourceType == 'deposit_application' ? null : acc.sourceId,
-        sourceId: acc.sourceId,
-        lines: acc.lines,
-      ));
+      entries.add(
+        JournalEntry(
+          date: date,
+          source: _mapSourceType(acc.sourceType),
+          reference: acc.entryNo.isNotEmpty
+              ? acc.entryNo
+              : (acc.memo ?? 'JE-${acc.id}'),
+          // S2-06: deposit applications are keyed by payment row id.
+          documentId: acc.sourceType == 'deposit_application'
+              ? null
+              : acc.sourceId,
+          sourceId: acc.sourceId,
+          lines: acc.lines,
+        ),
+      );
     }
 
     return LedgerBook(

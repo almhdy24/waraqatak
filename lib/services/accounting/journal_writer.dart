@@ -9,6 +9,7 @@ import '../../models/journal_entry_entity.dart';
 import '../../models/journal_line_entity.dart';
 import '../../models/product.dart';
 import 'journal_draft.dart';
+import 'payment_account_service.dart';
 import 'posting_service.dart';
 
 /// Exception thrown when an attempt is made to post or modify records in a closed period.
@@ -254,8 +255,17 @@ class JournalWriter {
       }
     }
 
+    // S3-03: account of the payment method in force when [doc] was
+    // recorded (same rule as the derived ledger).
+    final moneyAccount = await PaymentAccountService.resolveForDocument(
+      txn,
+      doc.paymentMethod,
+      doc.id,
+    );
+
     var entrySeq = 1;
     final drafts = PostingService.postDocumentIssued(
+      moneyAccount: moneyAccount,
       doc: doc,
       items: items,
       products: products,

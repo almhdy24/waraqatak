@@ -18,6 +18,10 @@
 // to cancel deposit receipts; 2130 per customer must equal the derivable
 // unapplied deposit balance.
 //
+// S3-03: a fourth generator (seed + 3000) remaps the cash/bankak payment
+// methods between 1110, 1120 and two user asset accounts (1125, 1126) during
+// the run; every account (system and user) must keep zero drift.
+//
 // Seeds 2, 3 and 8 are the ones that exposed the upfront-settlement loss after
 // an edit (journal_writer postDocumentIssued) and are kept as regressions.
 //
@@ -32,7 +36,9 @@ import 'package:warqatek/models/business.dart';
 import 'package:warqatek/models/contact.dart';
 import 'package:warqatek/models/document.dart';
 import 'package:warqatek/models/document_status.dart';
+import 'package:warqatek/services/accounting/chart_of_accounts_service.dart';
 import 'package:warqatek/services/accounting/ledger.dart';
+import 'package:warqatek/services/accounting/payment_account_service.dart';
 import 'package:warqatek/services/accounting/ledger_service.dart';
 import 'package:warqatek/services/document_service.dart';
 import 'package:warqatek/services/product_service.dart';
@@ -42,7 +48,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final db = DatabaseHelper.instance;
   late Business business;
-  final strict = Accounts.all.map((a) => a.code).where((c) => c != '5900').toList();
+  final strict = Accounts.all
+      .map((a) => a.code)
+      .where((c) => c != '5900')
+      .toList();
 
   var strictMode = false;
   Future<(List<String>, List<String>)> check() async {
@@ -59,7 +68,13 @@ void main() {
       final dr = (r['d'] as num).toInt(), cr = (r['k'] as num).toInt();
       j[a.code] = a.debitNormal ? dr - cr : cr - dr;
     }
-    for (final a in Accounts.all) {
+    // S3-01/S3-03: system accounts plus every account with lines.
+    final codes = <String>{
+      ...Accounts.all.map((a) => a.code),
+      ...j.keys,
+      ...tb.rows.map((r) => r.account.code),
+    };
+    for (final a in codes.map(Accounts.byCode)) {
       final dd = tb.rows
           .where((x) => x.account.code == a.code)
           .map((x) => x.balance)
@@ -149,6 +164,17 @@ void main() {
       final sup = await db.insertContact(
         Contact(name: 's$seed', type: 'supplier'),
       );
+      // S3-03: user money accounts + random remapping of payment methods.
+      final rm = Random(seed + 3000);
+      for (final c in ['1125', '1126']) {
+        await ChartOfAccountsService.addAccount(
+          code: c,
+          nameAr: 'w$c',
+          nameEn: 'w$c',
+          type: AccountType.asset,
+        );
+      }
+      var remaps = 0;
       final rd = Random(seed + 2000);
       final cust2 = await db.insertContact(
         Contact(name: 'd$seed', type: 'customer'),
@@ -161,6 +187,13 @@ void main() {
       final receipts = <int>[];
       var ops = 0;
       for (var step = 0; step < 100; step++) {
+        if (rm.nextInt(6) == 0) {
+          await PaymentAccountService.setAccount(
+            rm.nextBool() ? 'cash' : 'bankak',
+            const ['1110', '1120', '1125', '1126'][rm.nextInt(4)],
+          );
+          remaps++;
+        }
         final op = rnd.nextInt(8);
         String desc = '';
         try {
@@ -363,8 +396,9 @@ void main() {
             if (cap > 0.01 && d.status != DocumentStatus.cancelled) {
               desc = 'apply deposit';
               final amt = double.parse(
-                (cap * (rd.nextBool() ? 1 : rd.nextDouble()))
-                    .toStringAsFixed(2),
+                (cap * (rd.nextBool() ? 1 : rd.nextDouble())).toStringAsFixed(
+                  2,
+                ),
               );
               if (amt > 0) {
                 applications.add(
@@ -435,7 +469,8 @@ void main() {
           [cust2],
         );
         final depBal = await db.getCustomerDepositBalance(cust2);
-        if ((dep.first['b'] as num).toInt() != MoneyUtils.toMinorUnits(depBal)) {
+        if ((dep.first['b'] as num).toInt() !=
+            MoneyUtils.toMinorUnits(depBal)) {
           hard.add('2130!=deposits ${dep.first['b']} vs $depBal');
         }
         if (depBal < -0.001) hard.add('deposit balance negative $depBal');
@@ -458,6 +493,15 @@ void main() {
       expect(ops, greaterThan(40));
       expect(returnOps, greaterThan(5));
       expect(depositOps, greaterThan(20));
+      expect(remaps, greaterThan(5));
+      final history = await (await db.database).query(
+        'payment_method_account_history',
+      );
+      expect(history, isNotEmpty);
+      final userLines = await (await db.database).rawQuery(
+        "SELECT COUNT(*) c FROM journal_lines WHERE account_code IN ('1125','1126')",
+      );
+      expect((userLines.first['c'] as num).toInt(), greaterThan(0));
     });
   }
 }

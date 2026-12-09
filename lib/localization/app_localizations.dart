@@ -173,12 +173,22 @@ class AppLocalizations {
       'الحساب الرئيسي غير صالح (يجب أن يكون من نفس النوع)',
       'Invalid parent account (must be of the same type)',
     ),
+    'not_money_account' => _t(
+      'اختر حساب أصول نقدي أو بنكي نشط',
+      'Choose an active cash or bank asset account',
+    ),
     'in_use' => _t(
       'الحساب مستخدم (طريقة دفع أو حسابات فرعية)',
       'The account is in use (payment method or sub-accounts)',
     ),
     _ => _t('تعذر تعديل دليل الحسابات', 'Could not change the chart of accounts'),
   };
+  // S3-03
+  String get postingAccount => _t('حساب الترحيل', 'Posting account');
+  String get postingAccountHint => _t(
+    'يطبق على المستندات المسجلة من الآن فقط؛ القيود السابقة والفترات المقفلة لا تتغير',
+    'Applies only to documents recorded from now on; earlier entries and closed periods are unchanged',
+  );
   String get manageAccounts => _t('إدارة الحسابات', 'Manage Accounts');
   String get addAccount => _t('إضافة حساب', 'Add Account');
   String get editAccount => _t('تعديل حساب', 'Edit Account');
