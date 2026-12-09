@@ -11,6 +11,8 @@ import '../models/reference_pricing_types.dart';
 import '../models/stocktake.dart';
 import '../services/access/access_error.dart';
 import '../services/access/access_messages.dart';
+import '../services/accounting/bank_reconciliation_service.dart'
+    show ReconciliationException;
 import '../services/accounting/ledger.dart' show ChartOfAccountsException;
 
 /// Centralized utility to convert technical exceptions and database errors
@@ -44,6 +46,10 @@ class ErrorUtils {
 
     if (error is StocktakeApprovalException) {
       return l10n.stocktakeApprovalErrorMessage(error.code);
+    }
+
+    if (error is ReconciliationException) {
+      return l10n.reconciliationErrorMessage(error.code);
     }
 
     if (error is ChartOfAccountsException) {

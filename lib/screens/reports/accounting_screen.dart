@@ -8,6 +8,7 @@ import '../../models/date_range_filter.dart';
 import '../../services/access/access_guard.dart';
 import '../../services/access/permission_registry.dart';
 import '../../services/accounting/ledger.dart';
+import '../bank_reconciliation_screen.dart';
 import '../chart_of_accounts_screen.dart';
 import '../../services/accounting/ledger_service.dart';
 import '../../services/csv_service.dart';
@@ -341,7 +342,8 @@ class _AccountingScreenState extends State<AccountingScreen>
           '${l10n.debit}: ${formatAmount(tb.totalDebit)} $symbol\n'
           '${l10n.credit}: ${formatAmount(tb.totalCredit)} $symbol';
     } else {
-      text = '${l10n.chartOfAccounts} · $asOf\n${Accounts.chart.length} accounts';
+      text =
+          '${l10n.chartOfAccounts} · $asOf\n${Accounts.chart.length} accounts';
     }
     await PdfService.shareText(text: text);
   }
@@ -1103,6 +1105,21 @@ class _AccountsView extends StatelessWidget {
                 context,
                 MaterialPageRoute(
                   builder: (_) => const ChartOfAccountsScreen(),
+                ),
+              ),
+            ),
+          ),
+        // S3-04: bank / wallet reconciliation.
+        if (AccessGuard.can(PermissionRegistry.accountsReconcile))
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              icon: const Icon(Icons.fact_check_outlined),
+              label: Text(l10n.bankReconciliation),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const BankReconciliationScreen(),
                 ),
               ),
             ),

@@ -46,6 +46,7 @@ import '../../screens/cash_shift_screen.dart';
 import '../../screens/installments_screen.dart';
 import '../../screens/cheques_screen.dart';
 import '../../screens/chart_of_accounts_screen.dart';
+import '../../screens/bank_reconciliation_screen.dart';
 import '../../screens/price_history_screen.dart';
 import '../../screens/business_alerts_screen.dart';
 import '../../screens/reports/advanced_inventory_analytics_screen.dart';
@@ -284,6 +285,12 @@ abstract final class ScreenAccessPolicy {
     ChartOfAccountsScreen: const ScreenPolicy.require(
       PermissionRegistry.accountsManage,
     ), // S3-02
+    BankReconciliationScreen: const ScreenPolicy.require(
+      PermissionRegistry.accountsReconcile,
+    ), // S3-04
+    ReconciliationSessionScreen: const ScreenPolicy.require(
+      PermissionRegistry.accountsReconcile,
+    ),
     PriceHistoryScreen: const ScreenPolicy.require(
       PermissionRegistry.productsView,
     ),

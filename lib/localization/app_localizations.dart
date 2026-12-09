@@ -74,12 +74,12 @@ class AppLocalizations {
   String get creditLimit => _t('حد الائتمان', 'Credit limit');
   String get creditLimitHint =>
       _t('اتركه فارغاً لعدم وجود حد', 'Leave empty for no limit');
-  String get creditLimitBlockTitle =>
-      _t('منع البيع الآجل فوق حد الائتمان', 'Block credit sales over the limit');
-  String get creditLimitBlockDesc => _t(
-    'عند الإيقاف يظهر تحذير فقط',
-    'When off, a warning is shown only',
+  String get creditLimitBlockTitle => _t(
+    'منع البيع الآجل فوق حد الائتمان',
+    'Block credit sales over the limit',
   );
+  String get creditLimitBlockDesc =>
+      _t('عند الإيقاف يظهر تحذير فقط', 'When off, a warning is shown only');
   String get creditLimitExceededTitle =>
       _t('تجاوز حد الائتمان', 'Credit limit exceeded');
   String creditLimitExceededMessage(
@@ -101,12 +101,11 @@ class AppLocalizations {
   String get expenseCategory => _t('بند المصروف', 'Expense category');
   String get expenseCategoriesReport =>
       _t('المصروفات حسب البند', 'Expenses by category');
-  String get reportSubtitleExpenseCategories => _t(
-    'إجمالي سندات المصروف لكل بند',
-    'Expense voucher totals per category',
-  );
+  String get reportSubtitleExpenseCategories =>
+      _t('إجمالي سندات المصروف لكل بند', 'Expense voucher totals per category');
   String get uncategorized => _t('بدون بند', 'Uncategorized');
-  String get addExpenseCategory => _t('إضافة بند مصروف', 'Add expense category');
+  String get addExpenseCategory =>
+      _t('إضافة بند مصروف', 'Add expense category');
   String get nameArabic => _t('الاسم بالعربية', 'Arabic name');
   String get nameEnglish => _t('الاسم بالإنجليزية', 'English name');
   String expenseVouchersCount(String n) => _t('$n سند', '$n vouchers');
@@ -181,7 +180,78 @@ class AppLocalizations {
       'الحساب مستخدم (طريقة دفع أو حسابات فرعية)',
       'The account is in use (payment method or sub-accounts)',
     ),
-    _ => _t('تعذر تعديل دليل الحسابات', 'Could not change the chart of accounts'),
+    _ => _t(
+      'تعذر تعديل دليل الحسابات',
+      'Could not change the chart of accounts',
+    ),
+  };
+  // S3-04: bank/wallet reconciliation
+  String get bankReconciliation => _t('مطابقة البنك', 'Bank Reconciliation');
+  String get newReconciliation => _t('مطابقة جديدة', 'New Reconciliation');
+  String get statementDate => _t('تاريخ الكشف', 'Statement date');
+  String get statementClosingBalance =>
+      _t('رصيد الكشف الختامي', 'Statement closing balance');
+  String get statementOpeningBalance =>
+      _t('رصيد الكشف الافتتاحي', 'Statement opening balance');
+  String get statementLines => _t('بنود الكشف', 'Statement lines');
+  String get addStatementLine => _t('إضافة بند', 'Add line');
+  String get importStatementCsv =>
+      _t('استيراد كشف CSV', 'Import statement CSV');
+  String get statementCsvHint => _t(
+    'الأعمدة: التاريخ، المبلغ (سالب للسحب)، المرجع',
+    'Columns: date, amount (negative for withdrawals), reference',
+  );
+  String statementImported(int imported, int skipped) => _t(
+    'تم استيراد $imported بند، وتجاهل $skipped',
+    'Imported $imported lines, skipped $skipped',
+  );
+  String get bookTransactions => _t('حركات الدفاتر', 'Book transactions');
+  String get clearedBalance => _t('الرصيد المطابق', 'Cleared balance');
+  String get bookBalance => _t('رصيد الدفاتر', 'Book balance');
+  String get reconciliationDifference =>
+      _t('الفرق (الكشف - المطابق)', 'Difference (statement - cleared)');
+  String get bookVsStatementDifference =>
+      _t('الفرق (الدفاتر - الكشف)', 'Difference (books - statement)');
+  String get statementLinesTotal =>
+      _t('الافتتاحي + بنود الكشف', 'Opening + statement lines');
+  String get finalizeReconciliation =>
+      _t('اعتماد المطابقة', 'Finalize reconciliation');
+  String get reopenReconciliation =>
+      _t('إعادة فتح المطابقة', 'Reopen reconciliation');
+  String get reconciliationOpen => _t('مفتوحة', 'Open');
+  String get reconciliationFinalized => _t('معتمدة', 'Finalized');
+  String get noReconciliations =>
+      _t('لا توجد مطابقات لهذا الحساب', 'No reconciliations for this account');
+  String get itemChanged => _t('تغيّر المبلغ', 'Amount changed');
+  String reconciliationErrorMessage(String code) => switch (code) {
+    'open_exists' => _t(
+      'توجد مطابقة مفتوحة لهذا الحساب',
+      'This account already has an open reconciliation',
+    ),
+    'not_open' => _t('المطابقة ليست مفتوحة', 'The reconciliation is not open'),
+    'not_latest' => _t(
+      'يمكن إعادة فتح آخر مطابقة معتمدة فقط',
+      'Only the latest finalized reconciliation can be reopened',
+    ),
+    'not_balanced' => _t(
+      'لا يمكن الاعتماد: الفرق بين الكشف والرصيد المطابق ليس صفراً',
+      'Cannot finalize: statement and cleared balance differ',
+    ),
+    'items_changed' => _t(
+      'تغيّرت حركات مطابقة منذ تحديدها؛ راجعها ثم أعد التحديد',
+      'Ticked transactions changed since they were ticked; review and tick again',
+    ),
+    'invalid_date' => _t(
+      'تاريخ الكشف يسبق آخر مطابقة معتمدة',
+      'The statement date is before the last finalized reconciliation',
+    ),
+    'invalid_account' => _t(
+      'اختر حساب نقدية أو بنك نشط',
+      'Choose an active cash or bank account',
+    ),
+    'invalid_amount' => _t('مبلغ غير صالح', 'Invalid amount'),
+    'not_found' => _t('غير موجود', 'Not found'),
+    _ => _t('تعذرت عملية المطابقة', 'Reconciliation failed'),
   };
   // S3-03
   String get postingAccount => _t('حساب الترحيل', 'Posting account');
@@ -390,38 +460,37 @@ class AppLocalizations {
     'chequesDue' => _t('شيكات مستحقة', 'Cheques due'),
     _ => type,
   };
-  String alertMessage(String type, String count, String date) =>
-      switch (type) {
-        'overdueReceivables' => _t(
-          '$count فاتورة غير مسددة تجاوزت المدة',
-          '$count unpaid invoices are past the overdue period',
-        ),
-        'lowStock' => _t(
-          '$count منتج وصل للحد الأدنى أو أقل',
-          '$count products are at or below their minimum stock',
-        ),
-        'creditLimitExceeded' => _t(
-          '$count عميل رصيده المفتوح أعلى من حد الائتمان',
-          '$count customers have an open balance above their credit limit',
-        ),
-        'shiftLeftOpen' => _t(
-          '$count وردية مفتوحة منذ يوم سابق',
-          '$count shifts have been open since an earlier day',
-        ),
-        'booksNotClosed' => _t(
-          'لم تُقفل الدفاتر حتى $date بعد',
-          'The books are not closed through $date yet',
-        ),
-        'overdueInstallments' => _t(
-          '$count قسط تجاوز تاريخ استحقاقه ولم يُسدد',
-          '$count installments are past their due date and unpaid',
-        ),
-        'chequesDue' => _t(
-          '$count شيك حل تاريخ استحقاقه ولم يُحصّل أو يُصرف',
-          '$count cheques have reached their due date and are not cleared',
-        ),
-        _ => count,
-      };
+  String alertMessage(String type, String count, String date) => switch (type) {
+    'overdueReceivables' => _t(
+      '$count فاتورة غير مسددة تجاوزت المدة',
+      '$count unpaid invoices are past the overdue period',
+    ),
+    'lowStock' => _t(
+      '$count منتج وصل للحد الأدنى أو أقل',
+      '$count products are at or below their minimum stock',
+    ),
+    'creditLimitExceeded' => _t(
+      '$count عميل رصيده المفتوح أعلى من حد الائتمان',
+      '$count customers have an open balance above their credit limit',
+    ),
+    'shiftLeftOpen' => _t(
+      '$count وردية مفتوحة منذ يوم سابق',
+      '$count shifts have been open since an earlier day',
+    ),
+    'booksNotClosed' => _t(
+      'لم تُقفل الدفاتر حتى $date بعد',
+      'The books are not closed through $date yet',
+    ),
+    'overdueInstallments' => _t(
+      '$count قسط تجاوز تاريخ استحقاقه ولم يُسدد',
+      '$count installments are past their due date and unpaid',
+    ),
+    'chequesDue' => _t(
+      '$count شيك حل تاريخ استحقاقه ولم يُحصّل أو يُصرف',
+      '$count cheques have reached their due date and are not cleared',
+    ),
+    _ => count,
+  };
 
   // S2-03: returns UI
   String get creditNote => _t('إشعار دائن', 'Credit Note');
@@ -431,8 +500,10 @@ class AppLocalizations {
     'اختر البنود والكميات المرتجعة',
     'Choose the lines and quantities to return',
   );
-  String returnableOf(String remaining, String sold) =>
-      _t('المتاح للإرجاع: $remaining من $sold', 'Returnable: $remaining of $sold');
+  String returnableOf(String remaining, String sold) => _t(
+    'المتاح للإرجاع: $remaining من $sold',
+    'Returnable: $remaining of $sold',
+  );
   String get returnAllQuantity => _t('إرجاع الكل', 'Return all');
   String get refundMethod => _t('طريقة رد المبلغ', 'Refund method');
   String get refundMethodHint => _t(
@@ -3891,10 +3962,8 @@ class AppLocalizations {
   );
   String get perm_expenses_manage_categories_name =>
       _t('إدارة بنود المصروفات', 'Manage Expense Categories');
-  String get perm_expenses_manage_categories_desc => _t(
-    'إضافة وإخفاء بنود المصروفات',
-    'Add and hide expense categories',
-  );
+  String get perm_expenses_manage_categories_desc =>
+      _t('إضافة وإخفاء بنود المصروفات', 'Add and hide expense categories');
   String get perm_expenses_view_name =>
       _t('عرض سندات المصروفات', 'View Expense Vouchers');
   String get perm_expenses_view_desc => _t(
@@ -4007,8 +4076,7 @@ class AppLocalizations {
     'فتح وردية صندوق برصيد افتتاحي',
     'Open a cash shift with an opening float',
   );
-  String get perm_shifts_close_name =>
-      _t('إغلاق الوردية', 'Close Cash Shift');
+  String get perm_shifts_close_name => _t('إغلاق الوردية', 'Close Cash Shift');
   String get perm_shifts_close_desc => _t(
     'إغلاق الوردية وإدخال النقد المعدود',
     'Close a shift and enter the counted cash',
@@ -4136,6 +4204,12 @@ class AppLocalizations {
   String get perm_accounts_manage_desc => _t(
     'إضافة حسابات المستخدم وتعديل أسمائها وإيقافها',
     'Add user accounts, rename and deactivate them',
+  );
+  String get perm_accounts_reconcile_name =>
+      _t('مطابقة الحسابات البنكية', 'Reconcile Bank Accounts');
+  String get perm_accounts_reconcile_desc => _t(
+    'مطابقة كشوف البنك والمحافظ مع الدفاتر واعتماد المطابقة وإعادة فتحها',
+    'Match bank/wallet statements with the books, finalize and reopen reconciliations',
   );
   String get perm_settings_manage_name => _t(
     'تعديل بيانات النشاط التجاري والإعدادات العامة',
@@ -4298,6 +4372,8 @@ class AppLocalizations {
         return perm_accounting_period_lock_name;
       case 'accounts.manage':
         return perm_accounts_manage_name;
+      case 'accounts.reconcile':
+        return perm_accounts_reconcile_name;
       case 'settings.manage':
         return perm_settings_manage_name;
       case 'payment_methods.manage':
@@ -4431,6 +4507,8 @@ class AppLocalizations {
         return perm_accounting_period_lock_desc;
       case 'accounts.manage':
         return perm_accounts_manage_desc;
+      case 'accounts.reconcile':
+        return perm_accounts_reconcile_desc;
       case 'settings.manage':
         return perm_settings_manage_desc;
       case 'payment_methods.manage':

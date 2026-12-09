@@ -50,7 +50,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 53;
+  static const int dbVersion = 54;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -793,6 +793,7 @@ class DatabaseHelper {
     await ensureStage2ReviewSchema(db); // S2-R5 (after all tables)
     await ensurePaymentMethodAccounts(db); // S3-03
     await ensureStage2R6Schema(db); // S2-R6
+    await ensureBankReconciliation(db); // S3-04
 
     if (version >= 29) {
       await AccessDao.createAccessControlTables(db);
@@ -1763,6 +1764,16 @@ class DatabaseHelper {
     if (oldVersion < 53 && newVersion >= 53) {
       await ensureStage2R6Schema(db);
     }
+
+    if (oldVersion < 54 && newVersion >= 54) {
+      await ensureBankReconciliation(db);
+      // S3-04: least privilege - chart administrators reconcile.
+      await grantPermissionLike(
+        db,
+        PermissionRegistry.accountsReconcile,
+        PermissionRegistry.accountsManage,
+      );
+    }
   }
 
   /// S2-R6: an active installment plan splits the invoice balance at plan
@@ -1834,6 +1845,68 @@ class DatabaseHelper {
     if (ph.isNotEmpty) await ensurePriceHistory(db);
   }
 
+  /// S3-04: bank/wallet reconciliation. Additive and idempotent; never
+  /// touches the journal:
+  /// - `reconciliation_sessions`: one statement per account and date
+  ///   (opening/closing statement balance in minor units, frozen book and
+  ///   cleared figures at finalize). At most one open session per account.
+  /// - `reconciliation_statement_lines`: statement lines typed or imported.
+  /// - `reconciliation_items`: book transactions ticked as cleared, keyed
+  ///   by a stable transaction key; unique per account (an item clears once).
+  static Future<void> ensureBankReconciliation(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS reconciliation_sessions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        account_code TEXT NOT NULL,
+        statement_date TEXT NOT NULL,
+        opening_balance_minor INTEGER NOT NULL DEFAULT 0,
+        statement_balance_minor INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open',
+        book_balance_minor INTEGER,
+        cleared_balance_minor INTEGER,
+        difference_minor INTEGER,
+        created_at TEXT NOT NULL,
+        created_by TEXT,
+        finalized_at TEXT,
+        finalized_by TEXT
+      )
+    ''');
+    await db.execute(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_reconciliation_one_open '
+      "ON reconciliation_sessions(account_code) WHERE status = 'open'",
+    );
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS reconciliation_statement_lines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id INTEGER NOT NULL,
+        line_date TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL,
+        reference TEXT,
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_reconciliation_lines_session '
+      'ON reconciliation_statement_lines(session_id)',
+    );
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS reconciliation_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id INTEGER NOT NULL,
+        account_code TEXT NOT NULL,
+        item_key TEXT NOT NULL,
+        item_date TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL,
+        created_at TEXT NOT NULL,
+        created_by TEXT
+      )
+    ''');
+    await db.execute(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_reconciliation_items_key '
+      'ON reconciliation_items(account_code, item_key)',
+    );
+  }
+
   /// Wall-clock stamp in the exact format of the `recorded_at` triggers
   /// (S2-R5), so mapping changes compare with document stamps as text.
   static const String recordedAtNowSql =
@@ -1868,13 +1941,16 @@ class DatabaseHelper {
         'ALTER TABLE payment_methods ADD COLUMN account_code TEXT',
       );
     }
-    await db.rawUpdate('''
+    await db.rawUpdate(
+      '''
       UPDATE payment_methods SET account_code = COALESCE(
         (SELECT h.account_code FROM payment_method_account_history h
          WHERE h.method_key = payment_methods.key
          ORDER BY h.effective_at DESC, h.id DESC LIMIT 1),
         CASE WHEN key = 'cash' THEN ? ELSE ? END)
-    ''', [Accounts.cash.code, Accounts.bank.code]);
+    ''',
+      [Accounts.cash.code, Accounts.bank.code],
+    );
   }
 
   /// S3-01: table-driven chart of accounts. Additive and idempotent:
@@ -1939,7 +2015,9 @@ class DatabaseHelper {
     }
     final st = await db.rawQuery('PRAGMA table_info(stocktake_items)');
     if (st.isNotEmpty && !st.any((c) => c['name'] == 'counted_by')) {
-      await db.execute('ALTER TABLE stocktake_items ADD COLUMN counted_by TEXT');
+      await db.execute(
+        'ALTER TABLE stocktake_items ADD COLUMN counted_by TEXT',
+      );
     }
     final d = await db.rawQuery('PRAGMA table_info(documents)');
     if (d.isNotEmpty) {
@@ -2045,7 +2123,9 @@ class DatabaseHelper {
     final cols = await db.rawQuery('PRAGMA table_info(products)');
     // S2-R6: average cost moves automatically on every purchase; only log it
     // when a writer set the context (manual edit, bulk, undo, rates).
-    await db.execute('DROP TRIGGER IF EXISTS trg_products_history_average_cost');
+    await db.execute(
+      'DROP TRIGGER IF EXISTS trg_products_history_average_cost',
+    );
     for (final f in priceHistoryFields) {
       if (!cols.any((c) => c['name'] == f)) continue;
       final name = f == 'average_cost'
@@ -2302,7 +2382,6 @@ class DatabaseHelper {
       await db.execute('ALTER TABLE documents ADD COLUMN category_id INTEGER');
     }
   }
-
 
   /// S2-04: additive nullable `contacts.credit_limit` (NULL = no limit).
   /// Idempotent; existing contacts keep no limit.
@@ -5705,9 +5784,7 @@ class DatabaseHelper {
       // S2-08: POS sales need (and are linked to) the seller's open shift
       // only while `require_open_shift` is on.
       final posShiftId =
-          posSale &&
-              doc.type == 'invoice' &&
-              doc.status != DocumentStatus.draft
+          posSale && doc.type == 'invoice' && doc.status != DocumentStatus.draft
           ? await _requiredPosShiftIdTxn(txn)
           : null;
 
@@ -5954,11 +6031,7 @@ class DatabaseHelper {
       }
 
       // S2-04: credit limit on the final remaining (after pay-now/upfront).
-      await _enforceCreditLimitTxn(
-        txn,
-        docId,
-        override: overrideCreditLimit,
-      );
+      await _enforceCreditLimitTxn(txn, docId, override: overrideCreditLimit);
 
       final itemRows = await txn.query(
         'document_items',
@@ -6193,8 +6266,7 @@ class DatabaseHelper {
           outgoingUnitCost: unitCost,
         );
         if (r.cost != unitCost) {
-          final shortfall =
-              qty * unitCost! - currentStock * (currentAvg ?? 0);
+          final shortfall = qty * unitCost! - currentStock * (currentAvg ?? 0);
           if (shortfall > halfMinor) {
             // S2-R2: the journal reversal takes the return cost out of
             // 1140; removing less from stock would make them drift. Refused
@@ -6298,9 +6370,7 @@ class DatabaseHelper {
   /// S2-R3: what the active returns of [originalId] (of [type]) already
   /// stored, in minor units: per original line, and header totals. Shared by
   /// the create path and the UI preview so both allocate identically.
-  Future<
-    ({Map<int, int> line, ({int disc, int tax, int total}) header})
-  >
+  Future<({Map<int, int> line, ({int disc, int tax, int total}) header})>
   getReturnStoredAmounts(
     int originalId,
     String type, {
@@ -6511,11 +6581,7 @@ class DatabaseHelper {
     final digits = Currency.decimalDigitsForCode(doc.currencyCode);
     int minor(Object? v) =>
         MoneyUtils.toMinorUnits((v as num?)?.toDouble() ?? 0, digits);
-    final stored = await getReturnStoredAmounts(
-      originalId,
-      doc.type,
-      txn: txn,
-    );
+    final stored = await getReturnStoredAmounts(originalId, doc.type, txn: txn);
     final alloc = ReturnAllocator.allocate(
       digits: digits,
       originalSubtotal: original.subtotal,
@@ -7291,7 +7357,11 @@ class DatabaseHelper {
           where:
               "type = 'payment_receipt' AND related_document_id = ? "
               'AND status NOT IN (?, ?)',
-          whereArgs: [oldDoc.id, DocumentStatus.draft, DocumentStatus.cancelled],
+          whereArgs: [
+            oldDoc.id,
+            DocumentStatus.draft,
+            DocumentStatus.cancelled,
+          ],
           limit: 1,
         );
         if (linked.isNotEmpty) {
@@ -7627,10 +7697,7 @@ class DatabaseHelper {
                 final oldUpfront =
                     (upfrontRows.first['amount'] as num?)?.toDouble() ?? 0.0;
                 if ((oldUpfront - canonicalIncomingPaid).abs() > 1e-9) {
-                  await _restampPaymentTxn(
-                    txn,
-                    upfrontRows.first['id'] as int,
-                  );
+                  await _restampPaymentTxn(txn, upfrontRows.first['id'] as int);
                 }
                 if (canonicalIncomingPaid > 0) {
                   await _lockCurrencyTxn(txn);
@@ -8872,7 +8939,8 @@ class DatabaseHelper {
 
   /// FROM/WHERE of the receipts that are customer deposits (params:
   /// contact id, base currency). Shared by the balance and the timeline.
-  static const String _depositReceiptsSql = '''
+  static const String _depositReceiptsSql =
+      '''
           FROM documents r
           LEFT JOIN documents p ON p.id = r.related_document_id
           WHERE r.type = 'payment_receipt' AND r.contact_id = ?
@@ -9048,10 +9116,7 @@ class DatabaseHelper {
           CustomerDepositException.exceedsRemaining,
         );
       }
-      final balance = await getCustomerDepositBalance(
-        inv.contactId!,
-        txn: txn,
-      );
+      final balance = await getCustomerDepositBalance(inv.contactId!, txn: txn);
       if (amtMinor > MoneyUtils.toMinorUnits(balance, digits)) {
         throw const CustomerDepositException(
           CustomerDepositException.exceedsBalance,
@@ -9294,7 +9359,9 @@ class DatabaseHelper {
           'amount': -canonicalReverse,
           'payment_method': isReturnCredit ? null : receipt.paymentMethod,
           'date': receipt.date.toIso8601String(),
-          'notes': isReturnCredit ? null : 'Reversal: cancelled $docType $docNum',
+          'notes': isReturnCredit
+              ? null
+              : 'Reversal: cancelled $docType $docNum',
           'receipt_document_id': receiptId,
           'payment_origin': PaymentOrigin.reversal,
         });
@@ -11700,8 +11767,7 @@ class DatabaseHelper {
 
   /// app_settings key: 'true' = the submitter may approve their own count in
   /// multi-user mode. Single-user installs always may (one user).
-  static const String stocktakeSelfApprovalSetting =
-      'stocktake_self_approval';
+  static const String stocktakeSelfApprovalSetting = 'stocktake_self_approval';
 
   Future<bool> isStocktakeApprovalRequired({DatabaseExecutor? txn}) async =>
       (await getSetting(stocktakeApprovalSetting, txn: txn)) == 'true';

@@ -1164,6 +1164,19 @@ class BackupService {
           }
           await DatabaseHelper.ensurePaymentMethodAccounts(txn);
         }
+        // S3-04: reconciliations reference the replaced books; always
+        // replaced by the backup's (none in older backups).
+        if (await tableExists('reconciliation_sessions')) {
+          for (final t in _reconciliationTables) {
+            await txn.delete(t);
+            if (data[t] is List) {
+              final cols = await getTableCols(t);
+              for (final row in _convertRows(data[t])) {
+                await txn.insert(t, sanitizeRow(row, cols));
+              }
+            }
+          }
+        }
         // S2-14: cheques reference the replaced contacts/documents.
         await txn.delete('cheques');
         if (data.containsKey('cheques') && data['cheques'] is List) {
@@ -1527,6 +1540,13 @@ class BackupService {
   // BUILD BACKUP JSON (including logo as base64)
   // ============================================================
 
+  /// S3-04 reconciliation tables (backup/restore).
+  static const _reconciliationTables = [
+    'reconciliation_sessions',
+    'reconciliation_statement_lines',
+    'reconciliation_items',
+  ];
+
   @visibleForTesting
   static Future<String> buildBackupJsonForTest() => _buildBackupJson();
 
@@ -1554,6 +1574,7 @@ class BackupService {
         'installments': await txn.query('installments'),
         'price_history': await txn.query('price_history'),
         'cheques': await txn.query('cheques'),
+        for (final t in _reconciliationTables) t: await txn.query(t),
         'payment_method_account_history': await txn.query(
           'payment_method_account_history',
         ),
