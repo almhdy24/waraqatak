@@ -179,3 +179,10 @@ A document never commits without its journal entries. A posting bug blocks the s
 - Settlements from payment rows without a receipt use the owning document's stamp. Stamps are compared as text in the SQLite `localtime` format of the trigger (`DatabaseHelper.recordedAtNowSql`).
 - Eligible accounts: active asset accounts except 1130/1140/1150. Requires `accounts.manage`. Restore replaces the history with the backup's (none in older backups = legacy) and re-syncs `payment_methods.account_code`; restore now clears only trigger-added stamps (by id) instead of everything newer than restore start minus 1 s.
 
+## D-S2-R6 — Review fixes Stage 2 tail (2026-12-09)
+
+- Shift window bounds are stamped with the same SQLite expression as `recorded_at` (`DatabaseHelper.recordedAtNowSql`), so a timezone difference between Dart and SQLite no longer drops or adds rows; display keeps the Dart times.
+- A payment row whose amount is edited in place counts in the shift open at edit time (whole new amount); the previous shift is not reopened (its difference stays frozen).
+- Installment plans: chose blocking total changes (cancel the plan, edit, re-plan) over automatic rescheduling (no silent change of a customer's agreed schedule).
+- Price history: automatic average-cost moves are no longer stored (they happen on every purchase); manual/bulk/undo/rate changes still are. Existing rows kept.
+

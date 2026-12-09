@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Stage 3 — accounting
 - **Chart of accounts from the database (S3-01, schema v50 additive):** the chart of accounts is now read from the accounts table (parent and active flag added; system accounts re-seeded and locked). Figures unchanged.
 - **Manage the chart of accounts (S3-02, schema v51):** add your own accounts (4-digit code in the range of their type), rename, deactivate, or delete them while unused; system accounts are read-only. New audited permission, given once to roles that can close accounting periods.
+- **Review fixes (S2-R6, schema v53 additive):** cash shift totals no longer depend on the phone/database clock agreeing; edited payment amounts count in the current shift; cheques can only be linked to open base-currency documents and show clear errors; an invoice with an active installment plan cannot change its total until the plan is cancelled; the VAT report lists credit/debit notes when returns are netted; automatic average-cost changes no longer fill the price history.
 - **Account per payment method (S3-03, schema v52 additive):** each payment method (cash, Bankak, Fawry, bank...) can post to its own cash/bank account, chosen in Payment Methods settings. A change applies only to documents recorded afterwards; older entries and closed periods stay as they are. Restoring a backup right after recording no longer drops the record time of the latest documents.
 
 ### Stage 2 — returns
