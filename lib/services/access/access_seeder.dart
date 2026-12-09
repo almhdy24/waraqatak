@@ -86,6 +86,7 @@ abstract final class AccessSeeder {
           PermissionRegistry.reportsViewFinancials,
           PermissionRegistry.reportsExportPdf,
           PermissionRegistry.accountingPeriodLock,
+          PermissionRegistry.accountsManage,
           PermissionRegistry.dataExportCsv,
         };
 

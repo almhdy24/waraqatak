@@ -49,7 +49,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 50;
+  static const int dbVersion = 51;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -1741,6 +1741,16 @@ class DatabaseHelper {
 
     if (oldVersion < 50 && newVersion >= 50) {
       await ensureChartOfAccounts(db);
+    }
+
+    if (oldVersion < 51 && newVersion >= 51) {
+      // S3-02: least privilege - only holders of the period lock (the
+      // accounting administrators) receive chart management.
+      await grantPermissionLike(
+        db,
+        PermissionRegistry.accountsManage,
+        PermissionRegistry.accountingPeriodLock,
+      );
     }
   }
 

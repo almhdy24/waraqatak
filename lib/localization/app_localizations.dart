@@ -148,6 +148,48 @@ class AppLocalizations {
     'cancelled' => _t('ملغى', 'Cancelled'),
     _ => _t('قيد الانتظار', 'Pending'),
   };
+  // S3-02: chart of accounts management
+  String chartAccountErrorMessage(String code) => switch (code) {
+    'invalid_code' => _t(
+      'رمز الحساب يجب أن يكون 4 أرقام',
+      'The account code must be 4 digits',
+    ),
+    'code_out_of_range' => _t(
+      'الرمز خارج نطاق نوع الحساب (أصول 1xxx، خصوم 2xxx، حقوق ملكية 3xxx، إيرادات 4xxx، مصروفات 5xxx-6xxx)',
+      'Code outside the range of the account type (assets 1xxx, liabilities 2xxx, equity 3xxx, revenue 4xxx, expenses 5xxx-6xxx)',
+    ),
+    'duplicate_code' => _t('رمز الحساب مستخدم', 'This account code is taken'),
+    'name_required' => _t('أدخل اسم الحساب', 'Enter the account name'),
+    'system_account' => _t(
+      'حسابات النظام لا يمكن تعديلها أو حذفها',
+      'System accounts cannot be changed or deleted',
+    ),
+    'not_found' => _t('الحساب غير موجود', 'Account not found'),
+    'has_journal_lines' => _t(
+      'الحساب عليه قيود: يمكن إيقافه فقط',
+      'The account has journal lines: it can only be deactivated',
+    ),
+    'invalid_parent' => _t(
+      'الحساب الرئيسي غير صالح (يجب أن يكون من نفس النوع)',
+      'Invalid parent account (must be of the same type)',
+    ),
+    'in_use' => _t(
+      'الحساب مستخدم (طريقة دفع أو حسابات فرعية)',
+      'The account is in use (payment method or sub-accounts)',
+    ),
+    _ => _t('تعذر تعديل دليل الحسابات', 'Could not change the chart of accounts'),
+  };
+  String get manageAccounts => _t('إدارة الحسابات', 'Manage Accounts');
+  String get addAccount => _t('إضافة حساب', 'Add Account');
+  String get editAccount => _t('تعديل حساب', 'Edit Account');
+  String get accountNameAr => _t('الاسم بالعربية', 'Arabic name');
+  String get accountNameEn => _t('الاسم بالإنجليزية', 'English name');
+  String get accountTypeLabel => _t('نوع الحساب', 'Account type');
+  String get parentAccountCode =>
+      _t('رمز الحساب الرئيسي (اختياري)', 'Parent account code (optional)');
+  String get systemAccountBadge => _t('حساب نظام', 'System account');
+  String get accountActiveLabel => _t('الحساب نشط', 'Account active');
+
   String chequeErrorMessage(String code) => switch (code) {
     'not_pending' => _t(
       'يمكن تنفيذ هذا الإجراء على الشيكات قيد الانتظار فقط',
@@ -4075,6 +4117,12 @@ class AppLocalizations {
     'تحديد تاريخ إقفال الحسابات لمنع تعديل الفترات السابقة',
     'Set a books-closed date to prevent changes to past periods',
   );
+  String get perm_accounts_manage_name =>
+      _t('إدارة دليل الحسابات', 'Manage Chart of Accounts');
+  String get perm_accounts_manage_desc => _t(
+    'إضافة حسابات المستخدم وتعديل أسمائها وإيقافها',
+    'Add user accounts, rename and deactivate them',
+  );
   String get perm_settings_manage_name => _t(
     'تعديل بيانات النشاط التجاري والإعدادات العامة',
     'Business Profile and General Settings',
@@ -4234,6 +4282,8 @@ class AppLocalizations {
         return perm_system_repair_name;
       case 'accounting.period_lock':
         return perm_accounting_period_lock_name;
+      case 'accounts.manage':
+        return perm_accounts_manage_name;
       case 'settings.manage':
         return perm_settings_manage_name;
       case 'payment_methods.manage':
@@ -4365,6 +4415,8 @@ class AppLocalizations {
         return perm_system_repair_desc;
       case 'accounting.period_lock':
         return perm_accounting_period_lock_desc;
+      case 'accounts.manage':
+        return perm_accounts_manage_desc;
       case 'settings.manage':
         return perm_settings_manage_desc;
       case 'payment_methods.manage':

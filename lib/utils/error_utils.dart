@@ -11,6 +11,7 @@ import '../models/reference_pricing_types.dart';
 import '../models/stocktake.dart';
 import '../services/access/access_error.dart';
 import '../services/access/access_messages.dart';
+import '../services/accounting/ledger.dart' show ChartOfAccountsException;
 
 /// Centralized utility to convert technical exceptions and database errors
 /// into clear, actionable, friendly Arabic messages for business users,
@@ -43,6 +44,10 @@ class ErrorUtils {
 
     if (error is StocktakeApprovalException) {
       return l10n.stocktakeApprovalErrorMessage(error.code);
+    }
+
+    if (error is ChartOfAccountsException) {
+      return l10n.chartAccountErrorMessage(error.code);
     }
 
     if (error is ChequeException) {

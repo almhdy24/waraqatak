@@ -5,7 +5,10 @@ import '../../database/database_helper.dart';
 import '../../localization/app_localizations.dart';
 import '../../models/currency.dart';
 import '../../models/date_range_filter.dart';
+import '../../services/access/access_guard.dart';
+import '../../services/access/permission_registry.dart';
 import '../../services/accounting/ledger.dart';
+import '../chart_of_accounts_screen.dart';
 import '../../services/accounting/ledger_service.dart';
 import '../../services/csv_service.dart';
 import '../../services/pdf/pdf_report_builder.dart';
@@ -1089,6 +1092,21 @@ class _AccountsView extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       children: [
         _Header(asOf, symbol),
+        // S3-02: chart management (permission enforced in the service).
+        if (AccessGuard.can(PermissionRegistry.accountsManage))
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              icon: const Icon(Icons.edit_note_outlined),
+              label: Text(l10n.manageAccounts),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ChartOfAccountsScreen(),
+                ),
+              ),
+            ),
+          ),
         for (final a in Accounts.chart)
           Card(
             elevation: 0,

@@ -28,6 +28,25 @@ class Account {
   int get hashCode => code.hashCode;
 }
 
+/// S3-02: refused chart-of-accounts change (localized via ErrorUtils).
+class ChartOfAccountsException implements Exception {
+  static const String invalidCode = 'invalid_code';
+  static const String codeOutOfRange = 'code_out_of_range';
+  static const String duplicateCode = 'duplicate_code';
+  static const String nameRequired = 'name_required';
+  static const String systemAccount = 'system_account';
+  static const String notFound = 'not_found';
+  static const String hasJournalLines = 'has_journal_lines';
+  static const String invalidParent = 'invalid_parent';
+  static const String inUse = 'in_use';
+
+  final String code;
+  const ChartOfAccountsException(this.code);
+
+  @override
+  String toString() => 'ChartOfAccountsException($code)';
+}
+
 /// S3-01: one row of the `accounts` table (chart of accounts).
 class ChartAccount {
   final String code;

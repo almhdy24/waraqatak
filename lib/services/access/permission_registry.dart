@@ -118,6 +118,7 @@ abstract final class PermissionRegistry {
   static const String backupRestore = 'backup.restore';
   static const String systemRepair = 'system.repair';
   static const String accountingPeriodLock = 'accounting.period_lock';
+  static const String accountsManage = 'accounts.manage'; // S3-02
 
   // Settings
   static const String settingsManage = 'settings.manage';
@@ -307,6 +308,11 @@ abstract final class PermissionRegistry {
     ),
     PermissionItem(
       key: accountingPeriodLock,
+      group: PermissionGroup.system,
+      isSensitive: true,
+    ),
+    PermissionItem(
+      key: accountsManage,
       group: PermissionGroup.system,
       isSensitive: true,
     ),

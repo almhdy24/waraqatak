@@ -45,6 +45,7 @@ import '../../screens/reports/expense_categories_report_screen.dart';
 import '../../screens/cash_shift_screen.dart';
 import '../../screens/installments_screen.dart';
 import '../../screens/cheques_screen.dart';
+import '../../screens/chart_of_accounts_screen.dart';
 import '../../screens/price_history_screen.dart';
 import '../../screens/business_alerts_screen.dart';
 import '../../screens/reports/advanced_inventory_analytics_screen.dart';
@@ -280,6 +281,9 @@ abstract final class ScreenAccessPolicy {
     // S2-10: content is filtered per alert permission.
     BusinessAlertsScreen: const ScreenPolicy.public(),
     ChequesScreen: const ScreenPolicy.require(PermissionRegistry.chequesManage),
+    ChartOfAccountsScreen: const ScreenPolicy.require(
+      PermissionRegistry.accountsManage,
+    ), // S3-02
     PriceHistoryScreen: const ScreenPolicy.require(
       PermissionRegistry.productsView,
     ),
