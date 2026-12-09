@@ -1827,6 +1827,16 @@ class DatabaseHelper {
   }
 
   /// S2-R6: re-stamps a payment row's recorded_at (amount edited in place).
+  /// S3-R1 (P2): re-stamps a draft's `recorded_at` when it is issued.
+  static Future<void> _restampDocumentTxn(DatabaseExecutor txn, int id) async {
+    final cols = await txn.rawQuery('PRAGMA table_info(documents)');
+    if (!cols.any((c) => c['name'] == 'recorded_at')) return;
+    await txn.rawUpdate(
+      'UPDATE documents SET recorded_at = $recordedAtNowSql WHERE id = ?',
+      [id],
+    );
+  }
+
   static Future<void> _restampPaymentTxn(DatabaseExecutor txn, int id) async {
     final cols = await txn.rawQuery('PRAGMA table_info(document_payments)');
     if (!cols.any((c) => c['name'] == 'recorded_at')) return;
@@ -7705,6 +7715,28 @@ class DatabaseHelper {
           );
 
           if (!isUserAlteringPaid) {
+            // S3-R1 (P1-2): the journal re-posts the upfront settlement with
+            // the document's method while the derived ledger reads the
+            // payment row's method: a method-only edit must move the row
+            // too, or both sides post to different money accounts.
+            if ((oldDoc.paymentMethod ?? '') != (doc.paymentMethod ?? '') &&
+                (upfrontRows.isNotEmpty || unclassifiedLegacyRows.isNotEmpty)) {
+              if (isLedgerDiscrepant ||
+                  upfrontRows.length != 1 ||
+                  unclassifiedLegacyRows.isNotEmpty) {
+                throw StateError(
+                  'Cannot change the payment method: the upfront payment '
+                  'records cannot be updated safely. Please review payment '
+                  'records.',
+                );
+              }
+              await txn.update(
+                'document_payments',
+                {'payment_method': doc.paymentMethod},
+                where: 'id = ?',
+                whereArgs: [upfrontRows.first['id']],
+              );
+            }
             // User did NOT modify the paid amount.
             if (isLedgerDiscrepant) {
               // Document has pre-existing discrepancy between documents.paid and document_payments.
@@ -8142,6 +8174,16 @@ class DatabaseHelper {
           'unit_conversion_factor': item.unitConversionFactor,
           'base_quantity': item.effectiveBaseQuantity,
         });
+      }
+
+      // S3-R1 (P2): a draft is recorded (money account per method, shift
+      // window) when it is issued, not when the draft was typed. Stamped
+      // before posting so the journal and the derived ledger resolve the
+      // same account.
+      if (oldDoc.status == DocumentStatus.draft &&
+          effectiveStatus != DocumentStatus.draft &&
+          effectiveStatus != DocumentStatus.cancelled) {
+        await _restampDocumentTxn(txn, doc.id!);
       }
 
       final shadowEnabled = await isJournalShadowWriteEnabled(txn: txn);
@@ -10400,6 +10442,7 @@ class DatabaseHelper {
         where: 'id = ?',
         whereArgs: [id],
       );
+      await _restampDocumentTxn(txn, id); // S3-R1 (P2): recorded when issued
       await _enforceCreditLimitTxn(txn, id, override: overrideCreditLimit);
       // S2-06: receipts linked to this draft stop being deposits.
       if (doc.type == 'invoice') {
@@ -11495,11 +11538,36 @@ class DatabaseHelper {
         'Cannot delete payment method: in use by existing transactions',
       );
     }
-    return db.delete(
-      'payment_methods',
-      where: 'id = ? AND is_predefined = 0',
-      whereArgs: [id],
-    );
+    // S3-R1 (P1-1): no document uses the key, so its account-mapping
+    // history is dropped with it; a method re-created later with the same
+    // key starts on the legacy account instead of inheriting the mapping.
+    return db.transaction((txn) async {
+      final hist = await txn.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type='table' "
+        "AND name='payment_method_account_history'",
+      );
+      if (hist.isNotEmpty) {
+        final n = await txn.delete(
+          'payment_method_account_history',
+          where: 'method_key = ?',
+          whereArgs: [key],
+        );
+        if (n > 0) {
+          await AuditService.instance.logEvent(
+            txn,
+            'payment_method_account_history_cleared',
+            entityType: 'payment_method',
+            entityId: id,
+            details: 'method=$key rows=$n',
+          );
+        }
+      }
+      return txn.delete(
+        'payment_methods',
+        where: 'id = ? AND is_predefined = 0',
+        whereArgs: [id],
+      );
+    });
   }
 
   /// Retrieves a payment method by its unique key.

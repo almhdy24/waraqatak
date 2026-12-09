@@ -45,7 +45,10 @@ import 'package:warqatek/services/document_service.dart';
 import 'package:warqatek/services/product_service.dart';
 import 'package:warqatek/utils/money_utils.dart';
 
+var totalMethodEdits = 0; // S3-R1: method-only edits across seeds
+
 void main() {
+  tearDownAll(() => expect(totalMethodEdits, greaterThan(3)));
   TestWidgetsFlutterBinding.ensureInitialized();
   final db = DatabaseHelper.instance;
   late Business business;
@@ -192,6 +195,7 @@ void main() {
       final manualIds = <int>[];
       var manualOps = 0;
       var equityOps = 0;
+      var methodEdits = 0;
       const manualAccounts = [
         '1110',
         '1120',
@@ -346,7 +350,9 @@ void main() {
             final id = live.keys.elementAt(rnd.nextInt(live.length));
             final d = (await db.getDocumentById(id))!;
             final its = await db.getDocumentItems(id);
-            desc = 'edit';
+            // S3-R1: some edits also switch the payment method.
+            final switchMethod = rj.nextInt(3) == 0;
+            desc = switchMethod ? 'edit+method' : 'edit';
             await DocumentService.updateDocument(
               documentId: id,
               type: d.type,
@@ -362,9 +368,12 @@ void main() {
               ],
               discount: 0,
               paid: d.paid,
-              paymentMethod: d.paymentMethod,
+              paymentMethod: switchMethod
+                  ? (d.paymentMethod == 'cash' ? 'bankak' : 'cash')
+                  : d.paymentMethod,
               strictStock: strictStock,
             );
+            if (switchMethod) methodEdits++;
             ops++;
           }
           // S2-02: returns and return cancellations.
@@ -562,6 +571,7 @@ void main() {
       expect(remaps, greaterThan(5));
       expect(manualOps, greaterThan(5));
       expect(equityOps, greaterThan(3));
+      totalMethodEdits += methodEdits;
       expect(
         await (await db.database).query(
           'journal_entries',

@@ -246,7 +246,8 @@ class ChartOfAccountsService {
         whereArgs: [code],
         limit: 1,
       );
-      if (children.isNotEmpty || await isMappedToPaymentMethod(txn, code)) {
+      if (children.isNotEmpty ||
+          await isMappedToPaymentMethod(txn, code, includeHistory: true)) {
         throw const ChartOfAccountsException(ChartOfAccountsException.inUse);
       }
       await txn.delete('accounts', where: 'code = ?', whereArgs: [code]);
@@ -265,13 +266,30 @@ class ChartOfAccountsService {
   /// column exists).
   static Future<bool> isMappedToPaymentMethod(
     DatabaseExecutor db,
-    String code,
-  ) async {
+    String code, {
+    bool includeHistory = false,
+  }) async {
     final cols = await db.rawQuery('PRAGMA table_info(payment_methods)');
     if (!cols.any((c) => c['name'] == 'account_code')) return false;
-    return (await db.rawQuery(
+    if ((await db.rawQuery(
       'SELECT 1 FROM payment_methods WHERE account_code = ? LIMIT 1',
       [code],
-    )).isNotEmpty;
+    )).isNotEmpty) {
+      return true;
+    }
+    // S3-R1 (P1-1): an account in the mapping history still resolves the
+    // money account of documents recorded while it was mapped, so it can
+    // never be deleted (deactivating is harmless: resolution ignores it).
+    if (!includeHistory) return false;
+    final hist = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' "
+      "AND name='payment_method_account_history'",
+    );
+    return hist.isNotEmpty &&
+        (await db.rawQuery(
+          'SELECT 1 FROM payment_method_account_history '
+          'WHERE account_code = ? LIMIT 1',
+          [code],
+        )).isNotEmpty;
   }
 }

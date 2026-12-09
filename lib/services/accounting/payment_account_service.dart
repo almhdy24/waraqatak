@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../database/database_helper.dart';
@@ -42,6 +43,25 @@ class PaymentAccountService {
     return row.account;
   }
 
+  /// S3-R1 (P1-1): [_account] that never throws: an unknown code (account
+  /// removed by older data) falls back to the method's legacy account with
+  /// a logged warning, so reports and posting keep working.
+  static Future<Account> _accountOrLegacy(
+    DatabaseExecutor db,
+    String code,
+    String? method,
+  ) async {
+    try {
+      return await _account(db, code);
+    } on StateError catch (e) {
+      debugPrint(
+        '[Waraqatak] payment method $method mapped to unknown account '
+        '$code ($e); using the legacy account',
+      );
+      return Accounts.forPaymentMethod(method);
+    }
+  }
+
   /// Whole mapping history (for the derived ledger), ordered by
   /// effective time then id.
   static Future<PaymentAccountMap> loadMap(DatabaseExecutor db) async {
@@ -52,7 +72,12 @@ class PaymentAccountService {
     final out = <PaymentAccountChange>[];
     for (final r in rows) {
       final code = r['account_code'] as String;
-      final acct = cache[code] ??= await _account(db, code);
+      final method = r['method_key'] as String;
+      final acct = cache['$method|$code'] ??= await _accountOrLegacy(
+        db,
+        code,
+        method,
+      );
       out.add(
         PaymentAccountChange(
           r['method_key'] as String,
@@ -100,7 +125,7 @@ class PaymentAccountService {
       [method, stamp],
     );
     if (rows.isEmpty) return null;
-    return _account(db, rows.first['account_code'] as String);
+    return _accountOrLegacy(db, rows.first['account_code'] as String, method);
   }
 
   /// Accounts a method may post to: active asset accounts except the
