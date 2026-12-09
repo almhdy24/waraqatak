@@ -14,6 +14,8 @@ import '../services/access/access_messages.dart';
 import '../services/accounting/bank_reconciliation_service.dart'
     show ReconciliationException;
 import '../services/accounting/ledger.dart' show ChartOfAccountsException;
+import '../services/accounting/manual_journal_service.dart'
+    show ManualJournalException;
 
 /// Centralized utility to convert technical exceptions and database errors
 /// into clear, actionable, friendly Arabic messages for business users,
@@ -46,6 +48,10 @@ class ErrorUtils {
 
     if (error is StocktakeApprovalException) {
       return l10n.stocktakeApprovalErrorMessage(error.code);
+    }
+
+    if (error is ManualJournalException) {
+      return l10n.manualJournalErrorMessage(error.code);
     }
 
     if (error is ReconciliationException) {

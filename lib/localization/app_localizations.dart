@@ -253,6 +253,50 @@ class AppLocalizations {
     'not_found' => _t('غير موجود', 'Not found'),
     _ => _t('تعذرت عملية المطابقة', 'Reconciliation failed'),
   };
+  // S3-06: manual journal entries
+  String get entryManual => _t('قيد يدوي', 'Manual entry');
+  String get manualJournal => _t('القيود اليدوية', 'Manual Journal');
+  String get newManualEntry => _t('قيد يدوي جديد', 'New manual entry');
+  String get memoRequired => _t('البيان (إلزامي)', 'Memo (required)');
+  String get addLine => _t('إضافة سطر', 'Add line');
+  String get reverseEntry => _t('عكس القيد', 'Reverse entry');
+  String get reversedLabel => _t('معكوس', 'Reversed');
+  String get reversalOf => _t('عكس للقيد', 'Reversal of');
+  String get reverseEntryConfirm => _t(
+    'سيُرحّل قيد عكسي بتاريخ القيد الأصلي. لا يمكن التراجع.',
+    'A reversing entry dated at the original date will be posted. This cannot be undone.',
+  );
+  String get noManualEntries => _t('لا توجد قيود يدوية', 'No manual entries');
+  String manualJournalErrorMessage(String code) => switch (code) {
+    'memo_required' => _t('أدخل بيان القيد', 'Enter the entry memo'),
+    'too_few_lines' => _t(
+      'القيد يحتاج سطرين على الأقل',
+      'An entry needs at least two lines',
+    ),
+    'invalid_line' => _t(
+      'كل سطر: مدين أو دائن فقط بمبلغ موجب',
+      'Each line: either debit or credit, with a positive amount',
+    ),
+    'unbalanced' => _t(
+      'القيد غير متوازن: المدين لا يساوي الدائن',
+      'The entry is not balanced: debits differ from credits',
+    ),
+    'invalid_account' => _t(
+      'حساب غير صالح أو موقوف',
+      'Invalid or inactive account',
+    ),
+    'control_account' => _t(
+      'حسابات العملاء والموردين والمخزون والعربون تُرحّل من المستندات فقط',
+      'Customer, supplier, inventory and deposit accounts are posted from documents only',
+    ),
+    'already_reversed' => _t('القيد معكوس مسبقاً', 'Already reversed'),
+    'is_reversal' => _t(
+      'لا يمكن عكس قيد عكسي',
+      'A reversing entry cannot be reversed',
+    ),
+    'not_found' => _t('القيد غير موجود', 'Entry not found'),
+    _ => _t('تعذر ترحيل القيد', 'Could not post the entry'),
+  };
   // S3-05
   String get openSourceDocument =>
       _t('فتح المستند المصدر', 'Open source document');
@@ -4214,6 +4258,12 @@ class AppLocalizations {
     'مطابقة كشوف البنك والمحافظ مع الدفاتر واعتماد المطابقة وإعادة فتحها',
     'Match bank/wallet statements with the books, finalize and reopen reconciliations',
   );
+  String get perm_journal_manual_name =>
+      _t('قيود اليومية اليدوية', 'Manual Journal Entries');
+  String get perm_journal_manual_desc => _t(
+    'ترحيل قيود يدوية متوازنة وعكسها (لا تعديل ولا حذف)',
+    'Post balanced manual entries and reverse them (no edit or delete)',
+  );
   String get perm_settings_manage_name => _t(
     'تعديل بيانات النشاط التجاري والإعدادات العامة',
     'Business Profile and General Settings',
@@ -4377,6 +4427,8 @@ class AppLocalizations {
         return perm_accounts_manage_name;
       case 'accounts.reconcile':
         return perm_accounts_reconcile_name;
+      case 'journal.manual':
+        return perm_journal_manual_name;
       case 'settings.manage':
         return perm_settings_manage_name;
       case 'payment_methods.manage':
@@ -4512,6 +4564,8 @@ class AppLocalizations {
         return perm_accounts_manage_desc;
       case 'accounts.reconcile':
         return perm_accounts_reconcile_desc;
+      case 'journal.manual':
+        return perm_journal_manual_desc;
       case 'settings.manage':
         return perm_settings_manage_desc;
       case 'payment_methods.manage':

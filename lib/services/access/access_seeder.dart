@@ -88,6 +88,7 @@ abstract final class AccessSeeder {
           PermissionRegistry.accountingPeriodLock,
           PermissionRegistry.accountsManage,
           PermissionRegistry.accountsReconcile,
+          PermissionRegistry.journalManual,
           PermissionRegistry.dataExportCsv,
         };
 
@@ -99,6 +100,7 @@ abstract final class AccessSeeder {
           PermissionRegistry.usersManage,
           PermissionRegistry.rolesManage,
           PermissionRegistry.licenseManage,
+          PermissionRegistry.journalManual, // S3-06: owner/accountant only
         };
         return PermissionRegistry.allKeys.difference(excluded);
 

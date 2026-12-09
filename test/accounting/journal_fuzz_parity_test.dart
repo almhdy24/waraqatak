@@ -40,6 +40,7 @@ import 'package:warqatek/services/accounting/chart_of_accounts_service.dart';
 import 'package:warqatek/services/accounting/ledger.dart';
 import 'package:warqatek/services/accounting/payment_account_service.dart';
 import 'package:warqatek/services/accounting/ledger_service.dart';
+import 'package:warqatek/services/accounting/manual_journal_service.dart';
 import 'package:warqatek/services/document_service.dart';
 import 'package:warqatek/services/product_service.dart';
 import 'package:warqatek/utils/money_utils.dart';
@@ -186,7 +187,57 @@ void main() {
       final live = <int, String>{};
       final receipts = <int>[];
       var ops = 0;
+      // S3-06: manual entries (incl. user accounts) and their reversals.
+      final rj = Random(seed + 4000);
+      final manualIds = <int>[];
+      var manualOps = 0;
+      const manualAccounts = [
+        '1110',
+        '1120',
+        '1125',
+        '1126',
+        '1150',
+        '2120',
+        '3100',
+        '4900',
+        '5200',
+        '6100',
+      ];
       for (var step = 0; step < 100; step++) {
+        if (rj.nextInt(5) == 0) {
+          if (manualIds.isNotEmpty && rj.nextInt(3) == 0) {
+            await ManualJournalService.reverse(
+              manualIds.removeAt(rj.nextInt(manualIds.length)),
+            );
+          } else {
+            final n = 2 + rj.nextInt(3);
+            final amounts = [
+              for (var i = 0; i < n - 1; i++) (1 + rj.nextInt(5000)) / 100.0,
+            ];
+            final total = amounts.fold(0.0, (a, b) => a + b);
+            final debitSide = rj.nextBool();
+            manualIds.add(
+              await ManualJournalService.post(
+                date: DateTime.now().subtract(Duration(days: rj.nextInt(20))),
+                memo: 'fuzz $step',
+                lines: [
+                  for (final a in amounts)
+                    ManualLineInput(
+                      manualAccounts[rj.nextInt(manualAccounts.length)],
+                      debit: debitSide ? a : 0,
+                      credit: debitSide ? 0 : a,
+                    ),
+                  ManualLineInput(
+                    manualAccounts[rj.nextInt(manualAccounts.length)],
+                    debit: debitSide ? 0 : MoneyUtils.round(total),
+                    credit: debitSide ? MoneyUtils.round(total) : 0,
+                  ),
+                ],
+              ),
+            );
+          }
+          manualOps++;
+        }
         if (rm.nextInt(6) == 0) {
           await PaymentAccountService.setAccount(
             rm.nextBool() ? 'cash' : 'bankak',
@@ -494,6 +545,14 @@ void main() {
       expect(returnOps, greaterThan(5));
       expect(depositOps, greaterThan(20));
       expect(remaps, greaterThan(5));
+      expect(manualOps, greaterThan(5));
+      expect(
+        await (await db.database).query(
+          'journal_entries',
+          where: "source_type = 'manual'",
+        ),
+        isNotEmpty,
+      );
       final history = await (await db.database).query(
         'payment_method_account_history',
       );

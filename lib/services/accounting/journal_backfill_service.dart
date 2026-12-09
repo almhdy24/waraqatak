@@ -98,7 +98,22 @@ class JournalBackfillService {
       );
       final movCount = (movCountRows.first['count'] as num?)?.toInt() ?? 0;
 
-      if (docCount == 0 && movCount == 0) {
+      // S3-06: manual journal entries are history too.
+      var manualCount = 0;
+      final hasManual = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type='table' "
+        "AND name='manual_journal_entries'",
+      );
+      if (hasManual.isNotEmpty) {
+        manualCount =
+            ((await db.rawQuery(
+                      'SELECT COUNT(*) AS c FROM manual_journal_entries',
+                    )).first['c']
+                    as num)
+                .toInt();
+      }
+
+      if (docCount == 0 && movCount == 0 && manualCount == 0) {
         // Clean slate; mark as backfilled immediately
         await DatabaseHelper.instance.setSetting(
           settingKeyBackfilledAt,
@@ -503,6 +518,8 @@ class JournalBackfillService {
         return 'return_cogs';
       case EntrySource.depositApplication:
         return 'deposit_application';
+      case EntrySource.manual:
+        return 'manual';
     }
   }
 }

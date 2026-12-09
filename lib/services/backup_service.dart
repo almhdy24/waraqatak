@@ -1177,6 +1177,19 @@ class BackupService {
             }
           }
         }
+        // S3-06: manual entries are the source of their journal entries
+        // (a rebuild/backfill re-creates them); replaced with the backup's.
+        if (await tableExists('manual_journal_entries')) {
+          for (final t in _manualJournalTables) {
+            await txn.delete(t);
+            if (data[t] is List) {
+              final cols = await getTableCols(t);
+              for (final row in _convertRows(data[t])) {
+                await txn.insert(t, sanitizeRow(row, cols));
+              }
+            }
+          }
+        }
         // S2-14: cheques reference the replaced contacts/documents.
         await txn.delete('cheques');
         if (data.containsKey('cheques') && data['cheques'] is List) {
@@ -1547,6 +1560,12 @@ class BackupService {
     'reconciliation_items',
   ];
 
+  /// S3-06 manual journal tables (backup/restore).
+  static const _manualJournalTables = [
+    'manual_journal_entries',
+    'manual_journal_lines',
+  ];
+
   @visibleForTesting
   static Future<String> buildBackupJsonForTest() => _buildBackupJson();
 
@@ -1575,6 +1594,7 @@ class BackupService {
         'price_history': await txn.query('price_history'),
         'cheques': await txn.query('cheques'),
         for (final t in _reconciliationTables) t: await txn.query(t),
+        for (final t in _manualJournalTables) t: await txn.query(t),
         'payment_method_account_history': await txn.query(
           'payment_method_account_history',
         ),

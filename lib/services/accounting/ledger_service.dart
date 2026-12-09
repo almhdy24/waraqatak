@@ -7,6 +7,7 @@ import '../../models/document_item.dart';
 import '../../utils/money_utils.dart';
 import 'chart_of_accounts_service.dart';
 import 'ledger.dart';
+import 'manual_journal_service.dart';
 import 'payment_account_service.dart';
 
 /// The journal of one currency's books.
@@ -126,6 +127,13 @@ class LedgerService {
       productPricesApply: isBase,
       paymentAccounts: paymentAccounts,
       recordedAt: recordedAt,
+      // S3-06: manual entries are base-currency journal entries.
+      manualEntries: isBase
+          ? await ManualJournalService.loadEntries(
+              ex,
+              decimalDigits: Currency.decimalDigitsForCode(selected),
+            )
+          : const [],
     );
 
     List<JournalEntry> entries;
@@ -262,6 +270,7 @@ class LedgerService {
           // so are standalone payments (never a document link).
           documentId:
               acc.sourceType == 'deposit_application' ||
+                  acc.sourceType == 'manual' ||
                   (acc.sourceType == 'payment' &&
                       acc.settlementKind == 'standalone')
               ? null
@@ -308,6 +317,8 @@ class LedgerService {
         return EntrySource.returnCost;
       case 'deposit_application':
         return EntrySource.depositApplication;
+      case 'manual':
+        return EntrySource.manual;
       case 'stock_adjustment':
       case 'stocktake':
       default:

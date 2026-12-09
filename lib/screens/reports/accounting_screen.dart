@@ -11,6 +11,7 @@ import '../../services/accounting/ledger.dart';
 import '../../utils/format_utils.dart';
 import '../bank_reconciliation_screen.dart';
 import '../document_detail_screen.dart';
+import '../manual_journal_screen.dart';
 import '../chart_of_accounts_screen.dart';
 import '../../services/accounting/ledger_service.dart';
 import '../../services/csv_service.dart';
@@ -51,6 +52,7 @@ String entrySourceLabel(EntrySource s, AppLocalizations l10n) => switch (s) {
   EntrySource.purchaseReturn => l10n.purchaseReturn,
   EntrySource.returnCost => l10n.entryReturnCost,
   EntrySource.depositApplication => l10n.entryDepositApplication,
+  EntrySource.manual => l10n.entryManual,
 };
 
 /// Financial statements derived from the double-entry ledger.
@@ -1145,6 +1147,19 @@ class _AccountsView extends StatelessWidget {
                 MaterialPageRoute(
                   builder: (_) => const BankReconciliationScreen(),
                 ),
+              ),
+            ),
+          ),
+        // S3-06: manual journal entries.
+        if (AccessGuard.can(PermissionRegistry.journalManual))
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              icon: const Icon(Icons.edit_document),
+              label: Text(l10n.manualJournal),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ManualJournalScreen()),
               ),
             ),
           ),

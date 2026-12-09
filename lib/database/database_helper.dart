@@ -50,7 +50,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 54;
+  static const int dbVersion = 55;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -794,6 +794,7 @@ class DatabaseHelper {
     await ensurePaymentMethodAccounts(db); // S3-03
     await ensureStage2R6Schema(db); // S2-R6
     await ensureBankReconciliation(db); // S3-04
+    await ensureManualJournal(db); // S3-06
 
     if (version >= 29) {
       await AccessDao.createAccessControlTables(db);
@@ -1774,6 +1775,12 @@ class DatabaseHelper {
         PermissionRegistry.accountsManage,
       );
     }
+
+    if (oldVersion < 55 && newVersion >= 55) {
+      // S3-06: no grant to existing custom roles (owner + accountant
+      // template only, via AccessSeeder).
+      await ensureManualJournal(db);
+    }
   }
 
   /// S2-R6: an active installment plan splits the invoice balance at plan
@@ -1904,6 +1911,44 @@ class DatabaseHelper {
     await db.execute(
       'CREATE UNIQUE INDEX IF NOT EXISTS idx_reconciliation_items_key '
       'ON reconciliation_items(account_code, item_key)',
+    );
+  }
+
+  /// S3-06: manual journal entries. The source of truth (like documents for
+  /// the other entries): the derived ledger and the backfill rebuild the
+  /// journal entry (`source_type = 'manual'`, `source_id` = id) from these
+  /// rows, so a rebuild never loses them. Append-only: a correction is a
+  /// new row with `reverses_manual_id` (lines flipped, original date).
+  static Future<void> ensureManualJournal(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS manual_journal_entries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        entry_date TEXT NOT NULL,
+        memo TEXT NOT NULL,
+        reverses_manual_id INTEGER,
+        journal_entry_id INTEGER,
+        created_at TEXT NOT NULL,
+        created_by TEXT
+      )
+    ''');
+    await db.execute(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_manual_journal_reverses '
+      'ON manual_journal_entries(reverses_manual_id) '
+      'WHERE reverses_manual_id IS NOT NULL',
+    );
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS manual_journal_lines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        manual_entry_id INTEGER NOT NULL,
+        account_code TEXT NOT NULL,
+        debit_minor INTEGER NOT NULL DEFAULT 0,
+        credit_minor INTEGER NOT NULL DEFAULT 0,
+        contact_id INTEGER
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_manual_journal_lines_entry '
+      'ON manual_journal_lines(manual_entry_id)',
     );
   }
 

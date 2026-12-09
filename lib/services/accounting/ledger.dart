@@ -272,6 +272,7 @@ enum EntrySource {
   purchaseReturn,
   returnCost,
   depositApplication, // S2-06: Dr 2130 / Cr 1130, keyed by payment row id
+  manual, // S3-06: manual journal entry, keyed by manual_journal_entries.id
 }
 
 class JournalEntry {
@@ -306,7 +307,8 @@ class JournalEntry {
   int? get linkedDocumentId => switch (source) {
     EntrySource.stockAdjustment ||
     EntrySource.openingStock ||
-    EntrySource.depositApplication => null,
+    EntrySource.depositApplication ||
+    EntrySource.manual => null,
     _ => documentId,
   };
 }
@@ -333,7 +335,13 @@ class LedgerInput {
   final PaymentAccountMap paymentAccounts;
   final Map<int, String> recordedAt;
 
+  /// S3-06: manual journal entries (base-currency books only), already in
+  /// their final form; appended as-is so the journal and the derived
+  /// ledger carry the same figures.
+  final List<JournalEntry> manualEntries;
+
   const LedgerInput({
+    this.manualEntries = const [],
     required this.documents,
     required this.itemsByDocument,
     required this.products,
@@ -546,6 +554,7 @@ class LedgerBuilder {
     }
 
     _inventory(input, docs, entries);
+    entries.addAll(input.manualEntries); // S3-06
 
     // Stable by date: same-date entries keep posting order (a document
     // before its payment and its cost of sales).
