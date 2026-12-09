@@ -24,6 +24,7 @@ class InstallmentException implements Exception {
   static const String invalidFrequency = 'invalid_frequency';
   static const String notFound = 'not_found';
   static const String notActive = 'not_active';
+  static const String planBlocksEdit = 'plan_blocks_edit'; // S2-R6
 
   final String code;
   const InstallmentException(this.code);

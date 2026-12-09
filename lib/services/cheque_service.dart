@@ -71,15 +71,33 @@ class ChequeService {
       if (documentId != null) {
         final d = await txn.query(
           'documents',
-          columns: ['type', 'contact_id', 'status'],
+          columns: [
+            'type',
+            'contact_id',
+            'status',
+            'remaining',
+            'currency_code',
+          ],
           where: 'id = ?',
           whereArgs: [documentId],
         );
+        final docCurrency = d.isEmpty
+            ? null
+            : d.first['currency_code'] as String?;
         if (d.isEmpty ||
             d.first['type'] != docTypeFor(direction) ||
             d.first['contact_id'] != contactId ||
             d.first['status'] == DocumentStatus.draft ||
-            d.first['status'] == DocumentStatus.cancelled) {
+            d.first['status'] == DocumentStatus.cancelled ||
+            // S2-R6: nothing left to settle, or a foreign-currency document
+            // (the cheque amount is in the base currency).
+            MoneyUtils.toMinorUnits(
+                  (d.first['remaining'] as num?)?.toDouble() ?? 0,
+                  digits,
+                ) <=
+                0 ||
+            (docCurrency != null &&
+                docCurrency != (biz?.currencyCode ?? docCurrency))) {
           throw const ChequeException(ChequeException.invalidDocument);
         }
       }
@@ -164,8 +182,25 @@ class ChequeService {
         }
       } on PaymentAllocationException {
         throw const ChequeException(ChequeException.exceedsBalance);
-      } on ArgumentError {
-        throw const ChequeException(ChequeException.exceedsBalance);
+      } on ArgumentError catch (e) {
+        // S2-R6: only "exceeds remaining" is a balance problem.
+        throw ChequeException(
+          '${e.message}'.contains('exceed')
+              ? ChequeException.exceedsBalance
+              : ChequeException.invalidAmount,
+        );
+      } on StateError catch (e) {
+        // S2-R6: linked document fully paid meanwhile, or cancelled/draft.
+        // Anything else (period lock...) keeps its own message.
+        if (e.message.contains('fully paid')) {
+          throw const ChequeException(ChequeException.exceedsBalance);
+        }
+        if (e.message.contains('cancelled document') ||
+            e.message.contains('draft document') ||
+            e.message.contains('Document not found')) {
+          throw const ChequeException(ChequeException.invalidDocument);
+        }
+        rethrow;
       }
       await txn.update(
         'cheques',

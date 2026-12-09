@@ -1600,7 +1600,7 @@ class BusinessReportingService {
       FROM documents
       WHERE date >= ? AND date <= ?
         AND status NOT IN ('draft', 'cancelled')
-        AND type IN ('invoice', 'purchase')
+        AND type IN ('invoice', 'purchase'${netReturns ? ", 'sales_return', 'purchase_return'" : ''})
         AND (tax_amount > 0 OR discount > 0)
         AND (currency_code = ? OR currency_code IS NULL)
       ORDER BY date DESC

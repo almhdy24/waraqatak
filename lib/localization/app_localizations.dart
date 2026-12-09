@@ -278,6 +278,10 @@ class AppLocalizations {
     _ => _t('قادم', 'Upcoming'),
   };
   String installmentErrorMessage(String code) => switch (code) {
+    'plan_blocks_edit' => _t(
+      'للفاتورة خطة أقساط نشطة: ألغِ الخطة قبل تعديل إجمالي الفاتورة',
+      'This invoice has an active installment plan: cancel the plan before changing the invoice total',
+    ),
     'not_eligible' => _t(
       'التقسيط متاح للفواتير الصادرة غير المسددة بالكامل فقط',
       'Installments are only for issued invoices with an open balance',

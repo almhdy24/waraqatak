@@ -90,10 +90,10 @@ void main() {
     final rows = {
       for (final r in await old.query('price_history')) r['field']: r,
     };
-    expect(rows.keys.toSet(), {'sale_price', 'average_cost'});
+    // S2-R6: average cost is logged only with an explicit writer context.
+    expect(rows.keys.toSet(), {'sale_price'});
     expect(rows['sale_price']!['old_value'], 10.0);
     expect(rows['sale_price']!['new_value'], 12.0);
-    expect(rows['average_cost']!['old_value'], isNull);
     await expectLater(
       old.update('price_history', {'new_value': 1.0}),
       throwsA(isA<DatabaseException>()),
@@ -125,7 +125,8 @@ void main() {
     expect(h.single['user_id'], isNotNull);
     expect(await db.query('price_history_context'), isEmpty);
 
-    // Average cost changed by a purchase through StockLedger: recorded.
+    // S2-R6: average cost changed automatically by a purchase through
+    // StockLedger is no longer recorded (table growth).
     await DocumentService.createDocument(
       type: 'purchase',
       business: business,
@@ -142,8 +143,7 @@ void main() {
     );
     h = await history();
     final avg = h.where((r) => r['field'] == 'average_cost').toList();
-    expect(avg, hasLength(1));
-    expect(avg.single['new_value'], 50.0);
+    expect(avg, isEmpty);
 
     // Same transaction: a rolled-back change leaves no history row.
     final before = (await history()).length;

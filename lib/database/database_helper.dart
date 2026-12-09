@@ -16,6 +16,7 @@ import '../models/document.dart';
 import '../models/document_item.dart';
 import '../models/document_payment.dart';
 import '../models/document_status.dart';
+import '../models/installment.dart' show InstallmentException;
 import '../models/tax_profile.dart';
 import '../models/app_notification.dart';
 import '../models/diagnostic_report.dart';
@@ -49,7 +50,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 52;
+  static const int dbVersion = 53;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -791,6 +792,7 @@ class DatabaseHelper {
     await ensurePriceHistory(db); // S2-13
     await ensureStage2ReviewSchema(db); // S2-R5 (after all tables)
     await ensurePaymentMethodAccounts(db); // S3-03
+    await ensureStage2R6Schema(db); // S2-R6
 
     if (version >= 29) {
       await AccessDao.createAccessControlTables(db);
@@ -1757,6 +1759,79 @@ class DatabaseHelper {
     if (oldVersion < 52 && newVersion >= 52) {
       await ensurePaymentMethodAccounts(db);
     }
+
+    if (oldVersion < 53 && newVersion >= 53) {
+      await ensureStage2R6Schema(db);
+    }
+  }
+
+  /// S2-R6: an active installment plan splits the invoice balance at plan
+  /// time; changing the total would make the
+  /// derived "paid" amounts wrong. Refused until the plan is cancelled.
+  Future<void> _assertNoInstallmentPlanTotalChange(
+    DatabaseExecutor txn,
+    Document doc,
+  ) async {
+    if (doc.id == null) return;
+    final t = await txn.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='installment_plans'",
+    );
+    if (t.isEmpty) return;
+    final plan = await txn.rawQuery(
+      "SELECT 1 FROM installment_plans WHERE document_id = ? AND status = 'active' LIMIT 1",
+      [doc.id],
+    );
+    if (plan.isEmpty) return;
+    final old = await txn.query(
+      'documents',
+      columns: ['total', 'currency_code', 'status'],
+      where: 'id = ?',
+      whereArgs: [doc.id],
+    );
+    if (old.isEmpty) return;
+    final digits = Currency.decimalDigitsForCode(
+      old.first['currency_code'] as String?,
+    );
+    final oldTotal = MoneyUtils.toMinorUnits(
+      (old.first['total'] as num?)?.toDouble() ?? 0,
+      digits,
+    );
+    if (oldTotal != MoneyUtils.toMinorUnits(doc.total, digits)) {
+      throw const InstallmentException(InstallmentException.planBlocksEdit);
+    }
+  }
+
+  /// S2-R6: re-stamps a payment row's recorded_at (amount edited in place).
+  static Future<void> _restampPaymentTxn(DatabaseExecutor txn, int id) async {
+    final cols = await txn.rawQuery('PRAGMA table_info(document_payments)');
+    if (!cols.any((c) => c['name'] == 'recorded_at')) return;
+    await txn.rawUpdate(
+      'UPDATE document_payments SET recorded_at = $recordedAtNowSql '
+      'WHERE id = ?',
+      [id],
+    );
+  }
+
+  /// S2-R6 (additive, idempotent):
+  /// - `cash_shifts.opened_recorded_at` / `closed_recorded_at`: shift
+  ///   window bounds on the same SQLite clock as the `recorded_at` stamps
+  ///   (Dart's local time and SQLite 'localtime' can differ on Android).
+  /// - price history of `average_cost`: only explicit changes (a writer set
+  ///   the history context); automatic average-cost moves on every
+  ///   purchase/stock movement are no longer logged (table growth).
+  static Future<void> ensureStage2R6Schema(DatabaseExecutor db) async {
+    final cs = await db.rawQuery('PRAGMA table_info(cash_shifts)');
+    if (cs.isNotEmpty) {
+      for (final c in const ['opened_recorded_at', 'closed_recorded_at']) {
+        if (!cs.any((r) => r['name'] == c)) {
+          await db.execute('ALTER TABLE cash_shifts ADD COLUMN $c TEXT');
+        }
+      }
+    }
+    final ph = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='price_history'",
+    );
+    if (ph.isNotEmpty) await ensurePriceHistory(db);
   }
 
   /// Wall-clock stamp in the exact format of the `recorded_at` triggers
@@ -1968,13 +2043,23 @@ class DatabaseHelper {
       END
     ''');
     final cols = await db.rawQuery('PRAGMA table_info(products)');
+    // S2-R6: average cost moves automatically on every purchase; only log it
+    // when a writer set the context (manual edit, bulk, undo, rates).
+    await db.execute('DROP TRIGGER IF EXISTS trg_products_history_average_cost');
     for (final f in priceHistoryFields) {
       if (!cols.any((c) => c['name'] == f)) continue;
+      final name = f == 'average_cost'
+          ? 'trg_products_history_average_cost_explicit'
+          : 'trg_products_history_$f';
+      final explicitOnly = f == 'average_cost'
+          ? 'AND (SELECT source FROM price_history_context WHERE id = 1) IS NOT NULL'
+          : '';
       await db.execute('''
-        CREATE TRIGGER IF NOT EXISTS trg_products_history_$f
+        CREATE TRIGGER IF NOT EXISTS $name
         AFTER UPDATE OF $f ON products
         WHEN OLD.$f IS NOT NEW.$f
           AND COALESCE((SELECT source FROM price_history_context WHERE id = 1), '') != 'restore'
+          $explicitOnly
         BEGIN
           INSERT INTO price_history
             (product_id, field, old_value, new_value, changed_at, source, reason, user_id)
@@ -4258,6 +4343,12 @@ class DatabaseHelper {
         'note': normalizeReference(note),
         'origin_device_id': AccessContext.currentDeviceId,
       });
+      // S2-R6: window bound on the recorded_at clock.
+      await txn.rawUpdate(
+        'UPDATE cash_shifts SET opened_recorded_at = $recordedAtNowSql '
+        'WHERE id = ?',
+        [id],
+      );
       await AuditService.instance.logEvent(
         txn,
         'cash_shift_opened',
@@ -4278,6 +4369,7 @@ class DatabaseHelper {
   Future<CashShiftTotals> computeCashShiftTotals(
     int shiftId, {
     DateTime? until,
+    String? untilStamp,
     DatabaseExecutor? txn,
   }) async {
     final exec = txn ?? await database;
@@ -4290,8 +4382,22 @@ class DatabaseHelper {
       throw const CashShiftException(CashShiftException.notFound);
     }
     final shift = CashShift.fromMap(rows.first);
-    final from = shift.openedAt.toIso8601String();
-    final to = (until ?? shift.closedAt ?? DateTime.now()).toIso8601String();
+    // S2-R6: compare recorded_at stamps with bounds from the same (SQLite)
+    // clock; shifts opened before v53 fall back to the Dart times.
+    Future<String> dbNow() async =>
+        (await exec.rawQuery('SELECT $recordedAtNowSql AS t')).first['t']
+            as String;
+    final from =
+        rows.first['opened_recorded_at'] as String? ??
+        shift.openedAt.toIso8601String();
+    final to =
+        untilStamp ??
+        (until != null
+            ? until.toIso8601String()
+            : rows.first['closed_recorded_at'] as String? ??
+                  (shift.closedAt != null
+                      ? shift.closedAt!.toIso8601String()
+                      : await dbNow()));
     final user = shift.openedBy;
     final b = await exec.query(
       'businesses',
@@ -4394,9 +4500,12 @@ class DatabaseHelper {
         throw const CashShiftException(CashShiftException.notOwner);
       }
       final closedAt = DateTime.now();
+      final closedStamp =
+          (await txn.rawQuery('SELECT $recordedAtNowSql AS t')).first['t']
+              as String;
       final totals = await computeCashShiftTotals(
         shiftId,
-        until: closedAt,
+        untilStamp: closedStamp,
         txn: txn,
       );
       final digits = await _baseCurrencyDigits(txn);
@@ -4409,6 +4518,7 @@ class DatabaseHelper {
         'cash_shifts',
         {
           'closed_at': closedAt.toIso8601String(),
+          'closed_recorded_at': closedStamp,
           'closed_by': me,
           'counted_cash': counted,
           'expected_cash': totals.expectedCash,
@@ -7038,6 +7148,8 @@ class DatabaseHelper {
     await db.transaction((txn) async {
       // S2-01: returns and originals with active returns are not editable yet.
       await _assertNoReturnConflict(txn, doc);
+      // S2-R6: an active installment plan is frozen on the invoice total.
+      await _assertNoInstallmentPlanTotalChange(txn, doc);
       if (doc.id != null) {
         final stored = await txn.query(
           'documents',
@@ -7318,6 +7430,10 @@ class DatabaseHelper {
             where: 'id = ?',
             whereArgs: [pRow['id']],
           );
+          // S2-R6: a changed amount is money recorded now (cash shifts).
+          if (amountDiff.abs() > 1e-9) {
+            await _restampPaymentTxn(txn, pRow['id'] as int);
+          }
         }
 
         effectivePaid = canonicalAmount;
@@ -7507,6 +7623,15 @@ class DatabaseHelper {
                   where: 'id = ?',
                   whereArgs: [upfrontRows.first['id']],
                 );
+                // S2-R6: a changed amount is money recorded now.
+                final oldUpfront =
+                    (upfrontRows.first['amount'] as num?)?.toDouble() ?? 0.0;
+                if ((oldUpfront - canonicalIncomingPaid).abs() > 1e-9) {
+                  await _restampPaymentTxn(
+                    txn,
+                    upfrontRows.first['id'] as int,
+                  );
+                }
                 if (canonicalIncomingPaid > 0) {
                   await _lockCurrencyTxn(txn);
                 }
