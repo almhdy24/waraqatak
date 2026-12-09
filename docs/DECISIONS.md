@@ -186,3 +186,24 @@ A document never commits without its journal entries. A posting bug blocks the s
 - Installment plans: chose blocking total changes (cancel the plan, edit, re-plan) over automatic rescheduling (no silent change of a customer's agreed schedule).
 - Price history: automatic average-cost moves are no longer stored (they happen on every purchase); manual/bulk/undo/rate changes still are. Existing rows kept.
 
+
+## D-S3-04 — Bank / wallet reconciliation (2026-12-09)
+
+- Reconciliation data lives only in `reconciliation_sessions` / `reconciliation_statement_lines` / `reconciliation_items` (v54); the journal is never written. One open session per account (partial unique index); an item (book transaction) clears once per account (unique key).
+- A book transaction = the account's lines of one source (document / payment / manual entry) on one business day, netted (an append-only reversal on the original date cancels it). Key `kind:id:yyyy-mm-dd`, amounts in minor units, read from the same book as reports (journal when the report flag is ON, derived otherwise). Gap: switching the report flag can orphan ticks of legacy standalone payments (keyed by payment row id in the journal, by document in the derived ledger).
+- Opening = previous finalized statement balance (first session: typed). Finalize only when statement closing == opening + ticked (exact minor units) and every ticked item still has its ticked amount; book balance and book-vs-statement difference are frozen for information. Reopen only the latest finalized session with no open/newer session. `accounts.reconcile` (sensitive; accountant template; v54 grant from `accounts.manage` holders). Backup/restore replaces the tables.
+
+## D-S3-05 — General ledger drill-down (2026-12-09)
+
+- Reuses `AccountingReports.generalLedger` (opening before the range, running balance) on the parent screen's book; adds a contact filter (persisted loader now reads `journal_lines.contact_id`) and link-through via `JournalEntry.linkedDocumentId` (null for stock adjustments / opening stock / deposit applications / manual entries and for legacy standalone payments, whose `source_id` is a payment row). Amount formatting goes through `FormatUtils` (`formatAmount`). Same permission as accounting reports (`reports.view_financials`).
+
+## D-S3-06 — Manual journal entries (2026-12-09)
+
+- Source of truth = `manual_journal_entries/lines` (v55), like documents for other entries. Posting writes the row and its journal entry (`source_type 'manual'`, `source_id` = row id, `JE-MAN-<id>`) in one transaction through `JournalWriter` (balanced minor units, period lock). The derived ledger appends the same entries (`LedgerInput.manualEntries`, base-currency books), so backfill / rebuild re-create them and parity stays exact; repair ignores them (not a document source). Chosen over "read manual entries from the journal" because a rebuild deletes the journal first.
+- Append-only: correction = reversing row (`reverses_manual_id`, unique) dated at the original date, journal `reverses_entry_id` set; a reversal cannot be reversed; closed period refuses both.
+- Lines: >= 2, each strictly debit xor credit, accounts active (user accounts allowed); subledger control accounts 1130/1140/2110/2130 refused (their balances must equal documents); VAT/equity/income/expense/cash allowed. Memo required. `journal.manual`: owner + accountant template only (manager template excluded, no grant to custom roles). Found+fixed: `backfillIfNeeded` treated a database holding only manual entries as empty.
+
+## D-S3-07 — Owner equity (2026-12-09)
+
+- System accounts 3200 Owner drawings / 3300 Capital contributions (equity, in `Accounts.all`, seeded v56; an existing user row with those codes is kept with its name and made system, like S3-01). Vouchers stay normal documents: `documents.equity_kind` = 'drawing' on a standalone expense voucher (Dr 3200 / Cr money) or 'contribution' on a standalone receipt (Dr money / Cr 3300); same rule in `PostingService` and `LedgerBuilder`, so parity holds. Only without contact / linked document / category, base currency; `equity.record` (owner + accountant template) on top of `vouchers.create`.
+- Correction = cancel (append-only reversal) and re-record; editing an equity voucher is refused. Drawings are excluded from expense-category totals and from "expense vouchers" in the daily closing, but still count as cash out (payments, shifts, disbursements). Balance sheet shows 3200/3300 balances and the period's contributions/drawings.
