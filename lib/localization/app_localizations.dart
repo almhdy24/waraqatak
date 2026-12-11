@@ -4438,15 +4438,13 @@ class AppLocalizations {
 
   // Pricing & Badges
   String get planCurrencySdg => _t('ج.س', 'SDG');
-  String get save60kBadge => _t('وفر 60,000 ج.س', 'Save 60,000 SDG');
-  String get save20kBadge => _t('وفر 20,000 ج.س', 'Save 20,000 SDG');
-  String get save5kBadge => _t('وفر 5,000 ج.س', 'Save 5,000 SDG');
-  String get discount33PercentBadge => _t('خصم 33%', '33% OFF');
-  String get equivalentMonthly10k => _t(
-    'يعادل 10,000 ج.س / شهرياً فقط',
-    'Equivalent to only 10,000 SDG / month',
+  String planSavings(String amount) =>
+      _t('وفّر $amount ج.س', 'Save $amount SDG');
+  String planDiscount(int percent) => _t('خصم $percent%', '$percent% off');
+  String planMonthlyEquivalent(String amount) => _t(
+    'يعادل $amount ج.س شهريًا، يُدفع سنويًا',
+    'Equivalent to $amount SDG/month, billed annually',
   );
-  String get originalAnnualPriceCrossing => _t('180,000 ج.س', '180,000 SDG');
 
   // Subscription Actions & Instructions
   String get subscribeNowAction => _t('اشترك الآن', 'Subscribe Now');
