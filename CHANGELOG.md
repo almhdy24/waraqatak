@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Attachments (S4-07):** attach photos or files to any document (document menu > Attachments).
 - **Orders (S4-08):** sales orders, delivery notes, purchase orders and goods receipts (Documents > orders); they change nothing until converted into a draft invoice or purchase.
 - **Employees (S4-09):** keep a list of employees and record salaries, advances and commissions as expense vouchers (Accounting tools).
+- **Import contacts (S4-12):** import customers and suppliers from a CSV file; duplicates are skipped.
+- **Labels, getting started and forecast (S4-13):** print barcode labels, see a getting-started checklist and how many days of stock are left (Inventory menu).
+- **Year-end closing (S3-R3):** closing a year now always locks the books through the year end.
 
 ### Stage 3 — accounting
 - **Accounting tools (S3-15):** one screen groups all accounting tools (setup, daily work, period end, reports), opened from Settings or the accounting screen; you only see what you are allowed to use.
