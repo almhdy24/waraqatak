@@ -36,7 +36,9 @@ class AppMetricCard extends StatelessWidget {
         : accentColor.withValues(alpha: 0.10);
 
     final cardContent = Padding(
-      padding: EdgeInsets.all(compact ? AppDesignTokens.space12 : AppDesignTokens.space16),
+      padding: EdgeInsets.all(
+        compact ? AppDesignTokens.space12 : AppDesignTokens.space16,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -66,14 +68,20 @@ class AppMetricCard extends StatelessWidget {
               if (trailing != null) trailing!,
             ],
           ),
-          SizedBox(height: compact ? AppDesignTokens.space8 : AppDesignTokens.space12),
+          SizedBox(
+            height: compact ? AppDesignTokens.space8 : AppDesignTokens.space12,
+          ),
           Text(
             value,
-            style: (compact ? theme.textTheme.titleMedium : theme.textTheme.headlineSmall)?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: cs.onSurface,
-              letterSpacing: -0.2,
-            ),
+            style:
+                (compact
+                        ? theme.textTheme.titleMedium
+                        : theme.textTheme.headlineSmall)
+                    ?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: cs.onSurface,
+                      letterSpacing: -0.2,
+                    ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
