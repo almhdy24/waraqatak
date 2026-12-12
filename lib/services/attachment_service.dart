@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../database/database_helper.dart';
@@ -146,6 +147,25 @@ class AttachmentService {
     }
   }
 
+  /// The stored file of [a], only when it lies inside this document's
+  /// attachments folder (`<root>/attachments/<document id>/`). Rows come
+  /// from backups too (another device, or an edited file), so a stored path
+  /// is never trusted: anything outside that folder (e.g. the database
+  /// file) is neither shared nor deleted. Null = missing or outside.
+  static Future<File?> fileOf(DocumentAttachment a) async {
+    final dir = p.canonicalize(
+      p.join((await _root()).path, 'attachments', '${a.documentId}'),
+    );
+    final path = p.canonicalize(a.storedPath);
+    if (!p.isWithin(dir, path)) return null;
+    final f = File(path);
+    if (!await f.exists()) return null;
+    // symlinks: compare the real locations as well
+    final realDir = p.canonicalize(await Directory(dir).resolveSymbolicLinks());
+    final realPath = p.canonicalize(await f.resolveSymbolicLinks());
+    return p.isWithin(realDir, realPath) ? f : null;
+  }
+
   static Future<List<DocumentAttachment>> list(int documentId) async {
     AccessGuard.require(_viewPermission(await _type(documentId)));
     final db = await DatabaseHelper.instance.database;
@@ -184,8 +204,8 @@ class AttachmentService {
         details: a.fileName,
       );
     });
-    final f = File(a.storedPath);
-    if (await f.exists()) {
+    final f = await fileOf(a);
+    if (f != null) {
       await f.delete();
     }
   }

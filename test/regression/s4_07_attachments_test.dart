@@ -139,4 +139,65 @@ void main() {
       hasLength(2),
     );
   });
+
+  test('S4-R: a stored path outside the document folder (restored or '
+      'edited row) is never deleted nor shared', () async {
+    final inv = await DocumentService.createDocument(
+      type: 'quotation',
+      business: business,
+      validUntil: DateTime.now().add(const Duration(days: 7)),
+      items: [DocumentItemInput(description: 'x', quantity: 1, price: 5)],
+    );
+    final victim = File('${tempDir.path}/victim.db')
+      ..writeAsBytesSync([9, 9]);
+    final other = await AttachmentService.add(
+      inv,
+      'b.jpg',
+      Uint8List.fromList([1]),
+    );
+    final otherRow = (await AttachmentService.list(inv)).single;
+    // rows as a backup could carry them
+    final ids = <int>[];
+    for (final path in [
+      victim.path,
+      '${tempDir.path}/attachments/$inv/../../victim.db',
+      // a file of another document's folder
+      otherRow.storedPath.replaceFirst(
+        '/attachments/$inv/',
+        '/attachments/${inv + 1}/',
+      ),
+    ]) {
+      ids.add(
+        await db.insert('document_attachments', {
+          'document_id': inv,
+          'file_name': 'x',
+          'stored_path': path,
+          'size_bytes': 2,
+          'created_at': DateTime.now().toIso8601String(),
+        }),
+      );
+    }
+    Directory('${tempDir.path}/attachments/${inv + 1}').createSync();
+    final foreign = File(
+      otherRow.storedPath.replaceFirst(
+        '/attachments/$inv/',
+        '/attachments/${inv + 1}/',
+      ),
+    )..writeAsBytesSync([7]);
+    for (final row in await AttachmentService.list(inv)) {
+      if (row.id == other) {
+        expect(await AttachmentService.fileOf(row), isNotNull);
+      } else {
+        expect(await AttachmentService.fileOf(row), isNull);
+      }
+    }
+    for (final id in ids) {
+      await AttachmentService.remove(id);
+    }
+    expect(victim.existsSync(), isTrue);
+    expect(foreign.existsSync(), isTrue);
+    // the genuine one is still removed with its file
+    await AttachmentService.remove(other);
+    expect(File(otherRow.storedPath).existsSync(), isFalse);
+  });
 }

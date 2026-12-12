@@ -104,11 +104,17 @@ class _AttachmentsScreenState extends State<AttachmentsScreen> {
                         leading: const Icon(Icons.insert_drive_file_outlined),
                         title: Text(a.fileName),
                         subtitle: Text(FormatUtils.formatDate(a.createdAt)),
-                        onTap: () => _run(
-                          () => SharePlus.instance.share(
-                            ShareParams(files: [XFile(a.storedPath)]),
-                          ),
-                        ),
+                        onTap: () => _run(() async {
+                          final f = await AttachmentService.fileOf(a);
+                          if (f == null) {
+                            throw const AttachmentException(
+                              AttachmentException.notFound,
+                            );
+                          }
+                          await SharePlus.instance.share(
+                            ShareParams(files: [XFile(f.path)]),
+                          );
+                        }),
                         trailing: IconButton(
                           tooltip: l10n.removeAttachment,
                           icon: const Icon(Icons.delete_outline),
