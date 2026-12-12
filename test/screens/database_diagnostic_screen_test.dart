@@ -328,11 +328,11 @@ void main() {
         // Initially all 3 findings are visible
         expect(find.text('بنود فواتير يتيمة بدون مستند أصلي'), findsOneWidget);
         expect(
-          find.text('اختلاف رصيد المخزون عن سجل حركة الأصناف'),
+          find.text('اختلاف رصيد المخزون عن سجل حركة المنتجات'),
           findsOneWidget,
         );
         expect(
-          find.text('صنف يحتوي على حركات مخزون بدون رصيد افتتاحي'),
+          find.text('منتج يحتوي على حركات مخزون بدون رصيد افتتاحي'),
           findsOneWidget,
         );
 
@@ -359,17 +359,17 @@ void main() {
         expect(orphanedChipFinder, findsOneWidget);
         expect(allChipFinder, findsOneWidget);
 
-        // 2. Tap 'اختلاف رصيد المخزون عن سجل حركة الأصناف' FilterChip
+        // 2. Tap 'اختلاف رصيد المخزون عن سجل حركة المنتجات' FilterChip
         await tester.ensureVisible(stockChipFinder);
         await tester.tap(stockChipFinder);
         await tester.pumpAndSettle();
 
         expect(
-          find.text('اختلاف رصيد المخزون عن سجل حركة الأصناف'),
+          find.text('اختلاف رصيد المخزون عن سجل حركة المنتجات'),
           findsOneWidget,
         );
         expect(
-          find.text('صنف يحتوي على حركات مخزون بدون رصيد افتتاحي'),
+          find.text('منتج يحتوي على حركات مخزون بدون رصيد افتتاحي'),
           findsNothing,
         );
         expect(find.text('بنود فواتير يتيمة بدون مستند أصلي'), findsNothing);
@@ -380,11 +380,11 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text('صنف يحتوي على حركات مخزون بدون رصيد افتتاحي'),
+          find.text('منتج يحتوي على حركات مخزون بدون رصيد افتتاحي'),
           findsOneWidget,
         );
         expect(
-          find.text('اختلاف رصيد المخزون عن سجل حركة الأصناف'),
+          find.text('اختلاف رصيد المخزون عن سجل حركة المنتجات'),
           findsNothing,
         );
         expect(find.text('بنود فواتير يتيمة بدون مستند أصلي'), findsNothing);
@@ -396,11 +396,11 @@ void main() {
 
         expect(find.text('بنود فواتير يتيمة بدون مستند أصلي'), findsOneWidget);
         expect(
-          find.text('اختلاف رصيد المخزون عن سجل حركة الأصناف'),
+          find.text('اختلاف رصيد المخزون عن سجل حركة المنتجات'),
           findsOneWidget,
         );
         expect(
-          find.text('صنف يحتوي على حركات مخزون بدون رصيد افتتاحي'),
+          find.text('منتج يحتوي على حركات مخزون بدون رصيد افتتاحي'),
           findsOneWidget,
         );
       } finally {
