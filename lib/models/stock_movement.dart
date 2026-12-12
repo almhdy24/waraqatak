@@ -6,6 +6,7 @@ class StockMovement {
   static const String typeAdjustment = 'adjustment';
   static const String typeSaleReturn = 'sale_return'; // S2-01, stock in
   static const String typePurchaseReturn = 'purchase_return'; // S2-01, out
+  static const String typeTransfer = 'transfer'; // S4-03, net zero pair
 
   static const String costStatusKnown = 'known';
   static const String costStatusReconstructed = 'reconstructed';

@@ -85,6 +85,7 @@ import '../../screens/access/roles_screen.dart';
 import '../../screens/access/user_form_screen.dart';
 import '../../screens/access/users_list_screen.dart';
 import '../../models/app_user.dart';
+import '../../screens/warehouses_screen.dart';
 
 /// Access specification for a screen or route.
 class ScreenPolicy {
@@ -194,6 +195,10 @@ abstract final class ScreenAccessPolicy {
       PermissionRegistry.productsView,
     ),
     StockMovementsScreen: const ScreenPolicy.require(
+      PermissionRegistry.productsView,
+    ),
+    // S4-03 (managing/transfers: warehouses.manage in the service)
+    WarehousesScreen: const ScreenPolicy.require(
       PermissionRegistry.productsView,
     ),
     StocktakeScreen: const ScreenPolicy.require(

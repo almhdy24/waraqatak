@@ -37,6 +37,7 @@ class StockLedger {
     bool skipProductUpdate = false,
     bool updateAverageCost = false,
     bool strictStock = false,
+    int? warehouseId,
   }) async {
     if (referenceDocumentId == null &&
         (type == StockMovement.typeAdjustment ||
@@ -48,13 +49,21 @@ class StockLedger {
     // 1. Fetch current product state
     final pRows = await txn.query(
       'products',
-      columns: ['name', 'type', 'stock_quantity', 'average_cost', 'cost_status'],
+      columns: [
+        'name',
+        'type',
+        'stock_quantity',
+        'average_cost',
+        'cost_status',
+      ],
       where: 'id = ?',
       whereArgs: [productId],
     );
 
     if (pRows.isEmpty) {
-      throw StateError('Cannot record stock movement for non-existent product ID $productId');
+      throw StateError(
+        'Cannot record stock movement for non-existent product ID $productId',
+      );
     }
 
     final pData = pRows.first;
@@ -63,16 +72,18 @@ class StockLedger {
 
     if (strictStock && targetStock < -0.0001) {
       final name = pData['name'] as String? ?? 'Product $productId';
-      throw StateError('Insufficient stock for "$name" (available: $currentStock, required: ${deltaQuantity.abs()})');
+      throw StateError(
+        'Insufficient stock for "$name" (available: $currentStock, required: ${deltaQuantity.abs()})',
+      );
     }
 
     // 2. Update physical product stock and costing if applicable
     if (!skipProductUpdate) {
-      final productUpdates = <String, dynamic>{
-        'stock_quantity': targetStock,
-      };
+      final productUpdates = <String, dynamic>{'stock_quantity': targetStock};
 
-      if (updateAverageCost || newAverageCost != null || newCostStatus != null) {
+      if (updateAverageCost ||
+          newAverageCost != null ||
+          newCostStatus != null) {
         if (newAverageCost != null || updateAverageCost) {
           productUpdates['average_cost'] = newAverageCost;
         }
@@ -90,11 +101,23 @@ class StockLedger {
     }
 
     // 3. Compute costs if missing
-    final effectiveTotalCost = totalCost ??
-        (unitCost != null ? deltaQuantity.abs() * unitCost : null);
+    final effectiveTotalCost =
+        totalCost ?? (unitCost != null ? deltaQuantity.abs() * unitCost : null);
+
+    // S4-03: location of the movement. Explicit, else the referenced
+    // document's warehouse; NULL = default warehouse (pre-S4-03 meaning).
+    var effectiveWarehouseId = warehouseId;
+    if (effectiveWarehouseId == null && referenceDocumentId != null) {
+      final w = await txn.rawQuery(
+        'SELECT warehouse_id FROM documents WHERE id = ?',
+        [referenceDocumentId],
+      );
+      if (w.isNotEmpty) effectiveWarehouseId = w.first['warehouse_id'] as int?;
+    }
 
     // 4. Insert authoritative stock movement record
     final movementId = await txn.insert('stock_movements', {
+      if (effectiveWarehouseId != null) 'warehouse_id': effectiveWarehouseId,
       'product_id': productId,
       'type': type,
       'quantity': deltaQuantity,
@@ -121,8 +144,11 @@ class StockLedger {
 
     // 6. Shadow posting for standalone adjustments / opening movements
     if (referenceDocumentId == null && deltaQuantity != 0) {
-      final shadowEnabled = await DatabaseHelper.instance.isJournalShadowWriteEnabled(txn: txn);
-      if (shadowEnabled && (type == StockMovement.typeAdjustment || type == StockMovement.typeOpening)) {
+      final shadowEnabled = await DatabaseHelper.instance
+          .isJournalShadowWriteEnabled(txn: txn);
+      if (shadowEnabled &&
+          (type == StockMovement.typeAdjustment ||
+              type == StockMovement.typeOpening)) {
         final bRows = await txn.query(
           'businesses',
           columns: ['currency_code'],
@@ -132,7 +158,11 @@ class StockLedger {
             ? (bRows.first['currency_code'] as String? ?? 'SDG')
             : 'SDG';
         final decimalDigits = Currency.decimalDigitsForCode(currencyCode);
-        final effectiveReason = reason ?? (type == StockMovement.typeOpening ? 'opening_stock' : (deltaQuantity > 0 ? 'count_gain' : 'count_loss'));
+        final effectiveReason =
+            reason ??
+            (type == StockMovement.typeOpening
+                ? 'opening_stock'
+                : (deltaQuantity > 0 ? 'count_gain' : 'count_loss'));
         final draft = PostingService.postStockAdjusted(
           productId: productId,
           quantity: deltaQuantity,

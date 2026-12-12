@@ -5,6 +5,7 @@ import '../services/accounting/ledger.dart';
 import '../utils/format_utils.dart';
 
 part 'app_localizations_accounting.dart';
+part 'app_localizations_stage4.dart';
 
 class LanguageProvider extends InheritedWidget {
   final String langCode;
@@ -4457,6 +4458,8 @@ class AppLocalizations {
         return perm_assets_manage_name;
       case 'budgets.manage':
         return perm_budgets_manage_name;
+      case 'warehouses.manage':
+        return perm_warehouses_manage_name;
       case 'settings.manage':
         return perm_settings_manage_name;
       case 'payment_methods.manage':
@@ -4604,6 +4607,8 @@ class AppLocalizations {
         return perm_assets_manage_desc;
       case 'budgets.manage':
         return perm_budgets_manage_desc;
+      case 'warehouses.manage':
+        return perm_warehouses_manage_desc;
       case 'settings.manage':
         return perm_settings_manage_desc;
       case 'payment_methods.manage':

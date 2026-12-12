@@ -343,3 +343,56 @@ Future<void> _ensurePriceHistoryImpl(DatabaseExecutor db) async {
       ''');
   }
 }
+
+/// Adds [column] to [table] when missing (additive, idempotent).
+Future<void> _addColumnIfMissing(
+  DatabaseExecutor db,
+  String table,
+  String column,
+  String definition,
+) async {
+  final cols = await db.rawQuery('PRAGMA table_info($table)');
+  if (cols.any((c) => c['name'] == column)) return;
+  await db.execute('ALTER TABLE $table ADD COLUMN $column $definition');
+}
+
+/// S4-03: warehouses (default row id 1 seeded), transfers, and the
+/// nullable `warehouse_id` on stock movements / documents (NULL = default
+/// warehouse, so every existing row keeps its meaning).
+Future<void> _ensureWarehousesImpl(DatabaseExecutor db) async {
+  await db.execute('''
+      CREATE TABLE IF NOT EXISTS warehouses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        is_default INTEGER NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT
+      )
+    ''');
+  await db.rawInsert(
+    'INSERT OR IGNORE INTO warehouses (id, name, is_default, is_active, created_at) '
+    "VALUES (1, 'Main', 1, 1, ?)",
+    [DateTime.now().toIso8601String()],
+  );
+  await db.execute('''
+      CREATE TABLE IF NOT EXISTS stock_transfers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        product_id INTEGER NOT NULL,
+        from_warehouse_id INTEGER NOT NULL,
+        to_warehouse_id INTEGER NOT NULL,
+        quantity REAL NOT NULL,
+        transfer_date TEXT NOT NULL,
+        notes TEXT,
+        out_movement_id INTEGER,
+        in_movement_id INTEGER,
+        created_at TEXT,
+        created_by TEXT
+      )
+    ''');
+  await _addColumnIfMissing(db, 'stock_movements', 'warehouse_id', 'INTEGER');
+  await _addColumnIfMissing(db, 'documents', 'warehouse_id', 'INTEGER');
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_stock_movements_warehouse '
+    'ON stock_movements(warehouse_id, product_id)',
+  );
+}

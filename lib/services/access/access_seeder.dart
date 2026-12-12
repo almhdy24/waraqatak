@@ -42,6 +42,7 @@ abstract final class AccessSeeder {
           PermissionRegistry.stockViewCost,
           PermissionRegistry.stocktakeManage,
           PermissionRegistry.stocktakeFinalize,
+          PermissionRegistry.warehousesManage, // S4-03
           PermissionRegistry.purchasesView,
           PermissionRegistry.purchasesCreate,
           PermissionRegistry.purchasesEdit,

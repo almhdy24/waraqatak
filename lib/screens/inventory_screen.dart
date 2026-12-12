@@ -21,6 +21,7 @@ import '../widgets/app_snackbar.dart';
 import '../widgets/pro_upgrade_sheet.dart';
 import 'audit_history_screen.dart';
 import 'stocktake/stocktake_screen.dart';
+import 'warehouses_screen.dart';
 
 class InventoryScreen extends StatefulWidget {
   const InventoryScreen({super.key});
@@ -28,7 +29,9 @@ class InventoryScreen extends StatefulWidget {
   /// Opens the stock adjustment modal bottom sheet.
   /// Returns true if an adjustment was successfully made.
   static Future<bool> showAdjustDialog(
-      BuildContext context, Product product) async {
+    BuildContext context,
+    Product product,
+  ) async {
     final l10n = AppLocalizations.of(context);
     bool isAdd = true;
     final qtyCtrl = TextEditingController();
@@ -63,10 +66,10 @@ class InventoryScreen extends StatefulWidget {
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
         child: StatefulBuilder(
           builder: (ctx, setSheet) {
             final cs = Theme.of(ctx).colorScheme;
@@ -89,8 +92,9 @@ class InventoryScreen extends StatefulWidget {
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                          color: cs.outlineVariant,
-                          borderRadius: BorderRadius.circular(2)),
+                        color: cs.outlineVariant,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -101,22 +105,31 @@ class InventoryScreen extends StatefulWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(l10n.stockAdjustment,
-                                style: const TextStyle(
-                                    fontSize: 18, fontWeight: FontWeight.bold)),
+                            Text(
+                              l10n.stockAdjustment,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                             const SizedBox(height: 2),
-                            Text(product.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    color: cs.primary,
-                                    fontWeight: FontWeight.w600)),
+                            Text(
+                              product.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: cs.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ],
                         ),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: activeColor.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(16),
@@ -127,8 +140,11 @@ class InventoryScreen extends StatefulWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(isAdd ? Icons.add : Icons.remove,
-                                size: 14, color: activeColor),
+                            Icon(
+                              isAdd ? Icons.add : Icons.remove,
+                              size: 14,
+                              color: activeColor,
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               isAdd ? l10n.addStock : l10n.removeStock,
@@ -163,7 +179,9 @@ class InventoryScreen extends StatefulWidget {
                       ],
                       selected: {isAdd},
                       style: ButtonStyle(
-                        backgroundColor: WidgetStateProperty.resolveWith((states) {
+                        backgroundColor: WidgetStateProperty.resolveWith((
+                          states,
+                        ) {
                           if (states.contains(WidgetState.selected)) {
                             return isAdd
                                 ? AppDesignTokens.semanticSuccessContainer(ctx)
@@ -171,7 +189,9 @@ class InventoryScreen extends StatefulWidget {
                           }
                           return null;
                         }),
-                        foregroundColor: WidgetStateProperty.resolveWith((states) {
+                        foregroundColor: WidgetStateProperty.resolveWith((
+                          states,
+                        ) {
                           if (states.contains(WidgetState.selected)) {
                             return activeColor;
                           }
@@ -183,12 +203,17 @@ class InventoryScreen extends StatefulWidget {
                         setSheet(() {
                           isAdd = newIsAdd;
                           if (isAdd &&
-                              const ['count_loss', 'damage_loss', 'expiry_loss']
-                                  .contains(selectedReason)) {
+                              const [
+                                'count_loss',
+                                'damage_loss',
+                                'expiry_loss',
+                              ].contains(selectedReason)) {
                             selectedReason = 'count_gain';
                           } else if (!isAdd &&
-                              const ['count_gain', 'opening_stock']
-                                  .contains(selectedReason)) {
+                              const [
+                                'count_gain',
+                                'opening_stock',
+                              ].contains(selectedReason)) {
                             selectedReason = 'count_loss';
                           }
                           validationError = null;
@@ -205,8 +230,9 @@ class InventoryScreen extends StatefulWidget {
                         child: _QtyBox(
                           label: l10n.stockQuantity,
                           value: FormatUtils.formatQuantity(
-                              product.stockQuantity,
-                              unit: product.unit),
+                            product.stockQuantity,
+                            unit: product.unit,
+                          ),
                           color: cs.onSurfaceVariant,
                         ),
                       ),
@@ -223,8 +249,10 @@ class InventoryScreen extends StatefulWidget {
                         child: _QtyBox(
                           label: l10n.newStockQuantity,
                           value: qty > 0
-                              ? FormatUtils.formatQuantity(newQty,
-                                  unit: product.unit)
+                              ? FormatUtils.formatQuantity(
+                                  newQty,
+                                  unit: product.unit,
+                                )
                               : '—',
                           color: qty > 0
                               ? (newQty >= 0 ? activeColor : dangerColor)
@@ -268,21 +296,22 @@ class InventoryScreen extends StatefulWidget {
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    initialValue: (isAdd
-                            ? const [
-                                'count_gain',
-                                'opening_stock',
-                                'entry_correction',
-                                'other',
-                              ]
-                            : const [
-                                'count_loss',
-                                'damage_loss',
-                                'expiry_loss',
-                                'entry_correction',
-                                'other',
-                              ])
-                        .contains(selectedReason)
+                    initialValue:
+                        (isAdd
+                                ? const [
+                                    'count_gain',
+                                    'opening_stock',
+                                    'entry_correction',
+                                    'other',
+                                  ]
+                                : const [
+                                    'count_loss',
+                                    'damage_loss',
+                                    'expiry_loss',
+                                    'entry_correction',
+                                    'other',
+                                  ])
+                            .contains(selectedReason)
                         ? selectedReason
                         : (isAdd ? 'count_gain' : 'count_loss'),
                     decoration: InputDecoration(
@@ -292,27 +321,28 @@ class InventoryScreen extends StatefulWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    items: (isAdd
-                            ? const [
-                                'count_gain',
-                                'opening_stock',
-                                'entry_correction',
-                                'other',
-                              ]
-                            : const [
-                                'count_loss',
-                                'damage_loss',
-                                'expiry_loss',
-                                'entry_correction',
-                                'other',
-                              ])
-                        .map(
-                          (r) => DropdownMenuItem(
-                            value: r,
-                            child: Text(reasonLabel(r)),
-                          ),
-                        )
-                        .toList(),
+                    items:
+                        (isAdd
+                                ? const [
+                                    'count_gain',
+                                    'opening_stock',
+                                    'entry_correction',
+                                    'other',
+                                  ]
+                                : const [
+                                    'count_loss',
+                                    'damage_loss',
+                                    'expiry_loss',
+                                    'entry_correction',
+                                    'other',
+                                  ])
+                            .map(
+                              (r) => DropdownMenuItem(
+                                value: r,
+                                child: Text(reasonLabel(r)),
+                              ),
+                            )
+                            .toList(),
                     onChanged: (val) {
                       if (val != null) {
                         setSheet(() => selectedReason = val);
@@ -329,16 +359,21 @@ class InventoryScreen extends StatefulWidget {
                           : null,
                       prefixIcon: const Icon(Icons.notes_outlined),
                       border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     onChanged: (_) {
-                      if (validationError != null) setSheet(() => validationError = null);
+                      if (validationError != null)
+                        setSheet(() => validationError = null);
                     },
                   ),
                   if (validationError != null) ...[
                     const SizedBox(height: 10),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: cs.errorContainer.withValues(alpha: 0.5),
                         borderRadius: BorderRadius.circular(8),
@@ -365,24 +400,30 @@ class InventoryScreen extends StatefulWidget {
                       onPressed: isSaving
                           ? null
                           : () async {
-                              final parsedQty =
-                                  NumberInput.parse(qtyCtrl.text);
+                              final parsedQty = NumberInput.parse(qtyCtrl.text);
                               final notes = notesCtrl.text.trim();
                               if (parsedQty == null || parsedQty <= 0) {
-                                setSheet(() => validationError =
-                                    l10n.enterAdjustmentDelta);
+                                setSheet(
+                                  () => validationError =
+                                      l10n.enterAdjustmentDelta,
+                                );
                                 return;
                               }
-                              final effectiveDelta =
-                                  isAdd ? parsedQty : -parsedQty;
+                              final effectiveDelta = isAdd
+                                  ? parsedQty
+                                  : -parsedQty;
                               if (product.stockQuantity + effectiveDelta < 0) {
-                                setSheet(() => validationError =
-                                    l10n.stockCannotBeNegative);
+                                setSheet(
+                                  () => validationError =
+                                      l10n.stockCannotBeNegative,
+                                );
                                 return;
                               }
                               if (selectedReason == 'other' && notes.isEmpty) {
-                                setSheet(() => validationError =
-                                    l10n.adjustmentReasonRequired);
+                                setSheet(
+                                  () => validationError =
+                                      l10n.adjustmentReasonRequired,
+                                );
                                 return;
                               }
                               setSheet(() {
@@ -409,7 +450,10 @@ class InventoryScreen extends StatefulWidget {
                                 if (!context.mounted) return;
                                 AppSnackBar.show(
                                   context,
-                                  ErrorUtils.getFriendlyErrorMessage(e, l10n: l10n),
+                                  ErrorUtils.getFriendlyErrorMessage(
+                                    e,
+                                    l10n: l10n,
+                                  ),
                                   severity: AppSnackBarSeverity.error,
                                 );
                               }
@@ -423,19 +467,25 @@ class InventoryScreen extends StatefulWidget {
                       ),
                       icon: isSaving
                           ? const SizedBox.shrink()
-                          : Icon(isAdd
-                              ? Icons.add_circle_outline
-                              : Icons.remove_circle_outline),
+                          : Icon(
+                              isAdd
+                                  ? Icons.add_circle_outline
+                                  : Icons.remove_circle_outline,
+                            ),
                       label: isSaving
                           ? const SizedBox(
                               width: 22,
                               height: 22,
                               child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.white),
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
                             )
-                          : Text(isAdd
-                              ? l10n.confirmAddStock
-                              : l10n.confirmRemoveStock),
+                          : Text(
+                              isAdd
+                                  ? l10n.confirmAddStock
+                                  : l10n.confirmRemoveStock,
+                            ),
                     ),
                   ),
                 ],
@@ -496,8 +546,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
         final all = await DatabaseHelper.instance.searchProducts(_query);
         products = all.where((p) => p.isProduct).toList();
       } else {
-        products =
-            await DatabaseHelper.instance.getAllProducts(type: 'product');
+        products = await DatabaseHelper.instance.getAllProducts(
+          type: 'product',
+        );
       }
       if (!mounted || currentSession != _searchSession) return;
       setState(() => _products = products);
@@ -514,11 +565,10 @@ class _InventoryScreenState extends State<InventoryScreen> {
     );
     if (barcode == null || barcode.isEmpty || !mounted) return;
 
-    final results =
-        await DatabaseHelper.instance.searchActiveProducts(barcode);
+    final results = await DatabaseHelper.instance.searchActiveProducts(barcode);
     final product =
         results.where((p) => p.barcode == barcode).firstOrNull ??
-            (results.isNotEmpty ? results.first : null);
+        (results.isNotEmpty ? results.first : null);
 
     if (!mounted) return;
     if (product == null) {
@@ -553,7 +603,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (ctx) => DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.6,
@@ -577,18 +628,24 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     child: Text(
                       product.name,
                       style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.bold),
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                   TextButton.icon(
                     icon: const Icon(Icons.open_in_new, size: 14),
-                    label: Text(l10n.viewFullHistory, style: const TextStyle(fontSize: 12)),
+                    label: Text(
+                      l10n.viewFullHistory,
+                      style: const TextStyle(fontSize: 12),
+                    ),
                     onPressed: () {
                       Navigator.pop(ctx);
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => StockMovementsScreen(initialProduct: product),
+                          builder: (_) =>
+                              StockMovementsScreen(initialProduct: product),
                         ),
                       ).then((_) => _load());
                     },
@@ -609,21 +666,22 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         final cs = Theme.of(itemCtx).colorScheme;
                         final m = movements[i];
                         final isIn = m.quantity > 0;
-                        final color =
-                            isIn ? AppStatusColors.fg(itemCtx, AppStatus.success) : cs.error;
+                        final color = isIn
+                            ? AppStatusColors.fg(itemCtx, AppStatus.success)
+                            : cs.error;
                         return Padding(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 10),
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
                           child: Row(
                             children: [
                               Container(
                                 width: 36,
                                 height: 36,
                                 decoration: BoxDecoration(
-                                  color:
-                                      color.withValues(alpha: 0.1),
-                                  borderRadius:
-                                      BorderRadius.circular(10),
+                                  color: color.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Icon(
                                   isIn
@@ -636,41 +694,44 @@ class _InventoryScreenState extends State<InventoryScreen> {
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       _movementTypeLabel(m.type, l10n),
                                       style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 13),
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13,
+                                      ),
                                     ),
                                     if (m.notes != null)
-                                      Text(m.notes!,
-                                          style: TextStyle(
-                                              fontSize: 11,
-                                              color: Colors
-                                                  .grey.shade500)),
+                                      Text(
+                                        m.notes!,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.grey.shade500,
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),
                               Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.end,
+                                crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Text(
                                     '${isIn ? '+' : (m.quantity < 0 ? '-' : '')}${FormatUtils.formatQuantity(m.quantity.abs(), unit: product.unit)}',
                                     style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 15,
-                                        color: color),
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
+                                      color: color,
+                                    ),
                                   ),
                                   Text(
-                                      _dateFmt.format(m.date),
-                                      style: TextStyle(
-                                          fontSize: 10,
-                                          color: cs.outline),
+                                    _dateFmt.format(m.date),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: cs.outline,
                                     ),
+                                  ),
                                 ],
                               ),
                             ],
@@ -694,12 +755,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
         'cancellation' => l10n.cancelledCount,
         'sale_return' => l10n.salesReturn,
         'purchase_return' => l10n.purchaseReturn,
+        'transfer' => l10n.stockTransfer,
         _ => type,
       };
 
   Future<void> _openStocktake() async {
-    final entitlement =
-        await LicenseService.instance.checkEntitlement(force: true);
+    final entitlement = await LicenseService.instance.checkEntitlement(
+      force: true,
+    );
     if (!mounted) return;
     if (!FeatureAccess.canAccess(Feature.stocktake, entitlement)) {
       final result = await ProUpgradeSheet.show(
@@ -720,8 +783,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
   }
 
   Future<void> _openAuditHistory() async {
-    final entitlement =
-        await LicenseService.instance.checkEntitlement(force: true);
+    final entitlement = await LicenseService.instance.checkEntitlement(
+      force: true,
+    );
     if (!mounted) return;
     if (!FeatureAccess.canAccess(Feature.inventoryAudit, entitlement)) {
       final result = await ProUpgradeSheet.show(
@@ -748,10 +812,12 @@ class _InventoryScreenState extends State<InventoryScreen> {
     final products = _products ?? [];
     final outCount = products.where((p) => p.stockQuantity <= 0).length;
     final lowCount = products
-        .where((p) =>
-            p.stockQuantity > 0 &&
-            p.minStock > 0 &&
-            p.stockQuantity <= p.minStock)
+        .where(
+          (p) =>
+              p.stockQuantity > 0 &&
+              p.minStock > 0 &&
+              p.stockQuantity <= p.minStock,
+        )
         .length;
 
     return Scaffold(
@@ -765,6 +831,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const StockMovementsScreen()),
+            ).then((_) => _load()),
+          ),
+          IconButton(
+            icon: const Icon(Icons.warehouse_outlined),
+            tooltip: l10n.warehousesTitle,
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const WarehousesScreen()),
             ).then((_) => _load()),
           ),
           IconButton(
@@ -810,102 +884,111 @@ class _InventoryScreenState extends State<InventoryScreen> {
           ),
         ],
       ),
-      body: ResponsiveCenter(child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-            child: TextField(
-              controller: _searchCtrl,
-              decoration: InputDecoration(
-                hintText: l10n.search,
-                prefixIcon: const Icon(Icons.search, size: 20),
-                suffixIcon: _query.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        tooltip: MaterialLocalizations.of(context).closeButtonLabel,
-                        onPressed: () {
-                          _debounceTimer?.cancel();
-                          _searchCtrl.clear();
-                          _query = '';
-                          _load();
-                        })
-                    : null,
-                filled: true,
-                fillColor: cs.surfaceContainerLow,
-                contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-              onChanged: _onSearchChanged,
-            ),
-          ),
-
-          // Summary strip with interactive filtering
-          if (_products != null && _products!.isNotEmpty)
+      body: ResponsiveCenter(
+        child: Column(
+          children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _SummaryChip(
-                      icon: Icons.inventory_2_outlined,
-                      label: '${_products!.length} ${l10n.all}',
-                      color: cs.primary,
-                      selected: _stockFilter == 'all',
-                      onTap: () => setState(() => _stockFilter = 'all'),
-                    ),
-                    const SizedBox(width: 8),
-                    _SummaryChip(
-                      icon: Icons.warning_amber_rounded,
-                      label: '$lowCount ${l10n.lowStock}',
-                      color: AppStatusColors.fg(context, AppStatus.warning),
-                      selected: _stockFilter == 'low',
-                      onTap: () => setState(() => _stockFilter = 'low'),
-                    ),
-                    const SizedBox(width: 8),
-                    _SummaryChip(
-                      icon: Icons.cancel_outlined,
-                      label: '$outCount ${l10n.outOfStock}',
-                      color: cs.error,
-                      selected: _stockFilter == 'out',
-                      onTap: () => setState(() => _stockFilter = 'out'),
-                    ),
-                    const SizedBox(width: 8),
-                    _SummaryChip(
-                      icon: Icons.check_circle_outline,
-                      label: '${_products!.length - lowCount - outCount} ${l10n.healthyStock}',
-                      color: AppStatusColors.fg(context, AppStatus.success),
-                      selected: _stockFilter == 'healthy',
-                      onTap: () => setState(() => _stockFilter = 'healthy'),
-                    ),
-                  ],
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+              child: TextField(
+                controller: _searchCtrl,
+                decoration: InputDecoration(
+                  hintText: l10n.search,
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  suffixIcon: _query.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear, size: 18),
+                          tooltip: MaterialLocalizations.of(
+                            context,
+                          ).closeButtonLabel,
+                          onPressed: () {
+                            _debounceTimer?.cancel();
+                            _searchCtrl.clear();
+                            _query = '';
+                            _load();
+                          },
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: cs.surfaceContainerLow,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
+                onChanged: _onSearchChanged,
               ),
             ),
 
-          Expanded(child: _buildList(context, l10n, cs)),
-        ],
-      )),
+            // Summary strip with interactive filtering
+            if (_products != null && _products!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _SummaryChip(
+                        icon: Icons.inventory_2_outlined,
+                        label: '${_products!.length} ${l10n.all}',
+                        color: cs.primary,
+                        selected: _stockFilter == 'all',
+                        onTap: () => setState(() => _stockFilter = 'all'),
+                      ),
+                      const SizedBox(width: 8),
+                      _SummaryChip(
+                        icon: Icons.warning_amber_rounded,
+                        label: '$lowCount ${l10n.lowStock}',
+                        color: AppStatusColors.fg(context, AppStatus.warning),
+                        selected: _stockFilter == 'low',
+                        onTap: () => setState(() => _stockFilter = 'low'),
+                      ),
+                      const SizedBox(width: 8),
+                      _SummaryChip(
+                        icon: Icons.cancel_outlined,
+                        label: '$outCount ${l10n.outOfStock}',
+                        color: cs.error,
+                        selected: _stockFilter == 'out',
+                        onTap: () => setState(() => _stockFilter = 'out'),
+                      ),
+                      const SizedBox(width: 8),
+                      _SummaryChip(
+                        icon: Icons.check_circle_outline,
+                        label:
+                            '${_products!.length - lowCount - outCount} ${l10n.healthyStock}',
+                        color: AppStatusColors.fg(context, AppStatus.success),
+                        selected: _stockFilter == 'healthy',
+                        onTap: () => setState(() => _stockFilter = 'healthy'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+            Expanded(child: _buildList(context, l10n, cs)),
+          ],
+        ),
+      ),
     );
   }
 
   Widget _buildList(
-      BuildContext context, AppLocalizations l10n, ColorScheme cs) {
+    BuildContext context,
+    AppLocalizations l10n,
+    ColorScheme cs,
+  ) {
     if (_error != null) {
       return Center(
         child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.error_outline, size: 48, color: cs.error),
-              const SizedBox(height: 12),
-              Text(l10n.operationFailed),
-              const SizedBox(height: 12),
-              FilledButton.tonal(
-                  onPressed: _load, child: Text(l10n.retry)),
-            ]),
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.error_outline, size: 48, color: cs.error),
+            const SizedBox(height: 12),
+            Text(l10n.operationFailed),
+            const SizedBox(height: 12),
+            FilledButton.tonal(onPressed: _load, child: Text(l10n.retry)),
+          ],
+        ),
       );
     }
 
@@ -916,32 +999,37 @@ class _InventoryScreenState extends State<InventoryScreen> {
     List<Product> products = _products!;
     if (_stockFilter == 'low') {
       products = products
-          .where((p) =>
-              p.stockQuantity > 0 &&
-              p.minStock > 0 &&
-              p.stockQuantity <= p.minStock)
+          .where(
+            (p) =>
+                p.stockQuantity > 0 &&
+                p.minStock > 0 &&
+                p.stockQuantity <= p.minStock,
+          )
           .toList();
     } else if (_stockFilter == 'out') {
       products = products.where((p) => p.stockQuantity <= 0).toList();
     } else if (_stockFilter == 'healthy') {
       products = products
-          .where((p) =>
-              p.stockQuantity > 0 &&
-              (p.minStock <= 0 || p.stockQuantity > p.minStock))
+          .where(
+            (p) =>
+                p.stockQuantity > 0 &&
+                (p.minStock <= 0 || p.stockQuantity > p.minStock),
+          )
           .toList();
     }
     if (products.isEmpty) {
       return Center(
         child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.warehouse_outlined,
-                  size: 72, color: cs.outline),
-              const SizedBox(height: 12),
-              Text(l10n.noProducts,
-                  style: TextStyle(
-                      color: cs.onSurfaceVariant, fontSize: 15)),
-            ]),
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.warehouse_outlined, size: 72, color: cs.outline),
+            const SizedBox(height: 12),
+            Text(
+              l10n.noProducts,
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 15),
+            ),
+          ],
+        ),
       );
     }
 
@@ -954,19 +1042,18 @@ class _InventoryScreenState extends State<InventoryScreen> {
         itemBuilder: (context, i) {
           final p = products[i];
           final stockOut = p.stockQuantity <= 0;
-          final stockLow = !stockOut &&
-              p.minStock > 0 &&
-              p.stockQuantity <= p.minStock;
+          final stockLow =
+              !stockOut && p.minStock > 0 && p.stockQuantity <= p.minStock;
           final color = stockOut
               ? cs.error
               : stockLow
-                  ? AppStatusColors.fg(context, AppStatus.warning)
-                  : AppStatusColors.fg(context, AppStatus.success);
+              ? AppStatusColors.fg(context, AppStatus.warning)
+              : AppStatusColors.fg(context, AppStatus.success);
           final statusLabel = stockOut
               ? l10n.outOfStock
               : stockLow
-                  ? l10n.lowStock
-                  : l10n.inStock;
+              ? l10n.lowStock
+              : l10n.inStock;
 
           final pct = p.minStock > 0
               ? (p.stockQuantity / (p.minStock * 2)).clamp(0.0, 1.0)
@@ -999,8 +1086,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       stockOut
                           ? Icons.cancel_outlined
                           : stockLow
-                              ? Icons.warning_amber_outlined
-                              : Icons.check_circle_outline,
+                          ? Icons.warning_amber_outlined
+                          : Icons.check_circle_outline,
                       color: color,
                       size: 22,
                     ),
@@ -1015,25 +1102,33 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         Row(
                           children: [
                             Expanded(
-                              child: Text(p.name,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis),
+                              child: Text(
+                                p.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: color.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(6),
                               ),
-                              child: Text(statusLabel,
-                                  style: TextStyle(
-                                      fontSize: 9,
-                                      color: color,
-                                      fontWeight: FontWeight.w700)),
+                              child: Text(
+                                statusLabel,
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  color: color,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -1041,19 +1136,23 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         Row(
                           children: [
                             Text(
-                              FormatUtils.formatQuantity(p.stockQuantity,
-                                  unit: p.unit),
+                              FormatUtils.formatQuantity(
+                                p.stockQuantity,
+                                unit: p.unit,
+                              ),
                               style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                  color: color),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                                color: color,
+                              ),
                             ),
                             if (p.minStock > 0)
                               Text(
                                 ' / ${FormatUtils.formatQuantity(p.minStock)}',
                                 style: TextStyle(
-                                    fontSize: 12,
-                                    color: cs.onSurfaceVariant),
+                                  fontSize: 12,
+                                  color: cs.onSurfaceVariant,
+                                ),
                               ),
                             const Spacer(),
                           ],
@@ -1065,8 +1164,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                             value: pct,
                             minHeight: 5,
                             backgroundColor: cs.surfaceContainerHighest,
-                            valueColor:
-                                AlwaysStoppedAnimation(color),
+                            valueColor: AlwaysStoppedAnimation(color),
                           ),
                         ),
                       ],
@@ -1117,63 +1215,79 @@ class _SummaryChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(20),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: selected
+            ? color.withValues(alpha: 0.22)
+            : color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(20),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: selected
-                ? color.withValues(alpha: 0.22)
-                : color.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: selected ? color : color.withValues(alpha: 0.25),
-              width: selected ? 1.5 : 1.0,
+        border: Border.all(
+          color: selected ? color : color.withValues(alpha: 0.25),
+          width: selected ? 1.5 : 1.0,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              color: color,
+              fontWeight: selected ? FontWeight.bold : FontWeight.w600,
             ),
           ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 13, color: color),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                color: color,
-                fontWeight: selected ? FontWeight.bold : FontWeight.w600,
-              ),
-            ),
-          ]),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 }
 
 class _QtyBox extends StatelessWidget {
   final String label;
   final String value;
   final Color color;
-  const _QtyBox(
-      {required this.label, required this.value, required this.color});
+  const _QtyBox({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: color.withValues(alpha: 0.2)),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: color.withValues(alpha: 0.2)),
+    ),
+    child: Column(
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 22,
+            color: color,
+          ),
         ),
-        child: Column(children: [
-          Text(value,
-              style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 22,
-                  color: color)),
-          const SizedBox(height: 2),
-          Text(label,
-              style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant),
-              textAlign: TextAlign.center),
-        ]),
-      );
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ],
+    ),
+  );
 }
 
 extension _FirstOrNull<T> on Iterable<T> {

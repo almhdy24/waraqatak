@@ -1203,6 +1203,18 @@ class BackupService {
             }
           }
         }
+        // Stage 4: replaced with the backup's; defaults re-seeded.
+        for (final t in _stage4Tables) {
+          if (!await tableExists(t)) continue;
+          await txn.delete(t);
+          if (data[t] is List) {
+            final cols = await getTableCols(t);
+            for (final row in _convertRows(data[t])) {
+              await txn.insert(t, sanitizeRow(row, cols));
+            }
+          }
+        }
+        await DatabaseHelper.ensureWarehouses(txn);
         // S2-14: cheques reference the replaced contacts/documents.
         await txn.delete('cheques');
         if (data.containsKey('cheques') && data['cheques'] is List) {
@@ -1580,6 +1592,13 @@ class BackupService {
     'budget_lines', // S3-13 (planning data, same replace-on-restore rule)
   ];
 
+  /// Stage 4 tables (backup/restore; replaced with the backup's, older
+  /// backups have none). Extended by later S4 tasks.
+  static const _stage4Tables = [
+    'warehouses', // S4-03 (default row re-seeded after restore)
+    'stock_transfers',
+  ];
+
   /// S3-06 manual journal tables (backup/restore).
   static const _manualJournalTables = [
     'manual_journal_entries',
@@ -1616,6 +1635,7 @@ class BackupService {
         for (final t in _reconciliationTables) t: await txn.query(t),
         for (final t in _manualJournalTables) t: await txn.query(t),
         for (final t in _fixedAssetTables) t: await txn.query(t),
+        for (final t in _stage4Tables) t: await txn.query(t),
         'payment_method_account_history': await txn.query(
           'payment_method_account_history',
         ),

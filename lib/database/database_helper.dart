@@ -52,7 +52,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 60;
+  static const int dbVersion = 61;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -800,6 +800,7 @@ class DatabaseHelper {
     await ensureManualJournal(db); // S3-06
     await ensureFixedAssets(db); // S3-12
     await ensureBudgets(db); // S3-13
+    await ensureWarehouses(db); // S4-03
 
     if (version >= 29) {
       await AccessDao.createAccessControlTables(db);
@@ -1835,6 +1836,17 @@ class DatabaseHelper {
         PermissionRegistry.accountsManage,
       );
     }
+
+    if (oldVersion < 61 && newVersion >= 61) {
+      // S4-03: warehouses (default row; existing stock stays in it) and
+      // transfers; managers of warehouses = roles that adjust stock.
+      await ensureWarehouses(db);
+      await grantPermissionLike(
+        db,
+        PermissionRegistry.warehousesManage,
+        PermissionRegistry.stockAdjust,
+      );
+    }
   }
 
   /// S2-R6: an active installment plan splits the invoice balance at plan
@@ -2668,6 +2680,10 @@ class DatabaseHelper {
   /// data, never posted; additive, idempotent).
   static Future<void> ensureBudgets(DatabaseExecutor db) =>
       _ensureBudgetsImpl(db);
+
+  /// S4-03: warehouses + transfers; `warehouse_id` NULL = default (id 1).
+  static Future<void> ensureWarehouses(DatabaseExecutor db) =>
+      _ensureWarehousesImpl(db);
 
   /// Seeds standard 13-account chart into accounts table if not already present.
   static Future<void> seedAccounts(DatabaseExecutor db) async {
@@ -4292,6 +4308,73 @@ class DatabaseHelper {
     ''', args);
   }
 
+  // ========== Warehouses (S4-03) ==========
+  /// Seeded default warehouse; movements/documents with NULL warehouse_id
+  /// belong to it (all pre-S4-03 data).
+  static const int defaultWarehouseId = 1;
+
+  /// app_settings key: 'true' = sales check stock in the document's
+  /// warehouse and transfers are allowed. Default off: product totals only
+  /// (figures unchanged; movements are still tagged).
+  static const String warehousesEnabledSetting = 'warehouses_enabled';
+
+  Future<bool> isWarehousesEnabled({DatabaseExecutor? txn}) async =>
+      (await getSetting(warehousesEnabledSetting, txn: txn)) == 'true';
+
+  /// Requires `settings.manage`; audited.
+  Future<void> setWarehousesEnabled(bool enabled) async {
+    AccessGuard.require(PermissionRegistry.settingsManage);
+    final db = await database;
+    await db.transaction((txn) async {
+      final old = await isWarehousesEnabled(txn: txn);
+      if (old == enabled) return;
+      await setSetting(
+        warehousesEnabledSetting,
+        enabled ? 'true' : 'false',
+        txn: txn,
+      );
+      await AuditService.instance.logEvent(
+        txn,
+        'warehouses_enabled_changed',
+        entityType: 'setting',
+        details: 'enabled=$old->$enabled',
+      );
+    });
+  }
+
+  /// On-hand base quantity of [productId] in [warehouseId]. A non-default
+  /// warehouse holds the sum of its movements; the default one holds the
+  /// product total minus every other warehouse, so totals never diverge
+  /// from `products.stock_quantity` (legacy rows without movements included).
+  Future<double> warehouseOnHand(
+    DatabaseExecutor txn,
+    int productId,
+    int warehouseId,
+  ) async {
+    if (warehouseId != defaultWarehouseId) {
+      final r = await txn.rawQuery(
+        'SELECT COALESCE(SUM(quantity), 0) AS q FROM stock_movements '
+        'WHERE product_id = ? AND warehouse_id = ?',
+        [productId, warehouseId],
+      );
+      return (r.first['q'] as num?)?.toDouble() ?? 0.0;
+    }
+    final p = await txn.query(
+      'products',
+      columns: ['stock_quantity'],
+      where: 'id = ?',
+      whereArgs: [productId],
+    );
+    if (p.isEmpty) return 0.0;
+    final total = (p.first['stock_quantity'] as num?)?.toDouble() ?? 0.0;
+    final r = await txn.rawQuery(
+      'SELECT COALESCE(SUM(quantity), 0) AS q FROM stock_movements '
+      'WHERE product_id = ? AND warehouse_id IS NOT NULL AND warehouse_id != ?',
+      [productId, defaultWarehouseId],
+    );
+    return total - ((r.first['q'] as num?)?.toDouble() ?? 0.0);
+  }
+
   // ========== Returns in reports (S2-15) ==========
   /// app_settings key: 'true' = sales/purchase totals on the dashboard,
   /// period summary and VAT/discount report are net of issued returns
@@ -5383,6 +5466,7 @@ class DatabaseHelper {
     DatabaseExecutor txn,
     Iterable<dynamic> items, {
     int? documentId,
+    int? warehouseId,
   }) async {
     final Map<int, double> requiredBaseQtyByProduct = {};
     for (final raw in items) {
@@ -5410,6 +5494,21 @@ class DatabaseHelper {
     }
 
     if (requiredBaseQtyByProduct.isEmpty) return;
+
+    // S4-03: with warehouses ON, availability is checked in the document's
+    // warehouse (explicit, else the stored document's); OFF = product total.
+    int? checkWarehouse;
+    if (await isWarehousesEnabled(txn: txn)) {
+      checkWarehouse = warehouseId;
+      if (checkWarehouse == null && documentId != null) {
+        final w = await txn.rawQuery(
+          'SELECT warehouse_id FROM documents WHERE id = ?',
+          [documentId],
+        );
+        if (w.isNotEmpty) checkWarehouse = w.first['warehouse_id'] as int?;
+      }
+      checkWarehouse ??= defaultWarehouseId;
+    }
 
     final Map<int, double> previouslyDeductedByProduct = {};
     if (documentId != null) {
@@ -5442,8 +5541,9 @@ class DatabaseHelper {
       final pType = pRows.first['type'] as String? ?? 'product';
       if (pType != 'product') continue;
 
-      final currentStock =
-          (pRows.first['stock_quantity'] as num?)?.toDouble() ?? 0.0;
+      final currentStock = checkWarehouse == null
+          ? (pRows.first['stock_quantity'] as num?)?.toDouble() ?? 0.0
+          : await warehouseOnHand(txn, productId, checkWarehouse);
       final previouslyDeducted = previouslyDeductedByProduct[productId] ?? 0.0;
       final availableStock = currentStock + previouslyDeducted;
 
@@ -5765,6 +5865,7 @@ class DatabaseHelper {
         notes: doc.notes,
         relatedDocumentId: doc.relatedDocumentId,
         categoryId: doc.categoryId,
+        warehouseId: doc.warehouseId, // S4-03
         equityKind: doc.equityKind,
         status: doc.status,
         currencyCode: doc.currencyCode,
@@ -5866,7 +5967,11 @@ class DatabaseHelper {
 
       // Pre-check stock availability for non-draft invoices
       if (doc.type == 'invoice' && !isDraft && strictStock) {
-        await _assertSaleStockAvailable(txn, items);
+        await _assertSaleStockAvailable(
+          txn,
+          items,
+          warehouseId: doc.warehouseId,
+        );
       }
 
       for (final item in items) {
@@ -6287,7 +6392,7 @@ class DatabaseHelper {
             'quantity': (m['quantity'] as num).toDouble(),
             'base_quantity': (m['quantity'] as num).toDouble(),
           },
-      ]);
+      ], warehouseId: doc.warehouseId);
     }
     for (final m in mvs) {
       final qty = (m['quantity'] as num).toDouble();
@@ -6733,7 +6838,7 @@ class DatabaseHelper {
             'quantity': l.quantity,
             'base_quantity': l.quantity,
           },
-      ]);
+      ], warehouseId: original.warehouseId);
     }
 
     final docNumber = await getNextDocumentNumber(txn, doc.type);
@@ -6741,6 +6846,7 @@ class DatabaseHelper {
       type: doc.type,
       documentNumber: docNumber,
       date: doc.date,
+      warehouseId: original.warehouseId, // S4-03: same stock location
       contactId: original.contactId,
       recipientName: original.recipientName,
       recipientPhone: original.recipientPhone,
@@ -7383,6 +7489,14 @@ class DatabaseHelper {
         );
       }
 
+      // S4-03: stock of an issued document stays where it was moved; a
+      // different warehouse would split its movements.
+      if (oldStatus != DocumentStatus.draft &&
+          doc.warehouseId != null &&
+          doc.warehouseId != oldDoc.warehouseId) {
+        throw StateError('Cannot change the warehouse of an issued document');
+      }
+
       if ((oldType == 'payment_receipt' || oldType == 'expense_voucher') &&
           doc.relatedDocumentId != oldDoc.relatedDocumentId) {
         throw StateError(
@@ -7440,7 +7554,12 @@ class DatabaseHelper {
 
       // Authoritative stock availability check before any writes or reversals occur
       if (doc.type == 'invoice' && !newIsDraft && strictStock) {
-        await _assertSaleStockAvailable(txn, newItems, documentId: doc.id);
+        await _assertSaleStockAvailable(
+          txn,
+          newItems,
+          documentId: doc.id,
+          warehouseId: doc.warehouseId ?? oldDoc.warehouseId,
+        );
       }
 
       final oldWasIssued =
@@ -10125,7 +10244,11 @@ class DatabaseHelper {
       if (doc.type == 'invoice') {
         if (strictStock) {
           // Authoritative stock availability check
-          await _assertSaleStockAvailable(txn, items);
+          await _assertSaleStockAvailable(
+            txn,
+            items,
+            warehouseId: doc.warehouseId,
+          );
         }
         for (final item in items) {
           final productId = item['product_id'] as int?;

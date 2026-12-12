@@ -422,6 +422,7 @@ class _StockMovementsScreenState extends State<StockMovementsScreen> {
     StockMovement.typeCancellation => l10n.documentCancellation,
     StockMovement.typeSaleReturn => l10n.salesReturn,
     StockMovement.typePurchaseReturn => l10n.purchaseReturn,
+    StockMovement.typeTransfer => l10n.stockTransfer,
     _ => type,
   };
 

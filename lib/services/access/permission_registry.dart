@@ -80,6 +80,7 @@ abstract final class PermissionRegistry {
   static const String stockViewCost = 'stock.view_cost';
   static const String stocktakeManage = 'stocktake.manage';
   static const String stocktakeFinalize = 'stocktake.finalize';
+  static const String warehousesManage = 'warehouses.manage'; // S4-03
 
   // Products & Pricing
   static const String productsView = 'products.view';
@@ -220,6 +221,7 @@ abstract final class PermissionRegistry {
       group: PermissionGroup.stock,
       isSensitive: true,
     ),
+    PermissionItem(key: warehousesManage, group: PermissionGroup.stock),
 
     // Products & Pricing
     PermissionItem(key: productsView, group: PermissionGroup.products),
