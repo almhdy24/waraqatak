@@ -81,6 +81,16 @@
 | S4-R | Independent review of S4-03..S4-13 | DONE | 02abca7, c321463, 6bbad78, 6d70375, e9b84a9, 00a10b2 | see handoff FINAL REVIEW |
 | REL | Release prep 1.5.0+33 | DONE | chore(release): 1.5.0+33 | version bump, notes AR/EN (<=500 chars), CHANGELOG [1.5.0], docs/release-notes-1.5.0.md; not pushed, not tagged |
 
+## L10N-AR (Arabic unification, branch l10n/arabic-unify)
+
+| Step | Status | Commit | Notes |
+|---|---|---|---|
+| 1 Glossary | DONE | (glossary commit) | docs/GLOSSARY_AR.md, D-L10N-AR |
+| 2 Audit | DONE | - | 2396 _t pairs extracted and read; hard-coded Arabic in lib/ scanned (license notifications, repair service) |
+| 3 Fix AR | IN PROGRESS | | |
+| 4 Fix EN | IN PROGRESS | | |
+| 5 Verify (lint, compliance, analyze, CI) | TODO | | |
+
 ## Decisions
 
 - RELEASE (user request, end of run): prepare version bump, AR/EN notes (<=500 chars), CHANGELOG, local git tag. Building/uploading to Google Play is NOT possible from this phone (no flutter build, no signing keys): left for CI/PC.

@@ -311,3 +311,15 @@ A document never commits without its journal entries. A posting bug blocks the s
 ## D-S4-12/13 — Import helpers, labels, onboarding, forecast (2026-12-12)
 
 - Contacts import never overwrites: duplicates (name or phone, per type, against the file and the database) are skipped and counted; balances stay with the opening-balances wizard. Labels: one PDF page per label (50 x 30 mm, Code 128), printed through the system print dialog. Checklist steps are derived from data (no stored state). Forecast = net invoice sales (minus cancellations and sales returns) over the last 30 days; read-only.
+
+## D-L10N-AR — Arabic language unification (2026-12-12)
+
+- Reference: `docs/GLOSSARY_AR.md` (one term per concept, AR + EN). Text-only changes: no key renames, no logic, no DB seeds (chart-of-accounts names and seeded expense categories/payment methods stay as stored; their display getters in l10n keep the accounting names).
+- Cancelled status is written «ملغى» (correct form of مُلغًى), not «ملغي»; feminine/plural «ملغاة» unchanged.
+- Money in = «إيصال دفع» everywhere (was mixed with «سند قبض»); money out = «سند مصروف» (was mixed with «سند صرف»).
+- Status of payment = «مدفوع / مدفوع جزئياً / غير مدفوع» (installment and report labels used «مسدد»).
+- Receivable/payable outside the chart of accounts: «المستحق لك» / «المستحق عليك» (replaces «مديونية»، «ديون … (مستحقات/التزامات)»). Chart-of-accounts names (ذمم مدينة/دائنة) kept: accountants expect them and they mirror DB rows.
+- Inactive state = «غير نشط»; action = «تعطيل/تفعيل» (replaces «موقوف/إيقاف»).
+- Business alerts screen renamed «تنبيهات العمل» so it no longer shares the title «التنبيهات» with the announcements inbox.
+- Counted nouns: where a string took a bare count before a singular noun («5 فاتورة») it now uses either `_plural` or the label form «النص: 5». No new helper.
+- Pro subscription/price strings and the activation/compliance copy are left untouched (Play compliance).
