@@ -272,6 +272,16 @@ class AppLocalizations {
     ),
     _ => _t('تعذر حفظ المستند', 'Could not save the document'),
   };
+  // S3-14: accountant export pack
+  String get accountantExportTitle =>
+      _t('حزمة المحاسب', 'Accountant export pack');
+  String get accountantExportIntro => _t(
+    'ملفات CSV للفترة: دليل الحسابات، القيود، ميزان المراجعة، قائمة الدخل، الميزانية، أرصدة العملاء والموردين، إقرار الضريبة.',
+    'CSV files for the period: chart of accounts, journal, trial balance, income statement, balance sheet, customer and supplier balances, VAT return.',
+  );
+  String get accountantExportShare => _t('مشاركة الملفات', 'Share files');
+  String get exportCodeHeader => _t('الرمز', 'Code');
+  String get exportReferenceHeader => _t('المرجع', 'Reference');
   // S3-13: budgets
   String get budgetsTitle => _t('الموازنات', 'Budgets');
   String get budgetLabel => _t('الموازنة', 'Budget');

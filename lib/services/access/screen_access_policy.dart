@@ -43,6 +43,7 @@ import '../../screens/reports/supplier_report_screen.dart';
 import '../../screens/reports/tax_discount_report_screen.dart';
 import '../../screens/reports/vat_return_screen.dart';
 import '../../screens/reports/cash_flow_screen.dart';
+import '../../screens/reports/accountant_export_screen.dart';
 import '../../screens/reports/expense_categories_report_screen.dart';
 import '../../screens/cash_shift_screen.dart';
 import '../../screens/installments_screen.dart';
@@ -289,6 +290,9 @@ abstract final class ScreenAccessPolicy {
     CashFlowScreen: const ScreenPolicy.require(
       PermissionRegistry.reportsViewFinancials,
     ), // S3-11
+    AccountantExportScreen: const ScreenPolicy.require(
+      PermissionRegistry.reportsViewFinancials,
+    ), // S3-14 (+ data.export_csv in the service)
     ExpenseCategoriesReportScreen: const ScreenPolicy.require(
       PermissionRegistry.expensesView,
     ),

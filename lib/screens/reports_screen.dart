@@ -22,6 +22,7 @@ import 'reports/supplier_report_screen.dart';
 import 'reports/tax_discount_report_screen.dart';
 import 'reports/vat_return_screen.dart';
 import 'reports/cash_flow_screen.dart';
+import 'reports/accountant_export_screen.dart';
 import 'reports/expense_categories_report_screen.dart';
 import 'stock_movements_screen.dart';
 import '../widgets/responsive.dart';
@@ -203,6 +204,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
             title: l10n.cashFlowTitle,
             subtitle: l10n.cashFlowSubtitle,
             screen: const CashFlowScreen(),
+            permission: PermissionRegistry.reportsViewFinancials,
+          ),
+          _ReportEntry(
+            icon: Icons.folder_zip_outlined,
+            color: const Color(0xFF455A64),
+            title: l10n.accountantExportTitle,
+            subtitle: l10n.accountantExportIntro,
+            screen: const AccountantExportScreen(),
             permission: PermissionRegistry.reportsViewFinancials,
           ),
           _ReportEntry(

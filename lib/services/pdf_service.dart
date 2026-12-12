@@ -235,6 +235,21 @@ class PdfService {
     await SharePlus.instance.share(ShareParams(text: text));
   }
 
+  /// S3-14: shares several CSV files at once (accountant export pack).
+  static Future<void> shareCsvFiles(Map<String, Uint8List> files) async {
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [
+          for (final b in files.values) XFile.fromData(b, mimeType: 'text/csv'),
+        ],
+        fileNameOverrides: [
+          for (final n in files.keys)
+            '${safeFileName(n.endsWith('.csv') ? n.substring(0, n.length - 4) : n)}.csv',
+        ],
+      ),
+    );
+  }
+
   static Future<void> shareCsv({
     required Uint8List bytes,
     required String fileName,
