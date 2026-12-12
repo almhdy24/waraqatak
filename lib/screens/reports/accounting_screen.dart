@@ -12,6 +12,7 @@ import '../../utils/format_utils.dart';
 import '../bank_reconciliation_screen.dart';
 import '../document_detail_screen.dart';
 import '../manual_journal_screen.dart';
+import '../opening_balances_screen.dart';
 import '../chart_of_accounts_screen.dart';
 import '../../services/accounting/ledger_service.dart';
 import '../../services/csv_service.dart';
@@ -1179,6 +1180,21 @@ class _AccountsView extends StatelessWidget {
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const ManualJournalScreen()),
+              ),
+            ),
+          ),
+        // S3-08: opening balances wizard.
+        if (AccessGuard.can(PermissionRegistry.accountsOpeningBalances))
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              icon: const Icon(Icons.start),
+              label: Text(l10n.openingBalancesTitle),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const OpeningBalancesScreen(),
+                ),
               ),
             ),
           ),

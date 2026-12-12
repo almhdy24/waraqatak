@@ -41,6 +41,7 @@ import 'package:warqatek/services/accounting/ledger.dart';
 import 'package:warqatek/services/accounting/payment_account_service.dart';
 import 'package:warqatek/services/accounting/ledger_service.dart';
 import 'package:warqatek/services/accounting/manual_journal_service.dart';
+import 'package:warqatek/services/accounting/opening_balance_service.dart';
 import 'package:warqatek/services/document_service.dart';
 import 'package:warqatek/services/product_service.dart';
 import 'package:warqatek/utils/money_utils.dart';
@@ -190,6 +191,18 @@ void main() {
       final live = <int, String>{};
       final receipts = <int>[];
       var ops = 0;
+      // S3-08: opening balances (AR/AP documents + money entry), settled
+      // later by the random FIFO payments; sometimes one is cancelled.
+      final ro = Random(seed + 5000);
+      final opening = await OpeningBalanceService.post(
+        date: DateTime(2020, 1, 1),
+        receivables: {cust: (1 + ro.nextInt(50000)) / 100.0},
+        payables: {sup: (1 + ro.nextInt(50000)) / 100.0},
+        money: {'1110': (1 + ro.nextInt(90000)) / 100.0, '1125': -1.25},
+      );
+      if (ro.nextBool()) {
+        await DocumentService.cancelDocument(opening.documentIds.first);
+      }
       // S3-06: manual entries (incl. user accounts) and their reversals.
       final rj = Random(seed + 4000);
       final manualIds = <int>[];

@@ -212,6 +212,17 @@ class ManualJournalService {
     }
   }
 
+  /// S3-08: writes a validated, balanced entry (row + journal) inside the
+  /// caller's transaction; [kind] marks system-generated entries
+  /// ('opening'). Callers enforce their own permission and period lock.
+  static Future<int> writeInTxn(
+    Transaction txn, {
+    required DateTime date,
+    required String memo,
+    required List<JournalLineDraft> lines,
+    String? kind,
+  }) => _write(txn, date: date, memo: memo, lines: lines, kind: kind);
+
   static Future<int> _write(
     Transaction txn, {
     required DateTime date,
@@ -219,10 +230,12 @@ class ManualJournalService {
     required List<JournalLineDraft> lines,
     int? reversesManualId,
     int? reversesJournalId,
+    String? kind,
   }) async {
     final id = await txn.insert('manual_journal_entries', {
       'entry_date': _day(date),
       'memo': memo,
+      if (kind != null) 'kind': kind,
       'reverses_manual_id': reversesManualId,
       'created_at': DateTime.now().toIso8601String(),
       'created_by': AccessContext.currentUserId,

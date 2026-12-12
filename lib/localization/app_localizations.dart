@@ -267,6 +267,50 @@ class AppLocalizations {
     'A reversing entry dated at the original date will be posted. This cannot be undone.',
   );
   String get noManualEntries => _t('لا توجد قيود يدوية', 'No manual entries');
+  // S3-08: opening balances wizard
+  String get openingBalancesTitle =>
+      _t('الأرصدة الافتتاحية', 'Opening balances');
+  String get openingBalancesIntro => _t(
+    'أدخل ما لك على العملاء وما عليك للموردين ورصيد النقدية والبنوك في تاريخ البداية. تُرحّل مقابل حقوق الملكية الافتتاحية (3100) مرة واحدة لكل طرف أو حساب؛ للتصحيح ألغِ المستند أو اعكس القيد.',
+    'Enter what customers owe you, what you owe suppliers and your cash/bank balances on the start date. They are posted against opening equity (3100) once per party or account; to correct, cancel the document or reverse the entry.',
+  );
+  String get openingDate => _t('تاريخ الأرصدة الافتتاحية', 'Opening date');
+  String get openingReceivables =>
+      _t('أرصدة العملاء (مدينة)', 'Customer balances (owed to you)');
+  String get openingPayables =>
+      _t('أرصدة الموردين (دائنة)', 'Supplier balances (you owe)');
+  String get openingMoney =>
+      _t('النقدية والبنوك والمحافظ', 'Cash, bank and wallets');
+  String get openingInventory => _t('المخزون الافتتاحي', 'Opening inventory');
+  String openingInventoryPointer(int count, String value) => _t(
+    'المخزون الافتتاحي يُسجّل من شاشة المنتج (الكمية الافتتاحية): $count حركة بقيمة $value.',
+    'Opening inventory is entered per product (opening stock): $count movements worth $value.',
+  );
+  String get openingAlreadyPosted => _t('مُرحّل مسبقاً', 'Already posted');
+  String get openingPostConfirm => _t(
+    'ترحيل الأرصدة الافتتاحية؟ لا يمكن تعديلها بعد الترحيل، فقط إلغاؤها أو عكسها.',
+    'Post the opening balances? They cannot be edited afterwards, only cancelled or reversed.',
+  );
+  String get openingEquityTotal =>
+      _t('الأثر على حقوق الملكية الافتتاحية', 'Effect on opening equity');
+  String get postAction => _t('ترحيل', 'Post');
+  String openingBalanceErrorMessage(String code) => switch (code) {
+    'nothing_to_post' => _t('لا توجد أرصدة لترحيلها', 'No balances to post'),
+    'invalid_amount' => _t('مبلغ غير صالح', 'Invalid amount'),
+    'already_has_opening' => _t(
+      'يوجد رصيد افتتاحي مُرحّل لهذا الطرف أو الحساب؛ ألغِه أو اعكسه أولاً',
+      'This party or account already has an opening balance; cancel or reverse it first',
+    ),
+    'invalid_account' => _t('حساب غير صالح', 'Invalid account'),
+    'invalid_contact' => _t('جهة اتصال غير صالحة', 'Invalid contact'),
+    _ => _t('تعذر ترحيل الأرصدة الافتتاحية', 'Could not post opening balances'),
+  };
+  String get perm_accounts_opening_balances_name =>
+      _t('الأرصدة الافتتاحية', 'Opening Balances');
+  String get perm_accounts_opening_balances_desc => _t(
+    'ترحيل الأرصدة الافتتاحية للعملاء والموردين والنقدية والبنوك',
+    'Post opening balances of customers, suppliers, cash and bank',
+  );
   String manualJournalErrorMessage(String code) => switch (code) {
     'memo_required' => _t('أدخل بيان القيد', 'Enter the entry memo'),
     'too_few_lines' => _t(
@@ -4448,6 +4492,8 @@ class AppLocalizations {
         return perm_journal_manual_name;
       case 'equity.record':
         return perm_equity_record_name;
+      case 'accounts.opening_balances':
+        return perm_accounts_opening_balances_name;
       case 'settings.manage':
         return perm_settings_manage_name;
       case 'payment_methods.manage':
@@ -4587,6 +4633,8 @@ class AppLocalizations {
         return perm_journal_manual_desc;
       case 'equity.record':
         return perm_equity_record_desc;
+      case 'accounts.opening_balances':
+        return perm_accounts_opening_balances_desc;
       case 'settings.manage':
         return perm_settings_manage_desc;
       case 'payment_methods.manage':

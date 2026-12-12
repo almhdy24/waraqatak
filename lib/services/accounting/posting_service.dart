@@ -202,7 +202,11 @@ class PostingService {
         ),
         if (netMinor > 0)
           JournalLineDraft(
-            accountCode: Accounts.salesRevenue.code,
+            // S3-08: an opening receivable is brought forward against
+            // opening equity, not sold.
+            accountCode: doc.equityKind == 'opening'
+                ? Accounts.openingEquity.code
+                : Accounts.salesRevenue.code,
             creditMinor: netMinor,
           ),
         if (taxMinor > 0)
@@ -346,15 +350,17 @@ class PostingService {
 
     if (totalMinor <= 0) return;
 
-    final (stockedMinor, expensedMinor) = _purchaseSplit(
-      doc,
-      items,
-      products,
-      netMinor,
-      decimalDigits,
-    );
+    final isOpening = doc.equityKind == 'opening'; // S3-08
+    final (stockedMinor, expensedMinor) = isOpening
+        ? (0, 0)
+        : _purchaseSplit(doc, items, products, netMinor, decimalDigits);
 
     final lines = <JournalLineDraft>[
+      if (isOpening && netMinor > 0)
+        JournalLineDraft(
+          accountCode: Accounts.openingEquity.code,
+          debitMinor: netMinor,
+        ),
       if (stockedMinor > 0)
         JournalLineDraft(
           accountCode: Accounts.inventory.code,

@@ -1196,6 +1196,7 @@ class BusinessReportingService {
         SUM(CASE WHEN status NOT IN ('draft', 'cancelled') THEN remaining ELSE 0 END) AS credit_sales
       FROM documents
       WHERE type = 'invoice'
+        AND ${DatabaseHelper.notOpeningSql()}
         AND date >= ? AND date <= ?
         AND (currency_code = ? OR currency_code IS NULL)
     ''',
@@ -1546,6 +1547,7 @@ class BusinessReportingService {
       WHERE date >= ? AND date <= ?
         AND status NOT IN ('draft', 'cancelled')
         AND type IN ('invoice', 'purchase'${netReturns ? ", 'sales_return', 'purchase_return'" : ''})
+        AND ${DatabaseHelper.notOpeningSql()}
         AND (currency_code = ? OR currency_code IS NULL)
       GROUP BY type
       ''',
@@ -1604,6 +1606,7 @@ class BusinessReportingService {
       WHERE date >= ? AND date <= ?
         AND status NOT IN ('draft', 'cancelled')
         AND type IN ('invoice', 'purchase'${netReturns ? ", 'sales_return', 'purchase_return'" : ''})
+        AND ${DatabaseHelper.notOpeningSql()}
         AND (tax_amount > 0 OR discount > 0)
         AND (currency_code = ? OR currency_code IS NULL)
       ORDER BY date DESC

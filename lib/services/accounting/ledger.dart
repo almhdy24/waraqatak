@@ -585,7 +585,14 @@ class LedgerBuilder {
             debit: d.total,
             contactId: d.contactId,
           ),
-          if (net.abs() > _eps) JournalLine(Accounts.salesRevenue, credit: net),
+          if (net.abs() > _eps)
+            JournalLine(
+              // S3-08: opening receivable against opening equity.
+              d.equityKind == 'opening'
+                  ? Accounts.openingEquity
+                  : Accounts.salesRevenue,
+              credit: net,
+            ),
           if (d.taxAmount.abs() > _eps)
             JournalLine(Accounts.vatOutput, credit: d.taxAmount),
         ],
@@ -653,11 +660,12 @@ class LedgerBuilder {
   static void _purchase(Document d, LedgerInput input, List<JournalEntry> out) {
     final items = input.itemsByDocument[d.id] ?? const <DocumentItem>[];
     final net = d.total - d.taxAmount;
+    final isOpening = d.equityKind == 'opening'; // S3-08
     double stocked = 0;
     for (final it in items) {
       if (_isStocked(it, input.products)) stocked += _allocatedNet(d, it);
     }
-    final expensed = net - stocked;
+    final expensed = isOpening ? 0.0 : net - stocked;
     out.add(
       JournalEntry(
         date: d.date,
@@ -665,6 +673,8 @@ class LedgerBuilder {
         documentId: d.id,
         reference: d.documentNumber,
         lines: [
+          if (isOpening && net.abs() > _eps)
+            JournalLine(Accounts.openingEquity, debit: net),
           if (stocked.abs() > _eps)
             JournalLine(Accounts.inventory, debit: stocked),
           if (expensed.abs() > _eps)

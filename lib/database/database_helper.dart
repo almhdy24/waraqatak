@@ -50,7 +50,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 56;
+  static const int dbVersion = 57;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -1788,6 +1788,17 @@ class DatabaseHelper {
       await ensureChartOfAccounts(db);
       await ensureEquityKindColumn(db);
     }
+
+    if (oldVersion < 57 && newVersion >= 57) {
+      // S3-08: manual_journal_entries.kind ('opening') + least-privilege
+      // grant to roles that can close accounting periods.
+      await ensureManualJournal(db);
+      await grantPermissionLike(
+        db,
+        PermissionRegistry.accountsOpeningBalances,
+        PermissionRegistry.accountingPeriodLock,
+      );
+    }
   }
 
   /// S2-R6: an active installment plan splits the invoice balance at plan
@@ -1955,9 +1966,17 @@ class DatabaseHelper {
         reverses_manual_id INTEGER,
         journal_entry_id INTEGER,
         created_at TEXT NOT NULL,
-        created_by TEXT
+        created_by TEXT,
+        kind TEXT
       )
     ''');
+    // S3-08: kind = 'opening' for opening-balance entries (cash/bank).
+    final cols = await db.rawQuery('PRAGMA table_info(manual_journal_entries)');
+    if (!cols.any((c) => c['name'] == 'kind')) {
+      await db.execute(
+        'ALTER TABLE manual_journal_entries ADD COLUMN kind TEXT',
+      );
+    }
     await db.execute(
       'CREATE UNIQUE INDEX IF NOT EXISTS idx_manual_journal_reverses '
       'ON manual_journal_entries(reverses_manual_id) '
@@ -5778,7 +5797,34 @@ class DatabaseHelper {
     bool posSale = false,
   }) async {
     final db = await database;
-    return db.transaction((txn) async {
+    return db.transaction(
+      (txn) => insertDocumentWithItemsTxn(
+        txn,
+        doc,
+        items,
+        contact: contact,
+        payNowMethod: payNowMethod,
+        strictStock: strictStock,
+        overrideCreditLimit: overrideCreditLimit,
+        posSale: posSale,
+      ),
+    );
+  }
+
+  /// Body of [insertDocumentWithItems] inside the caller's transaction
+  /// (S3-08: the opening-balances wizard inserts several documents and a
+  /// manual entry atomically).
+  Future<int> insertDocumentWithItemsTxn(
+    Transaction txn,
+    Document doc,
+    List<DocumentItem> items, {
+    Contact? contact,
+    String? payNowMethod,
+    bool strictStock = true,
+    bool overrideCreditLimit = false,
+    bool posSale = false,
+  }) async {
+    {
       final bRows = await txn.query('businesses', limit: 1);
       final baseCurrency = bRows.isNotEmpty
           ? (bRows.first['currency_code'] as String? ?? 'SDG')
@@ -5814,7 +5860,11 @@ class DatabaseHelper {
         );
       }
 
-      if (doc.type == 'purchase') {
+      final isOpening = doc.equityKind == openingEquityKind;
+      if (isOpening) {
+        // S3-08: opening balance of a customer/supplier (no goods).
+        AccessGuard.require(PermissionRegistry.accountsOpeningBalances);
+      } else if (doc.type == 'purchase') {
         AccessGuard.require(PermissionRegistry.purchasesCreate);
       } else if (doc.type == 'payment_receipt' ||
           doc.type == 'expense_voucher') {
@@ -5832,7 +5882,9 @@ class DatabaseHelper {
         contactId = contact.id ?? await txn.insert('contacts', contact.toMap());
       }
 
-      final docNumber = await getNextDocumentNumber(txn, doc.type);
+      final docNumber = isOpening
+          ? await _nextOpeningNumber(txn, doc.type)
+          : await getNextDocumentNumber(txn, doc.type);
       var newDoc = Document(
         type: doc.type,
         documentNumber: docNumber,
@@ -5857,7 +5909,34 @@ class DatabaseHelper {
         status: doc.status,
         currencyCode: doc.currencyCode,
       );
-      if (doc.equityKind != null) {
+      if (isOpening) {
+        // S3-08: an opening balance is an issued invoice (receivable) or
+        // purchase (payable) of one contact, without lines, tax, discount
+        // or payment, posted against opening equity 3100. One active
+        // opening balance per contact (cancel = append-only reversal).
+        if ((doc.type != 'invoice' && doc.type != 'purchase') ||
+            contactId == null ||
+            items.isNotEmpty ||
+            doc.status != DocumentStatus.issued ||
+            doc.paid != 0 ||
+            doc.taxAmount != 0 ||
+            doc.discount != 0 ||
+            doc.total <= 0 ||
+            doc.relatedDocumentId != null ||
+            payNowMethod != null) {
+          throw ArgumentError('Invalid opening balance document');
+        }
+        final dup = await txn.query(
+          'documents',
+          columns: ['id'],
+          where: "contact_id = ? AND equity_kind = ? AND status != 'cancelled'",
+          whereArgs: [contactId, openingEquityKind],
+          limit: 1,
+        );
+        if (dup.isNotEmpty) {
+          throw StateError('opening_balance_exists');
+        }
+      } else if (doc.equityKind != null) {
         // S3-07: owner equity vouchers are standalone, base currency.
         final ok =
             (doc.equityKind == 'drawing' && doc.type == 'expense_voucher') ||
@@ -6139,7 +6218,10 @@ class DatabaseHelper {
       }
 
       // S2-04: credit limit on the final remaining (after pay-now/upfront).
-      await _enforceCreditLimitTxn(txn, docId, override: overrideCreditLimit);
+      // S3-08: an opening balance records a debt that already exists.
+      if (!isOpening) {
+        await _enforceCreditLimitTxn(txn, docId, override: overrideCreditLimit);
+      }
 
       final itemRows = await txn.query(
         'document_items',
@@ -6189,7 +6271,7 @@ class DatabaseHelper {
       }
 
       return docId;
-    });
+    }
   }
 
   // ========== Returns (S2-01) ==========
@@ -10609,6 +10691,43 @@ class DatabaseHelper {
     });
   }
 
+  /// S3-08: `documents.equity_kind` of opening-balance invoices/purchases.
+  static const String openingEquityKind = 'opening';
+
+  /// S3-08: SQL condition (optional alias) leaving opening balances out of
+  /// sales/purchase totals (they are balances brought forward, not trade).
+  static String notOpeningSql([String alias = '']) {
+    final a = alias.isEmpty ? '' : '$alias.';
+    return "COALESCE(${a}equity_kind, '') != '$openingEquityKind'";
+  }
+
+  /// S3-08: opening balances get their own numbers (OB-C-00001 customers,
+  /// OB-S-00001 suppliers) so invoice/purchase sequences keep no gaps.
+  Future<String> _nextOpeningNumber(DatabaseExecutor txn, String type) async {
+    final prefix = type == 'invoice' ? 'OB-C' : 'OB-S';
+    var n =
+        ((await txn.rawQuery(
+                  'SELECT COUNT(*) c FROM documents WHERE type = ? AND '
+                  'equity_kind = ?',
+                  [type, openingEquityKind],
+                )).first['c']
+                as num)
+            .toInt() +
+        1;
+    while (true) {
+      final candidate = '$prefix-${n.toString().padLeft(5, '0')}';
+      final used = await txn.query(
+        'documents',
+        columns: ['id'],
+        where: 'type = ? AND document_number = ?',
+        whereArgs: [type, candidate],
+        limit: 1,
+      );
+      if (used.isEmpty) return candidate;
+      n++;
+    }
+  }
+
   Future<String> getNextDocumentNumber(
     DatabaseExecutor txn,
     String type,
@@ -10761,7 +10880,7 @@ class DatabaseHelper {
     final netReturns = await isReturnsInReportsEnabled();
     final result = await db.rawQuery('''
       SELECT
-        SUM(CASE WHEN type = 'invoice' THEN total
+        SUM(CASE WHEN type = 'invoice' AND ${notOpeningSql()} THEN total
                  ${netReturns ? "WHEN type = 'sales_return' THEN -total" : ''}
                  ELSE 0 END) as sales,
         SUM(CASE WHEN type = 'invoice' THEN remaining ELSE 0 END) as outstanding
@@ -10811,9 +10930,9 @@ class DatabaseHelper {
       '''
       SELECT
         currency_code,
-        COALESCE(SUM(CASE WHEN type = 'invoice'  THEN total
+        COALESCE(SUM(CASE WHEN type = 'invoice' AND ${notOpeningSql()} THEN total
           ${netReturns ? "WHEN type = 'sales_return' THEN -total" : ''} ELSE 0 END), 0) AS sales,
-        COALESCE(SUM(CASE WHEN type = 'purchase' THEN total
+        COALESCE(SUM(CASE WHEN type = 'purchase' AND ${notOpeningSql()} THEN total
           ${netReturns ? "WHEN type = 'purchase_return' THEN -total" : ''} ELSE 0 END), 0) AS purchases
       FROM documents
       WHERE status NOT IN ('${DocumentStatus.draft}', '${DocumentStatus.cancelled}')

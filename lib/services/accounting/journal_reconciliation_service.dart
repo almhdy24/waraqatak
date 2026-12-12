@@ -166,7 +166,10 @@ class JournalReconciliationService {
         // Sales revenue (4100) + VAT output (2120) net credits
         for (final l in lines) {
           final code = l['account_code'] as String;
-          if (code == Accounts.salesRevenue.code || code == Accounts.vatOutput.code) {
+          // S3-08: opening receivables credit opening equity 3100.
+          if (code == Accounts.salesRevenue.code ||
+              code == Accounts.vatOutput.code ||
+              code == Accounts.openingEquity.code) {
             journalDocTotalMinor += ((l['credit_minor'] as num).toInt() - (l['debit_minor'] as num).toInt());
           }
         }
@@ -176,6 +179,7 @@ class JournalReconciliationService {
           final code = l['account_code'] as String;
           if (code == Accounts.inventory.code ||
               code == Accounts.operatingExpenses.code ||
+              code == Accounts.openingEquity.code || // S3-08
               code == Accounts.vatInput.code) {
             journalDocTotalMinor += ((l['debit_minor'] as num).toInt() - (l['credit_minor'] as num).toInt());
           }
