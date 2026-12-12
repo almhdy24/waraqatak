@@ -1600,6 +1600,7 @@ class BackupService {
     'warehouses', // S4-03 (default row re-seeded after restore)
     'stock_transfers',
     'stock_batches', // S4-04
+    'product_bundle_items', // S4-06
   ];
 
   /// S3-06 manual journal tables (backup/restore).

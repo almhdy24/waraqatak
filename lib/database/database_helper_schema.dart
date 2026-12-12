@@ -421,3 +421,22 @@ Future<void> _ensureStockBatchesImpl(DatabaseExecutor db) async {
     'ON stock_batches(product_id, expiry_date)',
   );
 }
+
+/// S4-06: product variants (a variant is a normal product pointing at its
+/// parent) and bundle definitions (components per bundle product).
+Future<void> _ensureVariantsBundlesImpl(DatabaseExecutor db) async {
+  await _addColumnIfMissing(db, 'products', 'parent_product_id', 'INTEGER');
+  await _addColumnIfMissing(db, 'products', 'variant_label', 'TEXT');
+  await db.execute('''
+      CREATE TABLE IF NOT EXISTS product_bundle_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        bundle_product_id INTEGER NOT NULL,
+        component_product_id INTEGER NOT NULL,
+        quantity REAL NOT NULL
+      )
+    ''');
+  await db.execute(
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_bundle_items_key '
+    'ON product_bundle_items(bundle_product_id, component_product_id)',
+  );
+}
