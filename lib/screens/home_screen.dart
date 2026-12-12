@@ -297,10 +297,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (_error != null) {
       return Scaffold(
         body: ResponsiveCenter(
-          child: AppErrorState(
-            message: l10n.operationFailed,
-            onRetry: _load,
-          ),
+          child: AppErrorState(message: l10n.operationFailed, onRetry: _load),
         ),
       );
     }
@@ -351,7 +348,8 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       width: double.infinity,
                       height: 52,
                       child: FilledButton.icon(
-                        onPressed: () => _openScreen(const BusinessSetupScreen()),
+                        onPressed: () =>
+                            _openScreen(const BusinessSetupScreen()),
                         icon: const Icon(Icons.store_rounded),
                         label: Text(l10n.setupBusiness),
                       ),
@@ -522,7 +520,10 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               l10n.salesPeriod,
                               '${_numFmt.format(sales)} $currencySymbol',
                               icon: Icons.trending_up_rounded,
-                              color: AppStatusColors.fg(context, AppStatus.success),
+                              color: AppStatusColors.fg(
+                                context,
+                                AppStatus.success,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -531,7 +532,10 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               l10n.purchasesPeriod,
                               '${_numFmt.format(purchases)} $currencySymbol',
                               icon: Icons.shopping_cart_outlined,
-                              color: AppStatusColors.fg(context, AppStatus.warning),
+                              color: AppStatusColors.fg(
+                                context,
+                                AppStatus.warning,
+                              ),
                             ),
                           ),
                         ],
@@ -580,7 +584,10 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               '${_numFmt.format(supplierPayable)} $currencySymbol',
                               icon: Icons.store_outlined,
                               color: supplierPayable > 0
-                                  ? AppStatusColors.fg(context, AppStatus.warning)
+                                  ? AppStatusColors.fg(
+                                      context,
+                                      AppStatus.warning,
+                                    )
                                   : cs.outline,
                               subtitle: l10n.allTimeBalance,
                             ),
@@ -658,7 +665,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             Icon(
                               AppIcons.chevronForward(context),
                               size: 18,
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
                             ),
                           ],
                         ),
@@ -774,7 +783,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         color: Theme.of(context).colorScheme.surface,
                         borderRadius: AppDesignTokens.br12,
                         border: Border.all(
-                          color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.6),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.outlineVariant.withValues(alpha: 0.6),
                         ),
                         boxShadow: AppDesignTokens.softShadow(context),
                       ),
@@ -785,11 +796,18 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             color: primaryColor.withValues(alpha: 0.08),
                             borderRadius: AppDesignTokens.br8,
                           ),
-                          child: Icon(_iconForType(doc.type), color: primaryColor, size: 20),
+                          child: Icon(
+                            _iconForType(doc.type),
+                            color: primaryColor,
+                            size: 20,
+                          ),
                         ),
                         title: Text(
                           doc.documentNumber,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
                         subtitle: Text(
                           doc.recipientName?.isNotEmpty == true
@@ -799,7 +817,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                           ),
                         ),
                         trailing: Column(
@@ -808,7 +828,10 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           children: [
                             Text(
                               '${_numFmt.format(doc.total)} ${doc.currencySymbol}',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
                             ),
                             const SizedBox(height: 3),
                             StatusBadge(status: doc.status),
