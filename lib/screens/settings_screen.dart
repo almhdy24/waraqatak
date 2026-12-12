@@ -182,7 +182,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return switch (s.status) {
       EntitlementStatus.trialActive =>
-        '${s.trialDaysRemaining} ${l10n.daysLeftInTrial}',
+        '${l10n.daysLeftInTrial}: ${s.trialDaysRemaining}',
       EntitlementStatus.licensed =>
         s.licenseExpiresAt != null
             ? '${l10n.licenseExpiresOn} ${AppDateUtils.formatDate(s.licenseExpiresAt!.toLocal())}'

@@ -846,7 +846,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     switch (e.status) {
       case EntitlementStatus.trialActive:
         isWarning = e.trialDaysRemaining <= 5;
-        message = '${e.trialDaysRemaining} ${l10n.daysLeftInTrial}';
+        message = '${l10n.daysLeftInTrial}: ${e.trialDaysRemaining}';
         status = isWarning ? AppStatus.warning : AppStatus.success;
         actionLabel = l10n.enterActivationKeyAction;
         onAction = _openActivationScreen;

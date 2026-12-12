@@ -647,7 +647,7 @@ void main() {
 
     test('entity types are converted to user-friendly Arabic without exposing raw tables', () {
       expect(l10nAr.diagnosticEntityType('document_items'), equals('بنود المستندات'));
-      expect(l10nAr.diagnosticEntityType('products'), equals('أصناف المخزون'));
+      expect(l10nAr.diagnosticEntityType('products'), equals('المنتجات'));
       expect(l10nAr.diagnosticEntityType('stock_movements'), equals('حركات المخزون'));
       expect(l10nAr.diagnosticEntityType('documents'), equals('مستندات'));
       expect(l10nAr.diagnosticEntityType('document_payments'), equals('سجلات المدفوعات'));

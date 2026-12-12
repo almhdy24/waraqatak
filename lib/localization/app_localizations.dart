@@ -928,7 +928,10 @@ class AppLocalizations {
     'تم حفظ النسخة في الموقع المحدد',
     'Backup saved to the selected location',
   );
-  String get backupSaveFailed => _t('فشل حفظ النسخة', 'Failed to save backup');
+  String get backupSaveFailed => _t(
+    'تعذّر حفظ النسخة. تأكد من وجود مساحة كافية ثم حاول مرة أخرى.',
+    'Could not save the backup. Make sure there is enough free space, then try again.',
+  );
   String get confirmRestore =>
       _t('استعادة النسخة الاحتياطية؟', 'Restore backup?');
   String get restoreWarning => _t(
@@ -1086,8 +1089,8 @@ class AppLocalizations {
   String get backupInvalidFormat =>
       _t('صيغة ملف النسخة الاحتياطية غير صالحة', 'Invalid backup file format');
   String get backupIntegrityFailed => _t(
-    'فشل التحقق من سلامة البيانات بعد الاستعادة، وتمت إعادة بياناتك السابقة',
-    'Data integrity check failed after the restore, so your previous data was put back',
+    'تعذّر التحقق من سلامة البيانات بعد الاستعادة، لذلك أُعيدت بياناتك السابقة كما كانت',
+    'The data could not be verified after the restore, so your previous data was put back',
   );
   String get backupUnencryptedCloudConfirm => _t(
     'رفع نسخة غير مشفرة إلى السحابة سيحفظ بيانات نشاطك التجاري على Google Drive دون حماية بكلمة مرور. هل تريد المتابعة بدون تشفير؟',
@@ -1806,11 +1809,13 @@ class AppLocalizations {
   );
   String get restartNow => _t('إعادة التشغيل الآن', 'Restart Now');
   String get updateCheckFailed => _t(
-    'تعذر التحقق من التحديثات حالياً',
-    'Unable to check for updates at this time',
+    'تعذّر التحقق من التحديثات الآن. حاول مرة أخرى لاحقاً.',
+    'Could not check for updates right now. Try again later.',
   );
-  String get updateFailed =>
-      _t('تعذر إكمال التحديث', 'Unable to complete update');
+  String get updateFailed => _t(
+    'تعذّر إكمال التحديث. حاول مرة أخرى لاحقاً.',
+    'Could not complete the update. Try again later.',
+  );
   String get updateNonPlayInstall => _t(
     'التحديثات التلقائية متوفرة فقط للتطبيقات المثبتة عبر متجر Google Play',
     'In-app updates are only available for apps installed from Google Play',
@@ -1835,7 +1840,7 @@ class AppLocalizations {
       _t('تجاوزت حد الأجهزة', 'Device Limit Reached');
   // Trial
   String get daysLeftInTrial =>
-      _t('يوم متبقٍ في التجربة', 'day(s) left in trial');
+      _t('الأيام المتبقية في التجربة', 'Trial days left');
   String get trialFreeDays =>
       _t('14 يوماً مجاناً — بدون قيود', '14 days free — no limits');
   // Actions
@@ -1903,7 +1908,7 @@ class AppLocalizations {
     'Device identifier copied to clipboard',
   );
   String get supportFromAboutPage => _t(
-    'إذا استمرت المشكلة، يمكنك طلب الدعم الفني من صفحة "حول التطبيق".',
+    'إذا استمرت المشكلة، تواصل مع الدعم الفني من صفحة «عن ورقتك».',
     'If the problem continues, contact support from the About page.',
   );
   String get openAboutPage => _t('صفحة «عن ورقتك»', 'About page');
@@ -1942,8 +1947,8 @@ class AppLocalizations {
   String get licenseScreenRedesignTitle =>
       _t('تفعيل ورقتك Pro', 'Activate Waraqatak Pro');
   String trialActiveStatusWithDays(int days) => _t(
-    'لديك تجربة مجانية لمدة 14 يوماً لجميع مميزات ورقتك Pro. المتبقي: $days يوم.',
-    'You have a 14-day free trial for all Waraqatak Pro features. $days day(s) remaining.',
+    'لديك تجربة مجانية لمدة 14 يوماً لجميع ميزات ورقتك Pro. الأيام المتبقية: $days.',
+    'You have a 14-day free trial for all Waraqatak Pro features. Days left: $days.',
   );
   String get trialExpiredStatusMessage => _t(
     'انتهت التجربة المجانية. يمكنك إدخال مفتاح التفعيل للاستمرار في استخدام ميزات Pro.',
@@ -1962,7 +1967,7 @@ class AppLocalizations {
   String get alreadyHaveKeyTitle =>
       _t('لديك مفتاح تفعيل؟', 'Already have a key?');
   String get enterKeyHintText => _t(
-    'الصق المفتاح هنا ثم اضغط "تفعيل".',
+    'الصق المفتاح هنا ثم اضغط «تفعيل».',
     'Paste the key here and tap "Activate".',
   );
   String get activationKeyHelperText => _t(
@@ -1986,7 +1991,7 @@ class AppLocalizations {
   String get emailAddressCopied =>
       _t('تم نسخ عنوان البريد الإلكتروني', 'Email address copied to clipboard');
   String get licenseLoadError => _t(
-    'تعذر تحميل بيانات الترخيص. يرجى إعادة المحاولة.',
+    'تعذّر تحميل بيانات الترخيص. حاول مرة أخرى.',
     'Could not load license data. Please try again.',
   );
   String get licenseDetailsTitle =>
@@ -2056,14 +2061,14 @@ class AppLocalizations {
       _t('إزالة المفتاح من هذا الجهاز', 'Remove key from this device');
   String get removeKeyConfirmTitle => _t('إزالة المفتاح؟', 'Remove key?');
   String get removeKeyConfirmBody => _t(
-    'سيُزال مفتاح التفعيل من هذا الجهاز ويُفكّ ارتباطه بالخادم. المفتاح نفسه لا يُلغى ويمكنك إدخاله مجدداً. وإن كانت التجربة المجانية لا تزال سارية فستعود إليها.',
+    'سيُزال مفتاح التفعيل من هذا الجهاز ويُفكّ ارتباطه بالخادم. المفتاح نفسه لا يُلغى ويمكنك إدخاله مرة أخرى. وإن كانت التجربة المجانية لا تزال سارية فستعود إليها.',
     'The activation key will be unlinked and removed from this device only. The key is not cancelled and you can enter it again. If your free trial is still valid, you will return to it.',
   );
   String get removeKeyConfirmAction => _t('إزالة', 'Remove');
   String get keyRemovedSnack =>
       _t('تمت إزالة المفتاح من هذا الجهاز.', 'Key removed from this device.');
   String get keyRemovedServerNotReleased => _t(
-    'أُزيل المفتاح من هذا الجهاز، لكن تعذّر تحرير الجهاز على الخادم. أعد إدخال المفتاح وأزله مجدداً عند توفر الإنترنت، أو تواصل مع الدعم.',
+    'أُزيل المفتاح من هذا الجهاز، لكن تعذّر تحرير الجهاز على الخادم. أعد إدخال المفتاح وأزله مرة أخرى عند توفر الإنترنت، أو تواصل مع الدعم.',
     'The key was removed from this device, but the device could not be released on the server. Re-enter the key and remove it again when you are online, or contact support.',
   );
 
@@ -2291,7 +2296,7 @@ class AppLocalizations {
     'Drag to move or drag corners to resize',
   );
   String get pdfSealInvalidFormat => _t(
-    'صيغة غير مدعومة. يرجى اختيار صورة PNG أو JPG',
+    'صيغة غير مدعومة. اختر صورة PNG أو JPG',
     'Unsupported format. Please select a PNG or JPG image',
   );
   String get pdfSealOversized => _t(
@@ -2660,7 +2665,7 @@ class AppLocalizations {
     _ => _t('تعذر تنفيذ العملية', 'Operation failed'),
   };
   String get sessionStatusCompleted => _t('مكتمل', 'Completed');
-  String get sessionStatusCancelled => _t('ملغي', 'Cancelled');
+  String get sessionStatusCancelled => _t('ملغى', 'Cancelled');
   String get cancelStocktakeSession => _t('إلغاء جلسة الجرد', 'Cancel Session');
   String get confirmCancelSession => _t(
     'هل تريد إلغاء جلسة الجرد دون تسوية؟',
@@ -3045,8 +3050,8 @@ class AppLocalizations {
   String get diagnosticsNoFindingsForFilter =>
       _t('لا توجد ملاحظات في هذا التصنيف', 'No findings in this category');
   String get diagnosticsExecutionFailed => _t(
-    'تعذر إكمال فحص قاعدة البيانات',
-    'Failed to complete database diagnostics',
+    'تعذّر إكمال فحص البيانات. حاول مرة أخرى.',
+    'Could not complete the data check. Try again.',
   );
   String get diagnosticsViewAffectedRecords =>
       _t('عرض السجلات المتأثرة', 'View Affected Records');
@@ -3081,7 +3086,7 @@ class AppLocalizations {
     }
     return switch (entityType) {
       'document_items' => 'بنود المستندات',
-      'products' => 'أصناف المخزون',
+      'products' => 'المنتجات',
       'stock_movements' => 'حركات المخزون',
       'documents' => 'مستندات',
       'document_payments' => 'سجلات المدفوعات',
@@ -3148,11 +3153,11 @@ class AppLocalizations {
     'Current data will be replaced by the selected backup. A local safety backup is created automatically first.',
   );
   String get googleDriveSignInRequired => _t(
-    'يرجى تسجيل الدخول بحساب Google أولاً',
+    'سجّل الدخول بحساب Google أولاً',
     'Please sign in with a Google account first',
   );
   String get googleDriveErrorGeneric => _t(
-    'تعذّر الاتصال بـ Google Drive. تأكد من الإنترنت ثم حاول مجدداً.',
+    'تعذّر الاتصال بـ Google Drive. تأكد من الإنترنت ثم حاول مرة أخرى.',
     'Could not connect to Google Drive. Check your internet connection and try again.',
   );
   String get googleDriveErrorAuthExpired => _t(
@@ -3160,15 +3165,15 @@ class AppLocalizations {
     'Session expired. Please reconnect your Google account.',
   );
   String get googleDriveErrorRestoreCorrupt => _t(
-    'فشلت الاستعادة: ملف النسخة الاحتياطية غير صالح أو تالف.',
-    'Restore failed: Backup file is invalid or corrupted.',
+    'تعذّرت الاستعادة: ملف النسخة الاحتياطية غير صالح أو تالف. اختر نسخة أخرى.',
+    'Restore failed: the backup file is invalid or corrupted. Choose another backup.',
   );
   String get googleDriveSignInCancelled => _t(
     'تم إلغاء تسجيل الدخول أو لم يتم إكمال التحقق.',
     'Sign-in was cancelled or verification was not completed.',
   );
   String get googleDriveErrorConfig => _t(
-    'تعذّر ربط حساب Google على هذا الجهاز. يُرجى التحقق من إعدادات Google Cloud وشهادة التطبيق، ثم المحاولة مجدداً.',
+    'تعذّر ربط حساب Google على هذا الجهاز. تحقّق من إعدادات Google Cloud وشهادة التطبيق، ثم حاول مرة أخرى.',
     'Could not link your Google account on this device. Verify the Google Cloud settings and the app certificate, then try again.',
   );
   String get googleDriveDeleteBackup => _t('حذف النسخة', 'Delete Backup');
@@ -3234,12 +3239,12 @@ class AppLocalizations {
     'Repair completed and data integrity verified',
   );
   String get repairPartial => _t(
-    'اكتملت بعض الإصلاحات، يرجى مراجعة المشكلات المتبقية',
+    'اكتملت بعض الإصلاحات. راجع المشكلات المتبقية',
     'Some repairs were completed. Please review the remaining issues.',
   );
   String get repairFailed => _t(
-    'فشل الإصلاح وتم التراجع عن المعاملة بالكامل للحفاظ على البيانات',
-    'Repair failed, and the transaction was fully rolled back to protect your data',
+    'تعذّر الإصلاح، ولم يُحفظ أي تغيير حفاظاً على بياناتك',
+    'The repair could not be completed, and no changes were saved to protect your data',
   );
   String get repairTabAll => _t('الكل', 'All');
   String get repairTabAuto => _t('قابل للإصلاح التلقائي', 'Auto-Repairable');
@@ -3744,7 +3749,7 @@ class AppLocalizations {
   String get disableMultiUserButton =>
       _t('تعطيل تعدد المستخدمين', 'Disable Multi-User');
   String get disableMultiUserConfirm => _t(
-    'هل تريد تعطيل تعدد المستخدمين؟ سيعود النظام لوضع المستخدم الفردي المباشر.',
+    'تعطيل وضع تعدد المستخدمين؟ سيعود التطبيق إلى وضع المستخدم الواحد.',
     'Disable multi-user mode? The app will return to direct single-user mode.',
   );
   String get enterPin => _t('أدخل رمز PIN', 'Enter PIN');
@@ -3810,8 +3815,8 @@ class AppLocalizations {
     'Audit log is intact and tamper-free (hash chain is valid)',
   );
   String get auditIntegrityTampered => _t(
-    'تحذير: تم الكشف عن تلاعب أو انقطاع في سجل التدقيق!',
-    'Warning: Tampering or corruption detected in audit log!',
+    'تحذير: سجل التدقيق تعرّض لتعديل أو انقطاع. راجع السجلات أو تواصل مع الدعم.',
+    'Warning: the audit log was changed or broken. Review the records or contact support.',
   );
   String get autoLockSetting =>
       _t('القفل التلقائي عند عدم النشاط', 'Auto-Lock Inactivity Timeout');
@@ -3887,7 +3892,7 @@ class AppLocalizations {
   String get permGroup_products_label =>
       _t('المنتجات والتسعير', 'Products & Pricing');
   String get permGroup_contacts_label =>
-      _t('العملاء والموردين', 'Customers & Suppliers');
+      _t('العملاء والموردون', 'Customers & Suppliers');
   String get permGroup_dashboard_label => _t('لوحة المعلومات', 'Dashboard');
   String get permGroup_reports_label => _t('التقارير والمؤشرات', 'Reports');
   String get permGroup_data_label =>
@@ -3895,7 +3900,7 @@ class AppLocalizations {
   String get permGroup_system_label =>
       _t('إدارة النظام والنسخ', 'System & Backup');
   String get permGroup_settings_label =>
-      _t('إعدادات النشاط والضرائب', 'Settings');
+      _t('إعدادات النشاط التجاري والضرائب', 'Settings');
   String get permGroup_access_label =>
       _t('المستخدمون والصلاحيات', 'Users & Roles');
 
@@ -3949,7 +3954,7 @@ class AppLocalizations {
   String get perm_sales_edit_price_name =>
       _t('تعديل سعر البيع يدوياً', 'Manual Price Override');
   String get perm_sales_edit_price_desc => _t(
-    'تغيير سعر بيع الصنف أثناء إنشاء الفاتورة',
+    'تغيير سعر بيع المنتج أثناء إنشاء الفاتورة',
     'Change item unit price on the invoice',
   );
   String get perm_sales_edit_discount_name =>
@@ -4023,12 +4028,12 @@ class AppLocalizations {
     'Record cash or bank payments on invoices',
   );
   String get perm_vouchers_create_name => _t(
-    'إنشاء سندات القبض والصرف',
+    'إنشاء إيصالات الدفع وسندات المصروف',
     'Create Payment Receipts and Expense Vouchers',
   );
   String get perm_vouchers_create_desc => _t(
-    'إصدار سندات مالية مستقلة للمصروفات والقبض',
-    'Issue financial receipt and payment vouchers',
+    'إصدار إيصالات دفع وسندات مصروف مستقلة',
+    'Issue standalone payment receipts and expense vouchers',
   );
   String get perm_expenses_manage_categories_name =>
       _t('إدارة بنود المصروفات', 'Manage Expense Categories');
@@ -4037,7 +4042,7 @@ class AppLocalizations {
   String get perm_expenses_view_name =>
       _t('عرض سندات المصروفات', 'View Expense Vouchers');
   String get perm_expenses_view_desc => _t(
-    'الاطلاع على سجل المصروفات وسندات الصرف',
+    'الاطلاع على المصروفات وسندات المصروف',
     'View operating expenses and expense vouchers',
   );
   String get perm_stock_adjust_name =>
@@ -4067,18 +4072,18 @@ class AppLocalizations {
   String get perm_products_view_name =>
       _t('عرض قائمة المنتجات', 'View Products Catalog');
   String get perm_products_view_desc => _t(
-    'تصفح قائمة الأصناف والباركود وسعر البيع',
+    'تصفح قائمة المنتجات والباركود وسعر البيع',
     'Browse product catalog, barcodes, and sale prices',
   );
   String get perm_products_manage_name =>
       _t('إضافة وتعديل المنتجات والوحدات', 'Create and Edit Products & Units');
   String get perm_products_manage_desc => _t(
-    'إنشاء أصناف جديدة وتعديل الأسعار والوحدات',
+    'إضافة منتجات جديدة وتعديل الأسعار والوحدات',
     'Add products and manage pricing and units',
   );
   String get perm_products_delete_name => _t('حذف المنتجات', 'Delete Products');
   String get perm_products_delete_desc => _t(
-    'حذف أو تعطيل الأصناف غير المستخدمة',
+    'حذف أو تعطيل المنتجات غير المستخدمة',
     'Delete or deactivate unused products',
   );
   String get perm_products_view_cost_name => _t(
@@ -4086,7 +4091,7 @@ class AppLocalizations {
     'View Purchase Price and Average Cost',
   );
   String get perm_products_view_cost_desc => _t(
-    'إظهار سعر التكلفة وسعر الشراء في شاشات الأصناف',
+    'إظهار سعر التكلفة وسعر الشراء في شاشات المنتجات',
     'Show purchase price and average cost on product views',
   );
   String get perm_products_view_wholesale_name =>
@@ -4098,7 +4103,7 @@ class AppLocalizations {
   String get perm_pricing_manage_name =>
       _t('إدارة التسعير الجماعي', 'Bulk Pricing Management');
   String get perm_pricing_manage_desc => _t(
-    'تطبيق زيادات أو تخفيضات جماعية على أسعار الأصناف',
+    'تطبيق زيادات أو تخفيضات جماعية على أسعار المنتجات',
     'Apply bulk price adjustments across catalog',
   );
   String get perm_pricing_rates_name => _t(
@@ -4128,17 +4133,17 @@ class AppLocalizations {
     'Delete contacts not referenced in documents',
   );
   String get perm_contacts_view_balances_name => _t(
-    'الاطلاع على مديونيات وحسابات العملاء والموردين',
-    'View Balances, Debts, and Account Statements',
+    'الاطلاع على أرصدة العملاء والموردين وكشوف حساباتهم',
+    'View Balances and Account Statements',
   );
   String get perm_contacts_view_balances_desc => _t(
-    'عرض إجمالي ديون العملاء ومستحقات الموردين وكشف الحساب',
+    'عرض المستحق لك على العملاء والمستحق عليك للموردين وكشوف الحساب',
     'View receivables, payables, and account statements',
   );
   String get perm_contacts_set_credit_limit_name =>
       _t('تحديد حد الائتمان للعملاء', 'Set Customer Credit Limits');
   String get perm_contacts_set_credit_limit_desc => _t(
-    'تعديل الحد الأقصى لمديونية العميل',
+    'تعديل الحد الأقصى للمبلغ المستحق على العميل',
     'Change the maximum open balance allowed for a customer',
   );
   String get perm_shifts_open_name => _t('فتح وردية', 'Open Cash Shift');
@@ -4182,11 +4187,11 @@ class AppLocalizations {
     'Issue a credit sale above the customer credit limit when blocking is on',
   );
   String get perm_dashboard_view_totals_name => _t(
-    'عرض إجماليات المبيعات والأرباح بالرئيسية',
+    'عرض إجماليات المبيعات والأرباح في الرئيسية',
     'View Dashboard Totals and Revenue Metrics',
   );
   String get perm_dashboard_view_totals_desc => _t(
-    'إظهار بطاقات إجمالي مبيعات اليوم والديون بالرئيسية',
+    'إظهار بطاقات مبيعات اليوم والمبالغ المستحقة في الرئيسية',
     'Show sales revenue cards and summary metrics on home',
   );
   String get perm_reports_view_sales_name =>
@@ -4202,13 +4207,13 @@ class AppLocalizations {
     'View purchases spending and supplier invoices',
   );
   String get perm_reports_view_receivables_name =>
-      _t('تقرير الديون والمستحقات', 'Receivables and Payables Report');
+      _t('تقرير المستحق لك وعليك', 'Receivables and Payables Report');
   String get perm_reports_view_receivables_desc => _t(
-    'تقرير أرصدة ومطالبات العملاء والموردين',
+    'أرصدة العملاء والموردين وأعمار الديون',
     'View aging debts and supplier balances',
   );
   String get perm_reports_view_inventory_cost_name => _t(
-    'تقرير تقييم المخزون وأرباح الأصناف',
+    'تقرير تقييم المخزون وأرباح المنتجات',
     'Inventory Valuation and Profit Reports',
   );
   String get perm_reports_view_inventory_cost_desc => _t(
@@ -4232,13 +4237,13 @@ class AppLocalizations {
   String get perm_data_export_csv_name =>
       _t('تصدير البيانات إلى ملفات CSV', 'Export Data to CSV / Excel');
   String get perm_data_export_csv_desc => _t(
-    'تصدير قائمة الأصناف والبيانات إلى ملفات خارجية',
+    'تصدير قائمة المنتجات والبيانات إلى ملفات خارجية',
     'Export catalog and records to external spreadsheets',
   );
   String get perm_data_import_csv_name =>
       _t('استيراد البيانات من ملفات CSV', 'Import Data from CSV');
   String get perm_data_import_csv_desc => _t(
-    'إدخال أصناف وقوائم أسعار من ملفات CSV خارجية',
+    'استيراد المنتجات والأسعار من ملفات CSV',
     'Batch import products and prices from CSV',
   );
   String get perm_backup_create_name =>
@@ -4272,7 +4277,7 @@ class AppLocalizations {
   String get perm_accounts_manage_name =>
       _t('إدارة دليل الحسابات', 'Manage Chart of Accounts');
   String get perm_accounts_manage_desc => _t(
-    'إضافة حسابات المستخدم وتعديل أسمائها وإيقافها',
+    'إضافة حسابات جديدة وتعديل أسمائها وتعطيلها',
     'Add user accounts, rename and deactivate them',
   );
   String get perm_accounts_reconcile_name =>
@@ -4299,7 +4304,7 @@ class AppLocalizations {
   );
   String get perm_settings_manage_desc => _t(
     'تغيير اسم النشاط التجاري والشعار والخيارات العامة',
-    'Update store profile, branding, and global settings',
+    'Update business profile, branding, and general settings',
   );
   String get perm_payment_methods_manage_name =>
       _t('إدارة طرق الدفع والحسابات', 'Manage Payment Methods');
@@ -4665,10 +4670,10 @@ class AppLocalizations {
     'You can request this permission from the system Owner or an administrator.',
   );
   String get accessDeniedLockedHint => _t(
-    'الجلسة مقفلة. يرجى إدخال رمز PIN أو تسجيل الدخول للمتابعة.',
+    'الجلسة مقفلة. أدخل رمز PIN أو سجّل الدخول للمتابعة.',
     'The session is locked. Please enter your PIN or log in to continue.',
   );
-  String get accessDeniedBack => _t('العودة', 'Go Back');
+  String get accessDeniedBack => _t('رجوع', 'Go Back');
   String get accessDeniedGoToLock =>
       _t('التبديل إلى شاشة القفل', 'Switch to Lock Screen');
   String get accessGenericPermission =>
@@ -4679,7 +4684,7 @@ class AppLocalizations {
   String get errUnauthenticated =>
       _t('يجب تسجيل الدخول للمتابعة', 'Please log in to continue');
   String get errSessionLocked => _t(
-    'الجلسة مقفلة. يرجى إدخال رمز PIN',
+    'الجلسة مقفلة. أدخل رمز PIN',
     'The session is locked. Please enter your PIN.',
   );
   String get errOwnerOnly =>
@@ -4733,7 +4738,7 @@ class AppLocalizations {
   String get errDisplayNameRequired =>
       _t('الاسم الظاهر مطلوب', 'Display name is required');
   String get errUsernameTaken => _t(
-    'اسم المستخدم مسجل مسبقاً، يرجى اختيار اسم آخر',
+    'اسم المستخدم مسجل مسبقاً. اختر اسماً آخر',
     'Username is already taken',
   );
   String get errUsernameInvalid => _t(
@@ -4756,16 +4761,16 @@ class AppLocalizations {
     'This account is disabled. Contact the business owner.',
   );
   String errAccountLocked(String duration) => _t(
-    'الحساب مقفل مؤقتاً، يرجى المحاولة بعد $duration',
+    'الحساب مقفل مؤقتاً. حاول مرة أخرى بعد $duration',
     'Your account is temporarily locked. Try again in $duration.',
   );
   String errAttemptsRemaining(int count) => _t(
-    'المحاولات المتبقية قبل تعليق الحساب: $count',
+    'المحاولات المتبقية قبل قفل الحساب مؤقتاً: $count',
     '$count attempts remaining before temporary lockout',
   );
   String errDeviceThrottled(String duration) => _t(
-    'تم تجاوز المحاولات المسموحة على هذا الجهاز، انتظر $duration',
-    'Too many attempts on this device. Please wait $duration.',
+    'تجاوزت عدد المحاولات المسموح على هذا الجهاز. حاول مرة أخرى بعد $duration',
+    'Too many attempts on this device. Try again in $duration.',
   );
   String get errNoPasswordSet => _t(
     'لم يتم تعيين كلمة مرور لهذا الحساب',
@@ -4787,8 +4792,8 @@ class AppLocalizations {
   String get errRecoveryCodeInvalid =>
       _t('رمز الاسترداد غير صالح', 'Recovery code is invalid');
   String errRecoveryLocked(String duration) => _t(
-    'الاسترداد مقفل مؤقتاً لكثرة المحاولات، انتظر $duration',
-    'Recovery is temporarily locked due to too many attempts. Please wait $duration.',
+    'الاسترداد مقفل مؤقتاً لكثرة المحاولات. حاول مرة أخرى بعد $duration',
+    'Recovery is temporarily locked after too many attempts. Try again in $duration.',
   );
   String get errOwnerCannotBeDisabled =>
       _t('لا يمكن تعطيل حساب المالك', 'Owner account cannot be disabled');
@@ -4813,7 +4818,7 @@ class AppLocalizations {
   String get errRoleNameRequired =>
       _t('اسم الدور مطلوب', 'Role name is required');
   String get errUnexpected => _t(
-    'حدث خطأ غير متوقع، يرجى المحاولة مجدداً',
+    'حدث خطأ غير متوقع. حاول مرة أخرى.',
     'An unexpected error occurred. Please try again.',
   );
   String get actorSystem => _t('النظام', 'System');
@@ -4882,8 +4887,8 @@ class AppLocalizations {
       _t('جارٍ التحقق من السجلات…', 'Verifying audit records…');
 
   String get ownerPinHelper => _t(
-    'اختياري: رمز PIN للدخول السريع من شاشة البيع بدون إدخال كلمة المرور كاملة',
-    'Optional: a PIN for quick unlock without typing the full password',
+    'اختياري: رمز PIN لفتح القفل بسرعة دون كتابة كلمة المرور كاملة',
+    'Optional: a PIN to unlock quickly without typing the full password',
   );
   String get securingAccount => _t('جارٍ تأمين الحساب…', 'Securing account…');
   String get accessBack => _t('رجوع', 'Back');
@@ -4896,8 +4901,8 @@ class AppLocalizations {
   String get securityInitFailedTitle =>
       _t('تعذر التحقق من إعدادات الأمان', 'Cannot verify security settings');
   String get securityInitFailedBody => _t(
-    'فشلت قراءة إعدادات الأمان. تم إبقاء التطبيق مقفلاً لحماية البيانات.',
-    'Could not read the security settings. The app was kept locked to protect your data.',
+    'تعذّرت قراءة إعدادات الأمان، لذلك بقي التطبيق مقفلاً لحماية بياناتك. أعد تشغيل التطبيق، وإن تكرر الخطأ تواصل مع الدعم.',
+    'Could not read the security settings, so the app stayed locked to protect your data. Restart the app, and contact support if it keeps happening.',
   );
   String disableUserConfirm(String name) =>
       _t('هل تريد تعطيل المستخدم $name؟', 'Disable user $name?');
@@ -4930,7 +4935,7 @@ class AppLocalizations {
   );
 
   String get disableMultiUserOwnerOnly => _t(
-    'فقط المالك يمكنه تعطيل وضع تعدد المستخدمين',
+    'المالك وحده يمكنه تعطيل وضع تعدد المستخدمين',
     'Only the Owner can disable multi-user mode',
   );
   String get disableMultiUserConfirmMsg => _t(
@@ -4938,7 +4943,7 @@ class AppLocalizations {
     'Disabling multi-user mode requires confirming the Owner password.',
   );
   String get disableMultiUserDialogMsg => _t(
-    'تأكيد تعطيل وضع تعدد المستخدمين والعودة لنمط المستخدم الفردي؟',
+    'تعطيل وضع تعدد المستخدمين والعودة إلى وضع المستخدم الواحد؟',
     'Disable multi-user mode and return to single-user mode?',
   );
   String get disableMultiUserSuccess => _t(

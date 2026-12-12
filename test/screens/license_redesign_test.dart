@@ -74,7 +74,7 @@ void main() {
       expect(l10n.licenseScreenRedesignTitle, 'تفعيل ورقتك Pro');
       expect(
         l10n.trialActiveStatusWithDays(7),
-        'لديك تجربة مجانية لمدة 14 يوماً لجميع مميزات ورقتك Pro. المتبقي: 7 يوم.',
+        'لديك تجربة مجانية لمدة 14 يوماً لجميع ميزات ورقتك Pro. الأيام المتبقية: 7.',
       );
       expect(l10n.whatsappNotInstalled, 'واتساب غير مثبت على جهازك');
       expect(l10n.alreadyHaveKeyTitle, 'لديك مفتاح تفعيل؟');
