@@ -89,6 +89,7 @@ import '../../screens/warehouses_screen.dart';
 import '../../screens/batches_screen.dart';
 import '../../screens/fifo_valuation_screen.dart';
 import '../../screens/attachments_screen.dart';
+import '../../screens/orders_screen.dart';
 
 /// Access specification for a screen or route.
 class ScreenPolicy {
@@ -202,6 +203,8 @@ abstract final class ScreenAccessPolicy {
     ),
     // S4-07: per document type permission checked in AttachmentService
     AttachmentsScreen: const ScreenPolicy.public(),
+    // S4-08: create/convert gated per kind in OrderDocumentService
+    OrdersScreen: const ScreenPolicy.public(),
     FifoValuationScreen: const ScreenPolicy.require(
       PermissionRegistry.stockViewCost,
     ), // S4-05

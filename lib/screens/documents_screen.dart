@@ -15,6 +15,7 @@ import '../widgets/app_snackbar.dart';
 import '../widgets/status_badge.dart';
 import 'document_detail_screen.dart';
 import '../widgets/responsive.dart';
+import 'orders_screen.dart';
 
 class DocumentsScreen extends StatefulWidget {
   final int refreshToken;
@@ -140,7 +141,20 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.documents), centerTitle: true),
+      appBar: AppBar(
+        title: Text(l10n.documents),
+        centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: l10n.ordersTitle,
+            icon: const Icon(Icons.assignment_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const OrdersScreen()),
+            ),
+          ),
+        ],
+      ),
       body: ResponsiveCenter(
         child: Column(
           children: [

@@ -116,4 +116,36 @@ extension Stage4Strings on AppLocalizations {
     'not_found' => _t('غير موجود', 'Not found'),
     _ => _t('تعذر تنفيذ العملية', 'The operation failed'),
   };
+
+  // S4-08: orders / delivery notes / POs / goods receipts
+  String get ordersTitle => _t(
+    'الطلبات وأذون التسليم والاستلام',
+    'Orders, delivery notes & receipts',
+  );
+  String orderKindLabel(String k) => switch (k) {
+    'sales_order' => _t('أمر بيع', 'Sales order'),
+    'delivery_note' => _t('إذن تسليم', 'Delivery note'),
+    'purchase_order' => _t('أمر شراء', 'Purchase order'),
+    _ => _t('إذن استلام', 'Goods receipt'),
+  };
+  String orderStatusLabel(String s) => switch (s) {
+    'open' => _t('مفتوح', 'Open'),
+    'converted' => _t('محوّل', 'Converted'),
+    _ => _t('ملغى', 'Cancelled'),
+  };
+  String get newOrder => _t('مستند جديد', 'New document');
+  String get convertToDraft =>
+      _t('تحويل إلى مسودة فاتورة', 'Convert to draft bill');
+  String get toFulfilment =>
+      _t('إنشاء إذن تسليم/استلام', 'Create delivery/receipt note');
+  String get ordersHint => _t(
+    'هذه المستندات لا تحرك المخزون ولا الحسابات حتى تُصدر الفاتورة',
+    'These documents move no stock or accounts until the bill is issued',
+  );
+  String orderErrorMessage(String code) => switch (code) {
+    'no_lines' => _t('أضف بنداً واحداً على الأقل', 'Add at least one line'),
+    'invalid_line' => _t('بند غير صالح', 'Invalid line'),
+    'not_open' => _t('المستند ليس مفتوحاً', 'The document is not open'),
+    _ => _t('تعذر تنفيذ العملية', 'The operation failed'),
+  };
 }

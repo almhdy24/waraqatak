@@ -461,3 +461,45 @@ Future<void> _ensureDocumentAttachmentsImpl(DatabaseExecutor db) async {
     'ON document_attachments(document_id)',
   );
 }
+
+/// S4-08: non-posting order documents (sales orders, delivery notes,
+/// purchase orders, goods receipts) kept apart from `documents`, so no
+/// stock, journal or report path ever sees them; converted into a draft
+/// invoice/purchase through the normal document path.
+Future<void> _ensureOrderDocumentsImpl(DatabaseExecutor db) async {
+  await db.execute('''
+      CREATE TABLE IF NOT EXISTS order_documents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL,
+        number TEXT NOT NULL,
+        date TEXT NOT NULL,
+        contact_id INTEGER,
+        recipient_name TEXT,
+        notes TEXT,
+        status TEXT NOT NULL DEFAULT 'open',
+        converted_document_id INTEGER,
+        source_order_id INTEGER,
+        created_at TEXT,
+        created_by TEXT
+      )
+    ''');
+  await db.execute('''
+      CREATE TABLE IF NOT EXISTS order_document_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id INTEGER NOT NULL,
+        product_id INTEGER,
+        description TEXT NOT NULL,
+        quantity REAL NOT NULL,
+        price REAL NOT NULL,
+        taxable INTEGER NOT NULL DEFAULT 1,
+        pricing_category TEXT,
+        sale_unit TEXT,
+        unit_conversion_factor REAL NOT NULL DEFAULT 1,
+        base_quantity REAL
+      )
+    ''');
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_order_document_items_order '
+    'ON order_document_items(order_id)',
+  );
+}

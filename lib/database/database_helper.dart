@@ -52,7 +52,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 64;
+  static const int dbVersion = 65;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -804,6 +804,7 @@ class DatabaseHelper {
     await ensureStockBatches(db); // S4-04
     await ensureVariantsBundles(db); // S4-06
     await ensureDocumentAttachments(db); // S4-07
+    await ensureOrderDocuments(db); // S4-08
 
     if (version >= 29) {
       await AccessDao.createAccessControlTables(db);
@@ -1862,6 +1863,10 @@ class DatabaseHelper {
     if (oldVersion < 64 && newVersion >= 64) {
       await ensureDocumentAttachments(db); // S4-07
     }
+
+    if (oldVersion < 65 && newVersion >= 65) {
+      await ensureOrderDocuments(db); // S4-08
+    }
   }
 
   /// S2-R6: an active installment plan splits the invoice balance at plan
@@ -2711,6 +2716,10 @@ class DatabaseHelper {
   /// S4-07: document attachments (file rows; files in the app folder).
   static Future<void> ensureDocumentAttachments(DatabaseExecutor db) =>
       _ensureDocumentAttachmentsImpl(db);
+
+  /// S4-08: non-posting orders / delivery notes / POs / goods receipts.
+  static Future<void> ensureOrderDocuments(DatabaseExecutor db) =>
+      _ensureOrderDocumentsImpl(db);
 
   /// Seeds standard 13-account chart into accounts table if not already present.
   static Future<void> seedAccounts(DatabaseExecutor db) async {
