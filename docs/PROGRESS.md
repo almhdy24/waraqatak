@@ -69,12 +69,12 @@
 | S4-03 | Warehouses/branches | DONE (flag OFF) | 96c1be5 | D-S4-03: v61 warehouses (default id 1) + stock_transfers + warehouse_id on movements/documents (NULL=default); default on-hand = product total - other warehouses (figures never diverge); transfer pair via StockLedger, no journal; warehouses_enabled OFF by default. Gaps: no warehouse picker on invoice/purchase screens yet (API Document.warehouseId); adjustments/stocktake always in default warehouse; per-warehouse valuation report not built. Pre-existing: localization_lint 'xxx' in S3-02 string fails |
 | S4-04 | Batch/lot/expiry | DONE (labels) | ebbe263 | D-S4-04: v62 stock_batches; remaining per batch derived FEFO from on-hand; no stock/cost/journal writes; expiring screen. Gaps: batch not chosen on sale/purchase lines (no per-batch movements), no expiry alert in BusinessAlerts, not per warehouse |
 | S4-05 | FIFO costing option | DONE (view, flag OFF) | e3ac4ee | D-S4-05: fifo_costing_enabled default OFF shows FIFO valuation vs book; books/COGS/journal stay weighted average so parity cannot move. BLOCKED: FIFO COGS posting (needs layer consumption at posting + derived-ledger mirror + device test of every report) |
-| S4-06 | Variants and bundles | TODO | | |
-| S4-07 | Document attachments | TODO | | |
-| S4-08 | Orders / delivery notes / POs / GRN | TODO | | |
-| S4-09 | Employees light | TODO | | |
-| S4-10 | Multi-business | TODO | | |
-| S4-11 | Sync design only | TODO | | |
+| S4-06 | Variants and bundles | DONE (definitions) | c98efce | D-S4-06: v63 products.parent_product_id/variant_label + product_bundle_items; variant = own product; bundle availability = min(component stock/qty). Gaps: selling a bundle does not deduct components (BLOCKED: needs component movements via StockLedger + COGS rule + edit deltas); no variants/bundles UI yet (service only) |
+| S4-07 | Document attachments | DONE | d6a2a50 | D-S4-07: v64 document_attachments; files under app documents/attachments/<doc>; per-type permission; soft delete; backup rows only (files NOT in backups); no on-device test of FilePicker/Share |
+| S4-08 | Orders / delivery notes / POs / GRN | DONE | 714001e | D-S4-08: v65 order_documents separate from documents (no stock/journal/report path); SO->DN, PO->GRN; convert -> DRAFT invoice/purchase via DocumentService (snapshots kept, order no. in notes). Gaps: no partial conversion/backorders, GRN does not receive stock until the purchase is issued, no PDF for orders, draft+status are 2 txns |
+| S4-09 | Employees light | DONE | cd5a9af | D-S4-09: v66 employees + employee_payments; pay = standard expense voucher (6100) linked; employees.manage. Gaps: advances expensed (no employee receivable), no payroll run/commission calc, voucher + link are 2 txns |
+| S4-10 | Multi-business | BLOCKED | c36c971 | docs/SYNC_DESIGN.md section 3: recommended one DB file per business; blocked because start-up, backup naming and licensing (off-limits) need device testing; no code shipped |
+| S4-11 | Sync design only | DONE (docs) | c36c971 | docs/SYNC_DESIGN.md: uuids, change log, per-device numbering, movements-only stock sync with StockLedger replay, journal rebuilt locally + parity |
 | S4-12 | Import helpers | TODO | | |
 | S4-13 | Labels, onboarding, forecasting-lite | TODO | | |
 | S4-14 | Final closeout | TODO | | |

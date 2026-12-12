@@ -287,3 +287,23 @@ A document never commits without its journal entries. A posting bug blocks the s
 ## D-S4-05 — FIFO costing option (2026-12-12)
 
 - Weighted average remains the costing method of the books. `fifo_costing_enabled` (default OFF, settings.manage, audited) only shows a FIFO valuation rebuilt from `stock_movements` (ordered by business date then id, recorded unit costs, outflows consume oldest layers, transfers skipped) next to the book value; rows are flagged unreliable when a cost is missing, stock went negative on the way, or movements do not add up to the book quantity (legacy). Parity story: the journal and the derived ledger never see FIFO, so INV-18 is unaffected by construction. FIFO COGS posting is BLOCKED (needs per-sale layer consumption at posting, mirrored in the derived ledger/backfill/repair, and device testing).
+
+## D-S4-06 — Variants and bundles (2026-12-12)
+
+- A variant is an ordinary product (own price, stock, barcode) with `parent_product_id` + `variant_label` (one level), so every stock/price/posting rule applies unchanged. A bundle is a product with a component list (`product_bundle_items`, stocked components, no nesting); availability = min(component stock / quantity). Selling a bundle does not deduct components yet: that needs component movements through StockLedger, COGS of components and edit-delta handling (blocked for device testing).
+
+## D-S4-07 — Document attachments (2026-12-12)
+
+- Files are copied into the app documents folder per document (sanitized name, 10 MB cap, file removed if the row cannot be written); rows in `document_attachments`; list needs the document type's view permission, add/remove its create permission; removal is a soft delete (row + audit kept, file deleted). Attachments never change figures, so the period lock does not apply. Backups carry rows only; files stay on the device (gap).
+
+## D-S4-08 — Order documents (2026-12-12)
+
+- Sales orders, delivery notes, purchase orders and goods receipts live in `order_documents`/`order_document_items`, never in `documents`, so no stock, journal, report or invariant path can see them. SO -> DN and PO -> GRN copy the lines; conversion creates a DRAFT invoice/purchase through `DocumentService.createDocument` with the stored snapshots (unit, factor, base quantity, pricing category); stock, pricing checks and posting happen only when the user issues that draft. Order number goes to the draft's notes (reference is reserved for financial documents).
+
+## D-S4-09 — Employees (2026-12-12)
+
+- Employee payments are standard expense vouchers (cash out, 6100, period lock, shifts, parity unchanged) plus an `employee_payments` link; totals exclude cancelled vouchers. Advances are expensed (no employee receivable account). `employees.manage` is sensitive (salaries), accountant template, v66 grant from `vouchers.create`.
+
+## D-S4-10/11 — Multi-business and sync (2026-12-12)
+
+- Design only (`docs/SYNC_DESIGN.md`). Multi-business BLOCKED: the safe option (one database file per business) changes start-up, backup naming and licensing and needs device testing.
