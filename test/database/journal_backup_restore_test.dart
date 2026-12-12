@@ -165,7 +165,13 @@ void main() {
 
     // Verify system accounts were seeded
     final accounts = await rawDb.query('accounts');
-    expect(accounts.length, 18); // S3-07: +3200, +3300; S3-09: +3400
+    // S3-07: +3200, +3300; S3-09: +3400; S3-R3: restore re-seeds the
+    // fixed-asset accounts 1500/1590/6300 (by design, D-S3-R3).
+    expect(accounts.length, 21);
+    expect(
+      accounts.map((a) => a['code']),
+      containsAll(['1500', '1590', '6300', '3200', '3300', '3400']),
+    );
 
     // Verify default settings were seeded
     final shadowWrite = await db.isJournalShadowWriteEnabled();
