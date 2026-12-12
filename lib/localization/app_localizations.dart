@@ -432,9 +432,10 @@ class AppLocalizations {
     _ => _t('خطة الأقساط غير موجودة', 'Installment plan not found'),
   };
   // ========== THERMAL RECEIPT (S2-11) ==========
+  // A raw printer file, not a document share: Share always sends a PDF.
   String get thermalReceiptExport =>
-      _t('إيصال للطابعة الحرارية', 'Thermal receipt (ESC/POS)');
-  String get thermalPaperWidth => _t('عرض ورق الطابعة', 'Printer paper width');
+      _t('ملف للطابعة الحرارية (ESC/POS)', 'Thermal printer file (ESC/POS)');
+  String get thermalPaperWidth => _t('عرض الورق', 'Paper width');
   String get thermalPaper58 => _t('58 مم', '58 mm');
   String get thermalPaper80 => _t('80 مم', '80 mm');
   // ========== CASH SHIFTS (S2-08) ==========

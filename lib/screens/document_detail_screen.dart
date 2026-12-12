@@ -238,7 +238,9 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     }
   }
 
-  /// S2-11: ESC/POS receipt shared as a raw file (no Bluetooth plugin).
+  /// S2-11: raw ESC/POS printer file (no Bluetooth plugin), reachable only
+  /// from the overflow menu item labelled as a thermal printer file. The
+  /// Share icon never goes here: it calls [_sharePdf] (always a PDF).
   Future<void> _exportThermal() async {
     if (_document == null || _business == null) return;
     final l10n = AppLocalizations.of(context);

@@ -311,3 +311,11 @@ A document never commits without its journal entries. A posting bug blocks the s
 ## D-S4-12/13 — Import helpers, labels, onboarding, forecast (2026-12-12)
 
 - Contacts import never overwrites: duplicates (name or phone, per type, against the file and the database) are skipped and counted; balances stay with the opening-balances wizard. Labels: one PDF page per label (50 x 30 mm, Code 128), printed through the system print dialog. Checklist steps are derived from data (no stored state). Forecast = net invoice sales (minus cancellations and sales returns) over the last 30 days; read-only.
+
+## D-FIX-SHARE — Share always sends a PDF (2026-12-12)
+
+- Root cause: the S2-11 overflow item "إيصال للطابعة الحرارية" opened the paper-width dialog and pushed raw ESC/POS bytes (`<NO>_escpos_mm80.bin`) through the system share sheet, so to the user it was indistinguishable from Share. The Share icon itself already built a PDF, but via in-memory `XFile.fromData` + name override.
+- Every PDF share (documents of all types, quick-sale receipt, customer statement, reports) now goes through `PdfService._sharePdfBytes` -> `PdfShareFile.write`: writes `<temp>/shared_pdf/<DOC-NUMBER>.pdf`, shares `XFile(path, mimeType: application/pdf)`. `PdfShareFile.assertSharable` rejects any name that is not `.pdf`, contains `escpos`/`.bin`, or bytes without the `%PDF` header (runtime guard); `test/guards/share_pdf_guard_test.dart` is the source guard.
+- Share keeps the existing page size rule (explicit size, else the user's default print size, default A4); the quick-sale receipt keeps its 80 mm receipt-style PDF. No paper-width dialog on Share.
+- The ESC/POS item stays as an explicit overflow action, relabelled "ملف للطابعة الحرارية (ESC/POS)" / "Thermal printer file (ESC/POS)"; its dialog title is «عرض الورق» / "Paper width" (GLOSSARY_AR.md is not on main). Print (system print dialog) is unchanged.
+- Backup and attachment shares use real file paths whose extension gives share_plus the MIME type; left unchanged.
