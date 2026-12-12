@@ -76,7 +76,8 @@ class StatusBadge extends StatelessWidget {
       ),
       DocumentStatus.issued => (
         l10n.statusIssued,
-        isDark ? AppDesignTokens.infoDark : AppDesignTokens.info,
+        // UX-1: theme colour instead of a hard-coded blue.
+        Theme.of(context).colorScheme.primary,
         Icons.send_outlined,
       ),
       DocumentStatus.partiallyPaid => (

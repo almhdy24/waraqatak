@@ -104,4 +104,23 @@ extension UxStrings on AppLocalizations {
     'عكس القيد ${AppLocalizations._iso(entry)}',
     'Reversal of entry $entry',
   );
+
+  // Phase 1: home
+  /// «منتج واحد يتم متابعة مخزونه»، «منتجان»، «5 منتجات»، «12 منتجاً».
+  /// [n] is shown with Western digits and no grouping (counts stay small).
+  String trackedProductsCount(int n) => _plural(
+    n,
+    zero: _t('لا توجد منتجات تتم متابعة مخزونها', 'No tracked products'),
+    one: _t('منتج واحد يتم متابعة مخزونه', '1 tracked product'),
+    two: _t('منتجان تتم متابعة مخزونهما', '2 tracked products'),
+    few: _t('$n منتجات تتم متابعة مخزونها', '$n tracked products'),
+    many: _t('$n منتجاً تتم متابعة مخزونها', '$n tracked products'),
+    // 100+ in the label form (the glossary guard rejects «100 منتج»).
+    other: _t('منتجات تتم متابعة مخزونها: $n', '$n tracked products'),
+  );
+  String outOfStockCount(int n) => _t('نفد المخزون: $n', 'Out of stock: $n');
+  String lowStockCount(int n) => _t('المخزون منخفض: $n', 'Low stock: $n');
+  String get viewAll => _t('عرض الكل', 'View all');
+  String businessAlertsBadge(int n) =>
+      _t('تنبيهات العمل: $n', 'Business alerts: $n');
 }

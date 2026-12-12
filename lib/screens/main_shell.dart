@@ -153,7 +153,7 @@ class _MainShellState extends State<MainShell> {
     final pages = IndexedStack(
       index: _index,
       children: [
-        HomeScreen(key: _homeKey),
+        HomeScreen(key: _homeKey, onViewAllDocuments: () => _select(1)),
         _built.contains(1)
             ? DocumentsScreen(refreshToken: _documentsRefreshToken)
             : const SizedBox.shrink(),

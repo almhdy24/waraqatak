@@ -130,4 +130,6 @@
 |---|---|---|---|
 | 0.1 Branch base | DONE | 5fb3c92 | ux/home-polish off origin/l10n/arabic-unify + merge --no-ff origin/ux/review (no conflict) |
 | 0.2a System memos at display | DONE | (next commit) | D-UX-1: systemMemo/documentNotes display mapping, employee notes in app language; test system_memo_l10n_test |
+| 0.2b Other small review items | LEFT (noted) | - | 'Return credit' memo text does not exist in lib (nothing to do); remaining PROGRESS P2s (2-transaction order convert/employee pay/variant create, attachment files after restore, contacts import duplicate check at preview only, transfer with unknown average cost) touch transactions/ledger, not low-risk UI: left |
+| 1.1-1.8 Home polish | DONE | (next commit) | inventory card Row/Expanded + Pro chip, Arabic plural, new-invoice FAB (sales.create), shortcut tile row (reports/shifts/cheques, app-bar chart removed), receivable success / payable warning / zero neutral, one card style (radius 16, 16 dp gap, w600 titles), alerts count on bell, recent docs: no count, «عرض الكل» -> Documents tab, bolder amount, issued chip in theme primary. test/widgets/ux_home_polish_test.dart (8 widget tests, 360x760 at 1.3x, run locally green) |
 
