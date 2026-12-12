@@ -15,25 +15,25 @@ extension Stage4Strings on AppLocalizations {
   String get warehousesEnabledLabel =>
       _t('تفعيل المخازن المتعددة', 'Enable multiple warehouses');
   String get warehousesEnabledHint => _t(
-    'عند التفعيل يُتحقق من توفر المخزون في مخزن المستند وتُسمح التحويلات',
-    'When on, sales check stock in the document warehouse and transfers are allowed',
+    'عند التفعيل يُتحقق من توفر الكمية في مخزن المستند ويُسمح بالتحويل بين المخازن',
+    'When on, sales check stock in the document warehouse and transfers between warehouses are allowed',
   );
   String get defaultWarehouseName => _t('المخزن الرئيسي', 'Main warehouse');
   String get addWarehouse => _t('إضافة مخزن', 'Add warehouse');
   String get warehouseName => _t('اسم المخزن', 'Warehouse name');
-  String get selectProduct => _t('اختر صنفاً', 'Select a product');
+  String get selectProduct => _t('اختر منتجاً', 'Select a product');
   String get stockTransfer => _t('تحويل مخزني', 'Stock transfer');
   String get fromWarehouse => _t('من مخزن', 'From warehouse');
   String get toWarehouse => _t('إلى مخزن', 'To warehouse');
-  String get warehouseInactive => _t('موقوف', 'Inactive');
-  String get deactivateWarehouse => _t('إيقاف', 'Deactivate');
+  String get warehouseInactive => _t('غير نشط', 'Inactive');
+  String get deactivateWarehouse => _t('تعطيل', 'Deactivate');
   String get activateWarehouse => _t('تفعيل', 'Activate');
   String get stockByWarehouse => _t('المخزون حسب المخزن', 'Stock by warehouse');
   String warehouseLabel(String name, bool isDefault) =>
       isDefault && name == 'Main' ? defaultWarehouseName : name;
   String warehouseErrorMessage(String code) => switch (code) {
     'disabled' => _t(
-      'المخازن المتعددة غير مفعلة',
+      'المخازن المتعددة غير مفعّلة',
       'Multiple warehouses are off',
     ),
     'invalid_name' => _t('اسم غير صالح', 'Invalid name'),
@@ -47,14 +47,17 @@ extension Stage4Strings on AppLocalizations {
       'الكمية غير متوفرة في المخزن المصدر',
       'Not enough stock in the source warehouse',
     ),
-    'not_stocked' => _t('الصنف لا يُتابع مخزونه', 'This item is not stocked'),
+    'not_stocked' => _t(
+      'هذا المنتج لا يُتابَع مخزونه',
+      'This item is not stocked',
+    ),
     'default_locked' => _t(
-      'لا يمكن إيقاف المخزن الرئيسي',
+      'لا يمكن تعطيل المخزن الرئيسي',
       'The main warehouse cannot be deactivated',
     ),
     'has_stock' => _t(
-      'المخزن به رصيد؛ حوّله أولاً',
-      'The warehouse holds stock; transfer it first',
+      'المخزن فيه بضاعة؛ حوّلها إلى مخزن آخر أولاً',
+      'The warehouse holds stock; transfer it to another warehouse first',
     ),
     _ => _t('تعذر تنفيذ العملية', 'The operation failed'),
   };
@@ -68,7 +71,7 @@ extension Stage4Strings on AppLocalizations {
   String get expiredLabel => _t('منتهية', 'Expired');
   String get batchRemaining => _t('المتبقي (تقديري)', 'Remaining (estimated)');
   String get batchesHint => _t(
-    'المتبقي محسوب بافتراض صرف الأقرب انتهاءً أولاً',
+    'المتبقي محسوب بافتراض خروج الأقرب انتهاءً أولاً',
     'Remaining assumes the earliest expiry leaves first',
   );
   String get expiringWithinDays =>
@@ -79,7 +82,10 @@ extension Stage4Strings on AppLocalizations {
   String batchErrorMessage(String code) => switch (code) {
     'invalid_batch' => _t('رقم تشغيلة غير صالح', 'Invalid batch number'),
     'invalid_quantity' => _t('كمية غير صالحة', 'Invalid quantity'),
-    'not_stocked' => _t('الصنف لا يُتابع مخزونه', 'This item is not stocked'),
+    'not_stocked' => _t(
+      'هذا المنتج لا يُتابَع مخزونه',
+      'This item is not stocked',
+    ),
     'not_found' => _t('التشغيلة غير موجودة', 'Batch not found'),
     _ => _t('تعذر تنفيذ العملية', 'The operation failed'),
   };

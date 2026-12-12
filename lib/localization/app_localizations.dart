@@ -365,7 +365,7 @@ class AppLocalizations {
     _ => f,
   };
   String priceHistorySource(String? s) => switch (s) {
-    'product_edit' => _t('تعديل الصنف', 'Product edit'),
+    'product_edit' => _t('تعديل المنتج', 'Product edit'),
     'bulk_pricing' => _t('تعديل جماعي للأسعار', 'Bulk price update'),
     'bulk_pricing_undo' => _t('تراجع عن تعديل جماعي', 'Bulk update undone'),
     'reference_pricing' => _t('سعر الصرف', 'Exchange rate'),
@@ -831,8 +831,8 @@ class AppLocalizations {
   String repairAllSafeIssuesMessage(int n) =>
       _t('إصلاح جميع المشكلات الآمنة ($n)', 'Repair all safe issues ($n)');
   String statementBaseCurrencyNote(String code) => _t(
-    'كشف الحساب يعرض العملة الأساسية ($code). الوثائق القديمة بعملات أخرى مستبعدة.',
-    'Statement shows base currency ($code). Legacy foreign currency documents are excluded.',
+    'كشف الحساب يعرض العملة الأساسية ($code). المستندات القديمة بعملات أخرى مستبعدة.',
+    'The statement shows the base currency ($code). Older documents in other currencies are excluded.',
   );
   String get operationFailed => _t(
     'حدث خطأ أثناء تنفيذ العملية',
@@ -1132,12 +1132,12 @@ class AppLocalizations {
   );
 
   String get cancelInvoiceInventoryNotice => _t(
-    'إلغاء هذه الفاتورة سيعيد الأصناف تلقائياً إلى المخزون ويعكس القيود المحاسبية. لا يمكن التراجع عن هذا الإجراء.',
+    'إلغاء هذه الفاتورة يعيد المنتجات تلقائياً إلى المخزون ويعكس القيود المحاسبية. لا يمكن التراجع عن ذلك.',
     'Cancelling this invoice will automatically return items to stock and reverse accounting entries. This cannot be undone.',
   );
 
   String get cancelPurchaseInventoryNotice => _t(
-    'إلغاء فاتورة الشراء سيخصم الأصناف من المخزون ويعكس حساب المورد. لا يمكن التراجع عن هذا الإجراء.',
+    'إلغاء فاتورة الشراء يخصم المنتجات من المخزون ويعكس حساب المورد. لا يمكن التراجع عن ذلك.',
     'Cancelling this purchase will deduct items from stock and reverse the supplier account. This cannot be undone.',
   );
   String cannotCancelWithActiveVouchers(String voucherNumbers) => _t(
@@ -1400,17 +1400,17 @@ class AppLocalizations {
   String get noMovements => _t('لا توجد حركات مخزون', 'No stock movements');
   String get documentCancellation => _t('إلغاء مستند', 'Document Cancellation');
   String showingMovementsLimit(int count) => _t(
-    'يتم عرض أول $count حركة فقط.',
-    'Showing first $count movements only.',
+    'تُعرض أول $count من الحركات فقط.',
+    'Showing the first $count movements only.',
   );
   String get lowStockAlert => _t('تنبيه مخزون منخفض', 'Low Stock Alert');
   String get insufficientStockFor =>
-      _t('مخزون غير كافٍ لـ', 'Insufficient stock for');
+      _t('الكمية المتوفرة لا تكفي لـ', 'Not enough stock for');
   String insufficientStock(String name, double available, double required) {
     final availStr = FormatUtils.formatQuantity(available);
     final reqStr = FormatUtils.formatQuantity(required);
     return _t(
-      'مخزون غير كافٍ لـ "${_iso(name)}": المتاح ${_iso(availStr)}، المطلوب ${_iso(reqStr)}',
+      'الكمية المتوفرة من «${_iso(name)}» لا تكفي: المتاح ${_iso(availStr)}، المطلوب ${_iso(reqStr)}',
       'Insufficient stock for "$name": available $availStr, required $reqStr',
     );
   }
@@ -1628,7 +1628,7 @@ class AppLocalizations {
   );
   String get duplicateUnitNameError => _t(
     'اسم الوحدة موجود بالفعل لهذا المنتج',
-    'Unit name already exists for this product',
+    'This unit name already exists for this product',
   );
   String get reset => _t('إعادة ضبط', 'Reset');
   String get additionalSalesUnits =>
@@ -2171,7 +2171,7 @@ class AppLocalizations {
     'Complete your business profile in Settings first',
   );
   String posNotEnoughStock(String name) => _t(
-    'الكمية المتوفرة من "${_iso(name)}" لا تكفي',
+    'الكمية المتوفرة من «${_iso(name)}» لا تكفي',
     'Not enough stock for "$name"',
   );
   String posItemsCount(String n) {
@@ -2550,7 +2550,7 @@ class AppLocalizations {
   String get legacyForeignPaymentsNotice =>
       _t('دفعات قديمة بعملات أخرى', 'Legacy payments in other currencies');
   String ledgerBaseCurrencyNotice(String currencyCode) => isArabic
-      ? 'دفتر الحسابات يعرض العملة الأساسية ($currencyCode). الوثائق القديمة بعملات أخرى مستبعدة.'
+      ? 'دفتر الحسابات يعرض العملة الأساسية ($currencyCode). المستندات القديمة بعملات أخرى مستبعدة.'
       : 'Ledger shows base currency ($currencyCode). Legacy foreign currency documents are excluded.';
   String get inventoryValuationReport =>
       _t('تقرير تقييم المخزون', 'Inventory Valuation Report');
@@ -2640,7 +2640,7 @@ class AppLocalizations {
       'Submit the stocktake for approval first',
     ),
     'not_submitted' => _t(
-      'الجرد غير مرسل للاعتماد',
+      'الجرد غير مُرسَل للاعتماد',
       'This stocktake is not awaiting approval',
     ),
     'not_active' => _t(
@@ -2691,7 +2691,7 @@ class AppLocalizations {
   String get proposedPrice => _t('السعر المقترح', 'Proposed Price');
   String get priceDifference => _t('الفرق', 'Difference');
   String get confirmPriceUpdate => _t(
-    'تأكيد تعديل أسعار المنتجات المحددة؟',
+    'تعديل أسعار المنتجات المحددة؟',
     'Confirm price update for selected products?',
   );
   String get invalidPriceWarning => _t(
@@ -2908,8 +2908,8 @@ class AppLocalizations {
     String currency,
   ) => _t(
     'السلام عليكم $contactName،\n'
-        'نود تذكيركم بأن لديكم رصيد مستحق بقيمة $amount $currency طرفنا.\n'
-        'نرجو التكرم بترتيب السداد في أقرب وقت.\n'
+        'نودّ تذكيركم بأن عليكم مبلغاً مستحقاً قدره $amount $currency.\n'
+        'نرجو التكرم بالسداد في أقرب وقت.\n'
         'شكراً لتعاملكم معنا.',
     'Hello $contactName,\n'
         'We would like to remind you that you have an outstanding balance of $amount $currency with us.\n'
@@ -3335,8 +3335,8 @@ class AppLocalizations {
   String reorderSuggestionTag(String qty) =>
       _t('طلب: ${_iso(qty)}', 'Order: $qty');
   String get noProductsBelowCost => _t(
-    'ممتاز! لا توجد منتجات تباع بأقل من متوسط التكلفة',
-    'Great! No products sold below average cost',
+    'لا توجد منتجات تُباع بأقل من متوسط التكلفة',
+    'No products sold below average cost',
   );
   String lossAmount(String amount) =>
       _t('خسارة: -${_iso(amount)}', 'Loss: -$amount');
@@ -3558,12 +3558,12 @@ class AppLocalizations {
   );
   String get repriceConfirmTitle => _t('تحديث الأسعار', 'Update Prices');
   String repriceConfirmBody(Object products, Object units) => _t(
-    'سيتم تحديث أسعار ${_iso(products)} منتج و${_iso(units)} وحدة.',
-    'Prices of $products products and $units units will be updated.',
+    'سيتم تحديث الأسعار. المنتجات: ${_iso(products)}، الوحدات: ${_iso(units)}.',
+    'Prices will be updated. Products: $products, units: $units.',
   );
   String repriceDone(Object products, Object units) => _t(
-    'تم تحديث ${_iso(products)} منتج و${_iso(units)} وحدة.',
-    'Updated $products products and $units units.',
+    'تم تحديث الأسعار. المنتجات: ${_iso(products)}، الوحدات: ${_iso(units)}.',
+    'Prices updated. Products: $products, units: $units.',
   );
   String get recalculateAll =>
       _t('إعادة حساب كل الأسعار', 'Recalculate All Prices');
@@ -3586,12 +3586,12 @@ class AppLocalizations {
     'Unit reference prices were cleared. Enter them in the new currency.',
   );
   String bulkSkippedReference(Object count) => _t(
-    'تم تخطي ${_iso(count)} سعر مرتبط بعملة أخرى.',
-    'Skipped $count prices linked to another currency.',
+    'أسعار مرتبطة بعملة أخرى لم تُعدَّل: ${_iso(count)}.',
+    'Prices linked to another currency not changed: $count.',
   );
   String csvSkippedReference(Object count) => _t(
-    'لم يتم تغيير ${_iso(count)} سعر مرتبط بعملة أخرى.',
-    '$count prices linked to another currency were not changed.',
+    'أسعار مرتبطة بعملة أخرى لم تتغير: ${_iso(count)}.',
+    'Prices linked to another currency not changed: $count.',
   );
   String get catalogUpdatedCartKept => _t(
     'تم تحديث الكتالوج. المنتجات الموجودة في السلة تحتفظ بأسعارها السابقة.',
@@ -3624,12 +3624,12 @@ class AppLocalizations {
   );
 
   String get currencyFieldsRequired => _t(
-    'يرجى ملء جميع حقول العملة المطلوبة',
+    'أكمل جميع حقول العملة المطلوبة',
     'Please fill all required currency fields',
   );
 
   String get selectCurrencyFirst =>
-      _t('يرجى اختيار العملة أولاً', 'Please select a currency first');
+      _t('اختر العملة أولاً', 'Please select a currency first');
   String get currencyRateField => _t('سعر الصرف', 'Exchange Rate');
   String get currencyRateHelper => _t(
     'كم وحدة من عملتك الأساسية تساوي 1 من هذه العملة',
@@ -3646,12 +3646,12 @@ class AppLocalizations {
   String get repricePreviewTitle =>
       _t('معاينة إعادة التسعير', 'Reprice Preview');
   String repricePreviewDesc(Object productCount, Object unitCount) => _t(
-    'سيتم تحديث ${_iso(productCount)} منتج و${_iso(unitCount)} وحدة تسعير.',
-    '$productCount products and $unitCount units will be updated.',
+    'سيتم تحديث الأسعار. المنتجات: ${_iso(productCount)}، وحدات التسعير: ${_iso(unitCount)}.',
+    'Prices will be updated. Products: $productCount, pricing units: $unitCount.',
   );
   String repriceSuccess(Object count) => _t(
-    'تم تحديث أسعار ${_iso(count)} منتج بنجاح',
-    'Successfully updated prices for $count products',
+    'تم تحديث الأسعار بنجاح. عدد المنتجات: ${_iso(count)}',
+    'Prices updated successfully. Products: $count',
   );
   String get archiveCurrencyConfirm => _t(
     'لن تظهر هذه العملة عند إنشاء أو تعديل منتجات جديدة. المنتجات الحالية تبقى مرتبطة بها.',
@@ -3662,7 +3662,7 @@ class AppLocalizations {
     'Permanently delete this custom currency?',
   );
   String roundingNearest(Object step) =>
-      _t('لأقرب ${_iso(step)} وحدة', 'To nearest $step units');
+      _t('لأقرب مضاعف لـ ${_iso(step)}', 'To nearest multiple of $step');
 
   String get refErrInvalidRate => _t(
     'سعر الصرف يجب أن يكون رقماً أكبر من الصفر وبما لا يتجاوز 6 خانات عشرية.',
@@ -3681,7 +3681,7 @@ class AppLocalizations {
     'Primary reference price is required when pricing in another currency.',
   );
   String get refErrRepricingBusy => _t(
-    'هناك عملية إعادة تسعير جارية حالياً. يرجى الانتظار.',
+    'هناك عملية إعادة تسعير جارية الآن. انتظر حتى تنتهي.',
     'A repricing operation is already in progress. Please wait.',
   );
   String get refErrCurrencyExists =>
@@ -3694,8 +3694,10 @@ class AppLocalizations {
     'العملة المختارة مؤرشفة حالياً. تمت استعادة الاختيار السابق.',
     'The selected currency is archived. Your previous selection was restored.',
   );
-  String get refErrGeneric =>
-      _t('حدث خطأ في التسعير المرجعي.', 'A reference pricing error occurred.');
+  String get refErrGeneric => _t(
+    'تعذّر تنفيذ التسعير بالعملة الأخرى. حاول مرة أخرى.',
+    'Pricing in the other currency could not be completed. Try again.',
+  );
 
   // Multi-user & Permissions
   String get usersAndPermissions =>
@@ -5163,9 +5165,9 @@ class AppLocalizations {
   );
   String get switchToBaseTitle =>
       _t('التحويل إلى العملة الأساسية؟', 'Switch to Base Currency?');
-  String get lowStockConfirmTitle => _t('مخزون غير كافٍ', 'Insufficient Stock');
+  String get lowStockConfirmTitle => _t('الكمية غير كافية', 'Not Enough Stock');
   String lowStockConfirmMessage(String names) => _t(
-    'الكمية غير كافية للأصناف: $names. هل تريد المتابعة؟',
+    'الكمية المتوفرة لا تكفي لهذه المنتجات: $names. هل تريد المتابعة؟',
     'Not enough stock for: $names. Continue anyway?',
   );
   String get continueAnyway => _t('المتابعة على أي حال', 'Continue Anyway');
@@ -5202,8 +5204,8 @@ class AppLocalizations {
     'The selected file is not a valid image',
   );
   String csvPreviewLimited(int shown, int total) => _t(
-    'عرض أول $shown صفاً من $total',
-    'Showing first $shown of $total rows',
+    'الصفوف المعروضة: أول $shown من $total',
+    'Rows shown: first $shown of $total',
   );
   String get legacyPayablesOtherCurrencies => _t(
     'التزامات قديمة للموردين بعملات أخرى',
