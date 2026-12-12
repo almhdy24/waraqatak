@@ -267,3 +267,9 @@ A document never commits without its journal entries. A posting bug blocks the s
 ## D-S4-02 — Splitting large files (2026-12-12)
 
 - Only moves with zero behaviour change: `part` files keep library privacy. Stage 3 strings live in `extension AccountingStrings on AppLocalizations` (same call sites, `_t` private); self-contained schema steps live as private top-level functions in `database_helper_schema.dart` with `DatabaseHelper.ensure*` delegating (tests and migrations keep calling the same names). Further slices (documents/payments/stock sections of DatabaseHelper, quick_sale_screen) need their own reviewed steps.
+
+## D-S4-03 — Warehouses / branches (2026-12-12)
+
+- One stock total per product stays authoritative (`products.stock_quantity`, journal untouched). Location is a tag: `stock_movements.warehouse_id` (NULL = default warehouse id 1, so all existing data is in it). Non-default on-hand = sum of its movements; default on-hand = total - all other warehouses. StockLedger tags each movement (explicit id, else the referenced document's `warehouse_id`).
+- Transfer = two `transfer` movements (-q source, +q target) at the current average, one txn, period lock, `warehouses.manage`, audited, row in `stock_transfers`; ignored by the derived ledger and the average-cost replay (net zero).
+- `warehouses_enabled` (default OFF, settings.manage, audited): ON = invoices / issuing drafts / edits / purchase returns / cancel of sales returns check availability in the document's warehouse (inside `_assertSaleStockAvailable`, INV-1). The warehouse of an issued document cannot change; returns copy the original's.

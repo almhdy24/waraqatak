@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Stage 4 — scale
 - **Faster documents list (S4-01):** the documents screen loads 50 at a time and searches/filters in the database, so large histories open quickly.
 - **Code structure (S4-02):** large source files split (no visible change).
+- **Warehouses & branches (S4-03):** add warehouses, see stock per warehouse and transfer stock between them (Inventory > warehouses). Off by default; when on, sales check stock in their warehouse. Existing stock stays in the main warehouse; totals and accounts are unchanged.
 
 ### Stage 3 — accounting
 - **Accounting tools (S3-15):** one screen groups all accounting tools (setup, daily work, period end, reports), opened from Settings or the accounting screen; you only see what you are allowed to use.
