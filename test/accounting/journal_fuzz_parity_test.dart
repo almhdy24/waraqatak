@@ -43,6 +43,7 @@ import 'package:warqatek/services/accounting/ledger_service.dart';
 import 'package:warqatek/services/accounting/manual_journal_service.dart';
 import 'package:warqatek/services/accounting/opening_balance_service.dart';
 import 'package:warqatek/services/accounting/year_end_service.dart';
+import 'package:warqatek/services/accounting/fixed_asset_service.dart';
 import 'package:warqatek/services/document_service.dart';
 import 'package:warqatek/services/product_service.dart';
 import 'package:warqatek/utils/money_utils.dart';
@@ -203,6 +204,26 @@ void main() {
       );
       if (ro.nextBool()) {
         await DocumentService.cancelDocument(opening.documentIds.first);
+      }
+      // S3-12: a fixed asset depreciated for a while, sometimes disposed.
+      final fa = await FixedAssetService.register(
+        name: 'fa$seed',
+        acquisitionDate: DateTime(2020, 1, 10),
+        cost: (100000 + ro.nextInt(900000)) / 100.0,
+        salvage: (ro.nextInt(5000)) / 100.0,
+        usefulLifeMonths: 7 + ro.nextInt(30),
+        fundingAccount: ro.nextBool() ? '1110' : '1125',
+      );
+      await FixedAssetService.depreciate(
+        through: DateTime(2020, 1 + ro.nextInt(40), 28),
+      );
+      if (ro.nextBool()) {
+        await FixedAssetService.dispose(
+          fa,
+          date: DateTime(2023, 6, 1),
+          proceeds: ro.nextInt(200000) / 100.0,
+          proceedsAccount: '1110',
+        );
       }
       // S3-06: manual entries (incl. user accounts) and their reversals.
       final rj = Random(seed + 4000);

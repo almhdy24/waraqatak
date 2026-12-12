@@ -50,7 +50,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 58;
+  static const int dbVersion = 59;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -796,6 +796,7 @@ class DatabaseHelper {
     await ensureStage2R6Schema(db); // S2-R6
     await ensureBankReconciliation(db); // S3-04
     await ensureManualJournal(db); // S3-06
+    await ensureFixedAssets(db); // S3-12
 
     if (version >= 29) {
       await AccessDao.createAccessControlTables(db);
@@ -1808,6 +1809,17 @@ class DatabaseHelper {
         db,
         PermissionRegistry.accountingYearEnd,
         PermissionRegistry.accountingPeriodLock,
+      );
+    }
+
+    if (oldVersion < 59 && newVersion >= 59) {
+      // S3-12: fixed assets + accounts 1500/1590/6300; least privilege
+      // grant to roles that may post manual journal entries.
+      await ensureFixedAssets(db);
+      await grantPermissionLike(
+        db,
+        PermissionRegistry.assetsManage,
+        PermissionRegistry.journalManual,
       );
     }
   }
@@ -2853,6 +2865,96 @@ class DatabaseHelper {
         [now],
       );
     }
+  }
+
+  /// S3-12: fixed-asset system accounts (seeded in the `accounts` table,
+  /// not in `Accounts.all`): 1500 fixed assets, 1590 accumulated
+  /// depreciation (contra asset), 6300 depreciation expense.
+  static const List<Map<String, Object>> fixedAssetAccountSeeds = [
+    {
+      'code': '1500',
+      'name_ar': 'الأصول الثابتة',
+      'name_en': 'Fixed assets',
+      'type': 'asset',
+      'normal_side': 'debit',
+    },
+    {
+      'code': '1590',
+      'name_ar': 'مجمع الإهلاك',
+      'name_en': 'Accumulated depreciation',
+      'type': 'asset',
+      'normal_side': 'credit',
+    },
+    {
+      'code': '6300',
+      'name_ar': 'مصروف الإهلاك',
+      'name_en': 'Depreciation expense',
+      'type': 'expense',
+      'normal_side': 'debit',
+    },
+  ];
+
+  /// S3-12: fixed assets (additive, idempotent).
+  /// - `fixed_assets`: register (cost/salvage in minor units, straight-line
+  ///   life in months, account codes, status active/disposed/voided, the
+  ///   manual journal entries that posted it).
+  /// - `fixed_asset_depreciation`: one row per asset and month (`YYYY-MM`,
+  ///   unique), pointing at its manual journal entry (NULL when the month's
+  ///   share rounds to zero minor units).
+  /// - accounts 1500/1590/6300 (INSERT OR IGNORE: an existing row with that
+  ///   code is kept untouched, D-S3-R2).
+  /// Journal entries are manual entries (`kind 'asset_*'`), so the derived
+  /// ledger / backfill / rebuild include them like any manual entry.
+  static Future<void> ensureFixedAssets(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS fixed_assets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        acquisition_date TEXT NOT NULL,
+        cost_minor INTEGER NOT NULL,
+        salvage_minor INTEGER NOT NULL DEFAULT 0,
+        useful_life_months INTEGER NOT NULL,
+        method TEXT NOT NULL DEFAULT 'straight_line',
+        asset_account TEXT NOT NULL DEFAULT '1500',
+        accumulated_account TEXT NOT NULL DEFAULT '1590',
+        expense_account TEXT NOT NULL DEFAULT '6300',
+        funding_account TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active',
+        purchase_manual_id INTEGER,
+        disposal_date TEXT,
+        disposal_proceeds_minor INTEGER,
+        disposal_account TEXT,
+        disposal_manual_id INTEGER,
+        void_manual_id INTEGER,
+        notes TEXT,
+        created_at TEXT NOT NULL,
+        created_by TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS fixed_asset_depreciation (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        asset_id INTEGER NOT NULL,
+        period TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL,
+        entry_date TEXT NOT NULL,
+        manual_entry_id INTEGER,
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_fixed_asset_dep_period '
+      'ON fixed_asset_depreciation(asset_id, period)',
+    );
+    final acc = await db.rawQuery('PRAGMA table_info(accounts)');
+    if (acc.isEmpty) return;
+    for (final a in fixedAssetAccountSeeds) {
+      await db.insert('accounts', {
+        ...a,
+        'is_system': 1,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+    // S3-R2 rule: a user's own row with one of these codes is kept as is.
   }
 
   /// Seeds standard 13-account chart into accounts table if not already present.

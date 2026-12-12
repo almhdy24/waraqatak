@@ -272,6 +272,86 @@ class AppLocalizations {
     ),
     _ => _t('تعذر حفظ المستند', 'Could not save the document'),
   };
+  // S3-12: fixed assets & depreciation
+  String get fixedAssetsTitle => _t('الأصول الثابتة', 'Fixed assets');
+  String get fixedAssetsIntro => _t(
+    'سجّل الأصول (أجهزة، أثاث، سيارات...) بتكلفتها وعمرها الإنتاجي. يُرحَّل الإهلاك شهرياً بالقسط الثابت (مصروف الإهلاك 6300 مقابل مجمع الإهلاك 1590)، وعند البيع أو الاستبعاد يُحسب الربح أو الخسارة.',
+    'Register assets (equipment, furniture, vehicles...) with their cost and useful life. Depreciation is posted monthly on a straight-line basis (depreciation expense 6300 against accumulated depreciation 1590); selling or scrapping computes the gain or loss.',
+  );
+  String get newFixedAsset => _t('أصل جديد', 'New asset');
+  String get assetName => _t('اسم الأصل', 'Asset name');
+  String get acquisitionDate => _t('تاريخ الشراء', 'Acquisition date');
+  String get assetCost => _t('التكلفة', 'Cost');
+  String get salvageValue => _t('القيمة التخريدية', 'Salvage value');
+  String get usefulLifeMonths =>
+      _t('العمر الإنتاجي (بالأشهر)', 'Useful life (months)');
+  String get fundingAccount => _t('دُفع من حساب', 'Paid from account');
+  String get accumulatedDepreciation =>
+      _t('مجمع الإهلاك', 'Accumulated depreciation');
+  String get bookValue => _t('القيمة الدفترية', 'Book value');
+  String get runDepreciation => _t('ترحيل الإهلاك', 'Post depreciation');
+  String get depreciateThrough =>
+      _t('ترحيل الإهلاك حتى تاريخ', 'Post depreciation through');
+  String depreciationPosted(int count, String total) => _t(
+    'تم ترحيل $count قيد إهلاك بإجمالي $total',
+    'Posted $count depreciation entries totalling $total',
+  );
+  String get disposeAsset => _t('بيع / استبعاد', 'Sell / dispose');
+  String get disposalDate => _t('تاريخ البيع أو الاستبعاد', 'Disposal date');
+  String get disposalProceeds => _t('مبلغ البيع', 'Sale proceeds');
+  String get proceedsAccount => _t('استُلم في حساب', 'Received into account');
+  String get disposeAssetConfirm => _t(
+    'سيُرحَّل الإهلاك المستحق حتى تاريخ الاستبعاد ثم قيد الاستبعاد بالربح أو الخسارة. لا يمكن التراجع.',
+    'Due depreciation up to the disposal date will be posted, then the disposal entry with the gain or loss. This cannot be undone.',
+  );
+  String get voidAsset => _t('إلغاء التسجيل', 'Void registration');
+  String get voidAssetConfirm => _t(
+    'سيُعكس قيد شراء الأصل بتاريخه الأصلي. متاح فقط قبل ترحيل أي إهلاك.',
+    'The purchase entry will be reversed at its original date. Only possible before any depreciation is posted.',
+  );
+  String get noFixedAssets =>
+      _t('لا توجد أصول ثابتة مسجلة', 'No fixed assets registered');
+  String assetMonthsProgress(int done, int life) =>
+      _t('الإهلاك: $done من $life شهراً', 'Depreciated: $done of $life months');
+  String assetStatusLabel(String status) => switch (status) {
+    'active' => _t('قيد الاستخدام', 'In use'),
+    'disposed' => _t('مُستبعد', 'Disposed'),
+    'voided' => _t('ملغى', 'Voided'),
+    _ => status,
+  };
+  String fixedAssetErrorMessage(String code) => switch (code) {
+    'name_required' => _t('أدخل اسم الأصل', 'Enter the asset name'),
+    'invalid_amount' => _t(
+      'مبلغ غير صالح (يجب أن تكون التكلفة أكبر من القيمة التخريدية)',
+      'Invalid amount (cost must exceed the salvage value)',
+    ),
+    'invalid_life' => _t('عمر إنتاجي غير صالح', 'Invalid useful life'),
+    'invalid_account' => _t('حساب غير صالح', 'Invalid account'),
+    'not_found' => _t('الأصل غير موجود', 'Asset not found'),
+    'not_active' => _t(
+      'الأصل مُستبعد أو ملغى',
+      'The asset is disposed or voided',
+    ),
+    'has_depreciation' => _t(
+      'تم ترحيل إهلاك لهذا الأصل؛ استخدم البيع / الاستبعاد',
+      'Depreciation was posted for this asset; use sell / dispose',
+    ),
+    'date_before_depreciation' => _t(
+      'تاريخ الاستبعاد يسبق آخر إهلاك مُرحّل',
+      'The disposal date is before the last posted depreciation',
+    ),
+    'date_before_acquisition' => _t(
+      'التاريخ يسبق تاريخ الشراء',
+      'The date is before the acquisition date',
+    ),
+    _ => _t('تعذرت عملية الأصل الثابت', 'Fixed-asset operation failed'),
+  };
+  String get perm_assets_manage_name => _t('الأصول الثابتة', 'Fixed Assets');
+  String get perm_assets_manage_desc => _t(
+    'تسجيل الأصول الثابتة وترحيل الإهلاك والبيع أو الاستبعاد',
+    'Register fixed assets, post depreciation, sell or dispose',
+  );
+
   // S3-11: statement of cash flows
   String get cashFlowTitle =>
       _t('قائمة التدفقات النقدية', 'Statement of cash flows');
@@ -459,6 +539,10 @@ class AppLocalizations {
       'A reversing entry cannot be reversed',
     ),
     'not_found' => _t('القيد غير موجود', 'Entry not found'),
+    'asset_entry' => _t(
+      'قيود الأصول الثابتة تُصحَّح من سجل الأصول فقط',
+      'Fixed-asset entries are corrected from the asset register only',
+    ),
     _ => _t('تعذر ترحيل القيد', 'Could not post the entry'),
   };
   // S3-07: owner equity
@@ -4623,6 +4707,8 @@ class AppLocalizations {
         return perm_accounts_opening_balances_name;
       case 'accounting.year_end':
         return perm_accounting_year_end_name;
+      case 'assets.manage':
+        return perm_assets_manage_name;
       case 'settings.manage':
         return perm_settings_manage_name;
       case 'payment_methods.manage':
@@ -4766,6 +4852,8 @@ class AppLocalizations {
         return perm_accounts_opening_balances_desc;
       case 'accounting.year_end':
         return perm_accounting_year_end_desc;
+      case 'assets.manage':
+        return perm_assets_manage_desc;
       case 'settings.manage':
         return perm_settings_manage_desc;
       case 'payment_methods.manage':

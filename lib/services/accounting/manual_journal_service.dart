@@ -23,6 +23,7 @@ class ManualJournalException implements Exception {
   static const String alreadyReversed = 'already_reversed';
   static const String isReversal = 'is_reversal';
   static const String notFound = 'not_found';
+  static const String assetEntry = 'asset_entry'; // S3-12
 
   final String code;
   const ManualJournalException(this.code);
@@ -365,6 +366,43 @@ class ManualJournalService {
     return db.transaction((txn) async {
       final rows = await txn.query(
         'manual_journal_entries',
+        columns: ['kind'],
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+      if (rows.isEmpty) {
+        throw const ManualJournalException(ManualJournalException.notFound);
+      }
+      final kind = rows.first['kind'] as String?;
+      if (kind == closingKind) {
+        // S3-09: year-end closings are reversed by the year-end service.
+        throw const ManualJournalException(ManualJournalException.notFound);
+      }
+      if (kind != null && kind.startsWith(assetKindPrefix)) {
+        // S3-12: fixed-asset entries are corrected from the asset register
+        // only (the register rows must follow the journal).
+        throw const ManualJournalException(ManualJournalException.assetEntry);
+      }
+      return reverseInTxn(txn, id, memo: memo);
+    });
+  }
+
+  /// S3-12: prefix of the `kind` of entries owned by the asset register.
+  static const String assetKindPrefix = 'asset_';
+
+  /// Reverses manual entry [id] inside the caller's transaction (flipped
+  /// lines at the original date, period lock honoured, audited). Callers
+  /// enforce their own permission. Returns the new entry id.
+  static Future<int> reverseInTxn(
+    Transaction txn,
+    int id, {
+    String? memo,
+    String? kind,
+  }) async {
+    {
+      final rows = await txn.query(
+        'manual_journal_entries',
         where: 'id = ?',
         whereArgs: [id],
         limit: 1,
@@ -373,10 +411,6 @@ class ManualJournalService {
         throw const ManualJournalException(ManualJournalException.notFound);
       }
       final orig = rows.first;
-      if (orig['kind'] == closingKind) {
-        // S3-09: year-end closings are reversed by the year-end service.
-        throw const ManualJournalException(ManualJournalException.notFound);
-      }
       if (orig['reverses_manual_id'] != null) {
         throw const ManualJournalException(ManualJournalException.isReversal);
       }
@@ -417,6 +451,7 @@ class ManualJournalService {
         lines: lines,
         reversesManualId: id,
         reversesJournalId: await journalEntryIdOf(txn, id),
+        kind: kind,
       );
       await AuditService.instance.logEvent(
         txn,
@@ -426,7 +461,7 @@ class ManualJournalService {
         details: 'reverses=$id date=${_day(date).substring(0, 10)}',
       );
       return newId;
-    });
+    }
   }
 
   /// Stored entries, newest first.

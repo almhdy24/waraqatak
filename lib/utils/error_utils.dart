@@ -19,6 +19,8 @@ import '../services/accounting/manual_journal_service.dart'
 import '../services/accounting/opening_balance_service.dart'
     show OpeningBalanceException;
 import '../services/accounting/year_end_service.dart' show YearEndException;
+import '../services/accounting/fixed_asset_service.dart'
+    show FixedAssetException;
 
 /// Centralized utility to convert technical exceptions and database errors
 /// into clear, actionable, friendly Arabic messages for business users,
@@ -59,6 +61,10 @@ class ErrorUtils {
 
     if (error is EquityDocumentException) {
       return l10n.equityDocumentErrorMessage(error.code);
+    }
+
+    if (error is FixedAssetException) {
+      return l10n.fixedAssetErrorMessage(error.code); // S3-12
     }
 
     if (error is YearEndException) {

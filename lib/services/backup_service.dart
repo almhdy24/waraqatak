@@ -1190,6 +1190,19 @@ class BackupService {
             }
           }
         }
+        // S3-12: the asset register follows the restored manual entries
+        // (its postings); replaced with the backup's (none in older ones).
+        if (await tableExists('fixed_assets')) {
+          for (final t in _fixedAssetTables) {
+            await txn.delete(t);
+            if (data[t] is List) {
+              final cols = await getTableCols(t);
+              for (final row in _convertRows(data[t])) {
+                await txn.insert(t, sanitizeRow(row, cols));
+              }
+            }
+          }
+        }
         // S2-14: cheques reference the replaced contacts/documents.
         await txn.delete('cheques');
         if (data.containsKey('cheques') && data['cheques'] is List) {
@@ -1560,6 +1573,9 @@ class BackupService {
     'reconciliation_items',
   ];
 
+  /// S3-12 fixed-asset register tables (backup/restore).
+  static const _fixedAssetTables = ['fixed_assets', 'fixed_asset_depreciation'];
+
   /// S3-06 manual journal tables (backup/restore).
   static const _manualJournalTables = [
     'manual_journal_entries',
@@ -1595,6 +1611,7 @@ class BackupService {
         'cheques': await txn.query('cheques'),
         for (final t in _reconciliationTables) t: await txn.query(t),
         for (final t in _manualJournalTables) t: await txn.query(t),
+        for (final t in _fixedAssetTables) t: await txn.query(t),
         'payment_method_account_history': await txn.query(
           'payment_method_account_history',
         ),

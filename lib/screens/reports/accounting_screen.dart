@@ -14,6 +14,7 @@ import '../document_detail_screen.dart';
 import '../manual_journal_screen.dart';
 import '../opening_balances_screen.dart';
 import '../year_end_closing_screen.dart';
+import '../fixed_assets_screen.dart';
 import '../chart_of_accounts_screen.dart';
 import '../../services/accounting/ledger_service.dart';
 import '../../services/csv_service.dart';
@@ -1182,6 +1183,19 @@ class _AccountsView extends StatelessWidget {
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const ManualJournalScreen()),
+              ),
+            ),
+          ),
+        // S3-12: fixed-asset register.
+        if (AccessGuard.can(PermissionRegistry.assetsManage))
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              icon: const Icon(Icons.business_center_outlined),
+              label: Text(l10n.fixedAssetsTitle),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const FixedAssetsScreen()),
               ),
             ),
           ),

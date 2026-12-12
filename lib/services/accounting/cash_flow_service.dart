@@ -139,6 +139,18 @@ class CashFlowService {
           e.lines.every((l) => cashAccounts.contains(l.account.code))) {
         continue; // transfer between cash accounts
       }
+      // S3-12: an entry touching a non-cash asset (fixed-asset purchase or
+      // disposal incl. its gain/loss and accumulated depreciation) is
+      // investing as a whole.
+      if (e.lines.any(
+        (l) =>
+            !cashAccounts.contains(l.account.code) &&
+            _classify(l.account) == CashFlowLine.investing,
+      )) {
+        lines[CashFlowLine.investing] =
+            (lines[CashFlowLine.investing] ?? 0) + cash;
+        continue;
+      }
       var split = 0;
       for (final l in e.lines) {
         if (cashAccounts.contains(l.account.code)) continue;
