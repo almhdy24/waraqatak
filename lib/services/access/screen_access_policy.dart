@@ -88,6 +88,7 @@ import '../../models/app_user.dart';
 import '../../screens/warehouses_screen.dart';
 import '../../screens/batches_screen.dart';
 import '../../screens/fifo_valuation_screen.dart';
+import '../../screens/attachments_screen.dart';
 
 /// Access specification for a screen or route.
 class ScreenPolicy {
@@ -199,6 +200,8 @@ abstract final class ScreenAccessPolicy {
     StockMovementsScreen: const ScreenPolicy.require(
       PermissionRegistry.productsView,
     ),
+    // S4-07: per document type permission checked in AttachmentService
+    AttachmentsScreen: const ScreenPolicy.public(),
     FifoValuationScreen: const ScreenPolicy.require(
       PermissionRegistry.stockViewCost,
     ), // S4-05

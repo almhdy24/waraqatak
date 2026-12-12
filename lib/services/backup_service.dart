@@ -1601,6 +1601,7 @@ class BackupService {
     'stock_transfers',
     'stock_batches', // S4-04
     'product_bundle_items', // S4-06
+    'document_attachments', // S4-07 (rows only, files stay on the device)
   ];
 
   /// S3-06 manual journal tables (backup/restore).

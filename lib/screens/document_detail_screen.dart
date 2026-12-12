@@ -1,3 +1,4 @@
+import 'attachments_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
@@ -838,6 +839,15 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           ),
           PopupMenuButton<String>(
             onSelected: (v) {
+              if (v == 'attachments') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        AttachmentsScreen(documentId: widget.documentId),
+                  ),
+                );
+              }
               if (v == 'thermal') _exportThermal();
               if (v == 'installments') _createInstallmentPlan();
               if (v == 'installments_cancel') _cancelInstallmentPlan();
@@ -848,6 +858,16 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
               if (v == 'delete') _delete();
             },
             itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'attachments',
+                child: Row(
+                  children: [
+                    const Icon(Icons.attach_file, size: 20),
+                    const SizedBox(width: 10),
+                    Text(l10n.attachmentsTitle),
+                  ],
+                ),
+              ),
               PopupMenuItem(
                 value: 'thermal',
                 child: Row(

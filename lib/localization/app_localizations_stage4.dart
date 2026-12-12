@@ -101,4 +101,19 @@ extension Stage4Strings on AppLocalizations {
     'غير موثوق (تكلفة أو حركات ناقصة)',
     'Unreliable (missing cost or movements)',
   );
+
+  // S4-07: attachments
+  String get attachmentsTitle => _t('المرفقات', 'Attachments');
+  String get addAttachment => _t('إرفاق ملف', 'Attach a file');
+  String get noAttachments => _t('لا توجد مرفقات', 'No attachments');
+  String get removeAttachment => _t('حذف المرفق', 'Remove attachment');
+  String attachmentErrorMessage(String code) => switch (code) {
+    'too_large' => _t(
+      'الملف أكبر من 10 ميجابايت',
+      'The file is larger than 10 MB',
+    ),
+    'empty' => _t('الملف فارغ', 'The file is empty'),
+    'not_found' => _t('غير موجود', 'Not found'),
+    _ => _t('تعذر تنفيذ العملية', 'The operation failed'),
+  };
 }

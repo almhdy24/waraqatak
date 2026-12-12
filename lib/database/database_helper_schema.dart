@@ -440,3 +440,24 @@ Future<void> _ensureVariantsBundlesImpl(DatabaseExecutor db) async {
     'ON product_bundle_items(bundle_product_id, component_product_id)',
   );
 }
+
+/// S4-07: files attached to documents (stored in the app folder; the row
+/// keeps name/size/type; removal is a soft delete kept for audit).
+Future<void> _ensureDocumentAttachmentsImpl(DatabaseExecutor db) async {
+  await db.execute('''
+      CREATE TABLE IF NOT EXISTS document_attachments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        document_id INTEGER NOT NULL,
+        file_name TEXT NOT NULL,
+        stored_path TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL,
+        created_at TEXT NOT NULL,
+        created_by TEXT,
+        is_deleted INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_document_attachments_doc '
+    'ON document_attachments(document_id)',
+  );
+}
