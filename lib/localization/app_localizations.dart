@@ -272,6 +272,32 @@ class AppLocalizations {
     ),
     _ => _t('تعذر حفظ المستند', 'Could not save the document'),
   };
+  // S3-13: budgets
+  String get budgetsTitle => _t('الموازنات', 'Budgets');
+  String get budgetLabel => _t('الموازنة', 'Budget');
+  String get actualLabel => _t('الفعلي', 'Actual');
+  String get varianceLabel => _t('الفرق', 'Variance');
+  String get budgetAnnual => _t('المبلغ السنوي', 'Annual amount');
+  String get budgetSetAnnual => _t('موازنة حساب', 'Set account budget');
+  String get budgetProfit =>
+      _t('صافي الربح (موازنة / فعلي)', 'Net profit (budget / actual)');
+  String budgetThroughMonth(String m) => _t('حتى الشهر $m', 'Through month $m');
+  String budgetErrorMessage(String code) => switch (code) {
+    'invalid_year' => _t('سنة غير صالحة', 'Invalid year'),
+    'invalid_amount' => _t('مبلغ غير صالح', 'Invalid amount'),
+    'invalid_account' => _t(
+      'اختر حساب إيرادات أو مصروفات',
+      'Choose a revenue or expense account',
+    ),
+    'invalid_month' => _t('شهر غير صالح', 'Invalid month'),
+    _ => _t('تعذر حفظ الموازنة', 'Could not save the budget'),
+  };
+  String get perm_budgets_manage_name =>
+      _t('إدارة الموازنات', 'Manage Budgets');
+  String get perm_budgets_manage_desc => _t(
+    'إدخال وتعديل موازنات الإيرادات والمصروفات',
+    'Enter and change revenue and expense budgets',
+  );
   // S3-12: fixed assets & depreciation
   String get fixedAssetsTitle => _t('الأصول الثابتة', 'Fixed assets');
   String get fixedAssetsIntro => _t(
@@ -4709,6 +4735,8 @@ class AppLocalizations {
         return perm_accounting_year_end_name;
       case 'assets.manage':
         return perm_assets_manage_name;
+      case 'budgets.manage':
+        return perm_budgets_manage_name;
       case 'settings.manage':
         return perm_settings_manage_name;
       case 'payment_methods.manage':
@@ -4854,6 +4882,8 @@ class AppLocalizations {
         return perm_accounting_year_end_desc;
       case 'assets.manage':
         return perm_assets_manage_desc;
+      case 'budgets.manage':
+        return perm_budgets_manage_desc;
       case 'settings.manage':
         return perm_settings_manage_desc;
       case 'payment_methods.manage':

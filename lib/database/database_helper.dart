@@ -50,7 +50,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 59;
+  static const int dbVersion = 60;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -797,6 +797,7 @@ class DatabaseHelper {
     await ensureBankReconciliation(db); // S3-04
     await ensureManualJournal(db); // S3-06
     await ensureFixedAssets(db); // S3-12
+    await ensureBudgets(db); // S3-13
 
     if (version >= 29) {
       await AccessDao.createAccessControlTables(db);
@@ -1820,6 +1821,16 @@ class DatabaseHelper {
         db,
         PermissionRegistry.assetsManage,
         PermissionRegistry.journalManual,
+      );
+    }
+
+    if (oldVersion < 60 && newVersion >= 60) {
+      // S3-13: budgets; editors = chart administrators.
+      await ensureBudgets(db);
+      await grantPermissionLike(
+        db,
+        PermissionRegistry.budgetsManage,
+        PermissionRegistry.accountsManage,
       );
     }
   }
@@ -2955,6 +2966,26 @@ class DatabaseHelper {
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
     // S3-R2 rule: a user's own row with one of these codes is kept as is.
+  }
+
+  /// S3-13: yearly budget per revenue/expense account and month (planning
+  /// data, never posted; additive, idempotent).
+  static Future<void> ensureBudgets(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS budget_lines (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        year INTEGER NOT NULL,
+        account_code TEXT NOT NULL,
+        month INTEGER NOT NULL,
+        amount_minor INTEGER NOT NULL,
+        updated_at TEXT,
+        updated_by TEXT
+      )
+    ''');
+    await db.execute(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_budget_lines_key '
+      'ON budget_lines(year, account_code, month)',
+    );
   }
 
   /// Seeds standard 13-account chart into accounts table if not already present.

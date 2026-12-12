@@ -1574,7 +1574,11 @@ class BackupService {
   ];
 
   /// S3-12 fixed-asset register tables (backup/restore).
-  static const _fixedAssetTables = ['fixed_assets', 'fixed_asset_depreciation'];
+  static const _fixedAssetTables = [
+    'fixed_assets',
+    'fixed_asset_depreciation',
+    'budget_lines', // S3-13 (planning data, same replace-on-restore rule)
+  ];
 
   /// S3-06 manual journal tables (backup/restore).
   static const _manualJournalTables = [

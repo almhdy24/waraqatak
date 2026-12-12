@@ -53,6 +53,7 @@ import '../../screens/manual_journal_screen.dart';
 import '../../screens/opening_balances_screen.dart';
 import '../../screens/year_end_closing_screen.dart';
 import '../../screens/fixed_assets_screen.dart';
+import '../../screens/budgets_screen.dart';
 import '../../screens/price_history_screen.dart';
 import '../../screens/business_alerts_screen.dart';
 import '../../screens/reports/advanced_inventory_analytics_screen.dart';
@@ -318,6 +319,9 @@ abstract final class ScreenAccessPolicy {
     FixedAssetsScreen: const ScreenPolicy.require(
       PermissionRegistry.assetsManage,
     ), // S3-12
+    BudgetsScreen: const ScreenPolicy.require(
+      PermissionRegistry.reportsViewFinancials,
+    ), // S3-13 (editing: budgets.manage in the service)
     PriceHistoryScreen: const ScreenPolicy.require(
       PermissionRegistry.productsView,
     ),

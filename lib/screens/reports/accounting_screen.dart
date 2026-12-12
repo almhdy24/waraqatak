@@ -15,6 +15,7 @@ import '../manual_journal_screen.dart';
 import '../opening_balances_screen.dart';
 import '../year_end_closing_screen.dart';
 import '../fixed_assets_screen.dart';
+import '../budgets_screen.dart';
 import '../chart_of_accounts_screen.dart';
 import '../../services/accounting/ledger_service.dart';
 import '../../services/csv_service.dart';
@@ -1186,6 +1187,18 @@ class _AccountsView extends StatelessWidget {
               ),
             ),
           ),
+        // S3-13: budgets (budget vs actual).
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: TextButton.icon(
+            icon: const Icon(Icons.savings_outlined),
+            label: Text(l10n.budgetsTitle),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const BudgetsScreen()),
+            ),
+          ),
+        ),
         // S3-12: fixed-asset register.
         if (AccessGuard.can(PermissionRegistry.assetsManage))
           Align(

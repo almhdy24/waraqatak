@@ -93,6 +93,7 @@ abstract final class AccessSeeder {
           PermissionRegistry.accountsOpeningBalances,
           PermissionRegistry.accountingYearEnd,
           PermissionRegistry.assetsManage, // S3-12
+          PermissionRegistry.budgetsManage, // S3-13
           PermissionRegistry.dataExportCsv,
         };
 

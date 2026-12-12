@@ -126,6 +126,7 @@ abstract final class PermissionRegistry {
       'accounts.opening_balances'; // S3-08
   static const String accountingYearEnd = 'accounting.year_end'; // S3-09
   static const String assetsManage = 'assets.manage'; // S3-12
+  static const String budgetsManage = 'budgets.manage'; // S3-13
 
   // Settings
   static const String settingsManage = 'settings.manage';
@@ -353,6 +354,7 @@ abstract final class PermissionRegistry {
       group: PermissionGroup.system,
       isSensitive: true,
     ), // S3-12
+    PermissionItem(key: budgetsManage, group: PermissionGroup.system), // S3-13
     // Settings
     PermissionItem(
       key: settingsManage,
