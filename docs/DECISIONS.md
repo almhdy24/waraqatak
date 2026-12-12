@@ -307,3 +307,7 @@ A document never commits without its journal entries. A posting bug blocks the s
 ## D-S4-10/11 — Multi-business and sync (2026-12-12)
 
 - Design only (`docs/SYNC_DESIGN.md`). Multi-business BLOCKED: the safe option (one database file per business) changes start-up, backup naming and licensing and needs device testing.
+
+## D-S4-12/13 — Import helpers, labels, onboarding, forecast (2026-12-12)
+
+- Contacts import never overwrites: duplicates (name or phone, per type, against the file and the database) are skipped and counted; balances stay with the opening-balances wizard. Labels: one PDF page per label (50 x 30 mm, Code 128), printed through the system print dialog. Checklist steps are derived from data (no stored state). Forecast = net invoice sales (minus cancellations and sales returns) over the last 30 days; read-only.

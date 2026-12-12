@@ -75,9 +75,9 @@
 | S4-09 | Employees light | DONE | cd5a9af | D-S4-09: v66 employees + employee_payments; pay = standard expense voucher (6100) linked; employees.manage. Gaps: advances expensed (no employee receivable), no payroll run/commission calc, voucher + link are 2 txns |
 | S4-10 | Multi-business | BLOCKED | c36c971 | docs/SYNC_DESIGN.md section 3: recommended one DB file per business; blocked because start-up, backup naming and licensing (off-limits) need device testing; no code shipped |
 | S4-11 | Sync design only | DONE (docs) | c36c971 | docs/SYNC_DESIGN.md: uuids, change log, per-device numbering, movements-only stock sync with StockLedger replay, journal rebuilt locally + parity |
-| S4-12 | Import helpers | TODO | | |
-| S4-13 | Labels, onboarding, forecasting-lite | TODO | | |
-| S4-14 | Final closeout | TODO | | |
+| S4-12 | Import helpers | DONE | ddc5e0e | D-S4-12: contacts CSV import (AR/EN headers, preview, duplicates skipped, one txn, contacts.manage+data.import_csv, audit). Products import already existed (csv_service). Not done: opening stock/balances import (wizard S3-08 instead), other-app formats |
+| S4-13 | Labels, onboarding, forecasting-lite | DONE | 7b1fcb8 | D-S4-13: label PDF (Code 128), data-derived checklist, days-of-stock + suggested order; InsightsScreen. Not verified: label print on a real printer, Arabic shaping on labels |
+| S4-14 | Final closeout | DONE | (this docs commit) | AUDIT_REPORT section 11, ERP_GAP statuses, flags list, handoff |
 
 ## Decisions
 
@@ -93,6 +93,8 @@
 - S1-01: chose fail-the-transaction for every posting failure (not repair queue). Risk: a posting bug blocks the sale instead of silently skipping; accepted per task spec. Audit/flag writes dropped because the txn rolls back.
 
 ## Handoff
+
+- STAGE 4 CLOSED (2026-12-12): dbVersion 66 (v61..v66 additive, idempotent, each with an old-DB test). Flags default OFF: warehouses_enabled, fifo_costing_enabled (plus earlier returns_in_reports_enabled, credit_limit_block, require_open_shift, stocktake_approval_required, journal_reports_enabled for existing installs). BLOCKED: S4-10 multi-business, FIFO COGS posting, bundle component deduction, Bluetooth transport (S2-11). Next: warehouse picker on invoice/purchase screens, batch selection on sale lines, variants/bundles UI, keyset paging, attachment files in backups, device test pass of all Stage 4 screens (none run on device). Pre-existing failing test: localization_lint 'xxx' in an S3-02 string.
 
 - WORKTREE: another session switched ~/projects/waraqatak to branch feat/analytics-sdk. Stage work continues on `main` in the git worktree ~/projects/waraqatak-main (needs build/native_assets + .dart_tool/{hooks_runner,native_assets,native_assets.yaml} copied from the main checkout to run sqlite tests). S1-16 was swept into 12485bb on feat/analytics-sdk and cherry-picked here.
 

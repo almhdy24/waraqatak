@@ -203,3 +203,25 @@ Schema v50 → v60, all additive and idempotent, each with a seeded-old-DB test.
 New permissions (least privilege, granted once to roles holding a related permission): accounts.manage, accounts.reconcile, journal.manual, equity.record, accounts.opening_balances, accounting.year_end, assets.manage, budgets.manage. Settings: `system_account_conflicts` (diagnostic only).
 
 Guards run at every Stage 3 commit: accounting backbone invariants, architecture, document-edit, single-stock-writer, swallowed-catch, hardcoded-text, screen-policy; journal fuzz parity (10 seeds, zero drift on all accounts, now with opening balances, a year-end closing and a fixed asset) at every posting change. Not verified: real devices, full test suite, PDF output of the new reports on device.
+
+## 11. Status after Stage 4 (updated 2026-12)
+
+Schema v61 → v66, all additive and idempotent with old-DB tests. Details in `docs/PROGRESS.md` and `docs/DECISIONS.md` (D-S4-xx); review fixes for the Stage 3 tail in D-S3-R3 (year-end closing now always locks the books).
+
+| Capability | Status | Notes |
+|---|---|---|
+| Warehouses / transfers (S4-03) | DONE, flag OFF | default warehouse holds legacy stock; transfers net zero, no journal; availability per warehouse when ON |
+| Batch / expiry (S4-04) | DONE (labels) | remaining derived FEFO; no batch choice on sale lines |
+| FIFO costing (S4-05) | VIEW ONLY, flag OFF | books stay weighted average; FIFO COGS posting BLOCKED |
+| Variants / bundles (S4-06) | DONE (definitions) | bundle sale does not deduct components (BLOCKED) |
+| Attachments (S4-07) | DONE | files not in backups |
+| Orders / DN / PO / GRN (S4-08) | DONE | separate table, convert to draft |
+| Employees light (S4-09) | DONE | payments = expense vouchers |
+| Multi-business (S4-10) | BLOCKED | design in `docs/SYNC_DESIGN.md` |
+| Sync (S4-11) | DESIGN ONLY | `docs/SYNC_DESIGN.md` |
+| Import helpers (S4-12) | DONE | contacts CSV |
+| Labels / onboarding / forecast (S4-13) | DONE | |
+
+New permissions: warehouses.manage (v61 grant from stock.adjust), employees.manage (sensitive, v66 grant from vouchers.create). New settings (default OFF): warehouses_enabled, fifo_costing_enabled.
+
+Invariants: StockLedger remains the only stock writer (batches/bundles/FIFO never write stock; transfers go through it); journal untouched by every Stage 4 feature except employee payments, which use the standard voucher path. Guards (architecture, document-edit, single-stock-writer, swallowed-catch, hardcoded-text, screen-policy, units/wholesale and accounting-backbone invariants) and the journal fuzz parity (10 seeds) were run green during the stage. Not verified: real devices (none of the new screens were opened), full test suite, printing/attachments/file picker on device.

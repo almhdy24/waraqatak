@@ -1,6 +1,6 @@
 # Waraqatak — ERP Gap Analysis (mobile ERP for Sudanese/Arabic SMEs)
 
-Date: 2026-11-29 (statuses updated after Stage 2, 2026-12) · Baseline: 1.3.0+31, dbVersion 34. ✅ complete · 🟡 partial · ❌ missing.
+Date: 2026-11-29 (statuses updated after Stage 4, 2026-12) · Baseline: 1.3.0+31, dbVersion 34. ✅ complete · 🟡 partial · ❌ missing.
 Evidence = file/screen found by reading code, or "not found" (grep over `lib/`). Priority Must/Should/Nice · Effort S/M/L.
 Design constraint already decided in the repo: **one base currency per install** (`docs/single_currency_design.md`), so multi-currency is ❌ *by design*, not a bug.
 
@@ -10,8 +10,8 @@ Design constraint already decided in the repo: **one base currency per install**
 | Capability | St | Evidence | Pri | Eff |
 |---|---|---|---|---|
 | Quotations → invoice | ✅ | `quotation_screen.dart`, `convertQuotationToInvoice` (`database_helper.dart:6991`) | — | — |
-| Sales orders | ❌ | not found | Should | M |
-| Delivery notes | ❌ | not found | Nice | M |
+| Sales orders | ✅ S4-08 | `order_document_service.dart` (convert to draft invoice) | — | — |
+| Delivery notes | ✅ S4-08 | non-posting, from sales order | — | — |
 | Invoices (issue/edit/cancel, tax, discount, upfront pay) | ✅ | `invoice_screen.dart`, `document_service.dart` | — | — |
 | Sales returns / credit notes | ✅ | S2-01..03 (`sales_return`, posting, UI) | — | — |
 | Recurring invoices | ❌ | not found | Nice | M |
@@ -23,7 +23,7 @@ Design constraint already decided in the repo: **one base currency per install**
 ### Purchases
 | Capability | St | Evidence | Pri | Eff |
 |---|---|---|---|---|
-| Purchase orders / goods receipt | ❌ | not found | Nice | M |
+| Purchase orders / goods receipt | ✅ S4-08 | non-posting, convert to draft purchase | — | — |
 | Supplier bills | ✅ | `purchase_screen.dart` | — | — |
 | Purchase returns / debit notes | ✅ | S2-01..03 (`purchase_return`) | — | — |
 | Supplier payments (FIFO) & statements | ✅ | S2-07 supplier statements | — | — |
@@ -32,15 +32,15 @@ Design constraint already decided in the repo: **one base currency per install**
 ### Inventory
 | Capability | St | Evidence | Pri | Eff |
 |---|---|---|---|---|
-| Multi-warehouse / branch / transfers | ❌ | only `businesses.branch` text (`database_helper.dart:304`) | Should | L |
-| Batch / lot / expiry | ❌ | `expiry_loss` is only an adjustment reason | Should (pharmacy/food) | L |
+| Multi-warehouse / branch / transfers | 🟡 S4-03 | `warehouse_service.dart`, flag OFF; no picker on document screens yet | Should | M |
+| Batch / lot / expiry | 🟡 S4-04 | `batch_service.dart` labels + derived FEFO; no batch on sale lines | Should | M |
 | Serial numbers | ❌ | not found | Nice | M |
 | Reorder points & suggestions | 🟡 | `min_stock`, `low_stock_report_screen.dart`, `advanced_inventory_analytics_screen.dart` (reorderSuggestion) | — | S |
 | Stock valuation report | ✅ | `inventory_report_screen.dart` (valuation, at cost) | — | — |
 | Stocktake with approval | ✅ | S2-09 maker/checker (opt-in) | — | — |
 | Units / packaging | ✅ | `product_units`, wholesale min-qty | — | — |
-| Variants / bundles | ❌ | not found | Nice | L |
-| Costing | 🟡 | weighted average only; no FIFO/lots | Should | L |
+| Variants / bundles | 🟡 S4-06 | `variant_bundle_service.dart` definitions; no component deduction, no UI | Nice | M |
+| Costing | 🟡 S4-05 | weighted average books + FIFO valuation view (flag OFF) | Should | L |
 
 ### Accounting
 | Capability | St | Evidence | Pri | Eff |
@@ -72,29 +72,29 @@ Design constraint already decided in the repo: **one base currency per install**
 ### HR (light) / Control
 | Capability | St | Evidence | Pri | Eff |
 |---|---|---|---|---|
-| Employees, salaries/advances, commissions | ❌ | not found | Nice | M |
+| Employees, salaries/advances, commissions | 🟡 S4-09 | `employee_service.dart` (payments as vouchers) | Nice | S |
 | Approval workflows | ❌ | not found | Should | M |
 | Per-user cash accounts / till | ❌ | users/roles exist (`lib/screens/access/*`), cash is one account | Should | M |
 | Activity / audit log | ✅ | `audit_trail_screen.dart`, `audit_log` | — | — |
-| Document attachments | ❌ | not found (product images only) | Nice | M |
+| Document attachments | ✅ S4-07 | `attachment_service.dart` | — | — |
 | PDF templates / customization (seals, paper) | ✅ | `pdf_customize_screen.dart` | — | — |
-| Multi-business / company | ❌ | single `businesses` row | Nice | L |
+| Multi-business / company | ❌ BLOCKED S4-10 | design `docs/SYNC_DESIGN.md` | Nice | L |
 
 ### Data / Insights / Platform
 | Capability | St | Evidence | Pri | Eff |
 |---|---|---|---|---|
 | CSV import/export | ✅ | `csv_service.dart` | — | — |
 | Backup/restore (local, encrypted, Drive) | ✅ | `backup_service.dart`, `google_drive_backup_service.dart` | — | — |
-| Device sync / conflict handling | ❌ | only groundwork columns `origin_device_id`, `created_by` | Should (R4) | L |
-| Migration from other apps | ❌ | not found | Nice | M |
+| Device sync / conflict handling | ❌ design S4-11 | `docs/SYNC_DESIGN.md` | Should (R4) | L |
+| Migration from other apps | 🟡 S4-12 | contacts + products CSV import | Nice | S |
 | Dashboard KPIs | ✅ | `home_screen.dart`, `getTodaySummary` | — | — |
 | Profit by product / customer | ✅ | `product_report_screen.dart`, `customer_report_screen.dart` | — | — |
 | Cash position | 🟡 | daily closing | Should | S |
 | Aging | ✅ | `aging_report_screen.dart` | — | — |
-| Forecasting | ❌ | not found | Nice | M |
+| Forecasting | 🟡 S4-13 | `forecast_service.dart` days of stock | Nice | S |
 | Scheduled daily closing report | 🟡 | manual report only | Nice | S |
 | Notifications | 🟡 | S2-10 in-app business alerts; no push/local notifications | Should | S |
-| Onboarding / in-app help | 🟡 | `business_setup_screen.dart`; no guided tour [not verified] | Should | S |
+| Onboarding / in-app help | 🟡 S4-13 | getting-started checklist; no guided tour | Should | S |
 | Multi-currency | ❌ by design | single-currency policy; reference prices only | — | — |
 | Multi-language AR/EN, offline | ✅ | `localization/`, offline-first | — | — |
 
@@ -104,7 +104,7 @@ Design constraint already decided in the repo: **one base currency per install**
 | Post-dated cheques register | ✅ | S2-14 `cheque_service.dart` | — | — |
 | Payment reference capture (Bankak/transfer ref no.) | ✅ S1-16 | reconciliation & disputes | — | — |
 | Price/cost history & price-update tool for inflation | ✅ S2-13 history + bulk pricing reason | SDG volatility | — | — |
-| Barcode label printing | ❌ | scanning exists (`barcode_scanner_screen.dart`), printing not | Nice | S |
+| Barcode label printing | ✅ S4-13 | `label_pdf_service.dart` | — | — |
 | Accountant export (journal CSV / SOCPA-style TB) | 🟡 CSV exists, no journal export | external accountant workflow | Should | S |
 | Integrity self-check surfaced to users | 🟡 diagnostic screen exists | trust | Should | S |
 
