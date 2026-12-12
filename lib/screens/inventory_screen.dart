@@ -21,6 +21,7 @@ import '../widgets/app_snackbar.dart';
 import '../widgets/pro_upgrade_sheet.dart';
 import 'audit_history_screen.dart';
 import 'stocktake/stocktake_screen.dart';
+import 'batches_screen.dart';
 import 'warehouses_screen.dart';
 
 class InventoryScreen extends StatefulWidget {
@@ -850,8 +851,24 @@ class _InventoryScreenState extends State<InventoryScreen> {
             onSelected: (val) {
               if (val == 'stocktake') _openStocktake();
               if (val == 'audit') _openAuditHistory();
+              if (val == 'batches') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const BatchesScreen()),
+                ).then((_) => _load());
+              }
             },
             itemBuilder: (ctx) => [
+              PopupMenuItem(
+                value: 'batches',
+                child: Row(
+                  children: [
+                    const Icon(Icons.event_busy_outlined, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(l10n.batchesTitle)),
+                  ],
+                ),
+              ),
               PopupMenuItem(
                 value: 'stocktake',
                 child: Row(

@@ -58,4 +58,29 @@ extension Stage4Strings on AppLocalizations {
     ),
     _ => _t('تعذر تنفيذ العملية', 'The operation failed'),
   };
+
+  // S4-04: batches / expiry
+  String get batchesTitle =>
+      _t('التشغيلات وتواريخ الانتهاء', 'Batches & expiry');
+  String get addBatch => _t('إضافة تشغيلة', 'Add batch');
+  String get batchNo => _t('رقم التشغيلة', 'Batch / lot no.');
+  String get expiryDate => _t('تاريخ الانتهاء', 'Expiry date');
+  String get expiredLabel => _t('منتهية', 'Expired');
+  String get batchRemaining => _t('المتبقي (تقديري)', 'Remaining (estimated)');
+  String get batchesHint => _t(
+    'المتبقي محسوب بافتراض صرف الأقرب انتهاءً أولاً',
+    'Remaining assumes the earliest expiry leaves first',
+  );
+  String get expiringWithinDays =>
+      _t('ينتهي خلال (يوم)', 'Expiring within (days)');
+  String get noExpiringBatches =>
+      _t('لا توجد تشغيلات قريبة الانتهاء', 'No batches expiring soon');
+  String get voidBatch => _t('إلغاء التشغيلة', 'Void batch');
+  String batchErrorMessage(String code) => switch (code) {
+    'invalid_batch' => _t('رقم تشغيلة غير صالح', 'Invalid batch number'),
+    'invalid_quantity' => _t('كمية غير صالحة', 'Invalid quantity'),
+    'not_stocked' => _t('الصنف لا يُتابع مخزونه', 'This item is not stocked'),
+    'not_found' => _t('التشغيلة غير موجودة', 'Batch not found'),
+    _ => _t('تعذر تنفيذ العملية', 'The operation failed'),
+  };
 }

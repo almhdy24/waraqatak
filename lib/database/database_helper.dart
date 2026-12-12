@@ -52,7 +52,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 61;
+  static const int dbVersion = 62;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -801,6 +801,7 @@ class DatabaseHelper {
     await ensureFixedAssets(db); // S3-12
     await ensureBudgets(db); // S3-13
     await ensureWarehouses(db); // S4-03
+    await ensureStockBatches(db); // S4-04
 
     if (version >= 29) {
       await AccessDao.createAccessControlTables(db);
@@ -1847,6 +1848,10 @@ class DatabaseHelper {
         PermissionRegistry.stockAdjust,
       );
     }
+
+    if (oldVersion < 62 && newVersion >= 62) {
+      await ensureStockBatches(db); // S4-04 (labels only)
+    }
   }
 
   /// S2-R6: an active installment plan splits the invoice balance at plan
@@ -2684,6 +2689,10 @@ class DatabaseHelper {
   /// S4-03: warehouses + transfers; `warehouse_id` NULL = default (id 1).
   static Future<void> ensureWarehouses(DatabaseExecutor db) =>
       _ensureWarehousesImpl(db);
+
+  /// S4-04: batch/lot labels with expiry (derived remaining, FEFO).
+  static Future<void> ensureStockBatches(DatabaseExecutor db) =>
+      _ensureStockBatchesImpl(db);
 
   /// Seeds standard 13-account chart into accounts table if not already present.
   static Future<void> seedAccounts(DatabaseExecutor db) async {

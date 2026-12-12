@@ -1599,6 +1599,7 @@ class BackupService {
   static const _stage4Tables = [
     'warehouses', // S4-03 (default row re-seeded after restore)
     'stock_transfers',
+    'stock_batches', // S4-04
   ];
 
   /// S3-06 manual journal tables (backup/restore).

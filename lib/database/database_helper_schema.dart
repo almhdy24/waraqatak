@@ -396,3 +396,28 @@ Future<void> _ensureWarehousesImpl(DatabaseExecutor db) async {
     'ON stock_movements(warehouse_id, product_id)',
   );
 }
+
+/// S4-04: batch/lot labels with expiry for received stock (optional per
+/// product: a product has batches when rows exist). Labels only: stock and
+/// cost stay in StockLedger; remaining per batch is derived (FEFO).
+Future<void> _ensureStockBatchesImpl(DatabaseExecutor db) async {
+  await db.execute('''
+      CREATE TABLE IF NOT EXISTS stock_batches (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        product_id INTEGER NOT NULL,
+        batch_no TEXT NOT NULL,
+        expiry_date TEXT,
+        quantity REAL NOT NULL,
+        received_date TEXT NOT NULL,
+        document_id INTEGER,
+        notes TEXT,
+        is_voided INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT,
+        created_by TEXT
+      )
+    ''');
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_stock_batches_product '
+    'ON stock_batches(product_id, expiry_date)',
+  );
+}
