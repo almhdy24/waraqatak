@@ -97,7 +97,11 @@ void main() {
     );
   });
 
-  test('ACC-07 Regression: JournalWriter retains shadow fallback when journal reports are disabled', () async {
+  // D-S1-01: journal posting failures abort the transaction regardless of the
+  // journal_reports_enabled flag. The former "shadow fallback" (swallow the
+  // error and return null) was removed so a document can never commit
+  // without its journal entries.
+  test('ACC-07 Regression: JournalWriter rethrows shadow-posting exceptions even when journal reports are disabled (D-S1-01)', () async {
     final rawDb = await db.database;
 
     // 1. Ensure journal reports mode is disabled
@@ -123,12 +127,24 @@ void main() {
       ],
     );
 
-    // When journal reports are disabled, shadow mode isolates failure and returns fallback
-    final result = await JournalWriter.postDraftIsolated(
-      rawDb,
-      unbalancedDraft,
-      operation: 'test_posting_shadow',
+    // Even with journal reports disabled, the failure must propagate (D-S1-01)
+    // so the caller's document write rolls back too.
+    await expectLater(
+      JournalWriter.postDraftIsolated(
+        rawDb,
+        unbalancedDraft,
+        operation: 'test_posting_shadow',
+      ),
+      throwsA(isA<StateError>()),
+      reason: 'D-S1-01: journal posting failures must abort the transaction',
     );
-    expect(result, isNull);
+
+    // The savepoint must have been rolled back: no partial entry persisted.
+    final rows = await rawDb.query(
+      'journal_entries',
+      where: 'entry_no = ?',
+      whereArgs: ['JE-ACC07-UNBALANCED-SHADOW'],
+    );
+    expect(rows, isEmpty);
   });
 }

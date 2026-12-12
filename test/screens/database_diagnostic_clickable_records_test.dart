@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqflite/sqflite.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:warqatek/localization/app_localizations.dart';
 import 'package:warqatek/screens/database_diagnostic_screen.dart';
 import 'package:warqatek/screens/document_detail_screen.dart';
@@ -251,6 +254,24 @@ void main() {
     });
 
     testWidgets('4. Product entity navigates to ProductFormScreen', (tester) async {
+      // ProductFormScreen loads the product's units through
+      // DatabaseHelper.instance, so give it a real, empty database instead of
+      // an uninitialised databaseFactory (which made the units load fail and
+      // left the warning snackbar's fallback timer pending). Scoped to this
+      // test: DocumentDetailScreen (test 2) never settles against a real DB
+      // that lacks the mocked document.
+      SharedPreferences.setMockInitialValues({});
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfiNoIsolate;
+      final tempDir =
+          Directory.systemTemp.createTempSync('diag_clickable_records');
+      addTearDown(() {
+        try {
+          tempDir.deleteSync(recursive: true);
+        } catch (_) {}
+      });
+      await databaseFactory.setDatabasesPath(tempDir.path);
+
       tester.view.physicalSize = const Size(1200, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {

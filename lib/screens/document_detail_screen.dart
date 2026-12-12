@@ -864,7 +864,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                   children: [
                     const Icon(Icons.attach_file, size: 20),
                     const SizedBox(width: 10),
-                    Text(l10n.attachmentsTitle),
+                    Flexible(child: Text(l10n.attachmentsTitle)),
                   ],
                 ),
               ),
@@ -874,7 +874,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                   children: [
                     const Icon(Icons.receipt_outlined, size: 20),
                     const SizedBox(width: 10),
-                    Text(l10n.thermalReceiptExport),
+                    Flexible(child: Text(l10n.thermalReceiptExport)),
                   ],
                 ),
               ),
@@ -885,7 +885,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                     children: [
                       const Icon(Icons.calendar_month_outlined, size: 20),
                       const SizedBox(width: 10),
-                      Text(l10n.createInstallmentPlan),
+                      Flexible(child: Text(l10n.createInstallmentPlan)),
                     ],
                   ),
                 ),
@@ -896,7 +896,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                     children: [
                       const Icon(Icons.event_busy_outlined, size: 20),
                       const SizedBox(width: 10),
-                      Text(l10n.cancelInstallmentPlan),
+                      Flexible(child: Text(l10n.cancelInstallmentPlan)),
                     ],
                   ),
                 ),
@@ -907,7 +907,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                     children: [
                       const Icon(Icons.savings_outlined, size: 20),
                       const SizedBox(width: 10),
-                      Text(l10n.applyCustomerDeposit),
+                      Flexible(child: Text(l10n.applyCustomerDeposit)),
                     ],
                   ),
                 ),
@@ -918,7 +918,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                     children: [
                       const Icon(Icons.assignment_return_outlined, size: 20),
                       const SizedBox(width: 10),
-                      Text(l10n.createReturn),
+                      Flexible(child: Text(l10n.createReturn)),
                     ],
                   ),
                 ),
@@ -929,7 +929,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                     children: [
                       const Icon(Icons.copy_outlined, size: 20),
                       const SizedBox(width: 10),
-                      Text(l10n.copyDocument),
+                      Flexible(child: Text(l10n.copyDocument)),
                     ],
                   ),
                 ),
@@ -944,10 +944,12 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                         color: Theme.of(context).colorScheme.error,
                       ),
                       const SizedBox(width: 10),
-                      Text(
-                        l10n.cancelDocument,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
+                      Flexible(
+                        child: Text(
+                          l10n.cancelDocument,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
                         ),
                       ),
                     ],
@@ -964,10 +966,12 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                         color: Theme.of(context).colorScheme.error,
                       ),
                       const SizedBox(width: 10),
-                      Text(
-                        isDraft ? l10n.deleteDraft : l10n.delete,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
+                      Flexible(
+                        child: Text(
+                          isDraft ? l10n.deleteDraft : l10n.delete,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
                         ),
                       ),
                     ],

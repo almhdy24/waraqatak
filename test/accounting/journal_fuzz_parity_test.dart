@@ -96,7 +96,7 @@ void main() {
     // left stock).
     if (strictMode && (j['1140'] ?? 0) < 0) hard.add('1140<0:${j['1140']}');
     final mm = await raw.rawQuery(
-      'SELECT p.id, p.stock_quantity s, COALESCE((SELECT SUM(quantity) FROM stock_movements m WHERE m.product_id=p.id),0) q FROM products p WHERE p.type="product"',
+      'SELECT p.id, p.stock_quantity s, COALESCE((SELECT SUM(quantity) FROM stock_movements m WHERE m.product_id=p.id),0) q FROM products p WHERE p.type=\'product\'',
     );
     for (final r in mm) {
       if (((r['s'] as num) - (r['q'] as num)).abs() > 0.0001) {
