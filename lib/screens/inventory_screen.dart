@@ -21,7 +21,10 @@ import '../widgets/app_snackbar.dart';
 import '../widgets/pro_upgrade_sheet.dart';
 import 'audit_history_screen.dart';
 import 'stocktake/stocktake_screen.dart';
+import '../services/access/access_guard.dart';
+import '../services/access/permission_registry.dart';
 import 'batches_screen.dart';
+import 'fifo_valuation_screen.dart';
 import 'warehouses_screen.dart';
 
 class InventoryScreen extends StatefulWidget {
@@ -851,6 +854,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
             onSelected: (val) {
               if (val == 'stocktake') _openStocktake();
               if (val == 'audit') _openAuditHistory();
+              if (val == 'fifo') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const FifoValuationScreen(),
+                  ),
+                );
+              }
               if (val == 'batches') {
                 Navigator.push(
                   context,
@@ -859,6 +870,17 @@ class _InventoryScreenState extends State<InventoryScreen> {
               }
             },
             itemBuilder: (ctx) => [
+              if (AccessGuard.can(PermissionRegistry.stockViewCost))
+                PopupMenuItem(
+                  value: 'fifo',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.layers_outlined, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(l10n.fifoTitle)),
+                    ],
+                  ),
+                ),
               PopupMenuItem(
                 value: 'batches',
                 child: Row(

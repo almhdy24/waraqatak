@@ -83,4 +83,22 @@ extension Stage4Strings on AppLocalizations {
     'not_found' => _t('التشغيلة غير موجودة', 'Batch not found'),
     _ => _t('تعذر تنفيذ العملية', 'The operation failed'),
   };
+
+  // S4-05: FIFO costing option
+  String get fifoTitle =>
+      _t('تقييم المخزون بطريقة الوارد أولاً', 'FIFO stock valuation');
+  String get fifoEnabledLabel =>
+      _t('عرض تقييم الوارد أولاً صادر أولاً', 'Show FIFO valuation');
+  String get fifoHint => _t(
+    'الدفاتر تبقى بالمتوسط المرجح؛ هذا عرض للمقارنة فقط',
+    'The books stay on weighted average; this is a comparison only',
+  );
+  String get fifoBookValue =>
+      _t('قيمة الدفاتر (متوسط)', 'Book value (average)');
+  String get fifoValue => _t('قيمة الوارد أولاً', 'FIFO value');
+  String get fifoDifference => _t('الفرق', 'Difference');
+  String get fifoUnreliable => _t(
+    'غير موثوق (تكلفة أو حركات ناقصة)',
+    'Unreliable (missing cost or movements)',
+  );
 }
