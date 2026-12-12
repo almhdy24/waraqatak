@@ -149,6 +149,21 @@ class VatReturnService {
   }
 
   /// Rows (label, amount) shared by the screen, CSV and PDF.
+  /// S3-R3 (P1-2): same lines as raw numbers (dot decimal, no grouping)
+  /// for CSV export.
+  static List<(String, double)> rawRows(VatReturn r, AppLocalizations l10n) {
+    double f(int minor) => MoneyUtils.fromMinorUnits(minor, r.decimalDigits);
+    return [
+      (l10n.vatOutputTax, f(r.outputTaxMinor)),
+      (l10n.vatInputTax, f(r.inputTaxMinor)),
+      (l10n.vatSalesReturnsTax, f(r.salesReturnTaxMinor)),
+      (l10n.vatPurchaseReturnsTax, f(r.purchaseReturnTaxMinor)),
+      (l10n.vatOtherAdjustments, f(r.otherAdjustmentsMinor)),
+      (l10n.vatNetPayable, f(r.netPayableMinor)),
+      (l10n.vatBookNetChange, f(r.bookNetChangeMinor)),
+    ];
+  }
+
   static List<(String, String)> rows(VatReturn r, AppLocalizations l10n) {
     String f(int minor) => FormatUtils.formatMoney(
       MoneyUtils.fromMinorUnits(minor, r.decimalDigits),

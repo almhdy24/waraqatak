@@ -216,21 +216,19 @@ void main() {
         ),
       ),
     );
-    await entry(DateTime(2025, 12, 31), '1110', '4900', 5);
+    // S3-R3 (P1-1): the closing always locks the books through the year
+    // end, so nothing can be posted into the closed year afterwards (and a
+    // second closing of that year is refused by the lock as well).
+    expect(await helper.getBooksClosedThrough(), y2025);
     await expectLater(
-      YearEndService.close(y2025),
-      throwsA(
-        isA<YearEndException>().having(
-          (e) => e.code,
-          'code',
-          YearEndException.notAfterLastClosing,
-        ),
-      ),
+      entry(DateTime(2025, 12, 31), '1110', '4900', 5),
+      throwsA(anything),
     );
+    await expectLater(YearEndService.close(y2025), throwsA(anything));
     await entry(DateTime(2026, 3, 1), '1110', '4900', 8);
     final second = await YearEndService.close(DateTime(2026, 12, 31));
     expect(await bal('4900'), 0);
-    expect(await bal('3400'), -(5300 + 500 + 800));
+    expect(await bal('3400'), -(5300 + 800));
     await expectLater(
       YearEndService.reverse(first),
       throwsA(
@@ -241,8 +239,14 @@ void main() {
         ),
       ),
     );
+    // reversal needs the period reopened first (audited lock change)
+    await expectLater(
+      YearEndService.reverse(second),
+      throwsA(isA<StateError>()),
+    );
+    await helper.setBooksClosedThrough(y2025);
     await YearEndService.reverse(second);
-    expect(await bal('4900'), -1300);
+    expect(await bal('4900'), -800);
     expect(await bal('3400'), -5300);
     await expectLater(
       YearEndService.reverse(second),

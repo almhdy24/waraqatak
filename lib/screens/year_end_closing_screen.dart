@@ -26,7 +26,6 @@ class _YearEndClosingScreenState extends State<YearEndClosingScreen> {
   DateTime _yearEnd = DateTime(DateTime.now().year - 1, 12, 31);
   YearEndPreview? _preview;
   List<YearEndClosingRecord> _closings = const [];
-  bool _lock = false;
   bool _loading = true;
   bool _busy = false;
   String? _error;
@@ -172,15 +171,11 @@ class _YearEndClosingScreenState extends State<YearEndClosingScreen> {
                       title: Text(l10n.yearEndNetProfit),
                       trailing: Text(_m(p.netProfitMinor)),
                     ),
-                    if (AccessGuard.can(
-                      PermissionRegistry.accountingPeriodLock,
-                    ))
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        value: _lock,
-                        title: Text(l10n.yearEndLockBooks),
-                        onChanged: (v) => setState(() => _lock = v ?? false),
-                      ),
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.lock_outline),
+                      title: Text(l10n.yearEndLockBooks),
+                    ),
                     FilledButton(
                       onPressed: _busy || p.lines.isEmpty
                           ? null
@@ -191,12 +186,7 @@ class _YearEndClosingScreenState extends State<YearEndClosingScreen> {
                               )) {
                                 return;
                               }
-                              await _run(
-                                () => YearEndService.close(
-                                  _yearEnd,
-                                  lockBooks: _lock,
-                                ),
-                              );
+                              await _run(() => YearEndService.close(_yearEnd));
                             },
                       child: Text(l10n.yearEndClose),
                     ),

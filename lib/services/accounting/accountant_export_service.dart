@@ -42,7 +42,7 @@ class AccountantExportService {
     required Map<int, String> contactNames,
     List<List<Object?>> customerRows = const [],
     List<List<Object?>> supplierRows = const [],
-    List<(String, String)> vatRows = const [],
+    List<(String, double)> vatRows = const [],
   }) {
     double r(double v) => MoneyUtils.fromMinorUnits(
       MoneyUtils.toMinorUnits(v, decimalDigits),
@@ -194,7 +194,7 @@ class AccountantExportService {
           currencyCode: book.currencyCode,
         ),
       ),
-      vatRows: VatReturnService.rows(vat, l10n),
+      vatRows: VatReturnService.rawRows(vat, l10n),
     );
     final out = <String, Uint8List>{
       for (final t in tables)

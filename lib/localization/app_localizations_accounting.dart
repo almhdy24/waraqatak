@@ -220,8 +220,10 @@ extension AccountingStrings on AppLocalizations {
   );
   String get fiscalYearEnd => _t('نهاية السنة المالية', 'Fiscal year end');
   String get yearEndPreview => _t('معاينة (بدون ترحيل)', 'Preview (dry run)');
-  String get yearEndLockBooks =>
-      _t('إغلاق الفترة حتى نهاية السنة', 'Lock the books through the year end');
+  String get yearEndLockBooks => _t(
+    'يُغلق الإقفال الفترة حتى نهاية السنة (لا ترحيل بعده في السنة المقفلة)',
+    'Closing locks the books through the year end (no later postings into the closed year)',
+  );
   String get yearEndClose => _t('إقفال السنة', 'Close the year');
   String get yearEndCloseConfirm => _t(
     'ترحيل قيد الإقفال؟ لا يمكن تعديله، فقط عكسه قبل أي إقفال لاحق.',

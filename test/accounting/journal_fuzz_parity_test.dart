@@ -246,11 +246,13 @@ void main() {
       ];
       for (var step = 0; step < 100; step++) {
         if (step == 60) {
-          // S3-09: a year-end closing mid-run (today); later operations
-          // continue on the same day and parity must keep holding.
-          final p = await YearEndService.preview(DateTime.now());
+          // S3-09: a year-end closing mid-run; S3-R3: the closing locks
+          // the books, so it is dated before the run's backdated window
+          // (<= 20 days) and later operations continue after it.
+          final yearEnd = DateTime.now().subtract(const Duration(days: 40));
+          final p = await YearEndService.preview(yearEnd);
           if (p.lines.isNotEmpty) {
-            await YearEndService.close(DateTime.now());
+            await YearEndService.close(yearEnd);
             closings++;
           }
         }

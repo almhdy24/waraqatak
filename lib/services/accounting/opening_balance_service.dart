@@ -102,7 +102,9 @@ class OpeningBalanceService {
   static const String kind = 'opening';
 
   /// Accounts that cannot take a money opening balance.
-  static const Set<String> _notMoney = {'1130', '1140', '1150'};
+  /// S3-R3: the fixed-asset register accounts (1500/1590) are posted only
+  /// by the register, never as an opening money balance.
+  static const Set<String> _notMoney = {'1130', '1140', '1150', '1500', '1590'};
 
   static Future<int> _digits(DatabaseExecutor db) async {
     final b = await db.query('businesses', limit: 1);

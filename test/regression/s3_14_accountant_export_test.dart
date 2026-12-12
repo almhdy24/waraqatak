@@ -87,6 +87,15 @@ void main() {
         ManualLineInput('1110', credit: 12.5),
       ],
     );
+    // S3-R3 (P1-2): a VAT amount with thousands must stay a raw number.
+    await ManualJournalService.post(
+      date: DateTime(2026, 3, 1),
+      memo: 'vat',
+      lines: const [
+        ManualLineInput('1110', debit: 1234.5),
+        ManualLineInput('2120', credit: 1234.5),
+      ],
+    );
     final l10n = AppLocalizations('en');
     final files = await AccountantExportService.build(
       from: DateTime(2026, 1, 1),
@@ -111,7 +120,7 @@ void main() {
     final j = rows('journal.csv');
     double sum(int col) => j.fold(0, (s, r) => s + double.parse(r[col]));
     expect(sum(6), sum(7));
-    expect(sum(6), 70 + 30 + 12.5);
+    expect(sum(6), 70 + 30 + 12.5 + 1234.5);
     expect(j.any((r) => r.last == 'Ali'), isTrue);
     final tb = rows('trial_balance.csv');
     expect(
@@ -119,6 +128,12 @@ void main() {
       tb.fold<double>(0, (s, r) => s + double.parse(r[3])),
     );
     expect(rows('customer_balances.csv').single, ['Ali', '70.0']);
+    final vat = rows('vat_return.csv');
+    expect(vat.every((r) => r.length == 2), isTrue, reason: '$vat');
+    for (final r in vat) {
+      expect(double.tryParse(r[1]), isNotNull, reason: '$r');
+    }
+    expect(vat.map((r) => double.parse(r[1])), contains(1234.5));
     expect(rows('chart_of_accounts.csv').map((r) => r.first), contains('6200'));
     expect(
       await db.query('audit_log', where: "action = 'accountant_export'"),

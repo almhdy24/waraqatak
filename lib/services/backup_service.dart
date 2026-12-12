@@ -1276,6 +1276,8 @@ class BackupService {
           }
           // S3-01: old backups lack parent/is_active or newer system rows.
           await DatabaseHelper.ensureChartOfAccounts(txn);
+          // S3-R3: pre-v59 backups lack the fixed-asset accounts.
+          await DatabaseHelper.ensureFixedAssets(txn);
         }
 
         // Settings: restore or re-seed

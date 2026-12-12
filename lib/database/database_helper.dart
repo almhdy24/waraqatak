@@ -10866,13 +10866,17 @@ class DatabaseHelper {
         "'${DocumentStatus.cancelled}')",
       );
     }
+    // S3-R3: compare calendar days, so plain 'YYYY-MM-DD' rows (legacy /
+    // imported) match like full ISO timestamps.
+    String day(DateTime d) =>
+        DateTime(d.year, d.month, d.day).toIso8601String().substring(0, 10);
     if (from != null) {
-      where.add('date >= ?');
-      args.add(DateTime(from.year, from.month, from.day).toIso8601String());
+      where.add('substr(date, 1, 10) >= ?');
+      args.add(day(from));
     }
     if (to != null) {
-      where.add('date < ?');
-      args.add(DateTime(to.year, to.month, to.day + 1).toIso8601String());
+      where.add('substr(date, 1, 10) <= ?');
+      args.add(day(to));
     }
     final maps = await db.query(
       'documents',

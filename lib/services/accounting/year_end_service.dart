@@ -77,8 +77,9 @@ class YearEndClosingRecord {
 /// Balances are read from the reports' book ([LedgerService.load]) up to
 /// the end of the year-end day, so what is closed is what the user sees.
 /// Correction = reversal of the latest active closing (same date, refused
-/// once the period is locked). Optionally locks the books through the year
-/// end in the same transaction. `accounting.year_end`, audited.
+/// once the period is locked). Always locks the books through the year end
+/// in the same transaction (S3-R3). `accounting.year_end` +
+/// `accounting.period_lock`, audited.
 class YearEndService {
   YearEndService._();
 
@@ -137,9 +138,15 @@ class YearEndService {
       );
 
   /// Posts the closing at [yearEnd]. Returns the closing id.
-  static Future<int> close(DateTime yearEnd, {bool lockBooks = false}) async {
+  ///
+  /// S3-R3 (P1-1): the books are ALWAYS locked through [yearEnd] in the
+  /// same transaction ([lockBooks] kept for callers, ignored), so nothing
+  /// can be posted into a closed year afterwards (documents, payments,
+  /// manual entries, asset catch-up all honour the period lock). Reversing
+  /// the closing needs the period reopened first (audited lock change).
+  static Future<int> close(DateTime yearEnd, {bool lockBooks = true}) async {
     AccessGuard.require(PermissionRegistry.accountingYearEnd);
-    if (lockBooks) AccessGuard.require(PermissionRegistry.accountingPeriodLock);
+    AccessGuard.require(PermissionRegistry.accountingPeriodLock);
     final p = await preview(yearEnd);
     if (p.lines.isEmpty) {
       throw const YearEndException(YearEndException.nothingToClose);
@@ -184,14 +191,9 @@ class YearEndService {
         details:
             'year_end=${p.yearEnd.toIso8601String().substring(0, 10)} '
             'net_profit_minor=${p.netProfitMinor} accounts=${p.lines.length} '
-            'lock_books=$lockBooks',
+            'lock_books=true',
       );
-      if (lockBooks) {
-        await DatabaseHelper.instance.setBooksClosedThrough(
-          p.yearEnd,
-          txn: txn,
-        );
-      }
+      await DatabaseHelper.instance.setBooksClosedThrough(p.yearEnd, txn: txn);
       return id;
     });
   }
