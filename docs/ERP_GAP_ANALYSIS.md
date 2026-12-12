@@ -45,19 +45,19 @@ Design constraint already decided in the repo: **one base currency per install**
 ### Accounting
 | Capability | St | Evidence | Pri | Eff |
 |---|---|---|---|---|
-| Editable chart of accounts | ❌ | `Accounts` const list (`ledger.dart:27-50`); "chart of accounts" tab is read-only | Should | M |
-| Manual journal entries UI | ❌ | not found (journal written only by `PostingService`) | **Must** for accountants | M |
-| General ledger (per-account drill-down) | 🟡 | trial balance/IS/BS tabs (`accounting_screen.dart:500-503`); no per-account ledger view found | Must | S |
+| Editable chart of accounts | ✅ S3-01/02 | `Accounts` const list (`ledger.dart:27-50`); "chart of accounts" tab is read-only | Should | M |
+| Manual journal entries UI | ✅ S3-06 | not found (journal written only by `PostingService`) | **Must** for accountants | M |
+| General ledger (per-account drill-down) | ✅ S3-05 | trial balance/IS/BS tabs (`accounting_screen.dart:500-503`); no per-account ledger view found | Must | S |
 | Trial balance / income statement / balance sheet | ✅ | `AccountingReports` | — | — |
-| Cash-flow statement | 🟡 | `getPaymentMethodCashFlow`, daily closing; no statement of cash flows | Should | M |
+| Cash-flow statement | ✅ S3-11 | `getPaymentMethodCashFlow`, daily closing; no statement of cash flows | Should | M |
 | Expenses with categories | 🟡 | S2-05 categories (reporting); still one 6100 account (S3) | Should | M |
-| Bank / cash / mobile-money accounts + reconciliation | 🟡 | payment methods (Bankak, Fawry, O-Cash) all map to 1120 (`ledger.dart:63`); no reconciliation | **Must** | M |
-| Owner equity / drawings | ❌ | only 3100 opening equity | Must | S |
-| Fixed assets & depreciation | ❌ | not found | Nice | M |
-| Budgets | ❌ | not found | Nice | M |
-| VAT return | 🟡 | `tax_discount_report_screen.dart`; no return filing view | Should | S |
-| Year-end closing | ❌ | period lock only (`period_closing_screen.dart`), no closing entries/retained earnings | Must | M |
-| Opening-balances wizard (AR/AP/cash/bank) | 🟡 | opening *stock* only (`opening_stock` reason) | Must | M |
+| Bank / cash / mobile-money accounts + reconciliation | ✅ S3-03/04 | payment methods (Bankak, Fawry, O-Cash) all map to 1120 (`ledger.dart:63`); no reconciliation | **Must** | M |
+| Owner equity / drawings | ✅ S3-07 | only 3100 opening equity | Must | S |
+| Fixed assets & depreciation | ✅ S3-12 | not found | Nice | M |
+| Budgets | ✅ S3-13 | not found | Nice | M |
+| VAT return | ✅ S3-10 | `tax_discount_report_screen.dart`; no return filing view | Should | S |
+| Year-end closing | ✅ S3-09 | period lock only (`period_closing_screen.dart`), no closing entries/retained earnings | Must | M |
+| Opening-balances wizard (AR/AP/cash/bank) | ✅ S3-08 | opening *stock* only (`opening_stock` reason) | Must | M |
 | Customer deposits (2130) applied to invoices | ✅ | S2-06 apply flow | — | — |
 
 ### Contacts / CRM

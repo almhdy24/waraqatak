@@ -148,7 +148,8 @@ Licensing/activation internals, Google Drive flow, PDF rendering, CSV import det
 | F-15 | OPEN | numbering format/reset |
 | F-16 | FIXED (money/journal/backup paths) | S1-17; remaining empty catches are best-effort cleanup (listed in PROGRESS.md) |
 | F-17, F-18 | FIXED | l10n + FormatUtils + guard test (S1-18) |
-| F-19, F-20, F-21, F-22 | OPEN | UI consistency, lazy lists, settings IA, god objects (roadmap S3-15, S4-01, S4-02) |
+| F-19, F-20, F-22 | OPEN | UI consistency, lazy lists, god objects (roadmap S4-01, S4-02) |
+| F-21 | FIXED | accounting tools hub (S3-15) |
 | F-23 | FIXED | standalone recordPayment removed; settlement_kind marker (S1-07) |
 | New | FIXED | journal repair tool (S1-13); derived-vs-journal diff report + switch prompt (S1-14); payment reference (S1-16) |
 
@@ -177,3 +178,28 @@ Schema v39 → v48, all additive and idempotent, each with a seeded-old-DB migra
 Feature flags / settings after Stage 2 (app_settings): `credit_limit_block` OFF, `require_open_shift` OFF, `stocktake_approval_required` OFF, `stocktake_self_approval` OFF, `returns_in_reports_enabled` OFF, `alert_<type>_enabled` ON (each), `alert_overdue_days` 30, `journal_reports_enabled` ON for fresh installs only (S1-14).
 
 Guards run at every Stage 2 commit: units/wholesale + accounting backbone invariants, architecture, document-edit, single-stock-writer, swallowed-catch, hardcoded-text, screen-policy guards, journal fuzz parity (10 seeds). Not verified: real devices, printers, full test suite.
+
+## 10. Status after Stage 3 (updated 2026-12)
+
+Schema v50 → v60, all additive and idempotent, each with a seeded-old-DB test. Details in `docs/PROGRESS.md` and `docs/DECISIONS.md` (D-S3-xx).
+
+| Capability | Status | Notes |
+|---|---|---|
+| Table-driven, editable chart of accounts (S3-01/02) | DONE | user accounts by code range; system rows locked |
+| Account per payment method (S3-03) | DONE | effective-dated by record time |
+| Bank/wallet reconciliation (S3-04, R2) | DONE | never writes the journal; changed items re-offered |
+| General ledger drill-down (S3-05) | DONE | |
+| Manual journal entries (S3-06, R2) | DONE | append-only reversal; rebuild-safe links |
+| Owner drawings/contributions (S3-07) | DONE | 3200/3300 |
+| Opening balances wizard (S3-08) | DONE | AR/AP as opening documents, money as one manual entry |
+| Year-end closing (S3-09) | DONE | 3400 retained earnings; reverse latest only |
+| VAT return (S3-10) | DONE | returns netted with the S2-15 flag |
+| Statement of cash flows (S3-11) | DONE | direct method + indirect-lite |
+| Fixed assets (S3-12) | DONE | straight line, monthly |
+| Budgets (S3-13) | DONE | planning data only |
+| Accountant export pack (S3-14) | DONE | CSV set |
+| Settings IA (S3-15) | DONE | accounting tools hub |
+
+New permissions (least privilege, granted once to roles holding a related permission): accounts.manage, accounts.reconcile, journal.manual, equity.record, accounts.opening_balances, accounting.year_end, assets.manage, budgets.manage. Settings: `system_account_conflicts` (diagnostic only).
+
+Guards run at every Stage 3 commit: accounting backbone invariants, architecture, document-edit, single-stock-writer, swallowed-catch, hardcoded-text, screen-policy; journal fuzz parity (10 seeds, zero drift on all accounts, now with opening balances, a year-end closing and a fixed asset) at every posting change. Not verified: real devices, full test suite, PDF output of the new reports on device.

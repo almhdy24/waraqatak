@@ -251,3 +251,11 @@ A document never commits without its journal entries. A posting bug blocks the s
 ## D-S3-13 — Budgets (2026-12-12)
 
 - `budget_lines` (year, account, month, minor units; unique) for revenue/expense accounts; planning data, editable, never posted; each change audited with old/new totals. Actuals come from the reports' book without year-end closing entries (as the income statement). `budgets.manage` (accountant + manager templates; v60 grant from `accounts.manage`); viewing needs `reports.view_financials`. Restore replaces budgets with the backup's.
+
+## D-S3-14 — Accountant export pack (2026-12-12)
+
+- Eight CSV files (chart, journal lines, trial balance, income statement, balance sheet, customer/supplier balances, VAT return) from the reports' book for a period, shared together with SharePlus (no archive package in pubspec, so no zip). Amounts are raw numbers (dot decimal, no grouping) for import into spreadsheets/accounting software; labels localized. Needs `reports.view_financials` and `data.export_csv`; audited `accountant_export`.
+
+## D-S3-15 — Accounting tools hub (2026-12-12)
+
+- F-21: the accounting tools that were spread over Settings and the accounting tab are grouped in one hub (Setup / Daily work / Period end / Reports & export), reachable from Settings and the accounting accounts tab. Entries are filtered by their own permission; screens keep their own gates and service checks. The period-lock entry in Settings stays (frequent use).

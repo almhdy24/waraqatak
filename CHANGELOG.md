@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Stage 3 — accounting
+- **Accounting tools (S3-15):** one screen groups all accounting tools (setup, daily work, period end, reports), opened from Settings or the accounting screen; you only see what you are allowed to use.
+- **Accountant export pack (S3-14):** share a set of CSV files for a period (chart of accounts, journal, trial balance, income statement, balance sheet, customer/supplier balances, VAT return) for your accountant.
 - **Budgets (S3-13, schema v60 additive):** set a yearly budget per income or expense account and compare it with actual figures month by month (favourable/unfavourable, profit line, CSV). New permission.
 - **Fixed assets (S3-12, schema v59 additive):** register equipment, furniture or vehicles with cost, salvage value and useful life; post monthly straight-line depreciation; sell or scrap with automatic gain/loss; void a registration made by mistake. New permission.
 - **Review fixes (S3-R2):** reversing a manual entry after a journal rebuild no longer fails; custom income/expense accounts now appear in the income statement; your own accounts numbered 3200/3300/3400 are no longer taken over by new system accounts; cancelling owner drawings/contributions or opening balances needs the matching permission; clearer messages; daily closing shows owner drawings and contributions; bank reconciliation shows payments changed or cancelled after an earlier reconciliation.
