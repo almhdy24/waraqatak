@@ -325,4 +325,24 @@ void main() {
     final title = tester.widget<Text>(find.text('تنبيهات العمل'));
     expect(title.style?.fontWeight, FontWeight.w600);
   });
+
+  testWidgets('KPI cards stack on a narrow phone with large text', (
+    tester,
+  ) async {
+    await _pumpHome(tester);
+    final r = tester.getRect(
+      find.byKey(const ValueKey('home_receivable_card')),
+    );
+    final p = tester.getRect(find.byKey(const ValueKey('home_payable_card')));
+    expect(p.top, greaterThan(r.bottom - 0.5));
+  });
+
+  testWidgets('KPI cards stay two per row at normal text size', (tester) async {
+    await _pumpHome(tester, scale: 1.0);
+    final r = tester.getRect(
+      find.byKey(const ValueKey('home_receivable_card')),
+    );
+    final p = tester.getRect(find.byKey(const ValueKey('home_payable_card')));
+    expect(p.top, closeTo(r.top, 0.5));
+  });
 }

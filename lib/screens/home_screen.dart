@@ -538,99 +538,60 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   child: Column(
                     children: [
                       // Financial cards 2x2
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _statCard(
-                              l10n.salesPeriod,
-                              '${_numFmt.format(sales)} $currencySymbol',
-                              icon: Icons.trending_up_rounded,
-                              color: AppStatusColors.fg(
-                                context,
-                                AppStatus.success,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: _gap),
-                          Expanded(
-                            child: _statCard(
-                              l10n.purchasesPeriod,
-                              '${_numFmt.format(purchases)} $currencySymbol',
-                              icon: Icons.shopping_cart_outlined,
-                              color: AppStatusColors.fg(
-                                context,
-                                AppStatus.warning,
-                              ),
-                            ),
-                          ),
-                        ],
+                      _metricPair(
+                        _statCard(
+                          l10n.salesPeriod,
+                          '${_numFmt.format(sales)} $currencySymbol',
+                          icon: Icons.trending_up_rounded,
+                          color: AppStatusColors.fg(context, AppStatus.success),
+                        ),
+                        _statCard(
+                          l10n.purchasesPeriod,
+                          '${_numFmt.format(purchases)} $currencySymbol',
+                          icon: Icons.shopping_cart_outlined,
+                          color: AppStatusColors.fg(context, AppStatus.warning),
+                        ),
                       ),
                       const SizedBox(height: _gap),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _statCard(
-                              l10n.paymentsIn,
-                              '${_numFmt.format(paymentsIn)} $currencySymbol',
-                              icon: Icons.call_received_rounded,
-                              color: cs.tertiary,
-                            ),
-                          ),
-                          const SizedBox(width: _gap),
-                          Expanded(
-                            child: _statCard(
-                              l10n.paymentsOut,
-                              '${_numFmt.format(paymentsOut)} $currencySymbol',
-                              icon: Icons.call_made_rounded,
-                              color: cs.error,
-                            ),
-                          ),
-                        ],
+                      _metricPair(
+                        _statCard(
+                          l10n.paymentsIn,
+                          '${_numFmt.format(paymentsIn)} $currencySymbol',
+                          icon: Icons.call_received_rounded,
+                          color: cs.tertiary,
+                        ),
+                        _statCard(
+                          l10n.paymentsOut,
+                          '${_numFmt.format(paymentsOut)} $currencySymbol',
+                          icon: Icons.call_made_rounded,
+                          color: cs.error,
+                        ),
                       ),
                       const SizedBox(height: _gap),
                       // Balance cards (all-time)
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _statCard(
-                              key: const ValueKey('home_receivable_card'),
-                              l10n.receivable,
-                              '${_numFmt.format(customerOutstanding)} $currencySymbol',
-                              icon: Icons.person_outlined,
-                              // UX-1: money owed to you is good news (never
-                              // red); zero is neutral.
-                              color: customerOutstanding > 0
-                                  ? AppStatusColors.fg(
-                                      context,
-                                      AppStatus.success,
-                                    )
-                                  : AppStatusColors.fg(
-                                      context,
-                                      AppStatus.neutral,
-                                    ),
-                              subtitle: l10n.allTimeBalance,
-                            ),
-                          ),
-                          const SizedBox(width: _gap),
-                          Expanded(
-                            child: _statCard(
-                              key: const ValueKey('home_payable_card'),
-                              l10n.payable,
-                              '${_numFmt.format(supplierPayable)} $currencySymbol',
-                              icon: Icons.store_outlined,
-                              color: supplierPayable > 0
-                                  ? AppStatusColors.fg(
-                                      context,
-                                      AppStatus.warning,
-                                    )
-                                  : AppStatusColors.fg(
-                                      context,
-                                      AppStatus.neutral,
-                                    ),
-                              subtitle: l10n.allTimeBalance,
-                            ),
-                          ),
-                        ],
+                      _metricPair(
+                        _statCard(
+                          key: const ValueKey('home_receivable_card'),
+                          l10n.receivable,
+                          '${_numFmt.format(customerOutstanding)} $currencySymbol',
+                          icon: Icons.person_outlined,
+                          // UX-1: money owed to you is good news (never
+                          // red); zero is neutral.
+                          color: customerOutstanding > 0
+                              ? AppStatusColors.fg(context, AppStatus.success)
+                              : AppStatusColors.fg(context, AppStatus.neutral),
+                          subtitle: l10n.allTimeBalance,
+                        ),
+                        _statCard(
+                          key: const ValueKey('home_payable_card'),
+                          l10n.payable,
+                          '${_numFmt.format(supplierPayable)} $currencySymbol',
+                          icon: Icons.store_outlined,
+                          color: supplierPayable > 0
+                              ? AppStatusColors.fg(context, AppStatus.warning)
+                              : AppStatusColors.fg(context, AppStatus.neutral),
+                          subtitle: l10n.allTimeBalance,
+                        ),
                       ),
                     ],
                   ),
@@ -1053,6 +1014,30 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       color: color,
       subtitle: subtitle,
       compact: true,
+    );
+  }
+
+  /// Two KPI cards side by side; stacked on narrow phones with large
+  /// text (UX-1 X-02) so amounts keep their full width.
+  Widget _metricPair(Widget a, Widget b) {
+    final mq = MediaQuery.of(context);
+    final stack = mq.size.width < 400 && mq.textScaler.scale(14) / 14 > 1.15;
+    if (stack) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          a,
+          const SizedBox(height: _gap),
+          b,
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: a),
+        const SizedBox(width: _gap),
+        Expanded(child: b),
+      ],
     );
   }
 
