@@ -297,6 +297,9 @@ class _HeldCart {
 class _QuickSaleScreenState extends State<QuickSaleScreen> {
   final _cart = PosCart();
   final _searchCtrl = TextEditingController();
+  // UX-1 P-02: the search keeps focus for fast typing / barcode wedges.
+  final _searchFocus = FocusNode();
+  bool get _isWide => MediaQuery.sizeOf(context).width >= 600;
   final _discountCtrl = TextEditingController();
   final _receivedCtrl = TextEditingController();
 
@@ -332,6 +335,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
   void dispose() {
     CatalogEvents.pricesChanged.removeListener(_onCatalogChanged);
     _searchCtrl.dispose();
+    _searchFocus.dispose();
     _discountCtrl.dispose();
     _receivedCtrl.dispose();
     super.dispose();
@@ -1104,6 +1108,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
       _discountCtrl.clear();
       _receivedCtrl.clear();
     });
+    if (mounted && _isWide) _searchFocus.requestFocus();
   }
 
   Future<void> _completeSale() async {
@@ -1447,7 +1452,12 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
           child: TextField(
+            key: const ValueKey('pos_search'),
             controller: _searchCtrl,
+            focusNode: _searchFocus,
+            // Wide screens (scanner counters) start in the search; phones
+            // keep the keyboard closed until the user taps.
+            autofocus: _isWide,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               hintText: l10n.posSearchHint,
@@ -1467,6 +1477,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
             onChanged: (v) => setState(() => _query = v),
             onSubmitted: (v) {
               if (v.trim().isNotEmpty) _addByCode(v, l10n);
+              // Ready for the next code without another tap.
+              _searchFocus.requestFocus();
             },
           ),
         ),

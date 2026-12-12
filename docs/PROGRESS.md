@@ -141,4 +141,5 @@
 | B1.6 I-02 date on invoice/purchase create | DONE | (next commit) | DocumentDateField (picker up to today + «اليوم»/«أمس» chips); saved as now for today, else that day at the current time (DocumentService already takes date; period lock still enforced there). test/widgets/document_date_field_test.dart |
 | B1.7 D-06 payment sheet quick amount | DONE | (next commit) | «نصف المتبقي» chip (rounded to currency digits) next to the existing pay-full-balance; test also checks the sheet opens on the default method (X-01) |
 | B1.8 D-03 remembered document filters | DONE | (next commit) | type + «غير مدفوع» filters remembered per user (UiPrefs, SharedPreferences); date range deliberately not remembered. Status chip filter NOT done (needs a getDocumentsPage status param). test/screens/ux_documents_filters_test.dart |
+| B1.9 P-02 POS search focus | DONE | (next commit) | FocusNode; autofocus and refocus after a sale only at >= 600 dp (phones keep the keyboard closed until tapped); refocus after every submitted code. Test in ux_pos_cart_sheet_test |
 

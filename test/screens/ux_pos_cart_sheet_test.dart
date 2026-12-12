@@ -132,4 +132,32 @@ void main() {
       },
     );
   }
+
+  // UX-1 P-02: on a wide counter the search starts focused and keeps focus
+  // after a code is entered.
+  testWidgets('search keeps focus after adding by name', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(buildApp(const QuickSaleScreen(), 1.0));
+    await tester.pump();
+    for (
+      var i = 0;
+      i < 20 && find.byType(PosProductTile).evaluate().isEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+    final field = find.byKey(const ValueKey('pos_search'));
+    bool focused() => tester.widget<TextField>(field).focusNode!.hasFocus;
+    expect(focused(), isTrue);
+    await tester.enterText(field, 'منتج تجريبي 1');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(focused(), isTrue);
+    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+  });
 }
