@@ -6,9 +6,17 @@ void main() {
   late List<String> arabic;
 
   setUpAll(() {
-    final src = File(
-      'lib/localization/app_localizations.dart',
-    ).readAsStringSync();
+    // The main file and every `part` file it declares (Stage 3/4 strings
+    // live in parts).
+    const dir = 'lib/localization';
+    final main = File('$dir/app_localizations.dart').readAsStringSync();
+    final parts = [
+      for (final m in RegExp(r"^part '([^']+)';", multiLine: true)
+          .allMatches(main))
+        File('$dir/${m.group(1)}').readAsStringSync(),
+    ];
+    expect(parts, isNotEmpty);
+    final src = [main, ...parts].join('\n');
     final re = RegExp(
       r'''_t\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")''',
     );

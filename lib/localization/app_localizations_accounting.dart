@@ -71,7 +71,7 @@ extension AccountingStrings on AppLocalizations {
   // S3-12: fixed assets & depreciation
   String get fixedAssetsTitle => _t('الأصول الثابتة', 'Fixed assets');
   String get fixedAssetsIntro => _t(
-    'سجّل الأصول (أجهزة، أثاث، سيارات...) بتكلفتها وعمرها الإنتاجي. يُرحَّل الإهلاك شهرياً بالقسط الثابت (مصروف الإهلاك 6300 مقابل مجمع الإهلاك 1590)، وعند البيع أو الاستبعاد يُحسب الربح أو الخسارة.',
+    'سجّل الأصول (أجهزة، أثاث، سيارات…) بتكلفتها وعمرها الإنتاجي. يُرحَّل الإهلاك شهرياً بالقسط الثابت (مصروف الإهلاك 6300 مقابل مجمع الإهلاك 1590)، وعند البيع أو الاستبعاد يُحسب الربح أو الخسارة.',
     'Register assets (equipment, furniture, vehicles...) with their cost and useful life. Depreciation is posted monthly on a straight-line basis (depreciation expense 6300 against accumulated depreciation 1590); selling or scrapping computes the gain or loss.',
   );
   String get newFixedAsset => _t('أصل جديد', 'New asset');

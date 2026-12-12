@@ -157,8 +157,8 @@ class AppLocalizations {
       'The account code must be 4 digits',
     ),
     'code_out_of_range' => _t(
-      'الرمز خارج نطاق نوع الحساب (أصول 1xxx، خصوم 2xxx، حقوق ملكية 3xxx، إيرادات 4xxx، مصروفات 5xxx-6xxx)',
-      'Code outside the range of the account type (assets 1xxx, liabilities 2xxx, equity 3xxx, revenue 4xxx, expenses 5xxx-6xxx)',
+      'الرمز خارج نطاق نوع الحساب (أصول 1000–1999، خصوم 2000–2999، حقوق ملكية 3000–3999، إيرادات 4000–4999، مصروفات 5000–6999)',
+      'Code outside the range of the account type (assets 1000–1999, liabilities 2000–2999, equity 3000–3999, revenue 4000–4999, expenses 5000–6999)',
     ),
     'duplicate_code' => _t('رمز الحساب مستخدم', 'This account code is taken'),
     'name_required' => _t('أدخل اسم الحساب', 'Enter the account name'),
