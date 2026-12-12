@@ -16,6 +16,7 @@ import '../utils/error_utils.dart';
 import '../utils/money_utils.dart';
 import '../utils/number_input.dart';
 import '../widgets/amount_field.dart';
+import '../widgets/document_date_field.dart';
 import '../widgets/app_amount_text.dart';
 import '../widgets/app_confirm_dialog.dart';
 import '../widgets/app_design_tokens.dart';
@@ -49,6 +50,8 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
 
   InvoicePaymentOption _paymentOption = InvoicePaymentOption.fullyPaid;
   String _paymentMethod = 'cash';
+  // UX-1 I-02: document date (default today).
+  DateTime _docDay = DateTime.now();
   List<PaymentMethod> _enabledMethods = [];
 
   final List<TextEditingController> _productNameControllers = [];
@@ -364,7 +367,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
         discount: _discount,
         paid: _paidFor(totals.total),
         notes: _notesController.text,
-        date: DateTime.now(),
+        date: DocumentDateField.timestampFor(_docDay),
         isDraft: isDraft,
         paymentMethod: _paymentOption == InvoicePaymentOption.credit
             ? null
@@ -504,6 +507,11 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsetsDirectional.all(16),
               children: [
+                DocumentDateField(
+                  date: _docDay,
+                  onChanged: (d) => setState(() => _docDay = d),
+                ),
+                const SizedBox(height: 12),
                 ContactAutocompleteField(
                   label: l10n.customer,
                   type: 'customer',
