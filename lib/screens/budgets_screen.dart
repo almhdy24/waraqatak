@@ -14,6 +14,7 @@ import '../utils/format_utils.dart';
 import '../utils/money_utils.dart';
 import '../utils/number_input.dart';
 import '../widgets/access/screen_access_gate.dart';
+import '../widgets/amount_field.dart';
 import '../widgets/app_error_state.dart';
 import '../widgets/app_loading_view.dart';
 import '../widgets/app_snackbar.dart';
@@ -115,11 +116,8 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                 ],
                 onChanged: (v) => set(() => account = v),
               ),
-              TextField(
+              AmountField(
                 controller: amount,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
                 decoration: InputDecoration(labelText: l10n.budgetAnnual),
               ),
             ],

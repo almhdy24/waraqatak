@@ -6,6 +6,7 @@ import '../utils/error_utils.dart';
 import '../utils/format_utils.dart';
 import '../utils/number_input.dart';
 import '../widgets/access/screen_access_gate.dart';
+import '../widgets/amount_field.dart';
 import '../widgets/app_error_state.dart';
 import '../widgets/app_loading_view.dart';
 import '../widgets/app_snackbar.dart';
@@ -107,11 +108,8 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                   controller: a,
                   decoration: InputDecoration(labelText: first),
                 ),
-              TextField(
+              AmountField(
                 controller: b,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
                 decoration: InputDecoration(labelText: second),
               ),
             ],

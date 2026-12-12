@@ -9,6 +9,7 @@ import '../utils/format_utils.dart';
 import '../utils/money_utils.dart';
 import '../utils/number_input.dart';
 import '../widgets/access/screen_access_gate.dart';
+import '../widgets/amount_field.dart';
 import '../widgets/app_error_state.dart';
 import '../widgets/app_loading_view.dart';
 import '../widgets/app_snackbar.dart';
@@ -302,7 +303,6 @@ class _AssetDialogState extends State<_AssetDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final accounts = FixedAssetService.fundingAccounts();
-    const numeric = TextInputType.numberWithOptions(decimal: true);
     return AlertDialog(
       title: Text(l10n.newFixedAsset),
       content: SingleChildScrollView(
@@ -328,14 +328,12 @@ class _AssetDialogState extends State<_AssetDialog> {
                 if (d != null) setState(() => _date = d);
               },
             ),
-            TextField(
+            AmountField(
               controller: _cost,
-              keyboardType: numeric,
               decoration: InputDecoration(labelText: l10n.assetCost),
             ),
-            TextField(
+            AmountField(
               controller: _salvage,
-              keyboardType: numeric,
               decoration: InputDecoration(labelText: l10n.salvageValue),
             ),
             TextField(
@@ -445,11 +443,8 @@ class _DisposalDialogState extends State<_DisposalDialog> {
                 if (d != null) setState(() => _date = d);
               },
             ),
-            TextField(
+            AmountField(
               controller: _proceeds,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
               decoration: InputDecoration(labelText: l10n.disposalProceeds),
             ),
             DropdownButtonFormField<String>(

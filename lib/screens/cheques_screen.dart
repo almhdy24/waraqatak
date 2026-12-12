@@ -10,6 +10,7 @@ import '../utils/error_utils.dart';
 import '../utils/format_utils.dart';
 import '../utils/number_input.dart';
 import '../widgets/access/screen_access_gate.dart';
+import '../widgets/amount_field.dart';
 import '../widgets/app_confirm_dialog.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/app_design_tokens.dart';
@@ -393,11 +394,8 @@ class _AddChequeDialogState extends State<_AddChequeDialog> {
               controller: _bank,
               decoration: InputDecoration(labelText: l10n.chequeBank),
             ),
-            TextField(
+            AmountField(
               controller: _amount,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
               decoration: InputDecoration(labelText: l10n.amount),
             ),
             ListTile(
