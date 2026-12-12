@@ -415,7 +415,7 @@ class PdfDocumentBuilder {
             ),
             pw.SizedBox(height: 4),
             PdfTextUtils.directionalText(
-              doc.notes!,
+              l10n.documentNotes(doc.type, doc.notes!),
               font: regular,
               fontSize: theme.fs(11),
               color: theme.textColor,
@@ -983,7 +983,7 @@ class PdfDocumentBuilder {
         pw.Directionality(
           textDirection: textDir,
           child: pw.Text(
-            '${l10n.notes}: ${doc.notes!}',
+            '${l10n.notes}: ${l10n.documentNotes(doc.type, doc.notes!)}',
             style: pw.TextStyle(
               font: regular,
               fontSize: smallSize,

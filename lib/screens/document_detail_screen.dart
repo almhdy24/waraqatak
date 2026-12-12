@@ -1350,7 +1350,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Text(doc.notes!),
+                    Text(l10n.documentNotes(doc.type, doc.notes!)),
                   ],
                 ),
               ),

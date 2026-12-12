@@ -123,3 +123,11 @@
 ## UX-1 / Phase 2
 
 - 2026-12-12, branch `ux/review` (off d000c12): product-design review from code only, `docs/UX_REVIEW.md` (no lib/ change, nothing run on device). 4 P0 / 41 P1 / 31 P2 across shell, home, POS, documents, contacts, products, shifts/cheques, returns, reports, accounting, settings, multi-user. P0: default payment method ignored outside POS (X-01/I-01, wrong account since S3-03), money ellipsis in `AppMetricCard` (X-02), POS phone cart sheet height/keyboard (P-01). Plan in four batches: ux/less-typing, ux/tablet, ux/accounting-clarity, ux/polish. Layout/text-scale findings marked [not verified on device].
+
+### UX-1 implementation (branch `ux/home-polish`, stacked batches after it)
+
+| Step | Status | Commit | Notes |
+|---|---|---|---|
+| 0.1 Branch base | DONE | 5fb3c92 | ux/home-polish off origin/l10n/arabic-unify + merge --no-ff origin/ux/review (no conflict) |
+| 0.2a System memos at display | DONE | (next commit) | D-UX-1: systemMemo/documentNotes display mapping, employee notes in app language; test system_memo_l10n_test |
+

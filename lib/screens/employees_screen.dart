@@ -192,6 +192,7 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                                         e.id,
                                         amount: r.$2 ?? 0,
                                         kind: r.$3,
+                                        kindLabel: l10n.employeePayKind(r.$3),
                                       ),
                                     );
                                   }

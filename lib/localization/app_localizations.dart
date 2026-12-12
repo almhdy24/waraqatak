@@ -6,6 +6,7 @@ import '../utils/format_utils.dart';
 
 part 'app_localizations_accounting.dart';
 part 'app_localizations_stage4.dart';
+part 'app_localizations_ux.dart';
 
 class LanguageProvider extends InheritedWidget {
   final String langCode;

@@ -1,0 +1,107 @@
+// ignore_for_file: non_constant_identifier_names
+
+part of 'app_localizations.dart';
+
+/// UX-1 strings (kept out of the main file).
+extension UxStrings on AppLocalizations {
+  // Phase 0.2: system-generated journal memos and payment notes are stored
+  // in English (some are matched by SQL, e.g. 'Settlement for %'), so they
+  // are translated here at display time only. Unknown text is returned
+  // unchanged (user-typed memos).
+  String systemMemo(String raw) {
+    if (langCode != 'ar') return raw;
+    final s = raw.trim();
+    if (s == 'Opening balances') return memoOpeningBalances;
+    if (s == 'Document hard deleted') return _t('مستند محذوف', s);
+    RegExpMatch? m;
+    m = RegExp(r'^Year-end closing (\d{4}-\d{2}-\d{2})$').firstMatch(s);
+    if (m != null) return memoYearEndClosing(m.group(1)!);
+    m = RegExp(r'^Fixed asset #(\d+): (.*)$').firstMatch(s);
+    if (m != null) return memoFixedAsset(m.group(1)!, m.group(2)!);
+    m = RegExp(r'^Depreciation #(\d+) (.*) (\d{4}-\d{2})$').firstMatch(s);
+    if (m != null) {
+      return memoDepreciation(m.group(1)!, m.group(2)!, m.group(3)!);
+    }
+    m = RegExp(r'^Disposal of fixed asset #(\d+) (.*)$').firstMatch(s);
+    if (m != null) return memoDisposal(m.group(1)!, m.group(2)!);
+    m = RegExp(r'^Deposit applied to (.+)$').firstMatch(s);
+    if (m != null) return memoDepositApplied(m.group(1)!);
+    m = RegExp(r'^Deposit application cancelled (.+)$').firstMatch(s);
+    if (m != null) return memoDepositApplicationCancelled(m.group(1)!);
+    m = RegExp(r'^Reversal: cancelled (\w+) (.+)$').firstMatch(s);
+    if (m != null) {
+      return memoReversalCancelled(_memoDocType(m.group(1)!), m.group(2)!);
+    }
+    m = RegExp(r'^Reversal of entry (\S+) \(Cancelled (.+)\)$').firstMatch(s);
+    if (m != null) {
+      return memoReversalOfEntryCancelled(m.group(1)!, m.group(2)!);
+    }
+    m = RegExp(r'^Reversal of entry (\S+)$').firstMatch(s);
+    if (m != null) return memoReversalOfEntry(m.group(1)!);
+    return raw;
+  }
+
+  /// Notes of an employee payment voucher written before UX-1 hold the
+  /// English kind key ('salary', 'advance 2026-11'); shown translated.
+  String employeeVoucherNote(String raw) {
+    final m = RegExp(
+      r'^(salary|advance|commission)(?: (\d{4}-\d{2}(?:-\d{2})?))?$',
+    ).firstMatch(raw.trim());
+    if (m == null) return raw;
+    final kind = employeePayKind(m.group(1)!);
+    return m.group(2) == null ? kind : '$kind ${m.group(2)}';
+  }
+
+  /// Document notes as shown on screen/PDF (see [employeeVoucherNote]).
+  String documentNotes(String type, String notes) =>
+      type == 'expense_voucher' ? employeeVoucherNote(notes) : notes;
+
+  String _memoDocType(String type) => switch (type) {
+    'invoice' => invoice,
+    'purchase' => purchase,
+    'payment_receipt' => paymentReceipt,
+    'expense_voucher' => expenseVoucher,
+    'sales_return' => salesReturn,
+    'purchase_return' => purchaseReturn,
+    _ => type,
+  };
+
+  String get memoOpeningBalances =>
+      _t('الأرصدة الافتتاحية', 'Opening balances');
+  String memoYearEndClosing(String date) => _t(
+    'إقفال السنة المالية ${AppLocalizations._iso(date)}',
+    'Year-end closing $date',
+  );
+  String memoFixedAsset(String id, String name) => _t(
+    'أصل ثابت رقم $id: ${AppLocalizations._iso(name)}',
+    'Fixed asset #$id: $name',
+  );
+  String memoDepreciation(String id, String name, String period) => _t(
+    'إهلاك أصل رقم $id ${AppLocalizations._iso(name)} عن ${AppLocalizations._iso(period)}',
+    'Depreciation #$id $name $period',
+  );
+  String memoDisposal(String id, String name) => _t(
+    'استبعاد أصل ثابت رقم $id ${AppLocalizations._iso(name)}',
+    'Disposal of fixed asset #$id $name',
+  );
+  String memoDepositApplied(String number) => _t(
+    'خصم عربون على ${AppLocalizations._iso(number)}',
+    'Deposit applied to $number',
+  );
+  String memoDepositApplicationCancelled(String number) => _t(
+    'إلغاء خصم عربون على ${AppLocalizations._iso(number)}',
+    'Deposit application cancelled $number',
+  );
+  String memoReversalCancelled(String type, String number) => _t(
+    'عكس بسبب إلغاء $type ${AppLocalizations._iso(number)}',
+    'Reversal: cancelled $type $number',
+  );
+  String memoReversalOfEntryCancelled(String entry, String number) => _t(
+    'عكس القيد ${AppLocalizations._iso(entry)} (إلغاء ${AppLocalizations._iso(number)})',
+    'Reversal of entry $entry (Cancelled $number)',
+  );
+  String memoReversalOfEntry(String entry) => _t(
+    'عكس القيد ${AppLocalizations._iso(entry)}',
+    'Reversal of entry $entry',
+  );
+}

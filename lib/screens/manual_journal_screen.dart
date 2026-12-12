@@ -141,7 +141,7 @@ class _ManualJournalScreenState extends State<ManualJournalScreen> {
                       Card(
                         elevation: 0,
                         child: ExpansionTile(
-                          title: Text(r.memo),
+                          title: Text(l10n.systemMemo(r.memo)),
                           subtitle: Text(
                             [
                               FormatUtils.formatDate(r.date),
