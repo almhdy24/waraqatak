@@ -119,3 +119,7 @@
 - Baseline: commits cd095cf, 59b67e2 (P0 fixes F-01/F-01b), 4c90309 (docs). 25 related test files green at baseline.
 - Gotcha: shell `find`/`grep` are broken shell functions; run `unset -f find grep rg` first in every Bash call.
 - DB tests run with `flutter test <file>` (sqflite FFI works in Termux).
+
+## UX-1 / Phase 2
+
+- 2026-12-12, branch `ux/review` (off d000c12): product-design review from code only, `docs/UX_REVIEW.md` (no lib/ change, nothing run on device). 4 P0 / 41 P1 / 31 P2 across shell, home, POS, documents, contacts, products, shifts/cheques, returns, reports, accounting, settings, multi-user. P0: default payment method ignored outside POS (X-01/I-01, wrong account since S3-03), money ellipsis in `AppMetricCard` (X-02), POS phone cart sheet height/keyboard (P-01). Plan in four batches: ux/less-typing, ux/tablet, ux/accounting-clarity, ux/polish. Layout/text-scale findings marked [not verified on device].
