@@ -108,15 +108,17 @@ class ManualJournalService {
   }) async {
     if (!await _hasTables(db)) return const [];
     final rows = await db.rawQuery('''
-      SELECT e.id, e.entry_date, e.memo, l.account_code, l.debit_minor,
+      SELECT e.id, e.entry_date, e.memo, e.kind, l.account_code, l.debit_minor,
              l.credit_minor, l.contact_id
       FROM manual_journal_entries e
       JOIN manual_journal_lines l ON l.manual_entry_id = e.id
       ORDER BY e.id, l.id
     ''');
     final byId = <int, (DateTime, String, List<JournalLine>)>{};
+    final closing = <int>{}; // S3-09
     for (final r in rows) {
       final id = (r['id'] as num).toInt();
+      if (r['kind'] == closingKind) closing.add(id);
       final e = byId.putIfAbsent(
         id,
         () => (
@@ -145,7 +147,9 @@ class ManualJournalService {
       for (final e in byId.entries)
         JournalEntry(
           date: e.value.$1,
-          source: EntrySource.manual,
+          source: closing.contains(e.key)
+              ? EntrySource.yearEndClosing
+              : EntrySource.manual,
           sourceId: e.key,
           reference: e.value.$2,
           lines: e.value.$3,
@@ -221,7 +225,21 @@ class ManualJournalService {
     required String memo,
     required List<JournalLineDraft> lines,
     String? kind,
-  }) => _write(txn, date: date, memo: memo, lines: lines, kind: kind);
+    int? reversesManualId,
+    int? reversesJournalId,
+  }) => _write(
+    txn,
+    date: date,
+    memo: memo,
+    lines: lines,
+    kind: kind,
+    reversesManualId: reversesManualId,
+    reversesJournalId: reversesJournalId,
+  );
+
+  /// S3-09: kind of year-end closing entries (journal `source_type
+  /// 'closing'`); reversed only through the year-end service.
+  static const String closingKind = 'closing';
 
   static Future<int> _write(
     Transaction txn, {
@@ -252,10 +270,10 @@ class ManualJournalService {
     final journalId = await JournalWriter.write(
       txn,
       JournalEntryDraft(
-        entryNo: 'JE-MAN-$id',
+        entryNo: kind == closingKind ? 'JE-CLS-$id' : 'JE-MAN-$id',
         effectiveDate: DateTime.parse(_day(date)),
         postedAt: DateTime.now(),
-        sourceType: 'manual',
+        sourceType: kind == closingKind ? 'closing' : 'manual',
         sourceId: id,
         memo: memo,
         reversesEntryId: reversesJournalId,
@@ -338,6 +356,10 @@ class ManualJournalService {
         throw const ManualJournalException(ManualJournalException.notFound);
       }
       final orig = rows.first;
+      if (orig['kind'] == closingKind) {
+        // S3-09: year-end closings are reversed by the year-end service.
+        throw const ManualJournalException(ManualJournalException.notFound);
+      }
       if (orig['reverses_manual_id'] != null) {
         throw const ManualJournalException(ManualJournalException.isReversal);
       }
@@ -396,6 +418,7 @@ class ManualJournalService {
     final db = await DatabaseHelper.instance.database;
     final heads = await db.query(
       'manual_journal_entries',
+      where: "kind IS NULL OR kind != 'closing'", // S3-09: own screen
       orderBy: 'entry_date DESC, id DESC',
     );
     final lines = await db.query('manual_journal_lines', orderBy: 'id');

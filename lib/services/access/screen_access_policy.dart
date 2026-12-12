@@ -49,6 +49,7 @@ import '../../screens/chart_of_accounts_screen.dart';
 import '../../screens/bank_reconciliation_screen.dart';
 import '../../screens/manual_journal_screen.dart';
 import '../../screens/opening_balances_screen.dart';
+import '../../screens/year_end_closing_screen.dart';
 import '../../screens/price_history_screen.dart';
 import '../../screens/business_alerts_screen.dart';
 import '../../screens/reports/advanced_inventory_analytics_screen.dart';
@@ -302,6 +303,9 @@ abstract final class ScreenAccessPolicy {
     OpeningBalancesScreen: const ScreenPolicy.require(
       PermissionRegistry.accountsOpeningBalances,
     ), // S3-08
+    YearEndClosingScreen: const ScreenPolicy.require(
+      PermissionRegistry.accountingYearEnd,
+    ), // S3-09
     PriceHistoryScreen: const ScreenPolicy.require(
       PermissionRegistry.productsView,
     ),

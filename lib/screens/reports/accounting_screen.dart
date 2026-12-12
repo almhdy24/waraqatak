@@ -13,6 +13,7 @@ import '../bank_reconciliation_screen.dart';
 import '../document_detail_screen.dart';
 import '../manual_journal_screen.dart';
 import '../opening_balances_screen.dart';
+import '../year_end_closing_screen.dart';
 import '../chart_of_accounts_screen.dart';
 import '../../services/accounting/ledger_service.dart';
 import '../../services/csv_service.dart';
@@ -54,6 +55,7 @@ String entrySourceLabel(EntrySource s, AppLocalizations l10n) => switch (s) {
   EntrySource.returnCost => l10n.entryReturnCost,
   EntrySource.depositApplication => l10n.entryDepositApplication,
   EntrySource.manual => l10n.entryManual,
+  EntrySource.yearEndClosing => l10n.entryYearEndClosing,
 };
 
 /// Financial statements derived from the double-entry ledger.
@@ -1180,6 +1182,19 @@ class _AccountsView extends StatelessWidget {
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const ManualJournalScreen()),
+              ),
+            ),
+          ),
+        // S3-09: year-end closing.
+        if (AccessGuard.can(PermissionRegistry.accountingYearEnd))
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              icon: const Icon(Icons.event_available_outlined),
+              label: Text(l10n.yearEndClosingTitle),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const YearEndClosingScreen()),
               ),
             ),
           ),

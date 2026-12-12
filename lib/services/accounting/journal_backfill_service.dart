@@ -520,6 +520,8 @@ class JournalBackfillService {
         return 'deposit_application';
       case EntrySource.manual:
         return 'manual';
+      case EntrySource.yearEndClosing:
+        return 'closing';
     }
   }
 }

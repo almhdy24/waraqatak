@@ -50,7 +50,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 57;
+  static const int dbVersion = 58;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -1799,6 +1799,17 @@ class DatabaseHelper {
         PermissionRegistry.accountingPeriodLock,
       );
     }
+
+    if (oldVersion < 58 && newVersion >= 58) {
+      // S3-09: system account 3400 retained earnings + year-end permission
+      // for roles that can close accounting periods.
+      await ensureChartOfAccounts(db);
+      await grantPermissionLike(
+        db,
+        PermissionRegistry.accountingYearEnd,
+        PermissionRegistry.accountingPeriodLock,
+      );
+    }
   }
 
   /// S2-R6: an active installment plan splits the invoice balance at plan
@@ -2904,6 +2915,14 @@ class DatabaseHelper {
         'code': '3300',
         'name_ar': 'مساهمات رأس المال',
         'name_en': 'Capital contributions',
+        'type': 'equity',
+        'normal_side': 'credit',
+        'is_system': 1,
+      },
+      {
+        'code': '3400',
+        'name_ar': 'الأرباح المحتجزة',
+        'name_en': 'Retained earnings',
         'type': 'equity',
         'normal_side': 'credit',
         'is_system': 1,

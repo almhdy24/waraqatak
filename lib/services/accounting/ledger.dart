@@ -109,6 +109,8 @@ class Accounts {
   // S3-07: owner equity movements (contra-equity drawings, contributions).
   static const ownerDrawings = Account('3200', AccountType.equity);
   static const ownerContributions = Account('3300', AccountType.equity);
+  // S3-09: year-end closing target.
+  static const retainedEarnings = Account('3400', AccountType.equity);
   static const salesRevenue = Account('4100', AccountType.revenue);
   static const otherIncome = Account('4900', AccountType.revenue);
   static const cogs = Account('5100', AccountType.expense);
@@ -132,6 +134,7 @@ class Accounts {
     openingEquity,
     ownerDrawings,
     ownerContributions,
+    retainedEarnings,
     salesRevenue,
     otherIncome,
     cogs,
@@ -278,6 +281,9 @@ enum EntrySource {
   returnCost,
   depositApplication, // S2-06: Dr 2130 / Cr 1130, keyed by payment row id
   manual, // S3-06: manual journal entry, keyed by manual_journal_entries.id
+  // S3-09: year-end closing entry (manual_journal_entries kind 'closing');
+  // left out of the income statement.
+  yearEndClosing,
 }
 
 class JournalEntry {
@@ -313,7 +319,8 @@ class JournalEntry {
     EntrySource.stockAdjustment ||
     EntrySource.openingStock ||
     EntrySource.depositApplication ||
-    EntrySource.manual => null,
+    EntrySource.manual ||
+    EntrySource.yearEndClosing => null,
     _ => documentId,
   };
 }
@@ -1453,7 +1460,13 @@ class AccountingReports {
     DateTime? from,
     DateTime? to,
   }) {
-    final tb = trialBalance(entries, from: from, to: to);
+    // S3-09: closing entries move the year's result to 3400; the income
+    // statement of the closed year still shows it.
+    final tb = trialBalance(
+      entries.where((e) => e.source != EntrySource.yearEndClosing).toList(),
+      from: from,
+      to: to,
+    );
     double bal(Account a) =>
         tb.rows
             .where((r) => r.account == a)

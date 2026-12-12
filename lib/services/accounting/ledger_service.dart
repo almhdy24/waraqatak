@@ -271,6 +271,7 @@ class LedgerService {
           documentId:
               acc.sourceType == 'deposit_application' ||
                   acc.sourceType == 'manual' ||
+                  acc.sourceType == 'closing' ||
                   (acc.sourceType == 'payment' &&
                       acc.settlementKind == 'standalone')
               ? null
@@ -319,6 +320,8 @@ class LedgerService {
         return EntrySource.depositApplication;
       case 'manual':
         return EntrySource.manual;
+      case 'closing':
+        return EntrySource.yearEndClosing;
       case 'stock_adjustment':
       case 'stocktake':
       default:

@@ -255,6 +255,65 @@ class AppLocalizations {
   };
   // S3-06: manual journal entries
   String get entryManual => _t('قيد يدوي', 'Manual entry');
+  // S3-10: VAT return
+  String get vatReturnTitle => _t('إقرار ضريبة القيمة المضافة', 'VAT return');
+  String get vatOutputTax => _t('ضريبة المخرجات (المبيعات)', 'Output tax (sales)');
+  String get vatInputTax => _t('ضريبة المدخلات (المشتريات)', 'Input tax (purchases)');
+  String get vatSalesReturnsTax =>
+      _t('ضريبة مردودات المبيعات', 'Tax on sales returns');
+  String get vatPurchaseReturnsTax =>
+      _t('ضريبة مردودات المشتريات', 'Tax on purchase returns');
+  String get vatOtherAdjustments =>
+      _t('تسويات أخرى (قيود)', 'Other adjustments (entries)');
+  String get vatNetPayable =>
+      _t('صافي الضريبة المستحقة', 'Net VAT payable');
+  String get vatBookNetChange =>
+      _t('حركة الدفاتر (2120 - 1150)', 'Book movement (2120 - 1150)');
+  String get vatReturnsNotNetted => _t(
+    'المردودات معروضة ولا تُخصم من الصافي (إعداد إظهار المردودات في التقارير متوقف).',
+    'Returns are shown but not netted (returns-in-reports setting is off).',
+  );
+  // S3-09: year-end closing
+  String get entryYearEndClosing => _t('قيد إقفال السنة', 'Year-end closing');
+  String get yearEndClosingTitle =>
+      _t('إقفال السنة المالية', 'Year-end closing');
+  String get yearEndIntro => _t(
+    'يُقفل حسابات الإيرادات والمصروفات في الأرباح المحتجزة (3400) بقيد في نهاية السنة. قائمة الدخل للسنة المقفلة تبقى كما هي. التصحيح بعكس آخر إقفال فقط.',
+    'Closes revenue and expense accounts into retained earnings (3400) with an entry dated at the year end. The income statement of the closed year is unchanged. Correct only by reversing the latest closing.',
+  );
+  String get fiscalYearEnd => _t('نهاية السنة المالية', 'Fiscal year end');
+  String get yearEndPreview => _t('معاينة (بدون ترحيل)', 'Preview (dry run)');
+  String get yearEndLockBooks =>
+      _t('إغلاق الفترة حتى نهاية السنة', 'Lock the books through the year end');
+  String get yearEndClose => _t('إقفال السنة', 'Close the year');
+  String get yearEndCloseConfirm => _t(
+    'ترحيل قيد الإقفال؟ لا يمكن تعديله، فقط عكسه قبل أي إقفال لاحق.',
+    'Post the closing entry? It cannot be edited, only reversed before a later closing.',
+  );
+  String get yearEndNetProfit => _t('صافي الربح المُقفل', 'Net profit closed');
+  String get yearEndClosings => _t('عمليات الإقفال', 'Closings');
+  String yearEndErrorMessage(String code) => switch (code) {
+    'nothing_to_close' => _t(
+      'لا توجد أرصدة إيرادات أو مصروفات لإقفالها',
+      'No revenue or expense balances to close',
+    ),
+    'not_after_last_closing' => _t(
+      'تاريخ الإقفال يجب أن يكون بعد آخر إقفال',
+      'The closing date must be after the latest closing',
+    ),
+    'not_latest' => _t(
+      'يمكن عكس آخر إقفال فقط',
+      'Only the latest closing can be reversed',
+    ),
+    'already_reversed' => _t('الإقفال معكوس مسبقاً', 'Already reversed'),
+    _ => _t('تعذر إقفال السنة', 'Could not close the year'),
+  };
+  String get perm_accounting_year_end_name =>
+      _t('إقفال السنة المالية', 'Year-end Closing');
+  String get perm_accounting_year_end_desc => _t(
+    'إقفال الإيرادات والمصروفات في الأرباح المحتجزة وعكس آخر إقفال',
+    'Close revenue and expenses into retained earnings and reverse the latest closing',
+  );
   String get manualJournal => _t('القيود اليدوية', 'Manual Journal');
   String get newManualEntry => _t('قيد يدوي جديد', 'New manual entry');
   String get memoRequired => _t('البيان (إلزامي)', 'Memo (required)');
@@ -2415,6 +2474,7 @@ class AppLocalizations {
     '3100' => _t('رأس المال / أرصدة افتتاحية', 'Opening Balance Equity'),
     '3200' => _t('مسحوبات المالك', 'Owner Drawings'),
     '3300' => _t('مساهمات رأس المال', 'Capital Contributions'),
+    '3400' => _t('الأرباح المحتجزة', 'Retained Earnings'),
     '4100' => _t('إيرادات المبيعات', 'Sales Revenue'),
     '4900' => _t('إيرادات أخرى', 'Other Income'),
     '5100' => _t('تكلفة البضاعة المباعة', 'Cost of Goods Sold'),
@@ -4494,6 +4554,8 @@ class AppLocalizations {
         return perm_equity_record_name;
       case 'accounts.opening_balances':
         return perm_accounts_opening_balances_name;
+      case 'accounting.year_end':
+        return perm_accounting_year_end_name;
       case 'settings.manage':
         return perm_settings_manage_name;
       case 'payment_methods.manage':
@@ -4635,6 +4697,8 @@ class AppLocalizations {
         return perm_equity_record_desc;
       case 'accounts.opening_balances':
         return perm_accounts_opening_balances_desc;
+      case 'accounting.year_end':
+        return perm_accounting_year_end_desc;
       case 'settings.manage':
         return perm_settings_manage_desc;
       case 'payment_methods.manage':

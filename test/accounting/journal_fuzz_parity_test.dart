@@ -42,6 +42,7 @@ import 'package:warqatek/services/accounting/payment_account_service.dart';
 import 'package:warqatek/services/accounting/ledger_service.dart';
 import 'package:warqatek/services/accounting/manual_journal_service.dart';
 import 'package:warqatek/services/accounting/opening_balance_service.dart';
+import 'package:warqatek/services/accounting/year_end_service.dart';
 import 'package:warqatek/services/document_service.dart';
 import 'package:warqatek/services/product_service.dart';
 import 'package:warqatek/utils/money_utils.dart';
@@ -208,6 +209,7 @@ void main() {
       final manualIds = <int>[];
       var manualOps = 0;
       var equityOps = 0;
+      var closings = 0;
       var methodEdits = 0;
       const manualAccounts = [
         '1110',
@@ -222,6 +224,15 @@ void main() {
         '6100',
       ];
       for (var step = 0; step < 100; step++) {
+        if (step == 60) {
+          // S3-09: a year-end closing mid-run (today); later operations
+          // continue on the same day and parity must keep holding.
+          final p = await YearEndService.preview(DateTime.now());
+          if (p.lines.isNotEmpty) {
+            await YearEndService.close(DateTime.now());
+            closings++;
+          }
+        }
         if (rj.nextInt(7) == 0) {
           // S3-07: owner drawing / capital contribution vouchers.
           final drawing = rj.nextBool();
@@ -581,6 +592,7 @@ void main() {
       expect(ops, greaterThan(40));
       expect(returnOps, greaterThan(5));
       expect(depositOps, greaterThan(20));
+      expect(closings, 1);
       expect(remaps, greaterThan(5));
       expect(manualOps, greaterThan(5));
       expect(equityOps, greaterThan(3));

@@ -18,6 +18,7 @@ import '../services/accounting/manual_journal_service.dart'
     show ManualJournalException;
 import '../services/accounting/opening_balance_service.dart'
     show OpeningBalanceException;
+import '../services/accounting/year_end_service.dart' show YearEndException;
 
 /// Centralized utility to convert technical exceptions and database errors
 /// into clear, actionable, friendly Arabic messages for business users,
@@ -54,6 +55,10 @@ class ErrorUtils {
 
     if (error is ManualJournalException) {
       return l10n.manualJournalErrorMessage(error.code);
+    }
+
+    if (error is YearEndException) {
+      return l10n.yearEndErrorMessage(error.code);
     }
 
     if (error is OpeningBalanceException) {
