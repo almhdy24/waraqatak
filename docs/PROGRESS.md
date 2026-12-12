@@ -57,8 +57,8 @@
 | S3-10 | VAT return view | DONE | 8a0f073 | D-S3-10: VatReturnService.compute on the reports' book (2120/1150 by entry source), returns netted only when returns_in_reports_enabled (shown always), manual VAT postings = other adjustments, book-movement check; equals VAT report output/input under both flag values; screen CSV/PDF; reports.view_financials |
 | S3-11 | Statement of cash flows | DONE | 0dd3e14 | D-S3-11: CashFlowService.compute on the reports' book; test caught a real bug pre-fix (non-cash stock entries were classified). Gap: net-profit line uses incomeStatement (system accounts only until S3-R2 P1-2) |
 | S3-R2 | Review fixes manual/equity/reconciliation | DONE | 3ba4bc7 | D-S3-R2: P1-1 reproduced (FK 787 after rebuild) and fixed twice (resolve by source key + rebuild relink); P1-2 user P&L accounts in income statement (S3-09 test 37->47 by design); P1-3 no takeover of user 3200/3300/3400 (s3_07 expectation 1->0 by design, existing dev DBs past v56 keep flag); P2 all listed items. Gap: no fuzz generator for reconciliation; system_account_conflicts setting not surfaced in UI |
-| S3-12 | Fixed assets & depreciation | TODO | | |
-| S3-13 | Budgets | TODO | | |
+| S3-12 | Fixed assets & depreciation | DONE | b8a33e4 | D-S3-12: ported/reviewed from par-s3b draft; v59 (draft used v70); seeding no longer takes over user rows (R2 rule); cash flow treats asset entries as investing (test caught proportional split); fuzz registers/depreciates/disposes. Gap: no partial-month convention option, no revaluation |
+| S3-13 | Budgets | DONE | 318495b | D-S3-13: annual amount per account spread evenly (UI), monthly API; compare pure + live; no fuzz (no posting). Gap: no copy-from-last-year, no per-month UI grid |
 | S3-14 | Accountant export pack | TODO | | |
 | S3-15 | Settings IA cleanup | TODO | | |
 | S3-16 | Stage 3 closeout | TODO | | |
