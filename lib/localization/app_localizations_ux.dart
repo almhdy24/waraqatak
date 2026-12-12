@@ -123,4 +123,12 @@ extension UxStrings on AppLocalizations {
   String get viewAll => _t('عرض الكل', 'View all');
   String businessAlertsBadge(int n) =>
       _t('تنبيهات العمل: $n', 'Business alerts: $n');
+
+  // Batch 1 X-04: contact picker
+  String addContactNamed(String name) =>
+      _t('إضافة «${AppLocalizations._iso(name)}»', 'Add "$name"');
+  String get newCustomerTitle => _t('عميل جديد', 'New customer');
+  String get newSupplierTitle => _t('مورد جديد', 'New supplier');
+  String get contactNameLabel => _t('الاسم', 'Name');
+  String get contactNameRequired => _t('اكتب الاسم', 'Enter the name');
 }

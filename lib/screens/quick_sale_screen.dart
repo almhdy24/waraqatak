@@ -766,6 +766,19 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
     _toast(l10n.posProductNotFound);
   }
 
+  /// UX-1 P-05: credit/partial needs a customer; if the picker is closed
+  /// without one, the sale goes back to cash instead of staying in a mode
+  /// that fails at Complete.
+  Future<void> _pickCustomerForCredit(
+    AppLocalizations l10n,
+    void Function(VoidCallback) update,
+    VoidCallback? refresh,
+  ) async {
+    await _selectCustomer(l10n, refresh);
+    if (!mounted || _cart.customer != null) return;
+    update(() => _receivedCtrl.clear());
+  }
+
   Future<void> _selectCustomer(
     AppLocalizations l10n, [
     VoidCallback? refresh,
@@ -797,6 +810,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                 initialContact: _cart.customer,
                 label: l10n.customer,
                 type: 'customer',
+                // UX-1 P-05: recent customers show at once.
+                autofocus: _cart.customer == null,
                 onContactChanged: (contact) {
                   setState(() {
                     _cart.setCustomer(contact);
@@ -2337,7 +2352,11 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                                   } else if (mode == 1) {
                                     _receivedCtrl.text = '0';
                                     if (_cart.customer == null) {
-                                      _selectCustomer(l10n, refresh);
+                                      _pickCustomerForCredit(
+                                        l10n,
+                                        update,
+                                        refresh,
+                                      );
                                     }
                                   } else if (mode == 2) {
                                     if (_receivedCtrl.text.isEmpty ||
@@ -2352,7 +2371,11 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                                           );
                                     }
                                     if (_cart.customer == null) {
-                                      _selectCustomer(l10n, refresh);
+                                      _pickCustomerForCredit(
+                                        l10n,
+                                        update,
+                                        refresh,
+                                      );
                                     }
                                   }
                                 });

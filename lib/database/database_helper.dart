@@ -4203,6 +4203,43 @@ class DatabaseHelper {
     return maps.map((e) => Contact.fromMap(e)).toList();
   }
 
+  /// UX-1 X-04: contacts offered before typing: the most recently used
+  /// (by document date) first, then the most frequent; active only,
+  /// [limit] in total. Read-only.
+  Future<List<Contact>> getSuggestedContacts({
+    required String type,
+    int recent = 5,
+    int frequent = 5,
+    int limit = 8,
+  }) async {
+    final db = await database;
+    Future<List<Map<String, Object?>>> ranked(String order, int n) =>
+        db.rawQuery(
+          '''
+          SELECT c.* FROM contacts c
+          JOIN documents d ON d.contact_id = c.id
+          WHERE c.type = ? AND c.active = 1
+            AND d.status != 'cancelled'
+          GROUP BY c.id
+          ORDER BY $order, c.name
+          LIMIT ?
+          ''',
+          [type, n],
+        );
+    final rows = [
+      ...await ranked('MAX(d.date) DESC', recent),
+      ...await ranked('COUNT(d.id) DESC', frequent),
+    ];
+    final seen = <int>{};
+    final out = <Contact>[];
+    for (final r in rows) {
+      final c = Contact.fromMap(r);
+      if (c.id != null && seen.add(c.id!)) out.add(c);
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
   Future<Contact?> getContactById(int id) async {
     final db = await database;
     final maps = await db.query('contacts', where: 'id = ?', whereArgs: [id]);
