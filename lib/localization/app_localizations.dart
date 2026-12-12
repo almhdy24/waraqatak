@@ -82,7 +82,7 @@ class AppLocalizations {
     'Block credit sales over the limit',
   );
   String get creditLimitBlockDesc =>
-      _t('عند الإيقاف يظهر تحذير فقط', 'When off, a warning is shown only');
+      _t('عند تعطيله يظهر تحذير فقط', 'When off, a warning is shown only');
   String get creditLimitExceededTitle =>
       _t('تجاوز حد الائتمان', 'Credit limit exceeded');
   String creditLimitExceededMessage(
@@ -141,7 +141,7 @@ class AppLocalizations {
   String get bounceCheque => _t('ارتداد', 'Bounced');
   String get cancelCheque => _t('إلغاء الشيك', 'Cancel cheque');
   String get clearChequeConfirm => _t(
-    'سيُسجّل سند دفع فعلي بقيمة الشيك عبر البنك.',
+    'ستُسجَّل دفعة فعلية بقيمة الشيك عبر البنك.',
     'A real payment for the cheque amount will be recorded through the bank.',
   );
   String get noCheques => _t('لا توجد شيكات', 'No cheques');
@@ -169,7 +169,7 @@ class AppLocalizations {
     ),
     'not_found' => _t('الحساب غير موجود', 'Account not found'),
     'has_journal_lines' => _t(
-      'الحساب عليه قيود: يمكن إيقافه فقط',
+      'الحساب عليه قيود: يمكن تعطيله فقط',
       'The account has journal lines: it can only be deactivated',
     ),
     'invalid_parent' => _t(
@@ -274,7 +274,7 @@ class AppLocalizations {
       'The entry is not balanced: debits differ from credits',
     ),
     'invalid_account' => _t(
-      'حساب غير صالح أو موقوف',
+      'الحساب غير صالح أو غير نشط',
       'Invalid or inactive account',
     ),
     'control_account' => _t(
@@ -644,8 +644,8 @@ class AppLocalizations {
       'The invoice date cannot be after a deposit applied to it. Cancel the application first',
     ),
     'draft_invoice_receipt' => _t(
-      'لا يمكن ربط سند قبض بفاتورة مسودة. أصدر الفاتورة أولاً أو ألغِ السند',
-      'A receipt cannot be linked to a draft invoice. Issue the invoice first or cancel the receipt',
+      'لا يمكن ربط إيصال دفع بفاتورة مسودة. أصدر الفاتورة أولاً أو ألغِ الإيصال',
+      'A payment receipt cannot be linked to a draft invoice. Issue the invoice first or cancel the receipt',
     ),
     'invoice_has_deposits' => _t(
       'لا يمكن تغيير العميل أو المبلغ المدفوع لفاتورة مخصوم منها عربون. ألغِ الخصم أولاً',
@@ -1842,10 +1842,10 @@ class AppLocalizations {
   String get tryAgain => _t('إعادة المحاولة', 'Try Again');
   String get continueUsingApp => _t('الدخول إلى ورقتك', 'Enter Waraqatak');
   String get activating => _t('جارٍ التفعيل…', 'Activating…');
-  String get activationSuccessTitle => _t('تم التفعيل!', 'Activated!');
+  String get activationSuccessTitle => _t('تم التفعيل', 'Activated');
   String get activationSuccessBody => _t(
-    'ورقتك نشطة الآن. استمتع باستخدامها.',
-    'Waraqatak is now active. Enjoy!',
+    'التطبيق مفعَّل الآن على هذا الجهاز.',
+    'Waraqatak is now activated on this device.',
   );
   String get licenseExpiresOn => _t('ينتهي بتاريخ', 'Expires on');
   String get networkError =>
@@ -1871,15 +1871,15 @@ class AppLocalizations {
     'Invalid or expired activation key.',
   );
   String get activationTooManyAttempts => _t(
-    'محاولات كثيرة. انتظر قليلاً ثم حاول مجدداً.',
+    'محاولات كثيرة. انتظر قليلاً ثم حاول مرة أخرى.',
     'Too many attempts. Please try again later.',
   );
   String get activationServerUnreachable => _t(
-    'تعذّر الاتصال بالخادم. تأكد من اتصالك بالإنترنت ثم حاول مجدداً.',
+    'تعذّر الاتصال بالخادم. تأكد من اتصالك بالإنترنت ثم حاول مرة أخرى.',
     'Could not reach the server. Check your internet connection and try again.',
   );
   String get activationDeviceUnavailable => _t(
-    'تعذّر التحقق من هذا الجهاز. أعد المحاولة، وإن تكرر الخطأ تواصل مع الدعم.',
+    'تعذّر التحقق من هذا الجهاز. حاول مرة أخرى، وإن تكرر الخطأ تواصل مع الدعم.',
     'Could not verify this device. Try again, and contact support if the problem persists.',
   );
   String get activationStorageFailed => _t(
@@ -1966,7 +1966,7 @@ class AppLocalizations {
     'Paste the key here and tap "Activate".',
   );
   String get activationKeyHelperText => _t(
-    'هذه الصفحة مخصصة لمن يملك مفتاح تفعيل مسبقاً. الصق المفتاح واضغط تفعيل، والتطبيق يعمل بشكل كامل بدون مفتاح.',
+    'هذه الصفحة لمن لديه مفتاح تفعيل. الصق المفتاح ثم اضغط «تفعيل». يمكنك استخدام التطبيق بدون مفتاح أيضاً.',
     'This screen is for users who already have an activation key. Paste it and tap Activate. The app works fully without one.',
   );
   String get supportCardTitle => _t('الدعم والمساعدة', 'Help & Support');
@@ -2002,8 +2002,8 @@ class AppLocalizations {
     'Tip: Make sure your device has enough free storage and that secure storage is accessible.',
   );
   String get activationUnexpectedError => _t(
-    'حدث خطأ غير متوقع أثناء التفعيل. يرجى المحاولة لاحقاً.',
-    'An unexpected error occurred during activation. Please try again later.',
+    'حدث خطأ غير متوقع أثناء التفعيل. حاول مرة أخرى لاحقاً.',
+    'An unexpected error occurred during activation. Try again later.',
   );
   String activateCooldown(int seconds) =>
       _t('تفعيل ($seconds ث)', 'Activate (${seconds}s)');
@@ -2026,7 +2026,7 @@ class AppLocalizations {
   String get helpAndSupport => _t('المساعدة والدعم', 'Help & Support');
   String get activationSuccessDone => _t(
     'تم التفعيل بنجاح. أصبحت مميزات Pro متاحة لك.',
-    'Activated successfully! Pro features are now available to you.',
+    'Activated successfully. Pro features are now available to you.',
   );
   String get activationFailureGuidance => _t(
     'تعذّر التفعيل. تأكد أن المفتاح منسوخ كاملاً بدون مسافات وأن الإنترنت يعمل. إذا استمرت المشكلة، يمكنك طلب الدعم الفني.',
@@ -2983,10 +2983,10 @@ class AppLocalizations {
   );
   String get activationTipServer => _t(
     'تلميح: تأكد من اتصال الهاتف بالإنترنت ثم اضغط «تفعيل» مرة أخرى.',
-    'Tip: Make sure mobile data or Wi-Fi is active, then press Activate again.',
+    'Tip: Make sure mobile data or Wi-Fi is on, then tap Activate again.',
   );
   String get activationTipAttempts => _t(
-    'تلميح: انتظر بضع دقائق قبل المحاولة مجدداً لتجنب الإيقاف المؤقت.',
+    'تلميح: انتظر بضع دقائق قبل المحاولة مرة أخرى حتى لا يُقفل التفعيل مؤقتاً.',
     'Tip: Wait a few minutes before trying again to avoid a temporary lockout.',
   );
 
@@ -3454,8 +3454,8 @@ class AppLocalizations {
     'No figure changes if reports switch to the journal.',
   );
   String journalDiffDifferent(int n) => _t(
-    'ستتغير أرصدة $n حساب عند التحويل إلى دفتر اليومية.',
-    '$n account balance(s) would change if reports switch to the journal.',
+    'عدد الحسابات التي ستتغير أرصدتها عند التحويل إلى دفتر اليومية: $n.',
+    'Accounts whose balance would change if reports switch to the journal: $n.',
   );
   String get journalDiffShare => _t('مشاركة المقارنة', 'Share comparison');
   String get journalDiffCurrent => _t('التقارير الحالية', 'Current reports');
@@ -3478,12 +3478,12 @@ class AppLocalizations {
     'The journal matches the documents. No repair needed.',
   );
   String journalRepairPreview(int fix, int costOnly) => _t(
-    'تم العثور على $fix مستند بقيود غير مطابقة. سيتم إضافة قيد تصحيحي واحد لكل مستند (لا يُعدَّل أو يُحذف أي قيد سابق). فروق التكلفة فقط (للعلم، لن تُصحَّح): $costOnly',
-    'Found $fix document(s) with mismatching entries. One correcting entry will be appended per document (no existing entry is changed or deleted). Cost-only differences (informational, not corrected): $costOnly',
+    'مستندات قيودها غير مطابقة: $fix. سيُضاف قيد تصحيحي واحد لكل مستند (لا يُعدَّل أي قيد سابق ولا يُحذف). فروق التكلفة فقط (للعلم، لن تُصحَّح): $costOnly',
+    'Documents with mismatching entries: $fix. One correcting entry will be added per document (no existing entry is changed or deleted). Cost-only differences (informational, not corrected): $costOnly',
   );
   String journalRepairDone(int applied, int blocked) => _t(
-    'تم تصحيح $applied مستند. مستندات في فترة مغلقة لم تُصحَّح: $blocked',
-    'Corrected $applied document(s). Documents in a closed period not corrected: $blocked',
+    'المستندات المصحَّحة: $applied. مستندات في فترة مقفلة لم تُصحَّح: $blocked',
+    'Documents corrected: $applied. Documents in a closed period not corrected: $blocked',
   );
   String get triggerJournalBackfill =>
       _t('إعادة إنشاء دفتر اليومية', 'Rebuild Journal (Backfill)');
@@ -5186,7 +5186,7 @@ class AppLocalizations {
     'The template, colors, and fields will return to their defaults. Stamps and signatures are not affected.',
   );
   String confirmSetPeriodLockWithDate(String date) => _t(
-    'سيتم إغلاق الدفاتر حتى $date. لن يكون بالإمكان إنشاء أي معاملة مؤرخة في هذا التاريخ أو قبله، ولا تعديلها أو حذفها.',
+    'ستُقفل الدفاتر حتى $date. بعدها لا يمكن إنشاء أي معاملة مؤرخة في هذا التاريخ أو قبله، ولا تعديلها أو حذفها.',
     'Books will be closed through $date. Transactions dated on or before this date can no longer be created, edited, or deleted.',
   );
   String taxProfileInUse(int count) => _plural(
