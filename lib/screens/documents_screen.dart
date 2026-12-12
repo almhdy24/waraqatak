@@ -4,6 +4,7 @@ import '../database/database_helper.dart';
 import '../localization/app_localizations.dart';
 import '../models/document.dart';
 import '../models/document_status.dart';
+import '../services/ui_prefs.dart';
 import '../utils/error_utils.dart';
 import '../widgets/app_amount_text.dart';
 import '../widgets/app_design_tokens.dart';
@@ -41,8 +42,36 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _restoreFiltersThenLoad();
   }
+
+  // UX-1 D-03: the type and «unpaid» filters are remembered per user (the
+  // date range is not: an old range would hide new documents).
+  static const _filtersPref = 'documents_filters';
+  static const _types = {
+    'all',
+    'invoice',
+    'purchase',
+    'quotation',
+    'payment_receipt',
+    'expense_voucher',
+    'custom',
+    'sales_return',
+    'purchase_return',
+  };
+
+  Future<void> _restoreFiltersThenLoad() async {
+    final saved = await UiPrefs.get(_filtersPref);
+    final parts = saved?.split('|');
+    if (mounted && parts != null && parts.length == 2) {
+      if (_types.contains(parts[0])) _filterType = parts[0];
+      _onlyUnpaid = parts[1] == '1';
+    }
+    if (mounted) _load();
+  }
+
+  void _saveFilters() =>
+      UiPrefs.set(_filtersPref, '$_filterType|${_onlyUnpaid ? 1 : 0}');
 
   @override
   void didUpdateWidget(covariant DocumentsScreen oldWidget) {
@@ -193,6 +222,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     selected: _onlyUnpaid,
                     onSelected: (selected) {
                       setState(() => _onlyUnpaid = selected);
+                      _saveFilters();
                       _load();
                     },
                   ),
@@ -440,6 +470,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         selected: _filterType == type,
         onSelected: (_) {
           setState(() => _filterType = type);
+          _saveFilters();
           _load();
         },
       ),
