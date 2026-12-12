@@ -21,6 +21,7 @@ import 'reports/sales_report_screen.dart';
 import 'reports/supplier_report_screen.dart';
 import 'reports/tax_discount_report_screen.dart';
 import 'reports/vat_return_screen.dart';
+import 'reports/cash_flow_screen.dart';
 import 'reports/expense_categories_report_screen.dart';
 import 'stock_movements_screen.dart';
 import '../widgets/responsive.dart';
@@ -194,6 +195,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
             title: l10n.vatReturnTitle,
             subtitle: l10n.vatReturnSubtitle,
             screen: const VatReturnScreen(),
+            permission: PermissionRegistry.reportsViewFinancials,
+          ),
+          _ReportEntry(
+            icon: Icons.waterfall_chart_outlined,
+            color: const Color(0xFF2E7D32),
+            title: l10n.cashFlowTitle,
+            subtitle: l10n.cashFlowSubtitle,
+            screen: const CashFlowScreen(),
             permission: PermissionRegistry.reportsViewFinancials,
           ),
           _ReportEntry(

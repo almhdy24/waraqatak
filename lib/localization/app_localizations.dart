@@ -255,6 +255,45 @@ class AppLocalizations {
   };
   // S3-06: manual journal entries
   String get entryManual => _t('قيد يدوي', 'Manual entry');
+  // S3-11: statement of cash flows
+  String get cashFlowTitle =>
+      _t('قائمة التدفقات النقدية', 'Statement of cash flows');
+  String get cashFlowSubtitle => _t(
+    'المقبوضات والمدفوعات النقدية والبنكية حسب النشاط مع التحقق من الرصيد',
+    'Cash and bank receipts and payments by activity, with balance check',
+  );
+  String get cfOpeningCash => _t('النقدية أول الفترة', 'Opening cash');
+  String get cfClosingCash => _t('النقدية آخر الفترة', 'Closing cash');
+  String get cfCustomers => _t('مقبوضات من العملاء', 'Received from customers');
+  String get cfSuppliers => _t('مدفوعات للموردين', 'Paid to suppliers');
+  String get cfExpenses => _t('مصروفات مدفوعة', 'Expenses paid');
+  String get cfTaxes => _t('ضرائب', 'Taxes');
+  String get cfOtherOperating => _t('تشغيلية أخرى', 'Other operating');
+  String get cfOperatingTotal => _t(
+    'صافي التدفق من الأنشطة التشغيلية',
+    'Net cash from operating activities',
+  );
+  String get cfInvesting => _t('الأنشطة الاستثمارية', 'Investing activities');
+  String get cfFinancing => _t(
+    'التمويل (مساهمات ومسحوبات المالك والقروض)',
+    'Financing (owner contributions, drawings, loans)',
+  );
+  String get cfOpeningBalances =>
+      _t('أرصدة افتتاحية مدخلة', 'Opening balances entered');
+  String get cfFinancingTotal => _t(
+    'صافي التدفق من الأنشطة التمويلية',
+    'Net cash from financing activities',
+  );
+  String get cfNetChange => _t('صافي التغير في النقدية', 'Net change in cash');
+  String get cfNetProfit => _t('صافي ربح الفترة', 'Net profit of the period');
+  String get cfOperatingAdjustments => _t(
+    'تسويات غير نقدية ورأس المال العامل',
+    'Non-cash items and working capital',
+  );
+  String get cfNotReconciled => _t(
+    'تحذير: الرصيد الافتتاحي + صافي التغير لا يساوي الرصيد الختامي',
+    'Warning: opening + net change does not equal closing',
+  );
   // S3-10: VAT return
   String get vatReturnTitle => _t('إقرار ضريبة القيمة المضافة', 'VAT return');
   String get vatReturnSubtitle => _t(
