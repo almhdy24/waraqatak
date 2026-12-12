@@ -1680,12 +1680,15 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                           color: cs.onSurfaceVariant,
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          l10n.posEmptyCartHint,
-                          style: TextStyle(
-                            color: cs.onSurfaceVariant,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
+                        Flexible(
+                          child: Text(
+                            l10n.posEmptyCartHint,
+                            maxLines: 2,
+                            style: TextStyle(
+                              color: cs.onSurfaceVariant,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ],
@@ -1715,11 +1718,17 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                                   fontSize: 12,
                                 ),
                               ),
-                              AppAmountText(
-                                amount: total,
-                                currencySymbol: _business?.currencySymbol ?? '',
-                                fontSize: 19,
-                                fontWeight: FontWeight.bold,
+                              // UX-1 X-02: scaled, never cut.
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerStart,
+                                child: AppAmountText(
+                                  amount: total,
+                                  currencySymbol:
+                                      _business?.currencySymbol ?? '',
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ],
                           ),
@@ -1754,7 +1763,18 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         builder: (ctx, setSheet) => Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
           child: SizedBox(
-            height: MediaQuery.sizeOf(ctx).height * 0.85,
+            // UX-1 P-01: never taller than what the keyboard leaves free
+            // (safe area + drag handle kept out), so nothing is clipped.
+            height: math.max(
+              200.0,
+              math.min(
+                MediaQuery.sizeOf(ctx).height * 0.85,
+                MediaQuery.sizeOf(ctx).height -
+                    MediaQuery.viewInsetsOf(ctx).bottom -
+                    MediaQuery.paddingOf(ctx).top -
+                    56,
+              ),
+            ),
             child: _cartPanel(
               l10n,
               refresh: () {
@@ -2220,258 +2240,282 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
               ],
             ),
           ),
+        // UX-1 P-01: cart lines and the payment details scroll together;
+        // only the Complete button is pinned, so it is never clipped on a
+        // small phone, at large text or with the keyboard open.
         Expanded(
-          child: ListView.separated(
+          child: ListView(
+            key: const ValueKey('pos_cart_scroll'),
             padding: const EdgeInsets.symmetric(vertical: 4),
-            itemCount: _cart.lines.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (_, i) {
-              final line = _cart.lines[i];
-              final unitLabel = line.unit?.unitName ?? line.product.unit ?? '';
-              final tierLabel =
-                  (WholesaleFeature.isEnabledForBusiness(_business) &&
-                      line.pricingCategory == Contact.categoryWholesale)
-                  ? ' (${l10n.wholesalePricing})'
-                  : '';
-              return ListTile(
-                dense: true,
-                onTap: () => _editLine(i, update),
-                title: Text(
-                  line.product.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+            children: [
+              for (var i = 0; i < _cart.lines.length; i++) ...[
+                if (i > 0) const Divider(height: 1),
+                Builder(
+                  builder: (_) {
+                    final line = _cart.lines[i];
+                    final unitLabel =
+                        line.unit?.unitName ?? line.product.unit ?? '';
+                    final tierLabel =
+                        (WholesaleFeature.isEnabledForBusiness(_business) &&
+                            line.pricingCategory == Contact.categoryWholesale)
+                        ? ' (${l10n.wholesalePricing})'
+                        : '';
+                    return ListTile(
+                      dense: true,
+                      onTap: () => _editLine(i, update),
+                      title: Text(
+                        line.product.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        '${_fmt(line.unitPrice)} × ${FormatUtils.formatQuantity(line.quantity)} $unitLabel$tierLabel = ${_fmt(line.total)}',
+                      ),
+                      trailing: _QtyStepper(
+                        quantity: line.quantity,
+                        onMinus: () =>
+                            update(() => _setQty(i, line.quantity - 1)),
+                        onPlus: () =>
+                            update(() => _setQty(i, line.quantity + 1)),
+                        onTapQuantity: () => _promptDirectQuantity(i, update),
+                      ),
+                    );
+                  },
                 ),
-                subtitle: Text(
-                  '${_fmt(line.unitPrice)} × ${FormatUtils.formatQuantity(line.quantity)} $unitLabel$tierLabel = ${_fmt(line.total)}',
+              ],
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: SegmentedButton<int>(
+                              segments: [
+                                ButtonSegment<int>(
+                                  value: 0,
+                                  label: Text(l10n.posPayCashFull),
+                                  icon: const Icon(Icons.money, size: 16),
+                                ),
+                                ButtonSegment<int>(
+                                  value: 1,
+                                  label: Text(l10n.posPayCredit),
+                                  icon: const Icon(
+                                    Icons.assignment_ind_outlined,
+                                    size: 16,
+                                  ),
+                                ),
+                                ButtonSegment<int>(
+                                  value: 2,
+                                  label: Text(l10n.posPayPartial),
+                                  icon: const Icon(
+                                    Icons.payments_outlined,
+                                    size: 16,
+                                  ),
+                                ),
+                              ],
+                              selected: {
+                                if (received != null && received <= 0)
+                                  1
+                                else if (received != null &&
+                                    received > 0 &&
+                                    received < t.total)
+                                  2
+                                else
+                                  0,
+                              },
+                              onSelectionChanged: (set) {
+                                final mode = set.first;
+                                update(() {
+                                  if (mode == 0) {
+                                    _receivedCtrl.clear();
+                                  } else if (mode == 1) {
+                                    _receivedCtrl.text = '0';
+                                    if (_cart.customer == null) {
+                                      _selectCustomer(l10n, refresh);
+                                    }
+                                  } else if (mode == 2) {
+                                    if (_receivedCtrl.text.isEmpty ||
+                                        received == 0 ||
+                                        received! >= t.total) {
+                                      _receivedCtrl.text =
+                                          NumberInput.formatForInput(
+                                            MoneyUtils.round(
+                                              t.total / 2,
+                                              _cart.decimalDigits,
+                                            ),
+                                          );
+                                    }
+                                    if (_cart.customer == null) {
+                                      _selectCustomer(l10n, refresh);
+                                    }
+                                  }
+                                });
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DiscountInputField(
+                            selectorType: DiscountSelectorType.dropdown,
+                            isDense: true,
+                            subtotal: _totals.subtotal,
+                            currencySymbol: _business?.currencySymbol ?? '',
+                            decimalDigits: _cart.decimalDigits,
+                            initialDiscount: _cart.discount,
+                            enabled: AccessGuard.can(
+                              PermissionRegistry.salesEditDiscount,
+                            ),
+                            onDiscountChanged: (d) =>
+                                update(() => _cart.discount = d),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: AmountField(
+                            controller: _receivedCtrl,
+                            maxDecimals: 4,
+                            showMultipliers: false,
+                            decoration: InputDecoration(
+                              labelText: l10n.posAmountReceived,
+                              isDense: true,
+                            ),
+                            onChanged: (_) => update(() {}),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (suggestions.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: suggestions.map((s) {
+                            final isExact = (s - t.total).abs() < 0.0001;
+                            return ActionChip(
+                              visualDensity: VisualDensity.compact,
+                              label: Text(
+                                isExact
+                                    ? '${_fmt(s)} (${l10n.exact})'
+                                    : _fmt(s),
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              onPressed: () => update(() {
+                                _receivedCtrl.text = NumberInput.formatForInput(
+                                  s,
+                                );
+                              }),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    if (_methods.isNotEmpty)
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          for (final m in _methods)
+                            ChoiceChip(
+                              label: Text(m.label(l10n.langCode)),
+                              selected: _method == m.key,
+                              onSelected: (_) => update(() => _method = m.key),
+                            ),
+                        ],
+                      ),
+                    const SizedBox(height: 8),
+                    _totalRow(l10n.subtotal, _fmt(t.subtotal)),
+                    if (_cart.discount > 0)
+                      _totalRow(l10n.discount, '- ${_fmt(_cart.discount)}'),
+                    if (t.taxAmount > 0) _totalRow(l10n.tax, _fmt(t.taxAmount)),
+                    _totalRow(l10n.grandTotal, _fmt(t.total), big: true),
+                    if (change > 0)
+                      _totalRow(
+                        l10n.posChange,
+                        _fmt(change),
+                        color: AppDesignTokens.semanticSuccess(context),
+                      ),
+                    if (received != null && received < t.total) ...[
+                      _totalRow(
+                        l10n.paymentStatus,
+                        received <= 0 ? l10n.unpaidStatus : l10n.partialStatus,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      if (received > 0)
+                        _totalRow(
+                          l10n.paid,
+                          _fmt(math.max(0.0, received)),
+                          color: AppDesignTokens.semanticSuccess(context),
+                        ),
+                      _totalRow(
+                        l10n.remaining,
+                        _fmt(t.total - math.max(0.0, received)),
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      if (_customerDebt != null && _customerDebt! > 0)
+                        _totalRow(
+                          l10n.posCustomerTotalDebt,
+                          _fmt(
+                            _customerDebt! +
+                                (t.total - math.max(0.0, received)),
+                          ),
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                    ],
+                  ],
                 ),
-                trailing: _QtyStepper(
-                  quantity: line.quantity,
-                  onMinus: () => update(() => _setQty(i, line.quantity - 1)),
-                  onPlus: () => update(() => _setQty(i, line.quantity + 1)),
-                  onTapQuantity: () => _promptDirectQuantity(i, update),
-                ),
-              );
-            },
+              ),
+            ],
           ),
         ),
         const Divider(height: 1),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: SegmentedButton<int>(
-                        segments: [
-                          ButtonSegment<int>(
-                            value: 0,
-                            label: Text(l10n.posPayCashFull),
-                            icon: const Icon(Icons.money, size: 16),
-                          ),
-                          ButtonSegment<int>(
-                            value: 1,
-                            label: Text(l10n.posPayCredit),
-                            icon: const Icon(
-                              Icons.assignment_ind_outlined,
-                              size: 16,
-                            ),
-                          ),
-                          ButtonSegment<int>(
-                            value: 2,
-                            label: Text(l10n.posPayPartial),
-                            icon: const Icon(Icons.payments_outlined, size: 16),
-                          ),
-                        ],
-                        selected: {
-                          if (received != null && received <= 0)
-                            1
-                          else if (received != null &&
-                              received > 0 &&
-                              received < t.total)
-                            2
-                          else
-                            0,
-                        },
-                        onSelectionChanged: (set) {
-                          final mode = set.first;
-                          update(() {
-                            if (mode == 0) {
-                              _receivedCtrl.clear();
-                            } else if (mode == 1) {
-                              _receivedCtrl.text = '0';
-                              if (_cart.customer == null) {
-                                _selectCustomer(l10n, refresh);
-                              }
-                            } else if (mode == 2) {
-                              if (_receivedCtrl.text.isEmpty ||
-                                  received == 0 ||
-                                  received! >= t.total) {
-                                _receivedCtrl.text = NumberInput.formatForInput(
-                                  MoneyUtils.round(
-                                    t.total / 2,
-                                    _cart.decimalDigits,
-                                  ),
-                                );
-                              }
-                              if (_cart.customer == null) {
-                                _selectCustomer(l10n, refresh);
-                              }
-                            }
-                          });
-                        },
-                      ),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: SizedBox(
+            height: 54,
+            child: FilledButton.icon(
+              onPressed:
+                  _saving ||
+                      _method == null ||
+                      !AccessGuard.can(PermissionRegistry.salesCreate)
+                  ? null
+                  : _completeSale,
+              icon: _saving
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(
+                      (received != null && received <= 0)
+                          ? Icons.assignment_ind_outlined
+                          : ((received != null &&
+                                    received > 0 &&
+                                    received < t.total)
+                                ? Icons.payments_outlined
+                                : Icons.check_circle_outline),
                     ),
-                  ],
-                ),
+              label: Text(
+                (received != null && received <= 0)
+                    ? '${l10n.posCompleteCreditSale} · ${_fmt(t.total)}'
+                    : ((received != null && received > 0 && received < t.total)
+                          ? '${l10n.posCompletePartialSale} · ${_fmt(math.max(0.0, received))}'
+                          : '${l10n.posCompleteSale} · ${_fmt(t.total)}'),
+                style: const TextStyle(fontSize: 16),
               ),
-              Row(
-                children: [
-                  Expanded(
-                    child: DiscountInputField(
-                      selectorType: DiscountSelectorType.dropdown,
-                      isDense: true,
-                      subtotal: _totals.subtotal,
-                      currencySymbol: _business?.currencySymbol ?? '',
-                      decimalDigits: _cart.decimalDigits,
-                      initialDiscount: _cart.discount,
-                      enabled: AccessGuard.can(
-                        PermissionRegistry.salesEditDiscount,
-                      ),
-                      onDiscountChanged: (d) =>
-                          update(() => _cart.discount = d),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AmountField(
-                      controller: _receivedCtrl,
-                      maxDecimals: 4,
-                      showMultipliers: false,
-                      decoration: InputDecoration(
-                        labelText: l10n.posAmountReceived,
-                        isDense: true,
-                      ),
-                      onChanged: (_) => update(() {}),
-                    ),
-                  ),
-                ],
-              ),
-              if (suggestions.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: suggestions.map((s) {
-                      final isExact = (s - t.total).abs() < 0.0001;
-                      return ActionChip(
-                        visualDensity: VisualDensity.compact,
-                        label: Text(
-                          isExact ? '${_fmt(s)} (${l10n.exact})' : _fmt(s),
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        onPressed: () => update(() {
-                          _receivedCtrl.text = NumberInput.formatForInput(s);
-                        }),
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 10),
-              if (_methods.isNotEmpty)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    for (final m in _methods)
-                      ChoiceChip(
-                        label: Text(m.label(l10n.langCode)),
-                        selected: _method == m.key,
-                        onSelected: (_) => update(() => _method = m.key),
-                      ),
-                  ],
-                ),
-              const SizedBox(height: 8),
-              _totalRow(l10n.subtotal, _fmt(t.subtotal)),
-              if (_cart.discount > 0)
-                _totalRow(l10n.discount, '- ${_fmt(_cart.discount)}'),
-              if (t.taxAmount > 0) _totalRow(l10n.tax, _fmt(t.taxAmount)),
-              _totalRow(l10n.grandTotal, _fmt(t.total), big: true),
-              if (change > 0)
-                _totalRow(
-                  l10n.posChange,
-                  _fmt(change),
-                  color: AppDesignTokens.semanticSuccess(context),
-                ),
-              if (received != null && received < t.total) ...[
-                _totalRow(
-                  l10n.paymentStatus,
-                  received <= 0 ? l10n.unpaidStatus : l10n.partialStatus,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                if (received > 0)
-                  _totalRow(
-                    l10n.paid,
-                    _fmt(math.max(0.0, received)),
-                    color: AppDesignTokens.semanticSuccess(context),
-                  ),
-                _totalRow(
-                  l10n.remaining,
-                  _fmt(t.total - math.max(0.0, received)),
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                if (_customerDebt != null && _customerDebt! > 0)
-                  _totalRow(
-                    l10n.posCustomerTotalDebt,
-                    _fmt(_customerDebt! + (t.total - math.max(0.0, received))),
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-              ],
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 54,
-                child: FilledButton.icon(
-                  onPressed:
-                      _saving ||
-                          _method == null ||
-                          !AccessGuard.can(PermissionRegistry.salesCreate)
-                      ? null
-                      : _completeSale,
-                  icon: _saving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(
-                          (received != null && received <= 0)
-                              ? Icons.assignment_ind_outlined
-                              : ((received != null &&
-                                        received > 0 &&
-                                        received < t.total)
-                                    ? Icons.payments_outlined
-                                    : Icons.check_circle_outline),
-                        ),
-                  label: Text(
-                    (received != null && received <= 0)
-                        ? '${l10n.posCompleteCreditSale} · ${_fmt(t.total)}'
-                        : ((received != null &&
-                                  received > 0 &&
-                                  received < t.total)
-                              ? '${l10n.posCompletePartialSale} · ${_fmt(math.max(0.0, received))}'
-                              : '${l10n.posCompleteSale} · ${_fmt(t.total)}'),
-                    style: const TextStyle(fontSize: 16),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ],
