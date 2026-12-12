@@ -12,6 +12,7 @@ import '../models/document_item.dart';
 import '../models/document_payment.dart';
 import '../models/document_status.dart';
 import '../services/access/access_guard.dart';
+import '../services/payment_method_defaults.dart';
 import '../services/access/permission_registry.dart';
 import '../services/document_service.dart';
 import '../services/pdf_service.dart';
@@ -536,6 +537,12 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   Future<void> _showRecordPaymentSheet() async {
     final l10n = AppLocalizations.of(context);
     final doc = _document!;
+    // UX-1 X-01: last used here -> default method -> first enabled.
+    final initialMethod = await PaymentMethodDefaults.initialFor(
+      PaymentMethodDefaults.recordPayment,
+      _enabledMethods,
+    );
+    if (!mounted) return;
 
     await showModalBottomSheet(
       context: context,
@@ -546,6 +553,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       builder: (sheetCtx) => _RecordPaymentSheet(
         document: doc,
         enabledMethods: _enabledMethods,
+        initialMethod: initialMethod,
         onSubmit: (amount, selectedMethod, reference) async {
           Navigator.pop(sheetCtx);
           try {
@@ -554,6 +562,10 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
               amount: amount,
               paymentMethod: selectedMethod,
               reference: reference,
+            );
+            await PaymentMethodDefaults.remember(
+              PaymentMethodDefaults.recordPayment,
+              selectedMethod,
             );
             if (!mounted) return;
             AppSnackBar.show(
@@ -1762,10 +1774,12 @@ class _RecordPaymentSheet extends StatefulWidget {
     required this.document,
     required this.enabledMethods,
     required this.onSubmit,
+    this.initialMethod,
   });
 
   final Document document;
   final List<PaymentMethod> enabledMethods;
+  final String? initialMethod;
   final Future<void> Function(double amount, String? method, String? reference)
   onSubmit;
 
@@ -1789,9 +1803,9 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
         maxDecimals: 4,
       ),
     );
-    _selectedMethod = widget.enabledMethods.isNotEmpty
-        ? widget.enabledMethods.first.key
-        : null;
+    _selectedMethod =
+        widget.initialMethod ??
+        PaymentMethodDefaults.pick(widget.enabledMethods);
   }
 
   @override

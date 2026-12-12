@@ -6,6 +6,7 @@ import '../models/contact.dart';
 import '../models/currency.dart';
 import '../models/payment_method.dart';
 import '../services/document_service.dart';
+import '../services/payment_method_defaults.dart';
 import '../utils/error_utils.dart';
 import '../utils/money_utils.dart';
 import '../utils/number_input.dart';
@@ -94,6 +95,11 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
       activeOnly: true,
     );
     final methods = await DatabaseHelper.instance.getEnabledPaymentMethods();
+    // UX-1 X-01: last used here -> default method -> first enabled.
+    final initialMethod = await PaymentMethodDefaults.initialFor(
+      PaymentMethodDefaults.purchase,
+      methods,
+    );
     if (!mounted) return;
     setState(() {
       _business = business;
@@ -102,9 +108,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
           if (p.id != null) p.id!: p.rate,
       };
       _enabledMethods = methods;
-      if (methods.isNotEmpty && !methods.any((m) => m.key == _paymentMethod)) {
-        _paymentMethod = methods.first.key;
-      }
+      if (initialMethod != null) _paymentMethod = initialMethod;
     });
   }
 
@@ -282,6 +286,12 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
             ? null
             : _paymentMethod,
       );
+      if (_paymentOption != PurchasePaymentOption.credit) {
+        await PaymentMethodDefaults.remember(
+          PaymentMethodDefaults.purchase,
+          _paymentMethod,
+        );
+      }
 
       if (!mounted) return;
       Navigator.pushReplacement(

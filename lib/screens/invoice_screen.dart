@@ -9,6 +9,7 @@ import '../models/payment_method.dart';
 import '../models/product.dart';
 import '../models/product_unit.dart';
 import '../services/document_service.dart';
+import '../services/payment_method_defaults.dart';
 import '../services/feature_access.dart';
 import '../services/license_service.dart';
 import '../utils/error_utils.dart';
@@ -107,6 +108,11 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
       activeOnly: true,
     );
     final methods = await DatabaseHelper.instance.getEnabledPaymentMethods();
+    // UX-1 X-01: last used here -> default method -> first enabled.
+    final initialMethod = await PaymentMethodDefaults.initialFor(
+      PaymentMethodDefaults.invoice,
+      methods,
+    );
     if (!mounted) return;
     setState(() {
       _business = business;
@@ -115,9 +121,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
           if (p.id != null) p.id!: p.rate,
       };
       _enabledMethods = methods;
-      if (methods.isNotEmpty && !methods.any((m) => m.key == _paymentMethod)) {
-        _paymentMethod = methods.first.key;
-      }
+      if (initialMethod != null) _paymentMethod = initialMethod;
     });
   }
 
@@ -366,6 +370,12 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
             ? null
             : _paymentMethod,
       );
+      if (_paymentOption != InvoicePaymentOption.credit) {
+        await PaymentMethodDefaults.remember(
+          PaymentMethodDefaults.invoice,
+          _paymentMethod,
+        );
+      }
 
       // S2-06: offer the customer's unapplied deposit on a credit invoice.
       if (!isDraft && mounted) {

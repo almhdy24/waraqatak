@@ -22,6 +22,7 @@ import '../models/product_unit.dart';
 import '../models/tax_profile.dart';
 import '../models/currency.dart';
 import '../services/access/access_guard.dart';
+import '../services/payment_method_defaults.dart';
 import '../services/access/permission_registry.dart';
 import '../services/access/session_manager.dart';
 import '../services/document_service.dart';
@@ -383,6 +384,14 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
       final business = results[0] as Business?;
       final prods = results[1] as List<Product>;
       final methods = results[2] as List<PaymentMethod>;
+      // UX-1 X-01/P-06: last used by this user -> default -> first.
+      final initialMethod = _method == null
+          ? await PaymentMethodDefaults.initialFor(
+              PaymentMethodDefaults.quickSale,
+              methods,
+            )
+          : null;
+      if (!mounted || gen != _loadGeneration) return;
       final units = results[3] as Map<int, List<ProductUnit>>;
       final taxProfilesList = results[4] as List<TaxProfile>;
       final taxProfilesMap = {
@@ -420,9 +429,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
             taxProfiles: taxProfilesMap,
           );
         }
-        _method ??=
-            methods.where((m) => m.isDefault).map((m) => m.key).firstOrNull ??
-            methods.firstOrNull?.key;
+        _method ??= initialMethod;
         _loading = false;
       });
       await _loadHeldCarts();
@@ -1140,6 +1147,12 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         contact: _cart.customer,
         posSale: true,
       );
+      if (payNowMethod != null || paymentMethod != null) {
+        await PaymentMethodDefaults.remember(
+          PaymentMethodDefaults.quickSale,
+          _method,
+        );
+      }
       if (!mounted) return;
       final change = (received != null && received > total)
           ? PosCart.changeFor(
