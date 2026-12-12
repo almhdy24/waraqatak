@@ -9,12 +9,16 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:warqatek/database/database_helper.dart';
 import 'package:warqatek/localization/app_localizations.dart';
 import 'package:warqatek/models/business.dart';
+import 'package:warqatek/models/contact.dart';
 import 'package:warqatek/models/payment_method.dart';
+import 'package:warqatek/screens/document_detail_screen.dart';
 import 'package:warqatek/screens/invoice_screen.dart';
 import 'package:warqatek/screens/purchase_screen.dart';
 import 'package:warqatek/screens/voucher_screen.dart';
 import 'package:warqatek/services/access/session_manager.dart';
+import 'package:warqatek/services/document_service.dart';
 import 'package:warqatek/services/payment_method_defaults.dart';
+import 'package:warqatek/utils/number_input.dart';
 
 /// UX-1 X-01 (P0): money screens start on the shop's default payment
 /// method (or the one last used there), never on a hard-coded 'cash'.
@@ -165,6 +169,35 @@ void main() {
       await settle(tester);
       expect(selected(tester, 'بنكك'), isTrue);
       expect(selected(tester, 'نقداً'), isFalse);
+    });
+    testWidgets('record-payment sheet: default method and the half chip', (
+      tester,
+    ) async {
+      final docId = await tester.runAsync(() async {
+        final h = DatabaseHelper.instance;
+        final business = (await h.getFirstBusiness())!;
+        final cid = await h.insertContact(
+          const Contact(name: 'Debtor', phone: '0911', type: 'customer'),
+        );
+        return DocumentService.createDocument(
+          type: 'invoice',
+          business: business,
+          contact: (await h.getContactById(cid))!,
+          items: const [
+            DocumentItemInput(description: 'S', quantity: 1, price: 1000),
+          ],
+        );
+      });
+      await tester.pumpWidget(app(DocumentDetailScreen(documentId: docId!)));
+      for (var i = 0; i < 4; i++) {
+        await settle(tester);
+      }
+      await tester.tap(find.byType(FloatingActionButton).first);
+      await settle(tester);
+      expect(selected(tester, 'بنكك'), isTrue);
+      await tester.tap(find.byKey(const ValueKey('pay_half')));
+      await tester.pump();
+      expect(find.text(NumberInput.formatForInput(500)), findsOneWidget);
     });
   });
 }

@@ -1896,6 +1896,25 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
                 ),
                 autofocus: true,
               ),
+              // UX-1 D-06: one-tap half (the full balance has its own
+              // button above).
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ActionChip(
+                  key: const ValueKey('pay_half'),
+                  label: Text(l10n.halfOfRemaining),
+                  onPressed: () => setState(() {
+                    _amountController.text = NumberInput.formatForInput(
+                      MoneyUtils.round(
+                        doc.remaining / 2,
+                        Currency.decimalDigitsForCode(doc.currencyCode),
+                      ),
+                      maxDecimals: 4,
+                    );
+                  }),
+                ),
+              ),
               if (widget.enabledMethods.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Wrap(

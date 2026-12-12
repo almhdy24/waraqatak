@@ -135,4 +135,7 @@ extension UxStrings on AppLocalizations {
   // Batch 1 C-02
   String get receivePaymentAction => _t('استلام دفعة', 'Receive payment');
   String get paySupplierAction => _t('دفع للمورد', 'Pay supplier');
+
+  // Batch 1 D-06
+  String get halfOfRemaining => _t('نصف المتبقي', 'Half of remaining');
 }
