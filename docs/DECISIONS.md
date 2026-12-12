@@ -279,3 +279,11 @@ A document never commits without its journal entries. A posting bug blocks the s
 - Year-end closing always sets `books_closed_through` to the year end in the same transaction (needs `accounting.period_lock` as well; the year-end grant came from that permission). Every existing period-lock check (documents, payments, manual entries, asset catch-up) therefore refuses postings into a closed year. Reversing a closing needs the period reopened first (audited lock change). Chosen over a second "closed year" check at every posting site (one lock, one rule).
 - Accountant export VAT file carries raw numbers like the other CSVs (`VatReturnService.rawRows`); the screen keeps formatted figures.
 - Restore re-runs `ensureFixedAssets` (older backups lack 1500/1590/6300); opening money balances refuse 1500/1590 (register accounts); the documents page filters dates by calendar day (`substr(date,1,10)`).
+
+## D-S4-04 — Batches / expiry (2026-12-12)
+
+- Batches are labels on received quantities (`stock_batches`, optional per product, `stock.adjust`, audited, void instead of delete). StockLedger stays the only stock writer: no per-batch movements. Remaining per batch is derived: on-hand is spread from the latest-expiring batch backwards (stock is assumed to leave unlabelled first, then earliest expiry first); batches without expiry are kept longest. Picking a batch on a sale line is a later step (it needs per-batch movements through StockLedger and edit deltas).
+
+## D-S4-05 — FIFO costing option (2026-12-12)
+
+- Weighted average remains the costing method of the books. `fifo_costing_enabled` (default OFF, settings.manage, audited) only shows a FIFO valuation rebuilt from `stock_movements` (ordered by business date then id, recorded unit costs, outflows consume oldest layers, transfers skipped) next to the book value; rows are flagged unreliable when a cost is missing, stock went negative on the way, or movements do not add up to the book quantity (legacy). Parity story: the journal and the derived ledger never see FIFO, so INV-18 is unaffected by construction. FIFO COGS posting is BLOCKED (needs per-sale layer consumption at posting, mirrored in the derived ledger/backfill/repair, and device testing).

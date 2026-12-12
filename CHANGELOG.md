@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Faster documents list (S4-01):** the documents screen loads 50 at a time and searches/filters in the database, so large histories open quickly.
 - **Code structure (S4-02):** large source files split (no visible change).
 - **Warehouses & branches (S4-03):** add warehouses, see stock per warehouse and transfer stock between them (Inventory > warehouses). Off by default; when on, sales check stock in their warehouse. Existing stock stays in the main warehouse; totals and accounts are unchanged.
+- **Batches & expiry (S4-04):** label received stock with batch numbers and expiry dates and see what expires soon (Inventory menu).
+- **FIFO valuation (S4-05):** optional view comparing first-in-first-out stock value with the book (average) value; the books are not changed.
 
 ### Stage 3 — accounting
 - **Accounting tools (S3-15):** one screen groups all accounting tools (setup, daily work, period end, reports), opened from Settings or the accounting screen; you only see what you are allowed to use.
