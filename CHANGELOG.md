@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Stage 3 — accounting
+- **Opening balances wizard (S3-08, schema v57 additive):** enter what each customer owes, what you owe each supplier and your cash/bank/wallet balances on a start date; posted once against opening equity (audited, closed periods respected). Customer/supplier balances appear in balances, statements, aging and can be paid as usual, but not in sales/purchase/VAT totals. New permission.
 - **Review fixes (S3-R1):** changing only the payment method of a paid invoice/purchase now moves its payment too (reports and journal stayed out of step before); accounts used in a payment method's history can no longer be deleted; deleting an unused payment method clears its account mapping; drafts post to the account mapped when they are issued; an unknown mapped account no longer breaks reports.
 - **Bank / wallet reconciliation (S3-04, schema v54 additive):** reconcile each cash, bank or wallet account against its statement: type or import (CSV) statement lines, tick the matching book transactions (payment references shown), see cleared balance, difference and book-vs-statement difference, finalize (audited) and reopen the latest one. The books are never changed. New audited permission.
 - **General ledger drill-down (S3-05):** tap an account in the trial balance or chart to open its ledger with its own date range, opening and running balance, a customer/supplier filter, a button to open the source document, and CSV/PDF export.
