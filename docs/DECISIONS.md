@@ -230,3 +230,7 @@ A document never commits without its journal entries. A posting bug blocks the s
 ## D-S3-10 — VAT return (2026-12-12)
 
 - Built from the same book as the accounting reports (journal when switched, derived otherwise) on 2120/1150, classified by entry source: invoices = output, purchases = input, credit/debit notes = return adjustments, anything else (manual entries such as a VAT payment, repairs) = other adjustments. Returns are always listed but netted into the payable only when `returns_in_reports_enabled` is ON (same rule as the VAT report); the book movement line always includes them, so the difference is visible. Gate: `reports.view_financials` like the tax report.
+
+## D-S3-11 — Statement of cash flows (2026-12-12)
+
+- Direct method from the reports' book. Cash accounts = 1110, 1120 and every account a payment method maps or mapped to (history included). Only entries with a cash line count; each is split over its non-cash lines (credit - debit = cash brought in): 1130/2130/revenue = customers, 2110/1140 = suppliers, expense accounts = expenses, 2120/1150 = taxes, other assets = investing, equity and other liabilities = financing, 3100 = opening balances entered (own line). Entries made only of cash lines (transfers) are skipped. Opening cash + net change = closing cash is checked exactly (warning shown otherwise). Indirect-lite: net profit and "non-cash items and working capital" = operating cash - net profit.

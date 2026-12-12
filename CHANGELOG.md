@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Stage 3 — accounting
+- **Statement of cash flows (S3-11):** new report of cash and bank money in and out by activity (customers, suppliers, expenses, taxes, investing, owner/financing, opening balances), checked against opening and closing cash; share as CSV or PDF.
 - **VAT return (S3-10):** new report with output tax, input tax, VAT on returns, other adjustments and net VAT payable for a period, read from the books; share as CSV or PDF.
 - **Year-end closing (S3-09, schema v58 additive):** close a financial year into the new Retained earnings account (3400) with a preview first; the closed year's income statement is unchanged, the next year starts from zero; optional period lock; only the latest closing can be reversed. New permission.
 - **Opening balances wizard (S3-08, schema v57 additive):** enter what each customer owes, what you owe each supplier and your cash/bank/wallet balances on a start date; posted once against opening equity (audited, closed periods respected). Customer/supplier balances appear in balances, statements, aging and can be paid as usual, but not in sales/purchase/VAT totals. New permission.
