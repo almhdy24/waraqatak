@@ -153,10 +153,7 @@ void main() {
 
   test('S4-R: the list shows only kinds the user may view', () async {
     final line = [DocumentItemInput(description: 'p', quantity: 1, price: 60)];
-    await OrderDocumentService.create(
-      kind: OrderKinds.salesOrder,
-      items: line,
-    );
+    await OrderDocumentService.create(kind: OrderKinds.salesOrder, items: line);
     await OrderDocumentService.create(
       kind: OrderKinds.purchaseOrder,
       items: line,

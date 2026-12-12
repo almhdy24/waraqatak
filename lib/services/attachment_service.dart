@@ -71,8 +71,9 @@ class AttachmentService {
       where: 'id = ?',
       whereArgs: [documentId],
     );
-    if (r.isEmpty)
+    if (r.isEmpty) {
       throw const AttachmentException(AttachmentException.notFound);
+    }
     return r.first['type'] as String? ?? '';
   }
 
@@ -106,8 +107,9 @@ class AttachmentService {
     Uint8List bytes,
   ) async {
     AccessGuard.require(_createPermission(await _type(documentId)));
-    if (bytes.isEmpty)
+    if (bytes.isEmpty) {
       throw const AttachmentException(AttachmentException.empty);
+    }
     if (bytes.length > maxBytes) {
       throw const AttachmentException(AttachmentException.tooLarge);
     }
@@ -185,8 +187,9 @@ class AttachmentService {
       where: 'id = ? AND is_deleted = 0',
       whereArgs: [attachmentId],
     );
-    if (r.isEmpty)
+    if (r.isEmpty) {
       throw const AttachmentException(AttachmentException.notFound);
+    }
     final a = DocumentAttachment.fromMap(r.first);
     AccessGuard.require(_createPermission(await _type(a.documentId)));
     await db.transaction((txn) async {

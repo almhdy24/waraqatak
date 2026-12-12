@@ -148,8 +148,7 @@ void main() {
       validUntil: DateTime.now().add(const Duration(days: 7)),
       items: [DocumentItemInput(description: 'x', quantity: 1, price: 5)],
     );
-    final victim = File('${tempDir.path}/victim.db')
-      ..writeAsBytesSync([9, 9]);
+    final victim = File('${tempDir.path}/victim.db')..writeAsBytesSync([9, 9]);
     final other = await AttachmentService.add(
       inv,
       'b.jpg',

@@ -11,8 +11,10 @@ void main() {
     const dir = 'lib/localization';
     final main = File('$dir/app_localizations.dart').readAsStringSync();
     final parts = [
-      for (final m in RegExp(r"^part '([^']+)';", multiLine: true)
-          .allMatches(main))
+      for (final m in RegExp(
+        r"^part '([^']+)';",
+        multiLine: true,
+      ).allMatches(main))
         File('$dir/${m.group(1)}').readAsStringSync(),
     ];
     expect(parts, isNotEmpty);

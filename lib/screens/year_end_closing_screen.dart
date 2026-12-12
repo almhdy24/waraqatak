@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../localization/app_localizations.dart';
-import '../services/access/access_guard.dart';
-import '../services/access/permission_registry.dart';
 import '../services/accounting/year_end_service.dart';
 import '../utils/error_utils.dart';
 import '../utils/format_utils.dart';
