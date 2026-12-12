@@ -138,4 +138,8 @@ extension UxStrings on AppLocalizations {
 
   // Batch 1 D-06
   String get halfOfRemaining => _t('نصف المتبقي', 'Half of remaining');
+
+  // Batch 1 S-01
+  String get shiftShort => _t('عجز', 'short');
+  String get shiftOver => _t('زيادة', 'over');
 }

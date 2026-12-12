@@ -142,4 +142,5 @@
 | B1.7 D-06 payment sheet quick amount | DONE | (next commit) | «نصف المتبقي» chip (rounded to currency digits) next to the existing pay-full-balance; test also checks the sheet opens on the default method (X-01) |
 | B1.8 D-03 remembered document filters | DONE | (next commit) | type + «غير مدفوع» filters remembered per user (UiPrefs, SharedPreferences); date range deliberately not remembered. Status chip filter NOT done (needs a getDocumentsPage status param). test/screens/ux_documents_filters_test.dart |
 | B1.9 P-02 POS search focus | DONE | (next commit) | FocusNode; autofocus and refocus after a sale only at >= 600 dp (phones keep the keyboard closed until tapped); refocus after every submitted code. Test in ux_pos_cart_sheet_test |
+| B1.10 S-01/S-02 shift dialogs | DONE | (next commit) | amount dialog is its own StatefulWidget (fixes controllers disposed during the exit animation); Save disabled while empty (was sent as -1); live «الفرق: … (عجز/زيادة)» while counting at close; opening prefilled with this user's last counted cash. No extra confirm step (figures are shown before Save). test/screens/ux_cash_shift_dialog_test.dart |
 
