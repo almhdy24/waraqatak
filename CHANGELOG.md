@@ -7,12 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-12
+
+Database schema v38 → v66 (steps v39–v66, each additive and idempotent). New options that change behaviour are **off by default**: warehouses, FIFO valuation view, blocking at the credit limit (default warns), required cash shift for quick sales, stocktake approval, returns netted in reports.
+
+### Stage 4 review fixes (S4-R)
+- **Attachments:** a stored file path that does not lie inside the document's attachments folder (for example a row from a restored backup) is never deleted or shared.
+- **Contacts import:** CSV files saved by Arabic Excel (Windows-1256) are read correctly, and cells exported by the app with a protective `'` prefix are read back as written.
+- **Orders:** the orders list shows only the order types the user may view (sales or purchases).
+- **Wording:** account-code range message reads "1000–1999 …" instead of "1xxx".
+
 ### Stage 4 — scale
 - **Faster documents list (S4-01):** the documents screen loads 50 at a time and searches/filters in the database, so large histories open quickly.
 - **Code structure (S4-02):** large source files split (no visible change).
 - **Warehouses & branches (S4-03):** add warehouses, see stock per warehouse and transfer stock between them (Inventory > warehouses). Off by default; when on, sales check stock in their warehouse. Existing stock stays in the main warehouse; totals and accounts are unchanged.
 - **Batches & expiry (S4-04):** label received stock with batch numbers and expiry dates and see what expires soon (Inventory menu).
 - **FIFO valuation (S4-05):** optional view comparing first-in-first-out stock value with the book (average) value; the books are not changed.
+- **Variants and bundles (S4-06, groundwork):** variant and bundle definitions are stored by the app; there is no screen for them yet and selling a bundle does not yet deduct its components.
 - **Attachments (S4-07):** attach photos or files to any document (document menu > Attachments).
 - **Orders (S4-08):** sales orders, delivery notes, purchase orders and goods receipts (Documents > orders); they change nothing until converted into a draft invoice or purchase.
 - **Employees (S4-09):** keep a list of employees and record salaries, advances and commissions as expense vouchers (Accounting tools).

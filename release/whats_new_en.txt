@@ -1,6 +1,5 @@
-What's new in 1.4.0:
-• More reliable numbers: balances, costs and reports now match the accounting journal exactly.
-• New tool to check and repair accounting entries (Settings > Diagnostics) with a reports-vs-journal comparison.
-• Fixed stock when selling beyond available quantity; issued documents are protected from deletion.
-• Payment/receipt reference number (transfer/cheque), shown in statements and prints, searchable.
-• Input validation and clearer error messages.
+What's new in 1.5.0:
+• Returns/credit notes, credit limits, expense categories, customer deposits, installments, cheques, cash shifts, stocktake approval, alerts, price history.
+• Accounting: chart of accounts, manual entries, bank reconciliation, equity, opening balances, year-end closing, VAT return, cash flow, fixed assets, budgets, accountant export.
+• Warehouses, batches/expiry, FIFO view, attachments, orders, employees, contact import.
+• Risky new options are off by default.
