@@ -136,7 +136,9 @@ abstract final class AccessDao {
         await db.execute('ALTER TABLE documents ADD COLUMN updated_by TEXT');
       }
       if (!await columnExists(db, 'documents', 'origin_device_id')) {
-        await db.execute('ALTER TABLE documents ADD COLUMN origin_device_id TEXT');
+        await db.execute(
+          'ALTER TABLE documents ADD COLUMN origin_device_id TEXT',
+        );
       }
     }
 
@@ -149,7 +151,9 @@ abstract final class AccessDao {
         await db.execute('ALTER TABLE products ADD COLUMN updated_by TEXT');
       }
       if (!await columnExists(db, 'products', 'origin_device_id')) {
-        await db.execute('ALTER TABLE products ADD COLUMN origin_device_id TEXT');
+        await db.execute(
+          'ALTER TABLE products ADD COLUMN origin_device_id TEXT',
+        );
       }
     }
 
@@ -162,44 +166,60 @@ abstract final class AccessDao {
         await db.execute('ALTER TABLE contacts ADD COLUMN updated_by TEXT');
       }
       if (!await columnExists(db, 'contacts', 'origin_device_id')) {
-        await db.execute('ALTER TABLE contacts ADD COLUMN origin_device_id TEXT');
+        await db.execute(
+          'ALTER TABLE contacts ADD COLUMN origin_device_id TEXT',
+        );
       }
     }
 
     // 5. document_payments (created_by, origin_device_id)
     if (await tableExists(db, 'document_payments')) {
       if (!await columnExists(db, 'document_payments', 'created_by')) {
-        await db.execute('ALTER TABLE document_payments ADD COLUMN created_by TEXT');
+        await db.execute(
+          'ALTER TABLE document_payments ADD COLUMN created_by TEXT',
+        );
       }
       if (!await columnExists(db, 'document_payments', 'origin_device_id')) {
-        await db.execute('ALTER TABLE document_payments ADD COLUMN origin_device_id TEXT');
+        await db.execute(
+          'ALTER TABLE document_payments ADD COLUMN origin_device_id TEXT',
+        );
       }
     }
 
     // 6. stock_movements (created_by, origin_device_id)
     if (await tableExists(db, 'stock_movements')) {
       if (!await columnExists(db, 'stock_movements', 'created_by')) {
-        await db.execute('ALTER TABLE stock_movements ADD COLUMN created_by TEXT');
+        await db.execute(
+          'ALTER TABLE stock_movements ADD COLUMN created_by TEXT',
+        );
       }
       if (!await columnExists(db, 'stock_movements', 'origin_device_id')) {
-        await db.execute('ALTER TABLE stock_movements ADD COLUMN origin_device_id TEXT');
+        await db.execute(
+          'ALTER TABLE stock_movements ADD COLUMN origin_device_id TEXT',
+        );
       }
     }
 
     // 7. journal_entries (created_by, origin_device_id)
     if (await tableExists(db, 'journal_entries')) {
       if (!await columnExists(db, 'journal_entries', 'created_by')) {
-        await db.execute('ALTER TABLE journal_entries ADD COLUMN created_by TEXT');
+        await db.execute(
+          'ALTER TABLE journal_entries ADD COLUMN created_by TEXT',
+        );
       }
       if (!await columnExists(db, 'journal_entries', 'origin_device_id')) {
-        await db.execute('ALTER TABLE journal_entries ADD COLUMN origin_device_id TEXT');
+        await db.execute(
+          'ALTER TABLE journal_entries ADD COLUMN origin_device_id TEXT',
+        );
       }
     }
 
     // 8. stocktake_sessions (created_by)
     if (await tableExists(db, 'stocktake_sessions')) {
       if (!await columnExists(db, 'stocktake_sessions', 'created_by')) {
-        await db.execute('ALTER TABLE stocktake_sessions ADD COLUMN created_by TEXT');
+        await db.execute(
+          'ALTER TABLE stocktake_sessions ADD COLUMN created_by TEXT',
+        );
       }
     }
 
@@ -216,16 +236,27 @@ abstract final class AccessDao {
     final now = DateTime.now().toIso8601String();
 
     // 1. Workspace
-    await db.rawInsert('''
+    await db.rawInsert(
+      '''
       INSERT OR IGNORE INTO workspaces (id, name, created_at, updated_at)
       VALUES (?, ?, ?, ?)
-    ''', [defaultWorkspaceId, 'Main Workspace', now, now]);
+    ''',
+      [defaultWorkspaceId, 'Main Workspace', now, now],
+    );
 
     // 2. System Owner Role
-    await db.rawInsert('''
+    await db.rawInsert(
+      '''
       INSERT OR IGNORE INTO roles (id, workspace_id, name, description, is_system, is_template)
       VALUES (?, ?, ?, ?, 1, 0)
-    ''', [ownerRoleId, defaultWorkspaceId, 'المالك', 'مالك النظام بجميع الصلاحيات']);
+    ''',
+      [
+        ownerRoleId,
+        defaultWorkspaceId,
+        'المالك',
+        'مالك النظام بجميع الصلاحيات',
+      ],
+    );
 
     // 3. Default Owner User
     final existingOwner = await db.query(
@@ -235,22 +266,36 @@ abstract final class AccessDao {
       limit: 1,
     );
     if (existingOwner.isEmpty) {
-      await db.rawInsert('''
+      await db.rawInsert(
+        '''
         INSERT OR IGNORE INTO users (
           id, workspace_id, username, display_name, role_id,
           is_owner, is_active, setup_complete, failed_attempts,
           created_at, updated_at
         ) VALUES (?, ?, ?, ?, ?, 1, 1, 0, 0, ?, ?)
-      ''', [ownerUserId, defaultWorkspaceId, 'owner', 'المالك', ownerRoleId, now, now]);
+      ''',
+        [
+          ownerUserId,
+          defaultWorkspaceId,
+          'owner',
+          'المالك',
+          ownerRoleId,
+          now,
+          now,
+        ],
+      );
     }
 
     // 4. Initial app_settings
     await db.rawInsert('''
       INSERT OR IGNORE INTO app_settings (key, value) VALUES ('multi_user_enabled', '0')
     ''');
-    await db.rawInsert('''
+    await db.rawInsert(
+      '''
       INSERT OR IGNORE INTO app_settings (key, value) VALUES ('workspace_id', ?)
-    ''', [defaultWorkspaceId]);
+    ''',
+      [defaultWorkspaceId],
+    );
     await db.rawInsert('''
       INSERT OR IGNORE INTO app_settings (key, value) VALUES ('auto_lock_minutes', '5')
     ''');

@@ -497,12 +497,7 @@ abstract final class ReferencePricingDao {
         );
       }
 
-      batch.update(
-        'products',
-        updateMap,
-        where: 'id = ?',
-        whereArgs: [pId],
-      );
+      batch.update('products', updateMap, where: 'id = ?', whereArgs: [pId]);
     }
 
     for (final u in unitRows) {
@@ -539,10 +534,7 @@ abstract final class ReferencePricingDao {
     }
 
     await batch.commit(noResult: true);
-    return RepriceCounts(
-      products: prodRows.length,
-      units: unitRows.length,
-    );
+    return RepriceCounts(products: prodRows.length, units: unitRows.length);
   }
 
   /// Returns list of distinct currency codes currently used by catalog products.
@@ -594,11 +586,9 @@ abstract final class ReferencePricingDao {
         rounding: rounding,
         baseDecimals: baseDecimals,
       );
-      samples.add(RepriceSample(
-        name: name,
-        oldBase: oldSale,
-        newBase: newSale,
-      ));
+      samples.add(
+        RepriceSample(name: name, oldBase: oldSale, newBase: newSale),
+      );
     }
 
     return RepricePreview(
@@ -617,16 +607,14 @@ abstract final class ReferencePricingDao {
     );
     final prodCount = (prodCountRows.first['count'] as num?)?.toInt() ?? 0;
 
-    final unitCountRows = await ex.rawQuery(
-      '''
+    final unitCountRows = await ex.rawQuery('''
       SELECT COUNT(*) as count
       FROM product_units u
       JOIN products p ON p.id = u.product_id
       WHERE p.price_currency IS NOT NULL
         AND u.reference_currency = p.price_currency
         AND (u.reference_sale_price IS NOT NULL OR u.reference_wholesale_price IS NOT NULL)
-      ''',
-    );
+      ''');
     final unitCount = (unitCountRows.first['count'] as num?)?.toInt() ?? 0;
 
     return RepricePreview(
@@ -675,15 +663,13 @@ abstract final class ReferencePricingDao {
       );
     }
 
-    final i2UnitRows = await ex.rawQuery(
-      '''
+    final i2UnitRows = await ex.rawQuery('''
       SELECT u.id, u.unit_name, p.id as product_id
       FROM product_units u
       JOIN products p ON p.id = u.product_id
       WHERE p.price_currency IS NULL
         AND (u.reference_sale_price IS NOT NULL OR u.reference_wholesale_price IS NOT NULL OR u.reference_currency IS NOT NULL)
-      ''',
-    );
+      ''');
     for (final r in i2UnitRows) {
       violations.add(
         'I2: Unit ${r['id']} ("${r['unit_name']}") belongs to base product ${r['product_id']} but has reference pricing data',
@@ -691,30 +677,26 @@ abstract final class ReferencePricingDao {
     }
 
     // I3: unit with reference price has reference_currency == product.price_currency; unit with no reference price has reference_currency NULL
-    final i3MismatchRows = await ex.rawQuery(
-      '''
+    final i3MismatchRows = await ex.rawQuery('''
       SELECT u.id, u.unit_name, u.reference_currency, p.price_currency
       FROM product_units u
       JOIN products p ON p.id = u.product_id
       WHERE (u.reference_sale_price IS NOT NULL OR u.reference_wholesale_price IS NOT NULL)
         AND (u.reference_currency IS NULL OR u.reference_currency != p.price_currency)
-      ''',
-    );
+      ''');
     for (final r in i3MismatchRows) {
       violations.add(
         'I3: Unit ${r['id']} ("${r['unit_name']}") reference_currency "${r['reference_currency']}" does not match product price_currency "${r['price_currency']}"',
       );
     }
 
-    final i3OrphanCurrRows = await ex.rawQuery(
-      '''
+    final i3OrphanCurrRows = await ex.rawQuery('''
       SELECT u.id, u.unit_name
       FROM product_units u
       WHERE u.reference_currency IS NOT NULL
         AND u.reference_sale_price IS NULL
         AND u.reference_wholesale_price IS NULL
-      ''',
-    );
+      ''');
     for (final r in i3OrphanCurrRows) {
       violations.add(
         'I3: Unit ${r['id']} ("${r['unit_name']}") has reference_currency set but no reference prices',
@@ -722,14 +704,12 @@ abstract final class ReferencePricingDao {
     }
 
     // I4: every products.price_currency has a row in exchange_rates; every stored rate satisfies isValidRate
-    final i4MissingRateRows = await ex.rawQuery(
-      '''
+    final i4MissingRateRows = await ex.rawQuery('''
       SELECT p.id, p.name, p.price_currency
       FROM products p
       LEFT JOIN exchange_rates r ON r.code = p.price_currency
       WHERE p.price_currency IS NOT NULL AND r.code IS NULL
-      ''',
-    );
+      ''');
     for (final r in i4MissingRateRows) {
       violations.add(
         'I4: Product ${r['id']} ("${r['name']}") references currency "${r['price_currency']}" which has no row in exchange_rates',

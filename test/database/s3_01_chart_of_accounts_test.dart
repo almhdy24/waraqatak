@@ -108,7 +108,8 @@ void main() {
       final rows = await ChartOfAccountsService.load();
       expect(
         rows.where((r) => r.isSystem).map((r) => r.code).toSet(),
-        Accounts.all.map((a) => a.code).toSet(),
+        // S3-12: fixed-asset system rows live in the table only.
+        {...Accounts.all.map((a) => a.code), '1500', '1590', '6300'},
       );
       for (final r in rows) {
         expect(r.type, Accounts.byCode(r.code).type);
@@ -165,7 +166,8 @@ void main() {
       // System names unchanged (const l10n).
       expect(en.accountName('1110'), 'Cash on Hand');
       final inc = AccountingReports.incomeStatement(book.entries);
-      expect(inc.operatingExpenses, 0, reason: 'figures of system lines only');
+      // S3-R2 (P1-2): user expense accounts count in operating expenses.
+      expect(inc.operatingExpenses, 15.0);
     });
 
     test('backup round-trip keeps user accounts and flags; old backup '

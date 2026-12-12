@@ -46,7 +46,7 @@ void main() {
 
       // 2. Verify 17 standard accounts seeded (incl. 5900 rounding differences, S1-12)
       final accounts = await db.query('accounts');
-      expect(accounts.length, 18); // S3-07: +3200, +3300; S3-09: +3400
+      expect(accounts.length, 21); // S3-07: +3200/3300; S3-09: +3400; S3-12: +1500/1590/6300
       final accountCodes = accounts.map((a) => a['code'] as String).toSet();
       expect(accountCodes, containsAll([
         '1110', '1120', '1130', '1140', '1150',
