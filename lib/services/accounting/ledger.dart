@@ -172,6 +172,17 @@ class Accounts {
     return out.values.toList()..sort((a, b) => a.code.compareTo(b.code));
   }
 
+  /// S3-R2: type implied by a 4-digit code range (D-S3-02), used for codes
+  /// missing from the loaded chart instead of folding them into 6100.
+  static AccountType typeOfCode(String code) {
+    final c = int.tryParse(code) ?? 6000;
+    if (c < 2000) return AccountType.asset;
+    if (c < 3000) return AccountType.liability;
+    if (c < 4000) return AccountType.equity;
+    if (c < 5000) return AccountType.revenue;
+    return AccountType.expense;
+  }
+
   /// System constant or loaded user account; null when unknown.
   static Account? tryByCode(String code) =>
       _systemByCode[code] ?? _chart[code]?.account;
@@ -1477,13 +1488,31 @@ class AccountingReports {
     final uncosted = inRange
         .where((e) => e.source == EntrySource.costOfSales && e.isCostMissing)
         .length;
+    // S3-R2: user (non-system) revenue/expense accounts count by type, so
+    // net profit equals the balance sheet's retained earnings.
+    final named = {
+      Accounts.salesRevenue,
+      Accounts.otherIncome,
+      Accounts.cogs,
+      Accounts.inventoryAdjustments,
+      Accounts.operatingExpenses,
+      Accounts.roundingDifference,
+    };
+    double userRevenue = 0, userExpense = 0;
+    for (final r in tb.rows) {
+      if (named.contains(r.account)) continue;
+      if (r.account.type == AccountType.revenue) userRevenue += r.balance;
+      if (r.account.type == AccountType.expense) userExpense += r.balance;
+    }
     return IncomeStatement(
       salesRevenue: bal(Accounts.salesRevenue),
-      otherIncome: bal(Accounts.otherIncome),
+      otherIncome: bal(Accounts.otherIncome) + userRevenue,
       costOfSales: bal(Accounts.cogs),
       inventoryAdjustments: bal(Accounts.inventoryAdjustments),
       operatingExpenses:
-          bal(Accounts.operatingExpenses) + bal(Accounts.roundingDifference),
+          bal(Accounts.operatingExpenses) +
+          bal(Accounts.roundingDifference) +
+          userExpense,
       hasIncompleteCostOfSales: uncosted > 0,
       uncostedSalesCount: uncosted,
     );

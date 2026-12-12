@@ -235,11 +235,11 @@ class YearEndService {
       final newId = await ManualJournalService.writeInTxn(
         txn,
         date: date,
-        memo: '${rows.first['memo']} (reversal of #$id)',
+        memo: rows.first['memo'] as String, // list labels reversals
         lines: lines,
         kind: ManualJournalService.closingKind,
         reversesManualId: id,
-        reversesJournalId: (rows.first['journal_entry_id'] as num?)?.toInt(),
+        reversesJournalId: await ManualJournalService.journalEntryIdOf(txn, id),
       );
       await AuditService.instance.logEvent(
         txn,

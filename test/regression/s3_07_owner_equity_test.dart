@@ -9,6 +9,7 @@ import 'package:warqatek/database/database_helper.dart';
 import 'package:warqatek/models/app_user.dart';
 import 'package:warqatek/models/business.dart';
 import 'package:warqatek/models/contact.dart';
+import 'package:warqatek/models/document.dart';
 import 'package:warqatek/services/access/access_error.dart';
 import 'package:warqatek/services/access/audit_service.dart';
 import 'package:warqatek/services/access/permission_registry.dart';
@@ -111,7 +112,8 @@ void main() {
       await DatabaseHelper.ensureEquityKindColumn(o);
     }
     final rows = {for (final r in await o.query('accounts')) r['code']: r};
-    expect(rows['3200']!['is_system'], 1);
+    // S3-R2: a user's own 3200 is never taken over (kept as user account).
+    expect(rows['3200']!['is_system'], 0);
     expect(rows['3200']!['name_en'], 'Mine');
     expect(rows['3300']!['is_system'], 1);
     final cols = await o.rawQuery('PRAGMA table_info(documents)');
@@ -192,11 +194,11 @@ void main() {
         kind: 'drawing',
         contact: await helper.getContactById(c),
       ),
-      throwsA(isA<ArgumentError>()),
+      throwsA(isA<EquityDocumentException>()),
     );
     await expectLater(
       voucher('payment_receipt', 5, kind: 'drawing'),
-      throwsA(isA<ArgumentError>()),
+      throwsA(isA<EquityDocumentException>()),
     );
     expect(await db.query('journal_entries'), isEmpty);
 

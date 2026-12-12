@@ -237,6 +237,23 @@ class ManualJournalService {
     reversesJournalId: reversesJournalId,
   );
 
+  /// S3-R2: the current journal entry of manual row [manualId], found by its
+  /// stable source key (`source_type` manual/closing + `source_id`), not by
+  /// the stored `journal_entry_id` (a journal rebuild re-creates ids).
+  /// Null when the journal does not hold it (not backfilled yet).
+  static Future<int?> journalEntryIdOf(
+    DatabaseExecutor db,
+    int manualId,
+  ) async {
+    final r = await db.rawQuery(
+      "SELECT id FROM journal_entries WHERE source_type IN ('manual', "
+      "'closing') AND source_id = ? AND reverses_entry_id IS NULL "
+      'ORDER BY id LIMIT 1',
+      [manualId],
+    );
+    return (r.firstOrNull?['id'] as num?)?.toInt();
+  }
+
   /// S3-09: kind of year-end closing entries (journal `source_type
   /// 'closing'`); reversed only through the year-end service.
   static const String closingKind = 'closing';
@@ -392,14 +409,14 @@ class ManualJournalService {
       ];
       final m = (memo?.trim().isNotEmpty ?? false)
           ? memo!.trim()
-          : '${orig['memo']} (reversal of #$id)';
+          : orig['memo'] as String; // S3-R2: the list labels reversals
       final newId = await _write(
         txn,
         date: date,
         memo: m,
         lines: lines,
         reversesManualId: id,
-        reversesJournalId: (orig['journal_entry_id'] as num?)?.toInt(),
+        reversesJournalId: await journalEntryIdOf(txn, id),
       );
       await AuditService.instance.logEvent(
         txn,

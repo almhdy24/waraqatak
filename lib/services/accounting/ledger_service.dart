@@ -235,8 +235,11 @@ class LedgerService {
       final accountCode = r['account_code'] as String?;
       if (accountCode != null) {
         // S3-01: user accounts resolve through the loaded chart.
+        // S3-R2: never fold an unknown code into 6100 (it would move the
+        // amount between accounts); keep the code with its range type.
         final acct =
-            Accounts.tryByCode(accountCode) ?? Accounts.operatingExpenses;
+            Accounts.tryByCode(accountCode) ??
+            Account(accountCode, Accounts.typeOfCode(accountCode));
         final drMinor = (r['debit_minor'] as num?)?.toInt() ?? 0;
         final crMinor = (r['credit_minor'] as num?)?.toInt() ?? 0;
         acc.lines.add(

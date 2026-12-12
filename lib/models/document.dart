@@ -1,5 +1,18 @@
 import 'currency.dart';
 
+/// S3-R2: coded errors of owner-equity vouchers and opening balances
+/// (localized via ErrorUtils). A [StateError] so existing callers that
+/// catch state errors keep working.
+class EquityDocumentException extends StateError {
+  static const String invalidEquityVoucher = 'invalid_equity_voucher';
+  static const String invalidOpening = 'invalid_opening';
+  static const String notEditable = 'not_editable';
+  static const String openingExists = 'opening_exists';
+
+  final String code;
+  EquityDocumentException(this.code) : super(code);
+}
+
 /// Document type keys that need shared handling (S2-01).
 abstract final class DocumentTypes {
   static const String invoice = 'invoice';

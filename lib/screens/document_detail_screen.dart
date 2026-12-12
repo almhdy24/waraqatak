@@ -776,6 +776,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         !isCancelled &&
         !_isAllocatedVoucher &&
         !isReturnDoc &&
+        doc.equityKind == null && // S3-R2: equity/opening: cancel + redo
         (isPurchase
             ? AccessGuard.can(PermissionRegistry.purchasesEdit)
             : AccessGuard.can(PermissionRegistry.salesEdit));

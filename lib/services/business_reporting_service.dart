@@ -1271,7 +1271,8 @@ class BusinessReportingService {
       '''
       SELECT
         v.paid AS amount,
-        COALESCE(v.payment_method, 'cash') AS payment_method
+        COALESCE(v.payment_method, 'cash') AS payment_method,
+        v.equity_kind AS equity_kind
       FROM documents v
       WHERE v.type = 'payment_receipt'
         AND v.status NOT IN ('draft', 'cancelled')
@@ -1286,9 +1287,11 @@ class BusinessReportingService {
       [effectiveCurrency, fromStr, toStr],
     );
 
+    double ownerContributions = 0.0; // S3-R2: own line
     for (final r in receiptRows) {
       final amt = (r['amount'] as num?)?.toDouble() ?? 0.0;
       final method = (r['payment_method'] as String?)?.toLowerCase() ?? 'cash';
+      if (r['equity_kind'] == 'contribution') ownerContributions += amt;
       collectionsByMethod[method] = (collectionsByMethod[method] ?? 0.0) + amt;
       totalCollected += amt;
     }
@@ -1314,6 +1317,7 @@ class BusinessReportingService {
     final Map<String, double> disbursementsByMethod = {};
     double supplierPayments = 0.0;
     double expenseVouchers = 0.0;
+    double ownerDrawings = 0.0; // S3-R2: own line
     double totalDisbursed = 0.0;
 
     for (final r in supplierPaymentRows) {
@@ -1346,6 +1350,7 @@ class BusinessReportingService {
       final method = (r['payment_method'] as String?)?.toLowerCase() ?? 'cash';
       // S3-07: owner drawings are cash out but not an expense.
       if (r['equity_kind'] == null) expenseVouchers += amt;
+      if (r['equity_kind'] == 'drawing') ownerDrawings += amt;
       disbursementsByMethod[method] =
           (disbursementsByMethod[method] ?? 0.0) + amt;
       totalDisbursed += amt;
@@ -1406,6 +1411,8 @@ class BusinessReportingService {
       totalCollected: totalCollected,
       supplierPayments: supplierPayments,
       expenseVouchers: expenseVouchers,
+      ownerDrawings: ownerDrawings,
+      ownerContributions: ownerContributions,
       disbursementsByMethod: disbursementsByMethod,
       totalDisbursed: totalDisbursed,
       hasLegacyForeignCurrency: legacyCount > 0,
@@ -1775,6 +1782,11 @@ class DailyClosingSummary {
   final double totalCollected;
   final double supplierPayments;
   final double expenseVouchers;
+
+  /// S3-R2: owner drawings (cash out, not expense) / capital contributions
+  /// (cash in, not income) of the period, shown on their own lines.
+  final double ownerDrawings;
+  final double ownerContributions;
   final Map<String, double> disbursementsByMethod;
   final double totalDisbursed;
   final bool hasLegacyForeignCurrency;
@@ -1800,6 +1812,8 @@ class DailyClosingSummary {
     required this.totalCollected,
     required this.supplierPayments,
     required this.expenseVouchers,
+    this.ownerDrawings = 0,
+    this.ownerContributions = 0,
     required this.disbursementsByMethod,
     required this.totalDisbursed,
     this.hasLegacyForeignCurrency = false,

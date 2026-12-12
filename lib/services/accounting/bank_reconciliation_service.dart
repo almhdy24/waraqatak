@@ -182,6 +182,7 @@ class BankReconciliationService {
     String accountCode, {
     required int decimalDigits,
     DateTime? through,
+    Map<int, int> manualRoots = const {},
   }) {
     final limit = through == null ? null : _dayOf(through);
     final sums = <String, int>{};
@@ -191,7 +192,10 @@ class BankReconciliationService {
       if (limit != null && day.isAfter(limit)) continue;
       for (final l in e.lines) {
         if (l.account.code != accountCode) continue;
-        final id = e.documentId ?? e.sourceId ?? 0;
+        var id = e.documentId ?? e.sourceId ?? 0;
+        // S3-R2: a manual reversal (own row id, original date) nets with
+        // the entry it reverses.
+        if (e.source == EntrySource.manual) id = manualRoots[id] ?? id;
         final key = '${_kind(e.source)}:$id:${_day(day)}';
         sums[key] =
             (sums[key] ?? 0) +
@@ -377,13 +381,21 @@ class BankReconciliationService {
     final s = await _session(db, sessionId);
     final digits = await _digits(db);
     final book = await LedgerService.load();
-    final all = bookTransactions(
+    final roots = <int, int>{
+      for (final r in await db.rawQuery(
+        'SELECT id, reverses_manual_id FROM manual_journal_entries '
+        'WHERE reverses_manual_id IS NOT NULL',
+      ))
+        (r['id'] as num).toInt(): (r['reverses_manual_id'] as num).toInt(),
+    };
+    final current = bookTransactions(
       book.entries,
       s.accountCode,
       decimalDigits: digits,
       through: s.statementDate,
+      manualRoots: roots,
     );
-    final bookMinor = all.fold(0, (sum, t) => sum + t.amountMinor);
+    final bookMinor = current.fold(0, (sum, t) => sum + t.amountMinor);
     final items = await db.query(
       'reconciliation_items',
       where: 'account_code = ?',
@@ -391,13 +403,61 @@ class BankReconciliationService {
     );
     final otherKeys = <String>{};
     final ticked = <String, int>{};
+    // S3-R2: amounts cleared by other sessions per base key (a changed
+    // item is re-offered as `base~<current amount>` for the difference).
+    final clearedByBase = <String, int>{};
     for (final r in items) {
       final key = r['item_key'] as String;
       if ((r['session_id'] as num).toInt() == sessionId) {
         ticked[key] = (r['amount_minor'] as num).toInt();
       } else {
         otherKeys.add(key);
+        final base = key.split('~').first;
+        clearedByBase[base] =
+            (clearedByBase[base] ?? 0) + (r['amount_minor'] as num).toInt();
       }
+    }
+    final all = <BookTransaction>[];
+    final seen = <String>{};
+    for (final t in current) {
+      seen.add(t.key);
+      final cleared = clearedByBase[t.key];
+      if (cleared == null || cleared == t.amountMinor) {
+        all.add(t);
+        continue;
+      }
+      // Edited after it was reconciled: offer the difference.
+      all.add(
+        BookTransaction(
+          key: '${t.key}~${t.amountMinor}',
+          date: t.date,
+          amountMinor: t.amountMinor - cleared,
+          source: t.source,
+          documentId: t.documentId,
+          label: t.label,
+        ),
+      );
+    }
+    for (final e in clearedByBase.entries) {
+      // Reconciled, then cancelled / removed: offer the reversal.
+      if (seen.contains(e.key) || e.value == 0) continue;
+      final parts = e.key.split(':');
+      final date = parts.length == 3 ? DateTime.tryParse(parts[2]) : null;
+      if (date == null || date.isAfter(s.statementDate)) continue;
+      final kind = parts.first;
+      all.add(
+        BookTransaction(
+          key: '${e.key}~0',
+          date: date,
+          amountMinor: -e.value,
+          source: EntrySource.values.firstWhere(
+            (v) => v.name == kind,
+            orElse: () => EntrySource.invoicePayment,
+          ),
+          documentId: int.tryParse(parts[1]),
+          label: e.key,
+        ),
+      );
     }
     final lineRows = await db.query(
       'reconciliation_statement_lines',

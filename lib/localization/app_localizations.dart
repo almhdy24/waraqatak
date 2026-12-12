@@ -255,6 +255,23 @@ class AppLocalizations {
   };
   // S3-06: manual journal entries
   String get entryManual => _t('قيد يدوي', 'Manual entry');
+  // S3-R2: owner equity / opening balance document errors
+  String equityDocumentErrorMessage(String code) => switch (code) {
+    'invalid_equity_voucher' => _t(
+      'سند المالك يجب أن يكون مستقلاً بدون جهة اتصال أو تصنيف وبالعملة الأساسية',
+      'Owner vouchers must be standalone, without contact or category, in the base currency',
+    ),
+    'invalid_opening' => _t('رصيد افتتاحي غير صالح', 'Invalid opening balance'),
+    'not_editable' => _t(
+      'لا يمكن تعديل هذا المستند؛ ألغِه وسجّله من جديد',
+      'This document cannot be edited; cancel it and record it again',
+    ),
+    'opening_exists' => _t(
+      'يوجد رصيد افتتاحي مُرحّل لهذا الطرف؛ ألغِه أولاً',
+      'This party already has an opening balance; cancel it first',
+    ),
+    _ => _t('تعذر حفظ المستند', 'Could not save the document'),
+  };
   // S3-11: statement of cash flows
   String get cashFlowTitle =>
       _t('قائمة التدفقات النقدية', 'Statement of cash flows');
@@ -450,6 +467,12 @@ class AppLocalizations {
   String get ownerContributionReceipt => _t(
     'مساهمة رأس مال من المالك (ليست إيراداً)',
     'Capital contribution by the owner (not income)',
+  );
+  String get ownerDrawingsLine =>
+      _t('مسحوبات المالك (ليست مصروفاً)', 'Owner drawings (not expenses)');
+  String get ownerContributionsLine => _t(
+    'مساهمات رأس المال (ليست إيراداً)',
+    'Capital contributions (not income)',
   );
   String get equityMovementsPeriod =>
       _t('حركات حقوق الملكية خلال الفترة', 'Equity movements in the period');

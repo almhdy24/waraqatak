@@ -2071,6 +2071,30 @@ class DatabaseHelper {
         'ALTER TABLE accounts ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1',
       );
     }
+    // S3-R2: system codes added after users could create their own accounts
+    // (S3-02) never take over a user's existing row: it keeps its name,
+    // user status and active flag; the clash is recorded for diagnostics.
+    const lateSystemCodes = {'3200', '3300', '3400'};
+    final clashes = [
+      for (final r in await db.query(
+        'accounts',
+        columns: ['code'],
+        where:
+            'is_system = 0 AND code IN '
+            '(${lateSystemCodes.map((c) => "'$c'").join(',')})',
+      ))
+        r['code'] as String,
+    ];
+    if (clashes.isNotEmpty &&
+        (await db.rawQuery(
+          "SELECT name FROM sqlite_master WHERE type='table' "
+          "AND name='app_settings'",
+        )).isNotEmpty) {
+      await db.insert('app_settings', {
+        'key': 'system_account_conflicts',
+        'value': clashes.join(','),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
     await seedAccounts(db);
     for (final a in Accounts.all) {
       // Every constant must exist even if the named seed list lags behind.
@@ -2083,7 +2107,10 @@ class DatabaseHelper {
         'is_system': 1,
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
-    final codes = Accounts.all.map((a) => "'${a.code}'").join(',');
+    final codes = Accounts.all
+        .where((a) => !clashes.contains(a.code))
+        .map((a) => "'${a.code}'")
+        .join(',');
     await db.rawUpdate(
       'UPDATE accounts SET is_system = 1, is_active = 1 '
       'WHERE code IN ($codes) AND (is_system != 1 OR is_active != 1)',
@@ -5943,7 +5970,7 @@ class DatabaseHelper {
             doc.total <= 0 ||
             doc.relatedDocumentId != null ||
             payNowMethod != null) {
-          throw ArgumentError('Invalid opening balance document');
+          throw EquityDocumentException(EquityDocumentException.invalidOpening);
         }
         final dup = await txn.query(
           'documents',
@@ -5953,7 +5980,7 @@ class DatabaseHelper {
           limit: 1,
         );
         if (dup.isNotEmpty) {
-          throw StateError('opening_balance_exists');
+          throw EquityDocumentException(EquityDocumentException.openingExists);
         }
       } else if (doc.equityKind != null) {
         // S3-07: owner equity vouchers are standalone, base currency.
@@ -5970,7 +5997,9 @@ class DatabaseHelper {
             doc.relatedDocumentId != null ||
             doc.categoryId != null ||
             (base != null && doc.currencyCode != base)) {
-          throw ArgumentError('Invalid owner equity voucher');
+          throw EquityDocumentException(
+            EquityDocumentException.invalidEquityVoucher,
+          );
         }
       }
       if (doc.categoryId != null) {
@@ -7482,7 +7511,7 @@ class DatabaseHelper {
       if (oldDoc.equityKind != null) {
         // S3-07: owner equity vouchers are corrected by cancelling them
         // (append-only reversal) and recording a new one.
-        throw StateError('Owner equity vouchers cannot be edited');
+        throw EquityDocumentException(EquityDocumentException.notEditable);
       }
       await assertPeriodOpen(oldDoc.date, txn: txn);
       await assertPeriodOpen(doc.date, txn: txn);
@@ -8561,6 +8590,13 @@ class DatabaseHelper {
       }
       if (refundStatus != null) {
         AccessGuard.require(PermissionRegistry.salesRefund);
+      }
+      // S3-R2: owner equity vouchers / opening balances are cancelled only
+      // by users allowed to record them.
+      if (doc.equityKind == openingEquityKind) {
+        AccessGuard.require(PermissionRegistry.accountsOpeningBalances);
+      } else if (doc.equityKind != null) {
+        AccessGuard.require(PermissionRegistry.equityRecord);
       }
       await assertPeriodOpen(doc.date, txn: txn);
 

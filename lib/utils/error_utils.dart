@@ -57,6 +57,10 @@ class ErrorUtils {
       return l10n.manualJournalErrorMessage(error.code);
     }
 
+    if (error is EquityDocumentException) {
+      return l10n.equityDocumentErrorMessage(error.code);
+    }
+
     if (error is YearEndException) {
       return l10n.yearEndErrorMessage(error.code);
     }

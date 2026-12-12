@@ -191,6 +191,16 @@ class _DailyClosingReportScreenState extends State<DailyClosingReportScreen> {
           l10n.expenseVoucher,
           '${_numFmt.format(s.expenseVouchers)} $baseCurrency',
         ],
+        if (s.ownerDrawings > 0)
+          [
+            l10n.ownerDrawingsLine,
+            '${_numFmt.format(s.ownerDrawings)} $baseCurrency',
+          ],
+        if (s.ownerContributions > 0)
+          [
+            l10n.ownerContributionsLine,
+            '${_numFmt.format(s.ownerContributions)} $baseCurrency',
+          ],
         for (final entry in s.disbursementsByMethod.entries)
           [
             '  ${_methodLabel(entry.key, l10n)}',
@@ -350,6 +360,12 @@ class _DailyClosingReportScreenState extends State<DailyClosingReportScreen> {
         [l10n.totalOutflows, _numFmt.format(s.totalDisbursed), baseCurrency],
         [l10n.madePayments, _numFmt.format(s.supplierPayments), baseCurrency],
         [l10n.expenseVoucher, _numFmt.format(s.expenseVouchers), baseCurrency],
+        [l10n.ownerDrawingsLine, _numFmt.format(s.ownerDrawings), baseCurrency],
+        [
+          l10n.ownerContributionsLine,
+          _numFmt.format(s.ownerContributions),
+          baseCurrency,
+        ],
         for (final entry in s.disbursementsByMethod.entries)
           [
             _methodLabel(entry.key, l10n),
@@ -955,6 +971,18 @@ class _DailyClosingReportScreenState extends State<DailyClosingReportScreen> {
                         '${_numFmt.format(s.expenseVouchers)} $baseCurrency',
                         theme,
                       ),
+                    if (s.ownerDrawings > 0)
+                      _buildSummaryRow(
+                        l10n.ownerDrawingsLine,
+                        '${_numFmt.format(s.ownerDrawings)} $baseCurrency',
+                        theme,
+                      ),
+                    if (s.ownerContributions > 0)
+                      _buildSummaryRow(
+                        l10n.ownerContributionsLine,
+                        '${_numFmt.format(s.ownerContributions)} $baseCurrency',
+                        theme,
+                      ),
                     for (final e in s.disbursementsByMethod.entries)
                       _buildSummaryRow(
                         _methodLabel(e.key, l10n),
@@ -985,7 +1013,7 @@ class _DailyClosingReportScreenState extends State<DailyClosingReportScreen> {
                       const Divider(),
                       _buildSummaryRow(
                         '${sh.openedByName ?? sh.openedBy} · '
-                            '${FormatUtils.formatDateTime(sh.openedAt)}',
+                        '${FormatUtils.formatDateTime(sh.openedAt)}',
                         sh.isOpen
                             ? l10n.shiftStatusOpen
                             : l10n.shiftStatusClosed,

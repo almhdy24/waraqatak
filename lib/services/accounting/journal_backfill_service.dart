@@ -10,6 +10,7 @@ import 'journal_draft.dart';
 import 'journal_writer.dart';
 import 'ledger.dart';
 import 'ledger_service.dart';
+import 'manual_journal_service.dart';
 
 /// Diagnostic parity snapshot between the persisted journal and derived ledger.
 class ParityStatus {
@@ -267,6 +268,27 @@ class JournalBackfillService {
             }
 
             final sourceType = _mapSourceType(e.source);
+            // S3-R2: a rebuilt manual/closing reversal keeps its link to the
+            // (already rebuilt, same date, lower id) original entry.
+            final isManual = sourceType == 'manual' || sourceType == 'closing';
+            int? reversesEntryId;
+            if (isManual && e.sourceId != null) {
+              final m = await txn.query(
+                'manual_journal_entries',
+                columns: ['reverses_manual_id'],
+                where: 'id = ?',
+                whereArgs: [e.sourceId],
+                limit: 1,
+              );
+              final orig = (m.firstOrNull?['reverses_manual_id'] as num?)
+                  ?.toInt();
+              if (orig != null) {
+                reversesEntryId = await ManualJournalService.journalEntryIdOf(
+                  txn,
+                  orig,
+                );
+              }
+            }
             final draft = JournalEntryDraft(
               entryNo: 'JE-BACKFILL-$seq',
               effectiveDate: e.date,
@@ -276,11 +298,24 @@ class JournalBackfillService {
               origin: 'legacy_backfill',
               settlementKind: sourceType == 'payment' ? 'upfront' : null,
               memo: e.reference,
+              reversesEntryId: reversesEntryId,
               lines: lines,
             );
             seq++;
 
-            await JournalWriter.write(txn, draft, lockDateOverride: e.date);
+            final newId = await JournalWriter.write(
+              txn,
+              draft,
+              lockDateOverride: e.date,
+            );
+            if (isManual && e.sourceId != null) {
+              await txn.update(
+                'manual_journal_entries',
+                {'journal_entry_id': newId},
+                where: 'id = ?',
+                whereArgs: [e.sourceId],
+              );
+            }
             backfilledCount++;
           }
 

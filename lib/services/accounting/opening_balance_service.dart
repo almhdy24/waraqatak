@@ -261,8 +261,8 @@ class OpeningBalanceService {
               const [],
             ),
           );
-        } on StateError catch (e) {
-          if (e.message == 'opening_balance_exists') {
+        } on EquityDocumentException catch (e) {
+          if (e.code == EquityDocumentException.openingExists) {
             throw OpeningBalanceException(
               OpeningBalanceException.alreadyHasOpening,
               '$contactId',

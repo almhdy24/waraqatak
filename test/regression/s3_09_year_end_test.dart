@@ -159,7 +159,7 @@ void main() {
         to: y2025,
       );
       expect(is25.otherIncome, 100);
-      expect(is25.operatingExpenses, 37);
+      expect(is25.operatingExpenses, 47); // S3-R2: user 6200 included
       final is26 = AccountingReports.incomeStatement(
         book.entries,
         from: DateTime(2026, 1, 1),
