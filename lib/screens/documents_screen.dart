@@ -49,6 +49,22 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     if (oldWidget.refreshToken != widget.refreshToken) _load();
   }
 
+  /// S4-01 (F-10): page size of the documents list.
+  static const int pageSize = 50;
+  bool _hasMore = false;
+  bool _loadingMore = false;
+
+  Future<List<Document>> _page(int offset) =>
+      DatabaseHelper.instance.getDocumentsPage(
+        type: _filterType == 'all' ? null : _filterType,
+        query: _query,
+        onlyUnpaid: _onlyUnpaid,
+        from: _dateRange?.start,
+        to: _dateRange?.end,
+        limit: pageSize,
+        offset: offset,
+      );
+
   Future<void> _load() async {
     final currentVersion = ++_searchVersion;
     setState(() {
@@ -56,21 +72,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       _error = null;
     });
     try {
-      final db = DatabaseHelper.instance;
-      final List<Document> docs;
-      if (_query.isNotEmpty) {
-        docs = await db.searchDocuments(
-          _query,
-          type: _filterType == 'all' ? null : _filterType,
-        );
-      } else if (_filterType == 'all') {
-        docs = await db.getAllDocuments();
-      } else {
-        docs = await db.getDocumentsByType(_filterType);
-      }
+      final docs = await _page(0);
       if (!mounted || currentVersion != _searchVersion) return;
       setState(() {
         _documents = docs;
+        _hasMore = docs.length == pageSize;
         _isLoading = false;
       });
     } catch (e) {
@@ -92,6 +98,29 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     }
   }
 
+  Future<void> _loadMore() async {
+    if (!_hasMore || _loadingMore || _documents == null) return;
+    final version = _searchVersion;
+    setState(() => _loadingMore = true);
+    try {
+      final more = await _page(_documents!.length);
+      if (!mounted || version != _searchVersion) return;
+      setState(() {
+        _documents = [..._documents!, ...more];
+        _hasMore = more.length == pageSize;
+        _loadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loadingMore = false);
+      AppSnackBar.show(
+        context,
+        ErrorUtils.toFriendlyMessage(e, AppLocalizations.of(context)),
+        severity: AppSnackBarSeverity.error,
+      );
+    }
+  }
+
   Future<void> _pickDateRange(BuildContext context) async {
     final now = DateTime.now();
     final picked = await showDateRangePicker(
@@ -102,6 +131,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     );
     if (picked != null) {
       setState(() => _dateRange = picked);
+      _load();
     }
   }
 
@@ -149,6 +179,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     selected: _onlyUnpaid,
                     onSelected: (selected) {
                       setState(() => _onlyUnpaid = selected);
+                      _load();
                     },
                   ),
                   const SizedBox(width: 8),
@@ -163,6 +194,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     onSelected: (_) async {
                       if (_dateRange != null) {
                         setState(() => _dateRange = null);
+                        _load();
                       } else {
                         await _pickDateRange(context);
                       }
@@ -241,9 +273,17 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     }
 
     return ListView.builder(
-      itemCount: docs.length,
+      itemCount: docs.length + (_hasMore ? 1 : 0),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       itemBuilder: (ctx, i) {
+        if (i >= docs.length) {
+          // S4-01: next page when the end of the list is reached.
+          WidgetsBinding.instance.addPostFrameCallback((_) => _loadMore());
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
         final doc = docs[i];
         final showRemaining =
             (doc.type == 'invoice' || doc.type == 'purchase') &&

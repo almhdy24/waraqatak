@@ -11022,6 +11022,65 @@ class DatabaseHelper {
     return maps.map((e) => Document.fromMap(e)).toList();
   }
 
+  /// S4-01 (F-10): one page of the documents list, every filter in SQL
+  /// (type, search text, unpaid only, date range), newest first. Same search
+  /// rules as [searchDocuments].
+  Future<List<Document>> getDocumentsPage({
+    String? type,
+    String query = '',
+    bool onlyUnpaid = false,
+    DateTime? from,
+    DateTime? to,
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    final db = await database;
+    final where = <String>[];
+    final args = <Object?>[];
+    if (query.isNotEmpty) {
+      final q = '%${ArabicSearchUtils.normalize(query)}%';
+      final normNotes = ArabicSearchUtils.sqlNormalize('notes');
+      final normRecip = ArabicSearchUtils.sqlNormalize('recipient_name');
+      final normContactName = ArabicSearchUtils.sqlNormalize('name');
+      where.add(
+        '(document_number LIKE ? OR $normNotes LIKE ? OR $normRecip LIKE ? '
+        'OR recipient_phone LIKE ? OR reference LIKE ? OR id IN (SELECT '
+        'document_id FROM document_payments WHERE reference LIKE ?) OR '
+        'contact_id IN (SELECT id FROM contacts WHERE $normContactName LIKE ? '
+        'OR phone LIKE ?))',
+      );
+      args.addAll(List.filled(8, q));
+    }
+    if (type != null) {
+      where.add('type = ?');
+      args.add(type);
+    }
+    if (onlyUnpaid) {
+      where.add(
+        "type IN ('invoice', 'purchase') AND remaining > 0 "
+        "AND status NOT IN ('${DocumentStatus.paid}', "
+        "'${DocumentStatus.cancelled}')",
+      );
+    }
+    if (from != null) {
+      where.add('date >= ?');
+      args.add(DateTime(from.year, from.month, from.day).toIso8601String());
+    }
+    if (to != null) {
+      where.add('date < ?');
+      args.add(DateTime(to.year, to.month, to.day + 1).toIso8601String());
+    }
+    final maps = await db.query(
+      'documents',
+      where: where.isEmpty ? null : where.join(' AND '),
+      whereArgs: args,
+      orderBy: 'date DESC, id DESC',
+      limit: limit,
+      offset: offset,
+    );
+    return maps.map((e) => Document.fromMap(e)).toList();
+  }
+
   Future<Document?> getDocumentById(int id) async {
     final db = await database;
     final maps = await db.query('documents', where: 'id = ?', whereArgs: [id]);
