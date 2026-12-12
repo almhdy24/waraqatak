@@ -4460,6 +4460,8 @@ class AppLocalizations {
         return perm_budgets_manage_name;
       case 'warehouses.manage':
         return perm_warehouses_manage_name;
+      case 'employees.manage':
+        return perm_employees_manage_name;
       case 'settings.manage':
         return perm_settings_manage_name;
       case 'payment_methods.manage':
@@ -4609,6 +4611,8 @@ class AppLocalizations {
         return perm_budgets_manage_desc;
       case 'warehouses.manage':
         return perm_warehouses_manage_desc;
+      case 'employees.manage':
+        return perm_employees_manage_desc;
       case 'settings.manage':
         return perm_settings_manage_desc;
       case 'payment_methods.manage':

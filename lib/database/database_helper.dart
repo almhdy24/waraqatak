@@ -52,7 +52,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 65;
+  static const int dbVersion = 66;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -805,6 +805,7 @@ class DatabaseHelper {
     await ensureVariantsBundles(db); // S4-06
     await ensureDocumentAttachments(db); // S4-07
     await ensureOrderDocuments(db); // S4-08
+    await ensureEmployees(db); // S4-09
 
     if (version >= 29) {
       await AccessDao.createAccessControlTables(db);
@@ -1867,6 +1868,16 @@ class DatabaseHelper {
     if (oldVersion < 65 && newVersion >= 65) {
       await ensureOrderDocuments(db); // S4-08
     }
+
+    if (oldVersion < 66 && newVersion >= 66) {
+      // S4-09: employees; managed by roles that create vouchers.
+      await ensureEmployees(db);
+      await grantPermissionLike(
+        db,
+        PermissionRegistry.employeesManage,
+        PermissionRegistry.vouchersCreate,
+      );
+    }
   }
 
   /// S2-R6: an active installment plan splits the invoice balance at plan
@@ -2720,6 +2731,10 @@ class DatabaseHelper {
   /// S4-08: non-posting orders / delivery notes / POs / goods receipts.
   static Future<void> ensureOrderDocuments(DatabaseExecutor db) =>
       _ensureOrderDocumentsImpl(db);
+
+  /// S4-09: employees + voucher links (salary/advance/commission).
+  static Future<void> ensureEmployees(DatabaseExecutor db) =>
+      _ensureEmployeesImpl(db);
 
   /// Seeds standard 13-account chart into accounts table if not already present.
   static Future<void> seedAccounts(DatabaseExecutor db) async {

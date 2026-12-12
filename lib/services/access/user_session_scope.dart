@@ -4,15 +4,11 @@ import 'session_manager.dart';
 
 /// Scoped inherited notifier providing access to the active [SessionManager] in the widget tree.
 class UserSessionScope extends InheritedNotifier<SessionManager> {
-  const UserSessionScope({
-    super.key,
-    required super.child,
-    super.notifier,
-  });
+  const UserSessionScope({super.key, required super.child, super.notifier});
 
   static SessionManager of(BuildContext context) {
-    final scope =
-        context.dependOnInheritedWidgetOfExactType<UserSessionScope>();
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<UserSessionScope>();
     assert(() {
       if (scope == null) {
         throw FlutterError(

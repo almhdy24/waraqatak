@@ -23,9 +23,11 @@ class PermissionService {
     // If current session user is affected, refresh their cached permissions
     final current = SessionManager.instance.currentUser;
     if (current != null && (userId == null || current.id == userId)) {
-      getEffectivePermissions(current).then((perms) {
-        SessionManager.instance.updateCachedPermissions(perms);
-      }).catchError((_) {});
+      getEffectivePermissions(current)
+          .then((perms) {
+            SessionManager.instance.updateCachedPermissions(perms);
+          })
+          .catchError((_) {});
     }
   }
 

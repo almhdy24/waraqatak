@@ -503,3 +503,28 @@ Future<void> _ensureOrderDocumentsImpl(DatabaseExecutor db) async {
     'ON order_document_items(order_id)',
   );
 }
+
+/// S4-09: employees (light) and links from expense vouchers to them.
+Future<void> _ensureEmployeesImpl(DatabaseExecutor db) async {
+  await db.execute('''
+      CREATE TABLE IF NOT EXISTS employees (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        phone TEXT,
+        job_title TEXT,
+        monthly_salary REAL NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT
+      )
+    ''');
+  await db.execute('''
+      CREATE TABLE IF NOT EXISTS employee_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        employee_id INTEGER NOT NULL,
+        document_id INTEGER NOT NULL UNIQUE,
+        kind TEXT NOT NULL,
+        period TEXT,
+        created_at TEXT
+      )
+    ''');
+}

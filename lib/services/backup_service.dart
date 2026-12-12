@@ -1604,6 +1604,8 @@ class BackupService {
     'document_attachments', // S4-07 (rows only, files stay on the device)
     'order_documents', // S4-08
     'order_document_items',
+    'employees', // S4-09
+    'employee_payments',
   ];
 
   /// S3-06 manual journal tables (backup/restore).

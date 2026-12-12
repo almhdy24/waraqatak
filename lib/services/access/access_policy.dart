@@ -11,10 +11,10 @@ class PolicyResult {
   final String debugReason;
 
   const PolicyResult.allow()
-      : isAllowed = true,
-        decision = null,
-        permissionKey = null,
-        debugReason = '';
+    : isAllowed = true,
+      decision = null,
+      permissionKey = null,
+      debugReason = '';
 
   const PolicyResult.deny(
     AccessErrorCode this.decision,
@@ -76,8 +76,9 @@ abstract final class AccessPolicy {
     }
 
     // A delegate cannot manage peers/superiors who hold privileged keys
-    final targetHasPrivileged =
-        targetPermissions.intersection(privilegedKeys).isNotEmpty;
+    final targetHasPrivileged = targetPermissions
+        .intersection(privilegedKeys)
+        .isNotEmpty;
     if (targetHasPrivileged) {
       return const PolicyResult.deny(
         AccessErrorCode.targetIsPeerOrSuperior,
@@ -128,8 +129,9 @@ abstract final class AccessPolicy {
     }
 
     // Peer / superior check
-    final targetHasPrivileged =
-        targetPermissions.intersection(privilegedKeys).isNotEmpty;
+    final targetHasPrivileged = targetPermissions
+        .intersection(privilegedKeys)
+        .isNotEmpty;
     if (targetHasPrivileged) {
       return const PolicyResult.deny(
         AccessErrorCode.targetIsPeerOrSuperior,
@@ -233,8 +235,9 @@ abstract final class AccessPolicy {
     }
 
     // Role cannot contain OWNER_ONLY keys
-    final containsOwnerOnly =
-        rolePermissions.intersection(ownerOnlyKeys).isNotEmpty;
+    final containsOwnerOnly = rolePermissions
+        .intersection(ownerOnlyKeys)
+        .isNotEmpty;
     if (containsOwnerOnly) {
       return const PolicyResult.deny(
         AccessErrorCode.ownerOnly,
@@ -321,8 +324,9 @@ abstract final class AccessPolicy {
     }
 
     // Role cannot include OWNER_ONLY keys
-    final containsOwnerOnly =
-        rolePermissions.intersection(ownerOnlyKeys).isNotEmpty;
+    final containsOwnerOnly = rolePermissions
+        .intersection(ownerOnlyKeys)
+        .isNotEmpty;
     if (containsOwnerOnly) {
       return const PolicyResult.deny(
         AccessErrorCode.ownerOnly,
@@ -379,9 +383,9 @@ abstract final class AccessPolicy {
   }) {
     if (actor.id == target.id) return const PolicyResult.allow();
     return const PolicyResult.deny(
-        AccessErrorCode.missingPermission,
-        'Cannot change display name of another user via self-service',
-      );
+      AccessErrorCode.missingPermission,
+      'Cannot change display name of another user via self-service',
+    );
   }
 
   /// Asserts whether [actor] can change their own password (H4).

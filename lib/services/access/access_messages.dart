@@ -292,4 +292,3 @@ String localizedAuditDetailKey(AppLocalizations l10n, String key) {
       return key.replaceAll('_', ' ');
   }
 }
-

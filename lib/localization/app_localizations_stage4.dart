@@ -148,4 +148,29 @@ extension Stage4Strings on AppLocalizations {
     'not_open' => _t('المستند ليس مفتوحاً', 'The document is not open'),
     _ => _t('تعذر تنفيذ العملية', 'The operation failed'),
   };
+
+  // S4-09: employees
+  String get perm_employees_manage_name =>
+      _t('إدارة الموظفين والرواتب', 'Manage Employees & Pay');
+  String get perm_employees_manage_desc => _t(
+    'إضافة الموظفين وتسجيل الرواتب والسلف والعمولات',
+    'Add employees and record salaries, advances and commissions',
+  );
+  String get employeesTitle => _t('الموظفون', 'Employees');
+  String get addEmployee => _t('إضافة موظف', 'Add employee');
+  String get employeeName => _t('اسم الموظف', 'Employee name');
+  String get monthlySalary => _t('الراتب الشهري', 'Monthly salary');
+  String get recordEmployeePayment => _t('تسجيل دفعة', 'Record payment');
+  String get totalPaidLabel => _t('إجمالي المدفوع', 'Total paid');
+  String employeePayKind(String k) => switch (k) {
+    'salary' => _t('راتب', 'Salary'),
+    'advance' => _t('سلفة', 'Advance'),
+    _ => _t('عمولة', 'Commission'),
+  };
+  String employeeErrorMessage(String code) => switch (code) {
+    'invalid_name' => _t('اسم غير صالح', 'Invalid name'),
+    'invalid_amount' => _t('مبلغ غير صالح', 'Invalid amount'),
+    'inactive' => _t('الموظف موقوف', 'The employee is inactive'),
+    _ => _t('تعذر تنفيذ العملية', 'The operation failed'),
+  };
 }

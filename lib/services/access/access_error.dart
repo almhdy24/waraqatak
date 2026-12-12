@@ -46,7 +46,7 @@ enum AccessErrorCode {
   multiUserDisableOwnerOnly,
   noActiveOwner,
   roleNameRequired,
-  unexpected;
+  unexpected,
 }
 
 /// Base structured exception representing access control and authentication failures.
@@ -110,14 +110,12 @@ class AuthException extends AccessError {
 
 /// Exception thrown when an action or screen is attempted without the required permission.
 class PermissionDeniedException extends AccessError {
-  const PermissionDeniedException(
-    String permissionKey, [
-    String? message,
-  ]) : super(
-          AccessErrorCode.missingPermission,
-          permissionKey: permissionKey,
-          debugMessage: message ?? 'Missing permission: $permissionKey',
-        );
+  const PermissionDeniedException(String permissionKey, [String? message])
+    : super(
+        AccessErrorCode.missingPermission,
+        permissionKey: permissionKey,
+        debugMessage: message ?? 'Missing permission: $permissionKey',
+      );
 
   const PermissionDeniedException.withCode(
     super.code, {

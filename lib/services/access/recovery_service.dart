@@ -48,25 +48,39 @@ class RecoveryService {
     int? iterations,
   }) async {
     final db = executor ?? await DatabaseHelper.instance.database;
-    final iter = iterations ?? await AuthService.instance.getOrCalibrateIterations(db);
+    final iter =
+        iterations ?? await AuthService.instance.getOrCalibrateIterations(db);
     final normalized = normalizeCode(code);
     final salt = AuthService.instance.generateSalt();
-    final hash = await AuthService.instance.hashSecret(normalized, salt, iterations: iter);
+    final hash = await AuthService.instance.hashSecret(
+      normalized,
+      salt,
+      iterations: iter,
+    );
 
-    await db.rawInsert('''
+    await db.rawInsert(
+      '''
       INSERT INTO app_settings (key, value) VALUES ('owner_recovery_code_hash', ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value
-    ''', [hash]);
+    ''',
+      [hash],
+    );
 
-    await db.rawInsert('''
+    await db.rawInsert(
+      '''
       INSERT INTO app_settings (key, value) VALUES ('owner_recovery_code_salt', ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value
-    ''', [salt]);
+    ''',
+      [salt],
+    );
 
-    await db.rawInsert('''
+    await db.rawInsert(
+      '''
       INSERT INTO app_settings (key, value) VALUES ('owner_recovery_code_iterations', ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value
-    ''', [iter.toString()]);
+    ''',
+      [iter.toString()],
+    );
   }
 
   /// Verifies if [inputCode] matches the stored Owner Recovery Code hash using stored iterations.
@@ -77,16 +91,20 @@ class RecoveryService {
     final db = executor ?? await DatabaseHelper.instance.database;
     final rows = await db.query(
       'app_settings',
-      where: "key IN ('owner_recovery_code_hash', 'owner_recovery_code_salt', 'owner_recovery_code_iterations')",
+      where:
+          "key IN ('owner_recovery_code_hash', 'owner_recovery_code_salt', 'owner_recovery_code_iterations')",
     );
-    final map = {for (final r in rows) r['key'] as String: r['value'] as String?};
+    final map = {
+      for (final r in rows) r['key'] as String: r['value'] as String?,
+    };
 
     final storedHash = map['owner_recovery_code_hash'];
     final storedSalt = map['owner_recovery_code_salt'];
     if (storedHash == null || storedSalt == null) return false;
 
     final storedIters =
-        int.tryParse(map['owner_recovery_code_iterations'] ?? '') ?? AuthService.defaultIterations;
+        int.tryParse(map['owner_recovery_code_iterations'] ?? '') ??
+        AuthService.defaultIterations;
 
     final normalized = normalizeCode(inputCode);
     final computed = await AuthService.instance.hashSecret(
@@ -144,17 +162,23 @@ class RecoveryService {
           int.tryParse(failRows.firstOrNull?['value'] as String? ?? '0') ?? 0;
       final newFails = currentFails + 1;
 
-      await db.rawInsert('''
+      await db.rawInsert(
+        '''
         INSERT INTO app_settings (key, value) VALUES ('owner_recovery_failed_attempts', ?)
         ON CONFLICT(key) DO UPDATE SET value = excluded.value
-      ''', [newFails.toString()]);
+      ''',
+        [newFails.toString()],
+      );
 
       if (newFails >= 5) {
         final lockUntil = DateTime.now().add(const Duration(minutes: 15));
-        await db.rawInsert('''
+        await db.rawInsert(
+          '''
           INSERT INTO app_settings (key, value) VALUES ('owner_recovery_locked_until', ?)
           ON CONFLICT(key) DO UPDATE SET value = excluded.value
-        ''', [lockUntil.toIso8601String()]);
+        ''',
+          [lockUntil.toIso8601String()],
+        );
       }
 
       try {
@@ -248,10 +272,13 @@ class RecoveryService {
       await saveRecoveryCode(newRecoveryCode, executor: txn, iterations: iter);
 
       // Persist unacknowledged recovery code flag (C6)
-      await txn.rawInsert('''
+      await txn.rawInsert(
+        '''
         INSERT INTO app_settings (key, value) VALUES ('owner_recovery_code_unacknowledged', ?)
         ON CONFLICT(key) DO UPDATE SET value = excluded.value
-      ''', [newRecoveryCode]);
+      ''',
+        [newRecoveryCode],
+      );
 
       // Log audit event
       try {
@@ -301,7 +328,9 @@ class RecoveryService {
   }
 
   /// Checks if there is an unacknowledged recovery code from a previous rotation (C6).
-  Future<bool> isRecoveryCodeUnacknowledged([DatabaseExecutor? executor]) async {
+  Future<bool> isRecoveryCodeUnacknowledged([
+    DatabaseExecutor? executor,
+  ]) async {
     final db = executor ?? await DatabaseHelper.instance.database;
     try {
       final rows = await db.query(
@@ -318,7 +347,9 @@ class RecoveryService {
   }
 
   /// Returns the unacknowledged recovery code if present (C6).
-  Future<String?> getUnacknowledgedRecoveryCode([DatabaseExecutor? executor]) async {
+  Future<String?> getUnacknowledgedRecoveryCode([
+    DatabaseExecutor? executor,
+  ]) async {
     final db = executor ?? await DatabaseHelper.instance.database;
     try {
       final rows = await db.query(
@@ -353,7 +384,8 @@ class RecoveryService {
         where: "key = 'owner_recovery_failed_attempts'",
         limit: 1,
       );
-      final failed = int.tryParse(rows.firstOrNull?['value'] as String? ?? '0') ?? 0;
+      final failed =
+          int.tryParse(rows.firstOrNull?['value'] as String? ?? '0') ?? 0;
       return (5 - failed).clamp(0, 5);
     } catch (_) {
       return 5;

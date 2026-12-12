@@ -49,7 +49,8 @@ class SessionManager extends ChangeNotifier {
   bool get isMultiUserEnabled => _isMultiUserEnabled;
   bool get isSecurityUnverified => _securityUnverified;
   int get autoLockMinutes => _autoLockMinutes;
-  bool get isLocked => _isMultiUserEnabled && (_isLocked || _securityUnverified);
+  bool get isLocked =>
+      _isMultiUserEnabled && (_isLocked || _securityUnverified);
   DateTime get lastActivity => _lastActivity;
 
   /// Returns current user, or implicit Owner in single-user mode.
@@ -168,10 +169,13 @@ class SessionManager extends ChangeNotifier {
     final now = DateTime.now().toIso8601String();
 
     await db.transaction((txn) async {
-      await txn.rawInsert('''
+      await txn.rawInsert(
+        '''
         INSERT INTO app_settings (key, value) VALUES ('multi_user_enabled', ?)
         ON CONFLICT(key) DO UPDATE SET value = excluded.value
-      ''', [enabled ? '1' : '0']);
+      ''',
+        [enabled ? '1' : '0'],
+      );
 
       if (enabled && realOwner != null) {
         await txn.update(
@@ -191,8 +195,9 @@ class SessionManager extends ChangeNotifier {
         txn,
         enabled ? 'multi_user_enabled' : 'multi_user_disabled',
         entityType: 'settings',
-        details:
-            enabled ? 'Multi-user mode enabled' : 'Multi-user mode disabled',
+        details: enabled
+            ? 'Multi-user mode enabled'
+            : 'Multi-user mode disabled',
       );
     });
 
@@ -245,10 +250,13 @@ class SessionManager extends ChangeNotifier {
       );
     }
     final db = await DatabaseHelper.instance.database;
-    await db.rawInsert('''
+    await db.rawInsert(
+      '''
       INSERT INTO app_settings (key, value) VALUES ('auto_lock_minutes', ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value
-    ''', [minutes.toString()]);
+    ''',
+      [minutes.toString()],
+    );
     _autoLockMinutes = minutes;
     _startInactivityTimer();
     notifyListeners();
@@ -342,7 +350,8 @@ class SessionManager extends ChangeNotifier {
 
   void _startInactivityTimer() {
     _inactivityTimer?.cancel();
-    if (!enableInactivityTimer || !_isMultiUserEnabled || _autoLockMinutes <= 0) return;
+    if (!enableInactivityTimer || !_isMultiUserEnabled || _autoLockMinutes <= 0)
+      return;
     _inactivityTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       checkInactivityLock();
     });

@@ -18,6 +18,7 @@ import 'reports/accountant_export_screen.dart';
 import 'reports/cash_flow_screen.dart';
 import 'reports/vat_return_screen.dart';
 import 'year_end_closing_screen.dart';
+import 'employees_screen.dart';
 
 class _Tool {
   final IconData icon;
@@ -80,6 +81,12 @@ class AccountingToolsScreen extends StatelessWidget {
             l10n.fixedAssetsTitle,
             PermissionRegistry.assetsManage,
             () => const FixedAssetsScreen(),
+          ),
+          _Tool(
+            Icons.badge_outlined,
+            l10n.employeesTitle,
+            PermissionRegistry.employeesManage,
+            () => const EmployeesScreen(),
           ),
         ],
       ),

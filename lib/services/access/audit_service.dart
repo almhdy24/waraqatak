@@ -125,16 +125,11 @@ class AuditService {
       prevHash: prevHash,
     );
     final hash = await _sha256.hash(utf8.encode(payload));
-    return hash.bytes
-        .map((b) => b.toRadixString(16).padLeft(2, '0'))
-        .join();
+    return hash.bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   }
 
   /// Ensures a genesis anchor record exists in the audit log chain.
-  Future<String> ensureGenesis(
-    DatabaseExecutor db, {
-    String? deviceId,
-  }) async {
+  Future<String> ensureGenesis(DatabaseExecutor db, {String? deviceId}) async {
     final existing = await db.rawQuery('''
       SELECT hash FROM audit_log
       WHERE action = 'audit_chain_genesis' AND hash IS NOT NULL
@@ -165,24 +160,27 @@ class AuditService {
       prevHash: prev,
     );
 
-    await db.rawInsert('''
+    await db.rawInsert(
+      '''
       INSERT INTO audit_log (
         action, entity_type, entity_id, details, timestamp,
         user_id, user_name, device_id, workspace_id, prev_hash, hash
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ''', [
-      action,
-      entityType,
-      null,
-      details,
-      now,
-      userId,
-      userName,
-      devId,
-      AccessDao.defaultWorkspaceId,
-      prev,
-      hash,
-    ]);
+    ''',
+      [
+        action,
+        entityType,
+        null,
+        details,
+        now,
+        userId,
+        userName,
+        devId,
+        AccessDao.defaultWorkspaceId,
+        prev,
+        hash,
+      ],
+    );
 
     return hash;
   }
@@ -206,7 +204,8 @@ class AuditService {
     String? userId,
     String? userName,
   }) {
-    if (db is Transaction || db.runtimeType.toString().toLowerCase().contains('transaction')) {
+    if (db is Transaction ||
+        db.runtimeType.toString().toLowerCase().contains('transaction')) {
       return _logEventInternal(
         db,
         action,
@@ -220,15 +219,17 @@ class AuditService {
 
     final next = _chainLock.then((_) {
       if (db is Database) {
-        return db.transaction((txn) => _logEventInternal(
-          txn,
-          action,
-          entityType: entityType,
-          entityId: entityId,
-          details: details,
-          explicitUserId: userId,
-          explicitUserName: userName,
-        ));
+        return db.transaction(
+          (txn) => _logEventInternal(
+            txn,
+            action,
+            entityType: entityType,
+            entityId: entityId,
+            details: details,
+            explicitUserId: userId,
+            explicitUserName: userName,
+          ),
+        );
       }
       return _logEventInternal(
         db,
@@ -316,24 +317,27 @@ class AuditService {
     );
 
     // 4. Insert into audit_log
-    await db.rawInsert('''
+    await db.rawInsert(
+      '''
       INSERT INTO audit_log (
         action, entity_type, entity_id, details, timestamp,
         user_id, user_name, device_id, workspace_id, prev_hash, hash
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ''', [
-      action,
-      entityType,
-      entityId,
-      details,
-      now,
-      userId,
-      userName,
-      deviceId,
-      AccessDao.defaultWorkspaceId,
-      prevHash,
-      hash,
-    ]);
+    ''',
+      [
+        action,
+        entityType,
+        entityId,
+        details,
+        now,
+        userId,
+        userName,
+        deviceId,
+        AccessDao.defaultWorkspaceId,
+        prevHash,
+        hash,
+      ],
+    );
   }
 
   /// Verifies the entire cryptographic hash chain of [audit_log].
@@ -357,14 +361,17 @@ class AuditService {
     int lastId = 0;
 
     while (true) {
-      final rows = await executor.rawQuery('''
+      final rows = await executor.rawQuery(
+        '''
         SELECT id, action, entity_type, entity_id, details, timestamp,
                user_id, user_name, device_id, prev_hash, hash
         FROM audit_log
         WHERE hash IS NOT NULL AND id > ?
         ORDER BY id ASC
         LIMIT ?
-      ''', [lastId, pageSize]);
+      ''',
+        [lastId, pageSize],
+      );
 
       if (rows.isEmpty) break;
 
@@ -451,8 +458,7 @@ class AuditService {
             isValid: false,
             verifiedCount: verifiedCount,
             brokenAtId: id,
-            error:
-                'hash mismatch: stored was $storedHash at row $id',
+            error: 'hash mismatch: stored was $storedHash at row $id',
           );
         }
 
@@ -462,9 +468,6 @@ class AuditService {
       }
     }
 
-    return AuditVerificationResult(
-      isValid: true,
-      verifiedCount: verifiedCount,
-    );
+    return AuditVerificationResult(isValid: true, verifiedCount: verifiedCount);
   }
 }
