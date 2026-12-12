@@ -205,8 +205,8 @@ class AppLocalizations {
     'Columns: date, amount (negative for withdrawals), reference',
   );
   String statementImported(int imported, int skipped) => _t(
-    'تم استيراد $imported بند، وتجاهل $skipped',
-    'Imported $imported lines, skipped $skipped',
+    'البنود المستوردة: $imported، والمتجاهلة: $skipped',
+    'Lines imported: $imported, skipped: $skipped',
   );
   String get bookTransactions => _t('حركات الدفاتر', 'Book transactions');
   String get clearedBalance => _t('الرصيد المطابق', 'Cleared balance');
@@ -2163,9 +2163,11 @@ class AppLocalizations {
     'Amount received is less than the total',
   );
   String get posCustomerDebt =>
-      _t('مديونية العميل السابقة', 'Previous Customer Debt');
-  String get posCustomerTotalDebt =>
-      _t('إجمالي مديونية العميل بعد البيع', 'Total Customer Debt After Sale');
+      _t('المستحق على العميل سابقاً', 'Previously Owed by Customer');
+  String get posCustomerTotalDebt => _t(
+    'إجمالي المستحق على العميل بعد البيع',
+    'Total Owed by Customer After Sale',
+  );
   String get posSetupBusinessFirst => _t(
     'أكمل بيانات النشاط التجاري أولاً من الإعدادات',
     'Complete your business profile in Settings first',
@@ -2546,7 +2548,7 @@ class AppLocalizations {
     'Warning: The data includes multiple currencies that have not been converted to a single currency',
   );
   String get legacyForeignDocumentsNotice =>
-      _t('وثائق قديمة بعملات أخرى', 'Legacy documents in other currencies');
+      _t('مستندات قديمة بعملات أخرى', 'Legacy documents in other currencies');
   String get legacyForeignPaymentsNotice =>
       _t('دفعات قديمة بعملات أخرى', 'Legacy payments in other currencies');
   String ledgerBaseCurrencyNotice(String currencyCode) => isArabic
@@ -2887,14 +2889,14 @@ class AppLocalizations {
   String get totalOutflows =>
       _t('إجمالي المصروفات والمدفوعات', 'Total Outflows');
 
-  String get agingReport => _t('أعمار الديون والالتزامات', 'Debt Aging Report');
+  String get agingReport => _t('أعمار الديون', 'Debt Aging');
   String get reportSubtitleAging => _t(
-    'تصنيف الديون والمستحقات حسب فترات التأخير (30، 60، 90+ يوماً)',
-    'Receivables and payables aging buckets (30, 60, 90+ days)',
+    'المستحق لك وعليك حسب مدة التأخير (30، 60، أكثر من 90 يوماً)',
+    'What you are owed and what you owe, by days overdue (30, 60, over 90 days)',
   );
   String get receivablesAging =>
-      _t('ديون العملاء (مستحقات)', 'Receivables Aging');
-  String get payablesAging => _t('ديون الموردين (التزامات)', 'Payables Aging');
+      _t('المستحق لك على العملاء', 'Owed to You by Customers');
+  String get payablesAging => _t('المستحق عليك للموردين', 'You Owe Suppliers');
   String get agingBucket0To30 => _t('أقل من 30 يوماً', '0–30 Days');
   String get agingBucket31To60 => _t('31 إلى 60 يوماً', '31–60 Days');
   String get agingBucket61To90 => _t('61 إلى 90 يوماً', '61–90 Days');
@@ -2916,10 +2918,10 @@ class AppLocalizations {
         'Please arrange payment at your earliest convenience.\n'
         'Thank you for your business.',
   );
-  String get openInvoices => _t('فواتير غير مسددة', 'Open Invoices');
+  String get openInvoices => _t('فواتير غير مدفوعة', 'Open Invoices');
   String get proDetailedAgingTitle => _t(
-    'تفاصيل أعمار الديون لكل عميل ومورد متوفرة في باقة برو',
-    'Per-contact aging breakdown is available in Pro',
+    'تفاصيل أعمار الديون لكل عميل ومورد متاحة في ورقتك Pro',
+    'Aging details per customer and supplier are available in Waraqatak Pro',
   );
 
   String get searchCustomer => _t('بحث عن عميل…', 'Search customer…');
@@ -5150,8 +5152,8 @@ class AppLocalizations {
   String get voucherBalanceLoadFailed =>
       _t('تعذر جلب الرصيد المستحق', 'Could not load the outstanding balance');
   String get voucherSelectCustomerHint => _t(
-    'اختر العميل من القائمة لتسجيل سند قبض',
-    'Pick the customer from the list to record a receipt',
+    'اختر العميل من القائمة لتسجيل إيصال دفع',
+    'Pick the customer from the list to record a payment receipt',
   );
   String get roleOwner => _t('المالك', 'Owner');
   String get roleAdministrator => _t('مدير النظام', 'Administrator');
@@ -5208,11 +5210,11 @@ class AppLocalizations {
     'Rows shown: first $shown of $total',
   );
   String get legacyPayablesOtherCurrencies => _t(
-    'التزامات قديمة للموردين بعملات أخرى',
+    'مبالغ قديمة مستحقة للموردين بعملات أخرى',
     'Legacy payables in other currencies',
   );
   String get legacyReceivablesOtherCurrencies => _t(
-    'مستحقات قديمة على العملاء بعملات أخرى',
+    'مبالغ قديمة مستحقة على العملاء بعملات أخرى',
     'Legacy receivables in other currencies',
   );
 
