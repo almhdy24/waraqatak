@@ -183,4 +183,26 @@ extension Stage4Strings on AppLocalizations {
     'سيتم استيراد $ok، وتجاهل $skipped (مكرر أو ناقص)',
     '$ok will be imported, $skipped skipped (duplicate or incomplete)',
   );
+
+  // S4-13: labels, onboarding, forecasting-lite
+  String get insightsTitle =>
+      _t('البدء والتوقعات والملصقات', 'Getting started, forecast & labels');
+  String get gettingStarted => _t('خطوات البدء', 'Getting started');
+  String onboardingStep(String k) => switch (k) {
+    'business' => _t('بيانات النشاط', 'Business details'),
+    'product' => _t('إضافة صنف', 'Add a product'),
+    'contact' => _t('إضافة عميل أو مورد', 'Add a customer or supplier'),
+    'invoice' => _t('إصدار أول فاتورة', 'Issue a first invoice'),
+    'payment_methods' => _t(
+      'تفعيل طرق دفع (بنكك…)',
+      'Enable payment methods (Bankak…)',
+    ),
+    _ => _t('أخذ نسخة احتياطية', 'Make a backup'),
+  };
+  String get stockForecast =>
+      _t('توقع نفاد المخزون (30 يوماً)', 'Stock forecast (30 days)');
+  String get daysOfStockLabel => _t('أيام متبقية', 'Days left');
+  String get suggestedOrderLabel => _t('اقتراح طلب', 'Suggested order');
+  String get printBarcodeLabels =>
+      _t('طباعة ملصقات الباركود', 'Print barcode labels');
 }

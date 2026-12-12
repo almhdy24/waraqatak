@@ -24,6 +24,7 @@ import 'stocktake/stocktake_screen.dart';
 import '../services/access/access_guard.dart';
 import '../services/access/permission_registry.dart';
 import 'batches_screen.dart';
+import 'insights_screen.dart';
 import 'fifo_valuation_screen.dart';
 import 'warehouses_screen.dart';
 
@@ -862,6 +863,12 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   ),
                 );
               }
+              if (val == 'insights') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const InsightsScreen()),
+                );
+              }
               if (val == 'batches') {
                 Navigator.push(
                   context,
@@ -881,6 +888,16 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     ],
                   ),
                 ),
+              PopupMenuItem(
+                value: 'insights',
+                child: Row(
+                  children: [
+                    const Icon(Icons.insights_outlined, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(l10n.insightsTitle)),
+                  ],
+                ),
+              ),
               PopupMenuItem(
                 value: 'batches',
                 child: Row(
