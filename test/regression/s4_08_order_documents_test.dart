@@ -5,10 +5,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:warqatek/database/access_dao.dart';
 import 'package:warqatek/database/database_helper.dart';
+import 'package:warqatek/models/app_user.dart';
 import 'package:warqatek/models/business.dart';
 import 'package:warqatek/models/document_status.dart';
 import 'package:warqatek/services/access/audit_service.dart';
+import 'package:warqatek/services/access/permission_registry.dart';
 import 'package:warqatek/services/access/session_manager.dart';
 import 'package:warqatek/services/document_service.dart';
 import 'package:warqatek/services/order_document_service.dart';
@@ -146,5 +149,41 @@ void main() {
       OrderDocumentService.convert(c),
       throwsA(isA<OrderDocumentException>()),
     );
+  });
+
+  test('S4-R: the list shows only kinds the user may view', () async {
+    final line = [DocumentItemInput(description: 'p', quantity: 1, price: 60)];
+    await OrderDocumentService.create(
+      kind: OrderKinds.salesOrder,
+      items: line,
+    );
+    await OrderDocumentService.create(
+      kind: OrderKinds.purchaseOrder,
+      items: line,
+    );
+    expect(await OrderDocumentService.list(), hasLength(2));
+    AppUser user() => AppUser(
+      id: 'u',
+      workspaceId: AccessDao.defaultWorkspaceId,
+      username: 'u',
+      displayName: 'u',
+      roleId: 'r',
+      isOwner: false,
+      isActive: true,
+      createdAt: DateTime(2026, 1, 1),
+      updatedAt: DateTime(2026, 1, 1),
+    );
+    SessionManager.instance.setSessionForTesting(
+      user(),
+      permissions: {PermissionRegistry.salesView},
+    );
+    final sales = await OrderDocumentService.list();
+    expect(sales.map((o) => o.kind), [OrderKinds.salesOrder]);
+    expect(
+      await OrderDocumentService.list(kind: OrderKinds.purchaseOrder),
+      isEmpty,
+    );
+    SessionManager.instance.setSessionForTesting(user(), permissions: {});
+    expect(await OrderDocumentService.list(), isEmpty);
   });
 }

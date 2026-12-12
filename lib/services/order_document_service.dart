@@ -193,13 +193,24 @@ class OrderDocumentService {
     );
   }
 
+  static String _viewPerm(String kind) => OrderKinds.isPurchase(kind)
+      ? PermissionRegistry.purchasesView
+      : PermissionRegistry.salesView;
+
+  /// Order documents of the kinds the user may view (sales kinds need
+  /// `sales.view`, purchase kinds `purchases.view`: lines carry prices).
   static Future<List<OrderDocument>> list({String? kind}) async {
+    final kinds = [
+      for (final k in OrderKinds.all)
+        if ((kind == null || k == kind) && AccessGuard.can(_viewPerm(k))) k,
+    ];
+    if (kinds.isEmpty) return const [];
     final db = await DatabaseHelper.instance.database;
     final rows = await db.query(
       'order_documents',
       columns: ['id'],
-      where: kind == null ? null : 'kind = ?',
-      whereArgs: kind == null ? null : [kind],
+      where: 'kind IN (${List.filled(kinds.length, '?').join(',')})',
+      whereArgs: kinds,
       orderBy: 'date DESC, id DESC',
     );
     return [for (final r in rows) (await get(r['id'] as int))!];
