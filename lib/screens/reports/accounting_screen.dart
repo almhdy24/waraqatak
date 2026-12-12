@@ -9,14 +9,9 @@ import '../../services/access/access_guard.dart';
 import '../../services/access/permission_registry.dart';
 import '../../services/accounting/ledger.dart';
 import '../../utils/format_utils.dart';
-import '../bank_reconciliation_screen.dart';
 import '../document_detail_screen.dart';
-import '../manual_journal_screen.dart';
-import '../opening_balances_screen.dart';
-import '../year_end_closing_screen.dart';
-import '../fixed_assets_screen.dart';
-import '../budgets_screen.dart';
 import '../chart_of_accounts_screen.dart';
+import '../accounting_tools_screen.dart';
 import '../../services/accounting/ledger_service.dart';
 import '../../services/csv_service.dart';
 import '../../services/pdf/pdf_report_builder.dart';
@@ -1159,87 +1154,20 @@ class _AccountsView extends StatelessWidget {
               ),
             ),
           ),
-        // S3-04: bank / wallet reconciliation.
-        if (AccessGuard.can(PermissionRegistry.accountsReconcile))
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton.icon(
-              icon: const Icon(Icons.fact_check_outlined),
-              label: Text(l10n.bankReconciliation),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const BankReconciliationScreen(),
-                ),
-              ),
-            ),
-          ),
-        // S3-06: manual journal entries.
-        if (AccessGuard.can(PermissionRegistry.journalManual))
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton.icon(
-              icon: const Icon(Icons.edit_document),
-              label: Text(l10n.manualJournal),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ManualJournalScreen()),
-              ),
-            ),
-          ),
-        // S3-13: budgets (budget vs actual).
+        // S3-15: every accounting tool (reconciliation, manual journal,
+        // opening balances, fixed assets, budgets, year-end, period lock,
+        // VAT return, cash flow, export) grouped in one hub.
         Align(
           alignment: AlignmentDirectional.centerEnd,
           child: TextButton.icon(
-            icon: const Icon(Icons.savings_outlined),
-            label: Text(l10n.budgetsTitle),
+            icon: const Icon(Icons.dashboard_customize_outlined),
+            label: Text(l10n.accountingToolsTitle),
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const BudgetsScreen()),
+              MaterialPageRoute(builder: (_) => const AccountingToolsScreen()),
             ),
           ),
         ),
-        // S3-12: fixed-asset register.
-        if (AccessGuard.can(PermissionRegistry.assetsManage))
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton.icon(
-              icon: const Icon(Icons.business_center_outlined),
-              label: Text(l10n.fixedAssetsTitle),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const FixedAssetsScreen()),
-              ),
-            ),
-          ),
-        // S3-09: year-end closing.
-        if (AccessGuard.can(PermissionRegistry.accountingYearEnd))
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton.icon(
-              icon: const Icon(Icons.event_available_outlined),
-              label: Text(l10n.yearEndClosingTitle),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const YearEndClosingScreen()),
-              ),
-            ),
-          ),
-        // S3-08: opening balances wizard.
-        if (AccessGuard.can(PermissionRegistry.accountsOpeningBalances))
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton.icon(
-              icon: const Icon(Icons.start),
-              label: Text(l10n.openingBalancesTitle),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const OpeningBalancesScreen(),
-                ),
-              ),
-            ),
-          ),
         for (final a in Accounts.chart)
           Card(
             elevation: 0,

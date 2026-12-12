@@ -25,6 +25,7 @@ import 'exchange_rates_screen.dart';
 import 'payment_methods_screen.dart';
 import 'pdf_customize_screen.dart';
 import 'period_closing_screen.dart';
+import 'accounting_tools_screen.dart';
 import '../widgets/app_confirm_dialog.dart';
 import '../widgets/app_design_tokens.dart';
 import '../widgets/app_icons.dart';
@@ -256,9 +257,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     setState(() => _isRestoring = true);
     try {
-      final success = await BackupService.restoreBackup(
-        context: context,
-      );
+      final success = await BackupService.restoreBackup(context: context);
       if (mounted && success) {
         MainShell.triggerGlobalRefresh();
         await _loadBackupInfo();
@@ -337,8 +336,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
         if (res == true && mounted) {
           setState(() {});
-          final updated =
-              await LicenseService.instance.checkEntitlement(force: true);
+          final updated = await LicenseService.instance.checkEntitlement(
+            force: true,
+          );
           if (!FeatureAccess.canAccess(Feature.multiUser, updated)) {
             return;
           }
@@ -457,6 +457,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
             );
             if (mounted) _loadBooksClosedThrough();
           },
+        ),
+      // S3-15 (F-21): all accounting tools in one grouped place.
+      if (AccessGuard.can(PermissionRegistry.reportsViewFinancials))
+        ListTile(
+          leading: const Icon(Icons.dashboard_customize_outlined),
+          title: Text(l10n.accountingToolsTitle),
+          subtitle: Text(l10n.accountingToolsDesc),
+          trailing: Icon(chevronIcon),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const AccountingToolsScreen()),
+          ),
         ),
       if (canManageSettings)
         ListTile(
@@ -717,7 +729,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       title: Text(l10n.themeModeLabel),
                     ),
                     Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 16),
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        16,
+                        0,
+                        16,
+                        16,
+                      ),
                       child: SizedBox(
                         width: double.infinity,
                         child: SegmentedButton<ThemeMode>(
@@ -768,11 +785,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             subtitle: Text(l10n.quickSaleImagesSettingDesc),
                             value: QuickSaleSettings.instance.showProductImages,
                             onChanged: (val) {
-                              QuickSaleSettings.instance.setShowProductImages(val);
+                              QuickSaleSettings.instance.setShowProductImages(
+                                val,
+                              );
                             },
                           ),
                           Padding(
-                            padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 16),
+                            padding: const EdgeInsetsDirectional.fromSTEB(
+                              16,
+                              12,
+                              16,
+                              16,
+                            ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -786,7 +810,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     Expanded(
                                       child: Text(
                                         l10n.posLayoutSettingTitle,
-                                        style: Theme.of(context).textTheme.bodyLarge,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodyLarge,
                                       ),
                                     ),
                                   ],
@@ -798,7 +824,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     segments: [
                                       ButtonSegment<bool>(
                                         value: true,
-                                        icon: const Icon(Icons.grid_view_outlined),
+                                        icon: const Icon(
+                                          Icons.grid_view_outlined,
+                                        ),
                                         label: FittedBox(
                                           fit: BoxFit.scaleDown,
                                           child: Text(l10n.posGridView),
@@ -806,16 +834,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       ),
                                       ButtonSegment<bool>(
                                         value: false,
-                                        icon: const Icon(Icons.view_list_outlined),
+                                        icon: const Icon(
+                                          Icons.view_list_outlined,
+                                        ),
                                         label: FittedBox(
                                           fit: BoxFit.scaleDown,
                                           child: Text(l10n.posListView),
                                         ),
                                       ),
                                     ],
-                                    selected: {QuickSaleSettings.instance.isGridLayout},
-                                    onSelectionChanged: (s) =>
-                                        QuickSaleSettings.instance.setIsGridLayout(s.first),
+                                    selected: {
+                                      QuickSaleSettings.instance.isGridLayout,
+                                    },
+                                    onSelectionChanged: (s) => QuickSaleSettings
+                                        .instance
+                                        .setIsGridLayout(s.first),
                                   ),
                                 ),
                               ],
@@ -877,7 +910,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           SwitchListTile(
-                            secondary: const Icon(Icons.volunteer_activism_outlined),
+                            secondary: const Icon(
+                              Icons.volunteer_activism_outlined,
+                            ),
                             title: Text(l10n.diagnosticsConsentTitle),
                             subtitle: Text(l10n.diagnosticsConsentDesc),
                             value: _diagnosticsConsent,

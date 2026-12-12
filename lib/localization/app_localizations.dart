@@ -272,6 +272,16 @@ class AppLocalizations {
     ),
     _ => _t('تعذر حفظ المستند', 'Could not save the document'),
   };
+  // S3-15: accounting tools hub
+  String get accountingToolsTitle => _t('أدوات المحاسبة', 'Accounting tools');
+  String get accountingToolsDesc => _t(
+    'الحسابات والأرصدة الافتتاحية والقيود والمطابقة والأصول وإقفال الفترات والتقارير',
+    'Accounts, opening balances, entries, reconciliation, assets, period end and reports',
+  );
+  String get toolsGroupSetup => _t('الإعداد', 'Setup');
+  String get toolsGroupDaily => _t('العمل اليومي', 'Daily work');
+  String get toolsGroupPeriodEnd => _t('نهاية الفترة', 'Period end');
+  String get toolsGroupReports => _t('التقارير والتصدير', 'Reports & export');
   // S3-14: accountant export pack
   String get accountantExportTitle =>
       _t('حزمة المحاسب', 'Accountant export pack');
