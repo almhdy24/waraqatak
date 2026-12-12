@@ -65,7 +65,7 @@ void main() {
       expect(l10nAr.statusIssued, equals('صادر'));
       expect(l10nAr.statusPaid, equals('مدفوع'));
       expect(l10nAr.statusPartiallyPaid, equals('مدفوع جزئياً'));
-      expect(l10nAr.statusCancelled, equals('ملغي'));
+      expect(l10nAr.statusCancelled, equals('ملغى'));
       expect(l10nAr.statusDraft, equals('مسودة'));
 
       expect(l10nEn.statusIssued, equals('Issued'));
@@ -132,7 +132,7 @@ void main() {
       // Insufficient stock message
       final stockAr = l10nAr.insufficientStock('iPhone 15 Pro', 1.0, 3.0);
       expect(stockAr, contains('$fsi' 'iPhone 15 Pro' '$pdi'));
-      expect(stockAr, contains('مخزون غير كافٍ'));
+      expect(stockAr, contains('الكمية المتوفرة من'));
 
       // Statement warning detail
       final stmtAr = l10nAr.statementWarningDetail('INV-2026-001', '500', 'SAR');

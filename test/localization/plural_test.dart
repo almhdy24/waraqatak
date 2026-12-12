@@ -58,7 +58,7 @@ void main() {
 
       final stockMsg = l10nAr.insufficientStock('MacBook Pro', 2.0, 5.0);
       expect(stockMsg, contains('$fsi' 'MacBook Pro' '$pdi'));
-      expect(stockMsg, startsWith('مخزون غير كافٍ'));
+      expect(stockMsg, startsWith('الكمية المتوفرة من'));
 
       final dateMsg = l10nAr.asOfDate('2026-10-31');
       expect(dateMsg, equals('كما في $fsi' '2026-10-31' '$pdi'));

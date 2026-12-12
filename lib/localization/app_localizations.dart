@@ -111,7 +111,8 @@ class AppLocalizations {
       _t('إضافة بند مصروف', 'Add expense category');
   String get nameArabic => _t('الاسم بالعربية', 'Arabic name');
   String get nameEnglish => _t('الاسم بالإنجليزية', 'English name');
-  String expenseVouchersCount(String n) => _t('$n سند', '$n vouchers');
+  String expenseVouchersCount(String n) =>
+      _t('عدد السندات: $n', 'Vouchers: $n');
   String get expenseCategoryHint => _t(
     'لسندات المصروف بدون مورد فقط',
     'For expense vouchers without a supplier only',
@@ -398,8 +399,8 @@ class AppLocalizations {
   String installmentPaidOf(String paid, String amount) =>
       _t('مدفوع $paid من $amount', 'Paid $paid of $amount');
   String installmentStatusLabel(String s) => switch (s) {
-    'paid' => _t('مسدد', 'Paid'),
-    'partial' => _t('مسدد جزئياً', 'Partly paid'),
+    'paid' => _t('مدفوع', 'Paid'),
+    'partial' => _t('مدفوع جزئياً', 'Partly paid'),
     'overdue' => _t('متأخر', 'Overdue'),
     'cancelled' => _t('ملغى', 'Cancelled'),
     _ => _t('قادم', 'Upcoming'),
@@ -410,7 +411,7 @@ class AppLocalizations {
       'This invoice has an active installment plan: cancel the plan before changing the invoice total',
     ),
     'not_eligible' => _t(
-      'التقسيط متاح للفواتير الصادرة غير المسددة بالكامل فقط',
+      'التقسيط متاح فقط للفواتير الصادرة التي عليها مبلغ متبقٍ',
       'Installments are only for issued invoices with an open balance',
     ),
     'already_has_plan' => _t(
@@ -496,12 +497,13 @@ class AppLocalizations {
   };
 
   // ========== BUSINESS ALERTS (S2-10) ==========
-  String get businessAlerts => _t('التنبيهات', 'Alerts');
+  String get businessAlerts => _t('تنبيهات العمل', 'Business alerts');
   String get noBusinessAlerts =>
-      _t('لا توجد تنبيهات حالياً', 'No alerts right now');
-  String get alertSettings => _t('إعدادات التنبيهات', 'Alert settings');
+      _t('لا توجد تنبيهات عمل حالياً', 'No business alerts right now');
+  String get alertSettings =>
+      _t('إعدادات تنبيهات العمل', 'Business alert settings');
   String get alertOverdueDays => _t(
-    'تُعد الفاتورة متأخرة بعد (يوم)',
+    'تُعد الفاتورة متأخرة بعد (بالأيام)',
     'An invoice is overdue after (days)',
   );
   String alertTypeLabel(String type) => switch (type) {
@@ -519,32 +521,32 @@ class AppLocalizations {
   };
   String alertMessage(String type, String count, String date) => switch (type) {
     'overdueReceivables' => _t(
-      '$count فاتورة غير مسددة تجاوزت المدة',
-      '$count unpaid invoices are past the overdue period',
+      'فواتير غير مدفوعة تجاوزت مدة السداد: $count',
+      'Unpaid invoices past the payment period: $count',
     ),
     'lowStock' => _t(
-      '$count منتج وصل للحد الأدنى أو أقل',
-      '$count products are at or below their minimum stock',
+      'منتجات وصلت إلى الحد الأدنى أو أقل: $count',
+      'Products at or below minimum stock: $count',
     ),
     'creditLimitExceeded' => _t(
-      '$count عميل رصيده المفتوح أعلى من حد الائتمان',
-      '$count customers have an open balance above their credit limit',
+      'عملاء تجاوز رصيدهم المفتوح حد الائتمان: $count',
+      'Customers over their credit limit: $count',
     ),
     'shiftLeftOpen' => _t(
-      '$count وردية مفتوحة منذ يوم سابق',
-      '$count shifts have been open since an earlier day',
+      'ورديات ما زالت مفتوحة منذ يوم سابق: $count',
+      'Shifts still open from an earlier day: $count',
     ),
     'booksNotClosed' => _t(
       'لم تُقفل الدفاتر حتى $date بعد',
       'The books are not closed through $date yet',
     ),
     'overdueInstallments' => _t(
-      '$count قسط تجاوز تاريخ استحقاقه ولم يُسدد',
-      '$count installments are past their due date and unpaid',
+      'أقساط تجاوزت تاريخ استحقاقها ولم تُدفع: $count',
+      'Installments past due and unpaid: $count',
     ),
     'chequesDue' => _t(
-      '$count شيك حل تاريخ استحقاقه ولم يُحصّل أو يُصرف',
-      '$count cheques have reached their due date and are not cleared',
+      'شيكات حلّ تاريخ استحقاقها ولم تُحصَّل أو تُصرف: $count',
+      'Cheques due and not cleared: $count',
     ),
     _ => count,
   };
@@ -680,7 +682,7 @@ class AppLocalizations {
       'This document has active returns and cannot be edited or cancelled',
     ),
     'cancel_cost_above_average' => _t(
-      'لا يمكن إلغاء هذا المرتجع: انخفض متوسط تكلفة الصنف عن تكلفة الإرجاع. أصدر فاتورة بيع جديدة للأصناف المرتجعة بدلاً من الإلغاء.',
+      'لا يمكن إلغاء هذا المرتجع: انخفض متوسط تكلفة المنتج عن تكلفة الإرجاع. أصدر فاتورة بيع جديدة للمنتجات المرتجعة بدلاً من الإلغاء.',
       'This return cannot be cancelled: the item average cost fell below the return cost. Issue a new sales invoice for the returned items instead.',
     ),
     'refund_needs_payments' => _t(
@@ -733,7 +735,7 @@ class AppLocalizations {
     'لديك تغييرات غير محفوظة. هل تريد تجاهلها والخروج؟',
     'You have unsaved changes. Discard them and leave?',
   );
-  String get discardChanges => _t('تجاهل التعديلات', 'Discard Changes');
+  String get discardChanges => _t('تجاهل التغييرات', 'Discard Changes');
   String get confirmDeleteLine => _t('حذف هذا البند؟', 'Delete this item?');
   String get deleteLineWarning => _t(
     'سيُحذف هذا البند من المستند.',
@@ -821,12 +823,12 @@ class AppLocalizations {
     'The selling units of this product could not be loaded. Reopen the screen before saving so no units are lost.',
   );
   String get errorAllocatedVoucherCannotBeEdited => _t(
-    'لا يمكن تعديل سند تم تخصيصه. يرجى إلغاء السند وإصدار سند جديد.',
-    'Allocated vouchers cannot be edited. Cancel and re-issue.',
+    'لا يمكن تعديل سند موزَّع على فواتير. ألغِ السند وأصدر سنداً جديداً.',
+    'A voucher applied to invoices cannot be edited. Cancel it and issue a new one.',
   );
   String get allocatedVoucherEditHint => _t(
-    'لا يمكن تعديل سند تم تخصيصه. لتعديله، يرجى إلغاء السند وإصدار سند جديد.',
-    'Allocated vouchers cannot be edited. Cancel and re-issue to modify.',
+    'لا يمكن تعديل سند موزَّع على فواتير. لتعديله ألغِ السند وأصدر سنداً جديداً.',
+    'A voucher applied to invoices cannot be edited. To change it, cancel it and issue a new one.',
   );
   String repairAllSafeIssuesMessage(int n) =>
       _t('إصلاح جميع المشكلات الآمنة ($n)', 'Repair all safe issues ($n)');
@@ -835,8 +837,8 @@ class AppLocalizations {
     'The statement shows the base currency ($code). Older documents in other currencies are excluded.',
   );
   String get operationFailed => _t(
-    'حدث خطأ أثناء تنفيذ العملية',
-    'An error occurred while performing the operation',
+    'تعذّر تنفيذ العملية. حاول مرة أخرى.',
+    'The operation could not be completed. Try again.',
   );
   String get confirmDelete => _t('تأكيد الحذف', 'Confirm Deletion');
   String get errorIssuedDocumentCannotBeDeleted => _t(
@@ -1109,7 +1111,7 @@ class AppLocalizations {
   String get statusIssued => _t('صادر', 'Issued');
   String get statusPartiallyPaid => _t('مدفوع جزئياً', 'Partially Paid');
   String get statusPaid => _t('مدفوع', 'Paid');
-  String get statusCancelled => _t('ملغي', 'Cancelled');
+  String get statusCancelled => _t('ملغى', 'Cancelled');
 
   // ========== PAYMENT RECORDING ==========
   String get recordPayment => _t('تسجيل دفعة', 'Record Payment');
@@ -1141,11 +1143,11 @@ class AppLocalizations {
     'Cancelling this purchase will deduct items from stock and reverse the supplier account. This cannot be undone.',
   );
   String cannotCancelWithActiveVouchers(String voucherNumbers) => _t(
-    'لا يمكن إلغاء المستند لوجود سندات قبض/صرف نشطة مرتبطة به (${_iso(voucherNumbers)}). ألغِ هذه السندات أولاً.',
-    'This document cannot be cancelled because it has active receipts or vouchers linked to it ($voucherNumbers). Cancel them first.',
+    'لا يمكن إلغاء المستند لأن إيصالات أو سندات مرتبطة به ما زالت نشطة (${_iso(voucherNumbers)}). ألغِها أولاً.',
+    'This document cannot be cancelled because payment receipts or vouchers linked to it are still active ($voucherNumbers). Cancel them first.',
   );
   String get cancelPaidDocumentTitle =>
-      _t('تأكيد إلغاء مستند مسدد', 'Confirm Cancellation of Paid Document');
+      _t('تأكيد إلغاء مستند مدفوع', 'Confirm Cancellation of Paid Document');
   String cancelPaidRecordedAmount(String amount, String symbol) => _t(
     'المبلغ المسدد المسجل: ${_iso('$amount $symbol')}',
     'Recorded paid amount: $amount $symbol',
@@ -1185,7 +1187,7 @@ class AppLocalizations {
   );
   String voucherAllocatedSnack(String count) => _t(
     'تم توزيع المبلغ على عدة مستندات (${_iso(count)})، وأُنشئ سند لكل مستند.',
-    'The amount was split across several documents (${_iso(count)}); a receipt was created for each.',
+    'The amount was split across several documents (${_iso(count)}); a voucher was created for each.',
   );
   String get errorPaymentExceedsOutstanding => _t(
     'المبلغ أكبر من المستحق على الطرف.',
@@ -1206,11 +1208,11 @@ class AppLocalizations {
     'This money must be recovered from the supplier manually outside the app.',
   );
   String get cancelPaidDoubleCountWarning => _t(
-    'تنبيه مهم: لا تُسجّل سند صرف لهذا المبلغ؛ لأن الدفعة مستبعدة تلقائياً من تقارير الصندوق، وتسجيل سند صرف سيؤدي إلى خصم المبلغ مرتين.',
+    'تنبيه مهم: لا تُسجّل سند مصروف لهذا المبلغ؛ لأن الدفعة مستبعدة تلقائياً من تقارير الصندوق، وتسجيل سند مصروف سيخصم المبلغ مرتين.',
     'Important: Do not record an expense voucher for this refund; the payment is already excluded from cash reports, and recording a voucher will deduct it twice.',
   );
   String get cancelPaidDoubleCountWarningPurchase => _t(
-    'تنبيه مهم: لا تُسجّل سند قبض لهذا المبلغ؛ لأن الدفعة مستبعدة تلقائياً من تقارير الصندوق، وتسجيل سند قبض سيؤدي إلى إضافة المبلغ مرتين.',
+    'تنبيه مهم: لا تُسجّل إيصال دفع لهذا المبلغ؛ لأن الدفعة مستبعدة تلقائياً من تقارير الصندوق، وتسجيل إيصال دفع سيضيف المبلغ مرتين.',
     'Important: Do not record a payment receipt for this refund; the payment is already excluded from cash reports, and recording a receipt will add it twice.',
   );
   String get refundStatusLabel => _t('حالة رد المبلغ', 'Refund Status');
@@ -1219,7 +1221,7 @@ class AppLocalizations {
     'Please select the refund status to confirm cancellation',
   );
   String get refundStatusRefunded => _t('تم رد المبلغ', 'Refunded');
-  String get refundStatusNotRefunded => _t('لم يُرد بعد', 'Not refunded yet');
+  String get refundStatusNotRefunded => _t('لم يُرَدّ بعد', 'Not refunded yet');
   String get refundStatusNotRecorded =>
       _t('لم تُسجَّل حالة الرد', 'Refund status not recorded');
   String get keepDocument =>
@@ -1268,7 +1270,7 @@ class AppLocalizations {
   // ========== DOCUMENTS SCREEN EMPTY STATES ==========
   String get noDocumentsTitle => _t('لا توجد مستندات بعد', 'No documents yet');
   String get noDocumentsHint => _t(
-    'أنشئ أول فاتورة أو عرض سعر وابدأ.',
+    'أنشئ أول فاتورة أو عرض سعر للبدء.',
     'Create your first invoice or quotation.',
   );
   String get noSearchResults =>
@@ -1307,7 +1309,7 @@ class AppLocalizations {
   // Product image strings
   String get addPhoto => _t('إضافة صورة', 'Add Photo');
   String get changePhoto => _t('تغيير الصورة', 'Change Photo');
-  String get removePhoto => _t('حذف الصورة', 'Remove Photo');
+  String get removePhoto => _t('إزالة الصورة', 'Remove Photo');
   String get takePicture => _t('التقاط صورة', 'Take Picture');
   String get chooseFromGallery =>
       _t('اختيار من معرض الصور', 'Choose from Gallery');
@@ -1683,7 +1685,7 @@ class AppLocalizations {
   String get documentSettings => _t('إعدادات المستند', 'Document Settings');
   String get invoiceTitle => _t('عنوان الفاتورة', 'Invoice Title');
   String get invoiceTitleDesc => _t(
-    'يظهر في رأس الفاتورة بدلاً من "فاتورة"',
+    'يظهر في رأس الفاتورة بدلاً من «فاتورة»',
     'Shown on invoices in place of “Invoice”',
   );
   String get legalFooter => _t('التذييل القانوني', 'Legal Footer');
@@ -1904,7 +1906,7 @@ class AppLocalizations {
     'إذا استمرت المشكلة، يمكنك طلب الدعم الفني من صفحة "حول التطبيق".',
     'If the problem continues, contact support from the About page.',
   );
-  String get openAboutPage => _t('صفحة حول التطبيق', 'About page');
+  String get openAboutPage => _t('صفحة «عن ورقتك»', 'About page');
   String get copySupportInfo =>
       _t('نسخ معلومات الدعم الفني', 'Copy Support Info');
   String get supportInfoCopied => _t(
@@ -1932,7 +1934,7 @@ class AppLocalizations {
     'Online user guides & FAQs',
   );
   String get openDestination => _t('فتح', 'Open');
-  String get entityLabel => _t('الكيان', 'Entity');
+  String get entityLabel => _t('العنصر', 'Entity');
   String get actionTypeLabel => _t('نوع الإجراء', 'Action Type');
   String get detailsLabel => _t('التفاصيل', 'Details');
 
@@ -2086,8 +2088,10 @@ class AppLocalizations {
     'Invoices, quotations, and documents',
   );
   String get featureQuotations => _t('عروض الأسعار', 'Quotations');
-  String get featureVouchers =>
-      _t('سندات القبض والصرف', 'Receipt and expense vouchers');
+  String get featureVouchers => _t(
+    'إيصالات الدفع وسندات المصروف',
+    'Payment receipts and expense vouchers',
+  );
   String get featureCustomDocuments =>
       _t('المستندات المخصصة', 'Custom documents');
   String get featureCustomers =>
@@ -2132,7 +2136,7 @@ class AppLocalizations {
     'Tap or scan to sell with an instant receipt',
   );
   String get posSearchHint =>
-      _t('ابحث بالاسم أو الكود أو الباركود', 'Search by name, code or barcode');
+      _t('ابحث بالاسم أو الرمز أو الباركود', 'Search by name, code or barcode');
   String get posViewCart => _t('السلة', 'Cart');
   String get posEmptyCartHint =>
       _t('اضغط على منتج لإضافته', 'Tap a product to add it');
@@ -2400,7 +2404,7 @@ class AppLocalizations {
   String get undo => _t('تراجع', 'Undo');
   String get deleteAll => _t('حذف الكل', 'Delete All');
   String get confirmDeleteAll =>
-      _t('تأكيد حذف جميع التنبيهات؟', 'Delete all notifications?');
+      _t('حذف جميع التنبيهات؟', 'Delete all notifications?');
   String get confirmDeleteAllMessage => _t(
     'ستُحذف جميع التنبيهات والإعلانات القابلة للحذف نهائياً، وتبقى التنبيهات المهمة محفوظة.',
     'All dismissible announcements will be permanently deleted. Critical notices will be preserved.',
@@ -2431,11 +2435,11 @@ class AppLocalizations {
     'Invoice #$inv has a discrepancy of $amount $symbol due to an earlier manual edit.',
   );
   String get cancelledReceiptsTitle => _t(
-    'سندات قبض مرتبطة بفواتير ملغاة (مستبعدة من الرصيد)',
-    'Receipts Linked to Cancelled Invoices (Excluded from Balance)',
+    'إيصالات دفع مرتبطة بفواتير ملغاة (مستبعدة من الرصيد)',
+    'Payment Receipts Linked to Cancelled Invoices (Excluded from Balance)',
   );
   String get cancelledReceiptsSubtitle => _t(
-    'مبالغ استلمتها بسندات قبض لفواتير ألغيتها لاحقاً دون تسجيل استرداد نقدي:',
+    'مبالغ استلمتها بإيصالات دفع لفواتير ألغيتها لاحقاً دون تسجيل رد المبلغ:',
     'Payments collected for invoices that were later cancelled without a recorded refund:',
   );
   String get cancelledInvoice => _t('الفاتورة الملغاة', 'Cancelled Invoice');
@@ -2525,9 +2529,9 @@ class AppLocalizations {
   String get sortByProfit => _t('حسب الربح', 'By Profit');
   String get allSuppliers => _t('كل الموردين', 'All Suppliers');
   String get paymentStatus => _t('حالة السداد', 'Payment Status');
-  String get paidStatus => _t('مسدد بالكامل', 'Fully Paid');
-  String get partialStatus => _t('مسدد جزئياً', 'Partially Paid');
-  String get unpaidStatus => _t('غير مسدد', 'Unpaid');
+  String get paidStatus => _t('مدفوع بالكامل', 'Fully Paid');
+  String get partialStatus => _t('مدفوع جزئياً', 'Partially Paid');
+  String get unpaidStatus => _t('غير مدفوع', 'Unpaid');
   String get printOrShareReport =>
       _t('طباعة أو مشاركة التقرير', 'Print / Share Report');
   String get reportPeriod => _t('فترة التقرير', 'Report Period');
@@ -2811,7 +2815,7 @@ class AppLocalizations {
     'Invoices, COGS and gross profit summary',
   );
   String get reportSubtitlePurchases => _t(
-    'فواتير الشراء المسجلة ومستحقات الموردين',
+    'فواتير الشراء المسجلة والمستحق للموردين',
     'Purchase invoices and supplier payables',
   );
   String get reportSubtitlePayments => _t(
@@ -2932,8 +2936,10 @@ class AppLocalizations {
   String get sortByAmount => _t('ترتيب حسب المبلغ', 'Sort by amount');
   String get searchInvoices =>
       _t('بحث برقم الفاتورة أو العميل…', 'Search invoice # or customer…');
-  String get searchPurchases =>
-      _t('بحث برقم الفاتورة أو المورد…', 'Search bill # or supplier…');
+  String get searchPurchases => _t(
+    'بحث برقم الفاتورة أو المورد…',
+    'Search purchase invoice # or supplier…',
+  );
   String get salesGrowthVsPrevious =>
       _t('مقارنة بالفترة السابقة', 'vs previous period');
   String get taxDiscountReport =>
@@ -3376,7 +3382,7 @@ class AppLocalizations {
     'Insufficient stock to complete this transaction',
   );
   String get errorNetworkConnectivity => _t(
-    'تعذّر الاتصال بالإنترنت. تأكد من الشبكة ثم حاول مجدداً.',
+    'تعذّر الاتصال بالإنترنت. تأكد من الشبكة ثم حاول مرة أخرى.',
     'Could not connect to the network. Check your internet connection and try again.',
   );
   String get errorOperationTimeout => _t(
@@ -3603,8 +3609,10 @@ class AppLocalizations {
     'لا يمكن تغيير العملة الأساسية بعد إضافة أسعار صرف.',
     'The base currency cannot be changed after exchange rates are added.',
   );
-  String get setupBusinessFirst =>
-      _t('أكمل بيانات النشاط أولاً.', 'Complete the business details first.');
+  String get setupBusinessFirst => _t(
+    'أكمل بيانات النشاط التجاري أولاً.',
+    'Complete the business details first.',
+  );
   String get chooseCurrency => _t('اختر العملة', 'Choose Currency');
   String get currencyCodeField =>
       _t('رمز العملة (مثال: EUR)', 'Currency code (e.g. EUR)');
@@ -3828,10 +3836,8 @@ class AppLocalizations {
     'هل تريد تسجيل الخروج؟ ستُقفل الجلسة وتُفقد أي تعديلات غير محفوظة في النماذج المفتوحة، ثم تعود إلى شاشة الدخول.',
     'Log out? Any unsaved changes in open forms will be lost, and you will return to the lock screen.',
   );
-  String get reauthenticateRequired => _t(
-    'يرجى إدخال كلمة المرور للمتابعة',
-    'Please enter your password to proceed',
-  );
+  String get reauthenticateRequired =>
+      _t('أدخل كلمة المرور للمتابعة', 'Please enter your password to proceed');
   String get confirmAction => _t('تأكيد الإجراء', 'Confirm Action');
   String get savedSuccessfully => _t('تم الحفظ بنجاح', 'Saved successfully');
   String get deletedSuccessfully =>
@@ -4883,7 +4889,7 @@ class AppLocalizations {
   String get accessBack => _t('رجوع', 'Back');
   String get cancelSetup => _t('إلغاء الإعداد', 'Cancel Setup');
   String get cancelSetupConfirm => _t(
-    'تأكيد إلغاء الإعداد؟ سيتم تجاهل رمز الاسترداد الذي تم إنشاؤه.',
+    'إلغاء الإعداد؟ لن يُحفظ رمز الاسترداد الذي أُنشئ.',
     'Cancel setup? The generated recovery code will be discarded.',
   );
   String get ownerRole => _t('المالك', 'Owner');
@@ -5103,8 +5109,8 @@ class AppLocalizations {
   String get imageChangeSemanticLabel =>
       _t('تغيير صورة المنتج', 'Change product photo');
   String imageRestoreSkipped(int count) => _t(
-    'تعذّر استعادة $count صورة، وتمت استعادة باقي البيانات.',
-    '$count image(s) couldn\'t be restored; the rest of the data was restored.',
+    'تعذّرت استعادة بعض الصور ($count)، واستُعيدت باقي البيانات.',
+    'Some images ($count) could not be restored; the rest of the data was restored.',
   );
   String get errProductInUse => _t(
     'لا يمكن حذف منتج مستخدم في مستندات. يمكنك تعطيله بدلاً من ذلك.',
@@ -5252,11 +5258,11 @@ class AppLocalizations {
   String get posGridView => _t('عرض كشبكة', 'Grid View');
   String get posPayCashFull => _t('نقداً بالكامل', 'Full Cash');
   String get posPayCredit => _t('آجل بالكامل', 'Full Credit');
-  String get posPayPartial => _t('دفعة مقدمة', 'Partial Payment');
+  String get posPayPartial => _t('دفع جزئي', 'Partial Payment');
   String get posCompleteCreditSale =>
       _t('إتمام البيع الآجل', 'Complete Credit Sale');
   String get posCompletePartialSale =>
-      _t('إتمام البيع بالدفعة', 'Complete Partial Sale');
+      _t('إتمام البيع بدفع جزئي', 'Complete Sale with Partial Payment');
   String get posRemainingOnAccount =>
       _t('المتبقي على الحساب', 'Remaining on Account');
   String get posLayoutSettingTitle =>
