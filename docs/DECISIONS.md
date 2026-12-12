@@ -259,3 +259,11 @@ A document never commits without its journal entries. A posting bug blocks the s
 ## D-S3-15 — Accounting tools hub (2026-12-12)
 
 - F-21: the accounting tools that were spread over Settings and the accounting tab are grouped in one hub (Setup / Daily work / Period end / Reports & export), reachable from Settings and the accounting accounts tab. Entries are filtered by their own permission; screens keep their own gates and service checks. The period-lock entry in Settings stays (frequent use).
+
+## D-S4-01 — Documents list pagination (2026-12-12)
+
+- `DatabaseHelper.getDocumentsPage` applies type, search (same rules as `searchDocuments`), unpaid-only and date range in SQL, ordered `date DESC, id DESC` (stable across pages), 50 rows per page; the list fetches the next page when its end is shown. The old whole-table loaders stay for other callers. Reports still build the whole book per open (journal/derived) — left for a later step (needs SQL aggregates or a cached book).
+
+## D-S4-02 — Splitting large files (2026-12-12)
+
+- Only moves with zero behaviour change: `part` files keep library privacy. Stage 3 strings live in `extension AccountingStrings on AppLocalizations` (same call sites, `_t` private); self-contained schema steps live as private top-level functions in `database_helper_schema.dart` with `DatabaseHelper.ensure*` delegating (tests and migrations keep calling the same names). Further slices (documents/payments/stock sections of DatabaseHelper, quick_sale_screen) need their own reviewed steps.

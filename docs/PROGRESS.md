@@ -63,8 +63,8 @@
 | S3-15 | Settings IA cleanup | DONE | 41df33e | D-S3-15: AccountingToolsScreen hub (setup/daily/period end/reports), permission-filtered, from Settings + accounting tab; widget test. Gap: settings_screen itself still one long list (F-19 dialogs/colors untouched) |
 | S3-16 | Stage 3 closeout | DONE | (this docs commit) | AUDIT_REPORT section 10, ERP_GAP statuses, CHANGELOG |
 | S2-R6 | Review fixes Stage 2 tail | DONE | 347d494 | D-S2-R6: v53 cash_shifts opened/closed_recorded_at (SQLite clock = recorded_at clock; pre-v53 shifts fall back to Dart times); in-place payment amount edits re-stamp recorded_at; addCheque refuses fully paid / non-base-currency linked docs, clear maps StateError (paid -> exceeds_balance, cancelled/draft -> invalid_document, others e.g. period lock rethrown) and ArgumentError (exceed -> exceeds_balance else invalid_amount); invoice total edit refused under an active installment plan (plan_blocks_edit, cancel plan first); VAT doc list includes returns when returns_in_reports_enabled; average_cost history only with a writer context (trigger replaced, S2-13 test expectations updated by design). 6/6 new tests fail before. Gap: edits of unlinked receipt/voucher amounts keep documents.recorded_at |
-| S4-01 | Performance / pagination | TODO | | |
-| S4-02 | Split god objects | TODO | | |
+| S4-01 | Performance / pagination | DONE (partial) | f7a0001 | D-S4-01: documents list paged in SQL (filters, LIMIT/OFFSET 50, load-more); test pages 113 docs, no loss/dup. NOT done: reports still load the whole book (derived/journal) per open; other non-lazy lists (F-20) |
+| S4-02 | Split god objects | DONE (first slice) | edfd521 | D-S4-02: l10n Stage 3 strings -> part extension (5632->5332 lines), 8 ensure* schema bodies -> database_helper_schema.dart part (12732->12413). Found while testing: S3-12/S3-R2 by-design changes had broken journal_migration_test (count 18->21) and s3_01 (system rows, IS incl. user accounts) - not run at those commits; fixed here. quick_sale_screen untouched |
 | S4-03 | Warehouses/branches | TODO | | |
 | S4-04 | Batch/lot/expiry | TODO | | |
 | S4-05 | FIFO costing option | TODO | | |
