@@ -15,8 +15,6 @@ import 'package:warqatek/services/access/audit_service.dart';
 import 'package:warqatek/services/access/permission_registry.dart';
 import 'package:warqatek/services/access/session_manager.dart';
 import 'package:warqatek/services/accounting/journal_backfill_service.dart';
-import 'package:warqatek/services/accounting/journal_writer.dart'
-    show PeriodClosedException;
 import 'package:warqatek/services/accounting/journal_repair_service.dart';
 import 'package:warqatek/services/accounting/ledger.dart';
 import 'package:warqatek/services/accounting/ledger_service.dart';

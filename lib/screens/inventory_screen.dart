@@ -368,8 +368,9 @@ class InventoryScreen extends StatefulWidget {
                       ),
                     ),
                     onChanged: (_) {
-                      if (validationError != null)
+                      if (validationError != null) {
                         setSheet(() => validationError = null);
+                      }
                     },
                   ),
                   if (validationError != null) ...[

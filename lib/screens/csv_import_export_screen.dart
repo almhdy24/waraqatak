@@ -429,8 +429,9 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
                                   ),
                                 ],
                                 onChanged: (val) {
-                                  if (val != null)
+                                  if (val != null) {
                                     setState(() => _strategy = val);
+                                  }
                                 },
                               ),
 

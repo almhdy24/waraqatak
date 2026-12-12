@@ -111,7 +111,7 @@ void main() {
           l.errorJournalPostingFailed,
     };
     cases.forEach((error, expected) {
-      test('${error.toString().substring(0, 30)}', () {
+      test(error.toString().substring(0, 30), () {
         expect(ErrorUtils.toFriendlyMessage(error, ar), expected(ar));
         expect(ErrorUtils.toFriendlyMessage(error, en), expected(en));
         expect(expected(en), isNot(error.toString()));

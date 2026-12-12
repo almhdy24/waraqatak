@@ -87,8 +87,9 @@ void main() {
           .map((x) => x.balance)
           .fold(0.0, (s, v) => s + v);
       final diff = (j[a.code] ?? 0) - MoneyUtils.toMinorUnits(dd);
-      if (diff != 0)
+      if (diff != 0) {
         (strict.contains(a.code) ? hard : soft).add('${a.code}:$diff');
+      }
     }
     // S2-R2: with stock never negative (strict seeds) the inventory account
     // can never go negative either (returns take out at most the value that
@@ -98,15 +99,17 @@ void main() {
       'SELECT p.id, p.stock_quantity s, COALESCE((SELECT SUM(quantity) FROM stock_movements m WHERE m.product_id=p.id),0) q FROM products p WHERE p.type="product"',
     );
     for (final r in mm) {
-      if (((r['s'] as num) - (r['q'] as num)).abs() > 0.0001)
+      if (((r['s'] as num) - (r['q'] as num)).abs() > 0.0001) {
         hard.add('stock!=mov p${r['id']}');
+      }
     }
     final pm = await raw.rawQuery(
       "SELECT d.id, d.paid, COALESCE((SELECT SUM(amount) FROM document_payments p WHERE p.document_id=d.id),0) s FROM documents d WHERE d.type IN ('invoice','purchase') AND d.status!='cancelled'",
     );
     for (final r in pm) {
-      if (((r['paid'] as num) - (r['s'] as num)).abs() > 0.005)
+      if (((r['paid'] as num) - (r['s'] as num)).abs() > 0.005) {
         hard.add('paid!=payments doc${r['id']}');
+      }
     }
     return (hard, soft);
   }
@@ -580,8 +583,9 @@ void main() {
               !m.contains('ReturnDocumentException') &&
               !m.contains('Insufficient') &&
               !m.contains('exceed') &&
-              !m.contains('negative'))
+              !m.contains('negative')) {
             fail('seed \$seed step \$step [\$desc] unexpected error: \$m');
+          }
         }
         final (hard, _) = await check();
         // S2-06: 2130 of the deposit customer == unapplied deposits.

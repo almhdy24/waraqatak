@@ -350,8 +350,9 @@ class SessionManager extends ChangeNotifier {
 
   void _startInactivityTimer() {
     _inactivityTimer?.cancel();
-    if (!enableInactivityTimer || !_isMultiUserEnabled || _autoLockMinutes <= 0)
+    if (!enableInactivityTimer || !_isMultiUserEnabled || _autoLockMinutes <= 0) {
       return;
+    }
     _inactivityTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       checkInactivityLock();
     });
