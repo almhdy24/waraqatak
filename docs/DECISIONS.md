@@ -273,3 +273,9 @@ A document never commits without its journal entries. A posting bug blocks the s
 - One stock total per product stays authoritative (`products.stock_quantity`, journal untouched). Location is a tag: `stock_movements.warehouse_id` (NULL = default warehouse id 1, so all existing data is in it). Non-default on-hand = sum of its movements; default on-hand = total - all other warehouses. StockLedger tags each movement (explicit id, else the referenced document's `warehouse_id`).
 - Transfer = two `transfer` movements (-q source, +q target) at the current average, one txn, period lock, `warehouses.manage`, audited, row in `stock_transfers`; ignored by the derived ledger and the average-cost replay (net zero).
 - `warehouses_enabled` (default OFF, settings.manage, audited): ON = invoices / issuing drafts / edits / purchase returns / cancel of sales returns check availability in the document's warehouse (inside `_assertSaleStockAvailable`, INV-1). The warehouse of an issued document cannot change; returns copy the original's.
+
+## D-S3-R3 — Review fixes Stage 3 tail (2026-12-12)
+
+- Year-end closing always sets `books_closed_through` to the year end in the same transaction (needs `accounting.period_lock` as well; the year-end grant came from that permission). Every existing period-lock check (documents, payments, manual entries, asset catch-up) therefore refuses postings into a closed year. Reversing a closing needs the period reopened first (audited lock change). Chosen over a second "closed year" check at every posting site (one lock, one rule).
+- Accountant export VAT file carries raw numbers like the other CSVs (`VatReturnService.rawRows`); the screen keeps formatted figures.
+- Restore re-runs `ensureFixedAssets` (older backups lack 1500/1590/6300); opening money balances refuse 1500/1590 (register accounts); the documents page filters dates by calendar day (`substr(date,1,10)`).
