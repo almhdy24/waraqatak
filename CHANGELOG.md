@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Stage 3 — accounting
+- **Review fixes (S3-R2):** reversing a manual entry after a journal rebuild no longer fails; custom income/expense accounts now appear in the income statement; your own accounts numbered 3200/3300/3400 are no longer taken over by new system accounts; cancelling owner drawings/contributions or opening balances needs the matching permission; clearer messages; daily closing shows owner drawings and contributions; bank reconciliation shows payments changed or cancelled after an earlier reconciliation.
 - **Statement of cash flows (S3-11):** new report of cash and bank money in and out by activity (customers, suppliers, expenses, taxes, investing, owner/financing, opening balances), checked against opening and closing cash; share as CSV or PDF.
 - **VAT return (S3-10):** new report with output tax, input tax, VAT on returns, other adjustments and net VAT payable for a period, read from the books; share as CSV or PDF.
 - **Year-end closing (S3-09, schema v58 additive):** close a financial year into the new Retained earnings account (3400) with a preview first; the closed year's income statement is unchanged, the next year starts from zero; optional period lock; only the latest closing can be reversed. New permission.
