@@ -173,4 +173,14 @@ extension Stage4Strings on AppLocalizations {
     'inactive' => _t('الموظف موقوف', 'The employee is inactive'),
     _ => _t('تعذر تنفيذ العملية', 'The operation failed'),
   };
+
+  // S4-12: import helpers
+  String get importContactsCsv => _t(
+    'استيراد العملاء والموردين (CSV)',
+    'Import customers & suppliers (CSV)',
+  );
+  String importContactsSummary(int ok, int skipped) => _t(
+    'سيتم استيراد $ok، وتجاهل $skipped (مكرر أو ناقص)',
+    '$ok will be imported, $skipped skipped (duplicate or incomplete)',
+  );
 }

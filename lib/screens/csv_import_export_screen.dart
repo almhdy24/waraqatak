@@ -1,3 +1,4 @@
+import '../services/contact_import_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
@@ -31,8 +32,9 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
   }
 
   Future<void> _checkEntitlement() async {
-    final entitlement =
-        await LicenseService.instance.checkEntitlement(force: true);
+    final entitlement = await LicenseService.instance.checkEntitlement(
+      force: true,
+    );
     if (!mounted) return;
     if (!FeatureAccess.canAccess(Feature.csvImportExport, entitlement)) {
       if (mounted) {
@@ -41,8 +43,9 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
           feature: Feature.csvImportExport,
         );
         if (activated && mounted) {
-          final updated =
-              await LicenseService.instance.checkEntitlement(force: true);
+          final updated = await LicenseService.instance.checkEntitlement(
+            force: true,
+          );
           if (FeatureAccess.canAccess(Feature.csvImportExport, updated)) {
             return;
           }
@@ -55,7 +58,9 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
   Future<void> _exportProducts({bool templateOnly = false}) async {
     setState(() => _loading = true);
     try {
-      final bytes = await CsvService.instance.exportProducts(templateOnly: templateOnly);
+      final bytes = await CsvService.instance.exportProducts(
+        templateOnly: templateOnly,
+      );
       final filename = templateOnly
           ? 'waraqatak_products_template.csv'
           : 'waraqatak_products_${DateTime.now().millisecondsSinceEpoch}.csv';
@@ -70,7 +75,10 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
       if (!mounted) return;
       AppSnackBar.show(
         context,
-        ErrorUtils.getFriendlyErrorMessage(e, l10n: AppLocalizations.of(context)),
+        ErrorUtils.getFriendlyErrorMessage(
+          e,
+          l10n: AppLocalizations.of(context),
+        ),
         severity: AppSnackBarSeverity.error,
       );
     } finally {
@@ -78,13 +86,49 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
     }
   }
 
+  /// S4-12: customers/suppliers from CSV (preview count, then apply).
+  Future<void> _importContacts() async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final file = await FilePicker.pickFile(type: FileType.any);
+      if (file == null) return;
+      final rows = await ContactImportService.preview(await file.readAsBytes());
+      if (!mounted) return;
+      final ok = rows.where((r) => r.contact != null).length;
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(l10n.importContactsCsv),
+          content: Text(l10n.importContactsSummary(ok, rows.length - ok)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: ok == 0 ? null : () => Navigator.pop(ctx, true),
+              child: Text(l10n.save),
+            ),
+          ],
+        ),
+      );
+      if (go != true) return;
+      await ContactImportService.apply(rows);
+    } catch (e) {
+      if (!mounted) return;
+      AppSnackBar.show(
+        context,
+        ErrorUtils.getFriendlyErrorMessage(e, l10n: l10n),
+        severity: AppSnackBarSeverity.error,
+      );
+    }
+  }
+
   Future<void> _pickAndPreviewCsv() async {
     final l10n = AppLocalizations.of(context);
     setState(() => _loading = true);
     try {
-      final file = await FilePicker.pickFile(
-        type: FileType.any,
-      );
+      final file = await FilePicker.pickFile(type: FileType.any);
 
       if (file == null) {
         setState(() => _loading = false);
@@ -107,7 +151,10 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
         setState(() => _loading = false);
         AppSnackBar.show(
           context,
-          ErrorUtils.getFriendlyErrorMessage(e, l10n: AppLocalizations.of(context)),
+          ErrorUtils.getFriendlyErrorMessage(
+            e,
+            l10n: AppLocalizations.of(context),
+          ),
           severity: AppSnackBarSeverity.error,
         );
       }
@@ -160,9 +207,7 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
     final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.csvImportExportTitle),
-      ),
+      appBar: AppBar(title: Text(l10n.csvImportExportTitle)),
       body: ResponsiveCenter(
         child: _loading
             ? const Center(child: CircularProgressIndicator())
@@ -175,7 +220,9 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
                     Card(
                       elevation: 0,
                       color: cs.surfaceContainerLow,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Column(
@@ -183,11 +230,17 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
                           children: [
                             Row(
                               children: [
-                                Icon(Icons.file_upload_outlined, color: cs.primary),
+                                Icon(
+                                  Icons.file_upload_outlined,
+                                  color: cs.primary,
+                                ),
                                 const SizedBox(width: 8),
                                 Text(
                                   l10n.exportProductsCsv,
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
                                 ),
                               ],
                             ),
@@ -196,14 +249,16 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
                               children: [
                                 Expanded(
                                   child: FilledButton.icon(
-                                    onPressed: () => _exportProducts(templateOnly: false),
+                                    onPressed: () =>
+                                        _exportProducts(templateOnly: false),
                                     icon: const Icon(Icons.download_rounded),
                                     label: Text(l10n.exportProductsCsv),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 OutlinedButton.icon(
-                                  onPressed: () => _exportProducts(templateOnly: true),
+                                  onPressed: () =>
+                                      _exportProducts(templateOnly: true),
                                   icon: const Icon(Icons.description_outlined),
                                   label: Text(l10n.downloadTemplate),
                                 ),
@@ -220,7 +275,9 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
                     Card(
                       elevation: 0,
                       color: cs.surfaceContainerLow,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Column(
@@ -228,11 +285,17 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
                           children: [
                             Row(
                               children: [
-                                Icon(Icons.file_download_outlined, color: cs.tertiary),
+                                Icon(
+                                  Icons.file_download_outlined,
+                                  color: cs.tertiary,
+                                ),
                                 const SizedBox(width: 8),
                                 Text(
                                   l10n.importProductsCsv,
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
                                 ),
                               ],
                             ),
@@ -241,18 +304,39 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: AppStatusColors.bg(context, AppStatus.warning),
+                                color: AppStatusColors.bg(
+                                  context,
+                                  AppStatus.warning,
+                                ),
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: AppStatusColors.border(context, AppStatus.warning)),
+                                border: Border.all(
+                                  color: AppStatusColors.border(
+                                    context,
+                                    AppStatus.warning,
+                                  ),
+                                ),
                               ),
                               child: Row(
                                 children: [
-                                  Icon(Icons.info_outline, color: AppStatusColors.fg(context, AppStatus.warning), size: 20),
+                                  Icon(
+                                    Icons.info_outline,
+                                    color: AppStatusColors.fg(
+                                      context,
+                                      AppStatus.warning,
+                                    ),
+                                    size: 20,
+                                  ),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
                                       l10n.csvStockInfoNotice,
-                                      style: TextStyle(fontSize: 11, color: AppStatusColors.fg(context, AppStatus.warning)),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: AppStatusColors.fg(
+                                          context,
+                                          AppStatus.warning,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -265,6 +349,12 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
                               icon: const Icon(Icons.attach_file),
                               label: Text(l10n.selectCsvFile),
                             ),
+                            const SizedBox(height: 8),
+                            OutlinedButton.icon(
+                              onPressed: _importContacts,
+                              icon: const Icon(Icons.people_outline),
+                              label: Text(l10n.importContactsCsv),
+                            ),
                           ],
                         ),
                       ),
@@ -276,7 +366,9 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
                       Card(
                         elevation: 0,
                         color: cs.surfaceContainerLow,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                         child: Padding(
                           padding: const EdgeInsets.all(16),
                           child: Column(
@@ -284,15 +376,37 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
                             children: [
                               Text(
                                 l10n.previewImport,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
                               ),
                               const SizedBox(height: 8),
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceAround,
                                 children: [
-                                  _statChip(l10n.validRows, '${_preview!.validNewCount}', color: AppStatusColors.fg(context, AppStatus.success)),
-                                  _statChip(l10n.duplicateHandling, '${_preview!.existingCount}', color: AppStatusColors.fg(context, AppStatus.info)),
-                                  _statChip(l10n.invalidRows, '${_preview!.errorCount}', color: cs.error),
+                                  _statChip(
+                                    l10n.validRows,
+                                    '${_preview!.validNewCount}',
+                                    color: AppStatusColors.fg(
+                                      context,
+                                      AppStatus.success,
+                                    ),
+                                  ),
+                                  _statChip(
+                                    l10n.duplicateHandling,
+                                    '${_preview!.existingCount}',
+                                    color: AppStatusColors.fg(
+                                      context,
+                                      AppStatus.info,
+                                    ),
+                                  ),
+                                  _statChip(
+                                    l10n.invalidRows,
+                                    '${_preview!.errorCount}',
+                                    color: cs.error,
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 16),
@@ -315,7 +429,8 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
                                   ),
                                 ],
                                 onChanged: (val) {
-                                  if (val != null) setState(() => _strategy = val);
+                                  if (val != null)
+                                    setState(() => _strategy = val);
                                 },
                               ),
 
@@ -326,17 +441,22 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
                                 height: 200,
                                 child: ListView.separated(
                                   itemCount: _preview!.rows.length.clamp(0, 50),
-                                  separatorBuilder: (_, __) => const Divider(height: 1),
+                                  separatorBuilder: (_, __) =>
+                                      const Divider(height: 1),
                                   itemBuilder: (ctx, idx) {
                                     final r = _preview!.rows[idx];
                                     return ListTile(
                                       dense: true,
                                       title: Text(
-                                        r.name.isEmpty ? l10n.invalidRow : r.name,
+                                        r.name.isEmpty
+                                            ? l10n.invalidRow
+                                            : r.name,
                                         style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 12,
-                                          color: r.isValid ? cs.onSurface : cs.error,
+                                          color: r.isValid
+                                              ? cs.onSurface
+                                              : cs.error,
                                         ),
                                       ),
                                       subtitle: Text(
@@ -344,12 +464,26 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
                                             '${l10n.price}: ${r.salePrice} • ${r.isExisting ? l10n.existingProductTag : l10n.newProductTag}',
                                         style: TextStyle(
                                           fontSize: 11,
-                                          color: r.isValid ? cs.onSurfaceVariant : cs.error,
+                                          color: r.isValid
+                                              ? cs.onSurfaceVariant
+                                              : cs.error,
                                         ),
                                       ),
                                       trailing: Icon(
-                                        r.isValid ? Icons.check_circle : Icons.error,
-                                        color: r.isValid ? (r.isExisting ? AppStatusColors.fg(context, AppStatus.info) : AppStatusColors.fg(context, AppStatus.success)) : cs.error,
+                                        r.isValid
+                                            ? Icons.check_circle
+                                            : Icons.error,
+                                        color: r.isValid
+                                            ? (r.isExisting
+                                                  ? AppStatusColors.fg(
+                                                      context,
+                                                      AppStatus.info,
+                                                    )
+                                                  : AppStatusColors.fg(
+                                                      context,
+                                                      AppStatus.success,
+                                                    ))
+                                            : cs.error,
                                         size: 16,
                                       ),
                                     );
@@ -360,7 +494,9 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
                               const SizedBox(height: 16),
 
                               FilledButton.icon(
-                                onPressed: _preview!.canImport ? _confirmAndImport : null,
+                                onPressed: _preview!.canImport
+                                    ? _confirmAndImport
+                                    : null,
                                 icon: const Icon(Icons.check),
                                 label: Text(l10n.confirmImport),
                               ),
@@ -375,7 +511,9 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
                       const SizedBox(height: 16),
                       Card(
                         color: AppStatusColors.bg(context, AppStatus.success),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                         child: Padding(
                           padding: const EdgeInsets.all(16),
                           child: Column(
@@ -383,29 +521,47 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
                             children: [
                               Row(
                                 children: [
-                                  Icon(Icons.check_circle, color: AppStatusColors.fg(context, AppStatus.success)),
+                                  Icon(
+                                    Icons.check_circle,
+                                    color: AppStatusColors.fg(
+                                      context,
+                                      AppStatus.success,
+                                    ),
+                                  ),
                                   const SizedBox(width: 8),
                                   Text(
                                     l10n.importSummary,
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 14,
-                                      color: AppStatusColors.fg(context, AppStatus.success),
+                                      color: AppStatusColors.fg(
+                                        context,
+                                        AppStatus.success,
+                                      ),
                                     ),
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 8),
-                              Text('${l10n.importedCount}: ${_lastResult!.importedCount}'),
-                              Text('${l10n.updatedCount}: ${_lastResult!.updatedCount}'),
-                              Text('${l10n.skippedCount}: ${_lastResult!.skippedCount}'),
+                              Text(
+                                '${l10n.importedCount}: ${_lastResult!.importedCount}',
+                              ),
+                              Text(
+                                '${l10n.updatedCount}: ${_lastResult!.updatedCount}',
+                              ),
+                              Text(
+                                '${l10n.skippedCount}: ${_lastResult!.skippedCount}',
+                              ),
                               if (_lastResult!.skippedReferenceFields > 0)
                                 Text(
                                   l10n.csvSkippedReference(
                                     _lastResult!.skippedReferenceFields,
                                   ),
                                   style: TextStyle(
-                                    color: AppStatusColors.fg(context, AppStatus.warning),
+                                    color: AppStatusColors.fg(
+                                      context,
+                                      AppStatus.warning,
+                                    ),
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -424,8 +580,21 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
   Widget _statChip(String label, String value, {Color? color}) {
     return Column(
       children: [
-        Text(value, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: color)),
-        Text(label, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        Text(
+          value,
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+            color: color,
+          ),
+        ),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
       ],
     );
   }
