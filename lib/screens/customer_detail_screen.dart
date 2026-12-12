@@ -10,6 +10,9 @@ import '../models/document_status.dart';
 import 'contact_form_screen.dart';
 import 'document_detail_screen.dart';
 import 'invoice_screen.dart';
+import 'voucher_screen.dart';
+import '../services/access/permission_registry.dart';
+import '../widgets/access/permission_gate.dart';
 import 'purchase_screen.dart';
 import '../services/feature_access.dart';
 import '../services/license_service.dart';
@@ -141,6 +144,21 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     if (mounted) {
       _load();
     }
+  }
+
+  Future<void> _openPaymentVoucher() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => VoucherScreen(
+          type: _isSupplier
+              ? VoucherType.expenseVoucher
+              : VoucherType.paymentReceipt,
+          preselectedContact: _contact,
+        ),
+      ),
+    );
+    if (mounted) _load();
   }
 
   Future<void> _openStatement() =>
@@ -500,6 +518,29 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
               _isSupplier ? Icons.shopping_cart_outlined : Icons.receipt_long,
             ),
             label: Text(_isSupplier ? l10n.newPurchase : l10n.createInvoice),
+          ),
+        ),
+        // UX-1 C-02: the most frequent action for a debtor: receive a
+        // payment (pay, for a supplier) with the contact already chosen.
+        PermissionGate(
+          permission: PermissionRegistry.vouchersCreate,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(top: 8),
+            child: SizedBox(
+              height: 48,
+              child: OutlinedButton.icon(
+                key: const ValueKey('contact_receive_payment'),
+                onPressed: _openPaymentVoucher,
+                icon: Icon(
+                  _isSupplier ? Icons.call_made_rounded : Icons.call_received,
+                ),
+                label: Text(
+                  _isSupplier
+                      ? l10n.paySupplierAction
+                      : l10n.receivePaymentAction,
+                ),
+              ),
+            ),
           ),
         ),
         // S2-07: suppliers get the mirror statement.

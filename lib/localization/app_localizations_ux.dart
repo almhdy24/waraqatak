@@ -131,4 +131,8 @@ extension UxStrings on AppLocalizations {
   String get newSupplierTitle => _t('مورد جديد', 'New supplier');
   String get contactNameLabel => _t('الاسم', 'Name');
   String get contactNameRequired => _t('اكتب الاسم', 'Enter the name');
+
+  // Batch 1 C-02
+  String get receivePaymentAction => _t('استلام دفعة', 'Receive payment');
+  String get paySupplierAction => _t('دفع للمورد', 'Pay supplier');
 }

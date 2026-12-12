@@ -228,10 +228,7 @@ void main() {
       await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
-      expect(
-        find.textContaining('المبلغ أكبر من المستحق'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('المبلغ أكبر من المستحق'), findsOneWidget);
 
       // Now scroll back up and tap the full balance shortcut to fix the amount
       await tester.drag(find.byType(ListView).first, const Offset(0, 600));
@@ -246,10 +243,34 @@ void main() {
 
       // Amount is now 3,500 and overpayment error is resolved
       expect(find.text(NumberInput.formatForInput(3500)), findsOneWidget);
-      expect(
-        find.textContaining('المبلغ أكبر من المستحق'),
-        findsNothing,
-      );
+      expect(find.textContaining('المبلغ أكبر من المستحق'), findsNothing);
     },
   );
+
+  // UX-1 C-02: «استلام دفعة» on the customer opens the receipt with the
+  // customer already chosen and the balance shortcut ready.
+  testWidgets('Voucher screen: preselected customer shows its balance', (
+    tester,
+  ) async {
+    final l10n = AppLocalizations('ar');
+    await tester.pumpWidget(
+      buildApp(
+        VoucherScreen(
+          type: VoucherType.paymentReceipt,
+          preselectedContact: customerWithDebt,
+        ),
+      ),
+    );
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 60)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('عميل آجل'), findsWidgets);
+    expect(
+      find.widgetWithText(TextButton, l10n.voucherPayFullBalance),
+      findsOneWidget,
+    );
+  });
 }

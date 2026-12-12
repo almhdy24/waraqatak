@@ -27,7 +27,10 @@ enum VoucherType { paymentReceipt, expenseVoucher }
 
 class VoucherScreen extends StatefulWidget {
   final VoucherType type;
-  const VoucherScreen({super.key, required this.type});
+
+  /// UX-1 C-02: opened from a customer / supplier (receive / pay).
+  final Contact? preselectedContact;
+  const VoucherScreen({super.key, required this.type, this.preselectedContact});
 
   @override
   State<VoucherScreen> createState() => _VoucherScreenState();
@@ -60,7 +63,8 @@ class _VoucherScreenState extends State<VoucherScreen> {
   bool get isReceipt => widget.type == VoucherType.paymentReceipt;
 
   bool get _isDirty =>
-      _selectedContact != null ||
+      (_selectedContact != null &&
+          _selectedContact?.id != widget.preselectedContact?.id) ||
       _amountController.text.isNotEmpty ||
       _reasonController.text.isNotEmpty;
 
@@ -79,6 +83,8 @@ class _VoucherScreenState extends State<VoucherScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedContact = widget.preselectedContact;
+    _contactName = widget.preselectedContact?.name;
     _amountController.addListener(() {
       if (mounted) setState(() {});
     });
@@ -538,6 +544,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
                         ),
                         const SizedBox(height: 12),
                         ContactAutocompleteField(
+                          initialContact: widget.preselectedContact,
                           label: contactHint,
                           type: contactType,
                           onContactChanged: (contact) {
