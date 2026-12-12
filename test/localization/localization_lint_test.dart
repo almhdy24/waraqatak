@@ -93,4 +93,53 @@ void main() {
     }
     expect(bad, isEmpty);
   });
+
+  // L10N-AR glossary (docs/GLOSSARY_AR.md): one term per concept.
+  test('glossary: avoided Arabic terms do not come back', () {
+    const avoided = {
+      'صنف': 'منتج / بند',
+      'أصناف': 'منتجات',
+      'زبون': 'عميل',
+      'سند قبض': 'إيصال دفع',
+      'سندات قبض': 'إيصالات دفع',
+      'سند صرف': 'سند مصروف',
+      'مديونية': 'المستحق على العميل',
+      'ميجابايت': 'ميغابايت',
+      'وثائق': 'مستندات',
+      'حاول مجدداً': 'حاول مرة أخرى',
+      'يرجى': 'imperative verb',
+      'يُرجى': 'imperative verb',
+    };
+    final bad = <String>[];
+    for (final s in arabic) {
+      for (final term in avoided.keys) {
+        if (s.contains(term)) bad.add('$term -> ${avoided[term]} in: $s');
+      }
+    }
+    expect(bad, isEmpty);
+  });
+
+  test('glossary: cancelled is written ملغى, not ملغي', () {
+    expect(
+      arabic.where((s) => RegExp(r'(^|\s)ملغي($|\s)').hasMatch(s)),
+      isEmpty,
+    );
+  });
+
+  test('glossary: Arabic texts quote with « », not straight quotes', () {
+    expect(arabic.where((s) => s.contains('"') || s.contains(r"\'")), isEmpty);
+  });
+
+  test('glossary: no bare count before a singular noun', () {
+    // «5 فاتورة» is wrong Arabic for 3..10; use _plural or «النص: 5».
+    final re = RegExp(
+      r'\$\{?_?\w*(\(\w+\))?\}? (فاتورة|منتج|عميل|وردية|قسط|شيك|سند|بند|حساب|مستند|سعر|صورة|حركة|يوم)(\s|$|[.،])',
+    );
+    // `_plural(other:)` forms (100+) correctly keep the singular noun.
+    const pluralOtherForms = {r'$n بند', r'~$days يوم'};
+    expect(
+      arabic.where((s) => re.hasMatch(s) && !pluralOtherForms.contains(s)),
+      isEmpty,
+    );
+  });
 }

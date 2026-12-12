@@ -87,9 +87,9 @@
 |---|---|---|---|
 | 1 Glossary | DONE | (glossary commit) | docs/GLOSSARY_AR.md, D-L10N-AR |
 | 2 Audit | DONE | - | 2396 _t pairs extracted and read; hard-coded Arabic in lib/ scanned (license notifications, repair service) |
-| 3 Fix AR | IN PROGRESS | | |
-| 4 Fix EN | IN PROGRESS | | |
-| 5 Verify (lint, compliance, analyze, CI) | TODO | | |
+| 3 Fix AR | DONE | 398b35f..ac27bb3 | 185 Arabic strings changed in l10n (+3 non-_t literals), 16 license notifications, 33 repair-service lines; 2 call sites (trial days label) |
+| 4 Fix EN | DONE | same commits | 79 English strings aligned (bill->invoice, receipts, counts, "(s)" forms) |
+| 5 Verify | IN PROGRESS | | local: lint (+4 glossary guards), quality, plural, phase_5a, images parity, hardcoded_text guard, screen_policy guard, error_utils, license_redesign, subscription_landing, repair service, diagnostic screen, app_notifications: PASS; play compliance OK; dart analyze clean. CI pending |
 
 ## Decisions
 

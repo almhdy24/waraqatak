@@ -4769,7 +4769,7 @@ class AppLocalizations {
     '$count attempts remaining before temporary lockout',
   );
   String errDeviceThrottled(String duration) => _t(
-    'تجاوزت عدد المحاولات المسموح على هذا الجهاز. حاول مرة أخرى بعد $duration',
+    'تجاوزت عدد المحاولات المسموح به على هذا الجهاز. حاول مرة أخرى بعد $duration',
     'Too many attempts on this device. Try again in $duration.',
   );
   String get errNoPasswordSet => _t(
