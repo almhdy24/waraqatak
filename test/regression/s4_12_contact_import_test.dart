@@ -92,4 +92,18 @@ void main() {
       hasLength(1),
     );
   });
+
+  test('S4-R: Windows-1256 file (Arabic Excel CSV) and the export formula '
+      'prefix are read back as written', () async {
+    // 'name,type,notes\nعلي,مورد,'=x\n' encoded as Windows-1256
+    final bytes = Uint8List.fromList([
+      110, 97, 109, 101, 44, 116, 121, 112, 101, 44, 110, 111, 116, 101, //
+      115, 10, 218, 225, 237, 44, 227, 230, 209, 207, 44, 39, 61, 120, 10,
+    ]);
+    final p = await ContactImportService.preview(bytes);
+    expect(p.single.issue, isNull);
+    expect(p.single.contact!.name, 'علي');
+    expect(p.single.contact!.type, 'supplier');
+    expect(p.single.contact!.notes, '=x');
+  });
 }

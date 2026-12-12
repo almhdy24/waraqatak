@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import '../database/database_helper.dart';
@@ -47,9 +46,9 @@ class ContactImportService {
   }
 
   static Future<List<ContactImportRow>> preview(Uint8List bytes) async {
-    final text = utf8
-        .decode(bytes, allowMalformed: true)
-        .replaceFirst('\uFEFF', '');
+    // UTF-8, else Windows-1256 (Arabic Excel "CSV"), like the products
+    // import; a lenient UTF-8 decode turned such names into '\uFFFD'.
+    final text = CsvService.decodeCsvBytes(bytes).replaceFirst('\uFEFF', '');
     final rows = CsvService.parseCsv(text);
     if (rows.isEmpty) return const [];
     final header = [for (final h in rows.first) h.trim().toLowerCase()];
@@ -63,7 +62,9 @@ class ContactImportService {
     final idx = {for (final k in _aliases.keys) k: col(k)};
     String cell(List<String> r, String k) {
       final i = idx[k];
-      return i == null || i >= r.length ? '' : r[i].trim();
+      return i == null || i >= r.length
+          ? ''
+          : CsvService.unescapeFormulaPrefix(r[i].trim());
     }
 
     final db = await DatabaseHelper.instance.database;
