@@ -257,16 +257,21 @@ class AppLocalizations {
   String get entryManual => _t('قيد يدوي', 'Manual entry');
   // S3-10: VAT return
   String get vatReturnTitle => _t('إقرار ضريبة القيمة المضافة', 'VAT return');
-  String get vatOutputTax => _t('ضريبة المخرجات (المبيعات)', 'Output tax (sales)');
-  String get vatInputTax => _t('ضريبة المدخلات (المشتريات)', 'Input tax (purchases)');
+  String get vatReturnSubtitle => _t(
+    'ضريبة المخرجات والمدخلات والتسويات والصافي المستحق من الدفاتر',
+    'Output and input tax, adjustments and net payable from the books',
+  );
+  String get vatOutputTax =>
+      _t('ضريبة المخرجات (المبيعات)', 'Output tax (sales)');
+  String get vatInputTax =>
+      _t('ضريبة المدخلات (المشتريات)', 'Input tax (purchases)');
   String get vatSalesReturnsTax =>
       _t('ضريبة مردودات المبيعات', 'Tax on sales returns');
   String get vatPurchaseReturnsTax =>
       _t('ضريبة مردودات المشتريات', 'Tax on purchase returns');
   String get vatOtherAdjustments =>
       _t('تسويات أخرى (قيود)', 'Other adjustments (entries)');
-  String get vatNetPayable =>
-      _t('صافي الضريبة المستحقة', 'Net VAT payable');
+  String get vatNetPayable => _t('صافي الضريبة المستحقة', 'Net VAT payable');
   String get vatBookNetChange =>
       _t('حركة الدفاتر (2120 - 1150)', 'Book movement (2120 - 1150)');
   String get vatReturnsNotNetted => _t(

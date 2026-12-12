@@ -41,6 +41,7 @@ import '../../screens/reports/purchases_report_screen.dart';
 import '../../screens/reports/sales_report_screen.dart';
 import '../../screens/reports/supplier_report_screen.dart';
 import '../../screens/reports/tax_discount_report_screen.dart';
+import '../../screens/reports/vat_return_screen.dart';
 import '../../screens/reports/expense_categories_report_screen.dart';
 import '../../screens/cash_shift_screen.dart';
 import '../../screens/installments_screen.dart';
@@ -279,6 +280,9 @@ abstract final class ScreenAccessPolicy {
     TaxDiscountReportScreen: const ScreenPolicy.require(
       PermissionRegistry.reportsViewFinancials,
     ),
+    VatReturnScreen: const ScreenPolicy.require(
+      PermissionRegistry.reportsViewFinancials,
+    ), // S3-10
     ExpenseCategoriesReportScreen: const ScreenPolicy.require(
       PermissionRegistry.expensesView,
     ),
