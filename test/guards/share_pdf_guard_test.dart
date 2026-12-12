@@ -18,6 +18,8 @@ void main() {
       'lib/services/thermal/thermal_receipt_export.dart',
       'lib/services/thermal/printer_transport.dart',
       'lib/screens/document_detail_screen.dart',
+      // The runtime guard that rejects ESC/POS names.
+      'lib/services/pdf/pdf_share_file.dart',
     };
     final pattern = RegExp(
       r'ThermalReceiptExport|ShareFilePrinterTransport|_escpos_',
@@ -33,10 +35,7 @@ void main() {
   });
 
   test('PDF share code never mentions ESC/POS, .bin or octet-stream', () {
-    for (final p in [
-      'lib/services/pdf_service.dart',
-      'lib/services/pdf/pdf_share_file.dart',
-    ]) {
+    for (final p in ['lib/services/pdf_service.dart']) {
       final src = File(p).readAsStringSync().replaceAll(
         RegExp(r'^\s*///.*$', multiLine: true),
         '',
