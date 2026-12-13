@@ -157,4 +157,5 @@
 - Local widget tests with SQLite run here (native assets copied from waraqatak-main); wrap DB calls inside testWidgets in tester.runAsync.
 - Nothing was run on a real device.
 - CI: ux/tablet green (49044527028). ux/accounting-clarity run 49045140210 failed only on ux_contact_picker_test inline-add (DB insert not finished within the fixed settle on the CI runner; timing, not behaviour): test now waits until the contact is picked (up to 40 settles).
+- CI: ux/accounting-clarity green (49045983172, e4797b9). All four pushed branches green at their heads except ux/polish (not started).
 
