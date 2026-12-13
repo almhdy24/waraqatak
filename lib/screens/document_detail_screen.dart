@@ -762,7 +762,16 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         returnType != null &&
         _hasReturnable &&
         AccessGuard.can(DocumentService.returnPermissionFor(returnType));
-    final canCancel = !isCancelled && !isDraft;
+    // UX-1 D-05: offered only to users the service will let cancel (same
+    // rule as DatabaseHelper.cancelDocument).
+    final canCancel =
+        !isCancelled &&
+        !isDraft &&
+        AccessGuard.can(
+          doc.type == 'purchase' || doc.type == DocumentTypes.purchaseReturn
+              ? PermissionRegistry.purchasesCancel
+              : PermissionRegistry.salesCancel,
+        );
     final canApplyDeposit =
         ApplyDepositDialog.eligible(
           doc,
