@@ -296,6 +296,13 @@ class _HeldCart {
 
 class _QuickSaleScreenState extends State<QuickSaleScreen> {
   final _cart = PosCart();
+
+  /// UX-1 P-03: products + cart side by side from 600 dp (portrait
+  /// tablets, landscape phones); the cart takes 40% clamped to 320..420.
+  static const double twoPaneMinWidth = 600;
+  static double cartPaneWidth(double screenWidth) =>
+      (screenWidth * 0.4).clamp(320.0, 420.0);
+
   final _searchCtrl = TextEditingController();
   // UX-1 P-02: the search keeps focus for fast typing / barcode wedges.
   final _searchFocus = FocusNode();
@@ -1182,7 +1189,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
             )
           : 0.0;
       HapticFeedback.mediumImpact();
-      if (MediaQuery.sizeOf(context).width < 840) {
+      if (MediaQuery.sizeOf(context).width < twoPaneMinWidth) {
         Navigator.of(
           context,
         ).popUntil((r) => r is! PopupRoute); // close cart sheet
@@ -1297,7 +1304,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final wide = MediaQuery.sizeOf(context).width >= 840;
+    final wide = MediaQuery.sizeOf(context).width >= twoPaneMinWidth;
 
     return PopScope(
       canPop: _cart.isEmpty || _saving,
@@ -1431,7 +1438,10 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                 children: [
                   Expanded(child: _productPicker(l10n)),
                   const VerticalDivider(width: 1),
-                  SizedBox(width: 400, child: _cartPanel(l10n)),
+                  SizedBox(
+                    width: cartPaneWidth(MediaQuery.sizeOf(context).width),
+                    child: _cartPanel(l10n),
+                  ),
                 ],
               )
             : Column(

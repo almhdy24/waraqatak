@@ -160,4 +160,38 @@ void main() {
     expect(focused(), isTrue);
     expect(tester.widget<TextField>(field).controller!.text, isEmpty);
   });
+
+  // UX-1 P-03: a 700 dp portrait tablet gets the two-pane layout (no
+  // "view cart" sheet button), a 360 dp phone does not.
+  for (final (width, twoPane) in [(700.0, true), (360.0, false)]) {
+    testWidgets('two-pane at $width dp: $twoPane', (tester) async {
+      tester.view.physicalSize = Size(width, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final l10n = AppLocalizations('ar');
+      await tester.pumpWidget(buildApp(const QuickSaleScreen(), 1.0));
+      await tester.pump();
+      for (
+        var i = 0;
+        i < 20 && find.byType(PosProductTile).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+      }
+      await tester.tap(find.byType(PosProductTile).first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        find.text(l10n.posViewCart),
+        twoPane ? findsNothing : findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('pos_cart_scroll')),
+        twoPane ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 }
