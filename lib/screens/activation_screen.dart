@@ -476,7 +476,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     if (plan.originalPriceSdg != null) ...[
                       const SizedBox(width: 6),
                       Text(
-                        l10n.originalAnnualPriceCrossing,
+                        '${SubscriptionPlan.formatSdg(plan.originalPriceSdg!)} ${l10n.planCurrencySdg}',
                         style: textTheme.bodyMedium?.copyWith(
                           decoration: TextDecoration.lineThrough,
                           decorationColor: cs.error,
@@ -490,7 +490,8 @@ class _ActivationScreenState extends State<ActivationScreen> {
                 ),
 
                 // Badges Row (Savings, Discount %, Monthly Equivalent)
-                if (plan.savingsSdg != null || plan.discountPercent != null) ...[
+                if (plan.savingsSdg != null ||
+                    plan.discountPercent != null) ...[
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 6,
@@ -503,18 +504,20 @@ class _ActivationScreenState extends State<ActivationScreen> {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF1B5E20).withValues(alpha: 0.12),
+                            color: const Color(
+                              0xFF1B5E20,
+                            ).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
-                              color: const Color(0xFF2E7D32).withValues(alpha: 0.4),
+                              color: const Color(
+                                0xFF2E7D32,
+                              ).withValues(alpha: 0.4),
                             ),
                           ),
                           child: Text(
-                            plan.id == '1_year'
-                                ? l10n.save60kBadge
-                                : plan.id == '6_months'
-                                    ? l10n.save20kBadge
-                                    : l10n.save5kBadge,
+                            l10n.planSavings(
+                              SubscriptionPlan.formatSdg(plan.savingsSdg!),
+                            ),
                             style: textTheme.labelSmall?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: const Color(0xFF2E7D32),
@@ -532,7 +535,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            l10n.discount33PercentBadge,
+                            l10n.planDiscount(plan.discountPercent!),
                             style: textTheme.labelSmall?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: cs.onErrorContainer,
@@ -550,7 +553,11 @@ class _ActivationScreenState extends State<ActivationScreen> {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            l10n.equivalentMonthly10k,
+                            l10n.planMonthlyEquivalent(
+                              SubscriptionPlan.formatSdg(
+                                plan.monthlyEquivalentSdg!,
+                              ),
+                            ),
                             style: textTheme.labelSmall?.copyWith(
                               fontWeight: FontWeight.w600,
                               color: cs.onSurfaceVariant,

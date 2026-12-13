@@ -210,3 +210,16 @@
 ## Analytics SDK phase (feat/analytics-sdk)
 - Phase 0 recon DONE: see docs/RECON_ANALYTICS.md.
 - Phase 5 DONE: vendored SDK 1.3.0, first_open + install referrer (Kotlin channel + gradle dep), install_id on trial/activation (consent-gated), new events; dart analyze clean on changed files; Play guard OK. CI must run flutter tests (guards + fakes updated).
+
+## ANALYTICS-2 (branch feat/analytics-v2, worktree ~/projects/waraqatak-analytics)
+Resumable checklist (tick + commit after each step):
+- [x] 0a Review license_service.dart change in 0c88a01 (kept, see D-AN2-0a)
+- [x] 0b ad796e9 cherry-picked (Play guard OK, subscription test + hardcoded guard green) (D-AN2-0b)
+- [ ] A docs/ANALYTICS_AUDIT.md
+- [ ] B1 v2 core: event contract/registries, queue, transport, per-event outcomes, opt-out clears queue (lib/services/analytics/v2/)
+- [ ] B2 screen tracking: RouteObserver + ScreenAccessPolicy registry, guard test
+- [ ] B3 sessions/first_open/referrer mapping, lifecycle flush
+- [ ] B4 milestones/flows/features/friction call sites
+- [ ] B5 Settings toggle wording (ar/en)
+- [ ] B6 docs/ANALYTICS.md + Data Safety notes in DECISIONS
+- [ ] V analyze, guards, tests, play compliance, CI green
