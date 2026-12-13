@@ -45,5 +45,17 @@ void main() {
     }
     expect(offenders, isEmpty);
   });
+
+  // UX-1 X-12: errors are shown friendly with a retry, never raw text.
+  test('no raw error text as a screen body', () {
+    final offenders = <String>[];
+    for (final f in Directory('lib/screens').listSync(recursive: true)) {
+      if (f is! File || !f.path.endsWith('.dart')) continue;
+      if (f.readAsStringSync().contains('Center(child: Text(_error')) {
+        offenders.add(f.path);
+      }
+    }
+    expect(offenders, isEmpty);
+  });
 }
 

@@ -8,6 +8,7 @@ import '../utils/error_utils.dart';
 import '../utils/format_utils.dart';
 import '../utils/money_utils.dart';
 import '../utils/number_input.dart';
+import '../widgets/app_empty_state.dart';
 import '../widgets/access/screen_access_gate.dart';
 import '../widgets/amount_field.dart';
 import '../widgets/app_error_state.dart';
@@ -127,7 +128,12 @@ class _ManualJournalScreenState extends State<ManualJournalScreen> {
               : _error != null
               ? AppErrorState(message: _error!, onRetry: _load)
               : _rows.isEmpty
-              ? Center(child: Text(l10n.noManualEntries))
+              ? AppEmptyState(
+                  icon: Icons.menu_book_outlined,
+                  title: l10n.noManualEntries,
+                  actionLabel: l10n.newManualEntry,
+                  onAction: _new,
+                )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
                   children: [

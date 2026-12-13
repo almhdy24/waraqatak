@@ -8,6 +8,7 @@ import '../utils/error_utils.dart';
 import '../utils/format_utils.dart';
 import '../utils/money_utils.dart';
 import '../utils/number_input.dart';
+import '../widgets/app_empty_state.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/access/screen_access_gate.dart';
 import '../widgets/amount_field.dart';
@@ -244,9 +245,11 @@ class _FixedAssetsScreenState extends State<FixedAssetsScreen> {
                     Text(l10n.fixedAssetsIntro),
                     const SizedBox(height: 8),
                     if (assets.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Center(child: Text(l10n.noFixedAssets)),
+                      AppEmptyState(
+                        icon: Icons.domain_outlined,
+                        title: l10n.noFixedAssets,
+                        actionLabel: l10n.newFixedAsset,
+                        onAction: _busy || _loading ? null : _register,
                       ),
                     for (final a in assets) _tile(a),
                   ],

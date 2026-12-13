@@ -13,6 +13,8 @@ import 'package:warqatek/models/contact.dart';
 import 'package:warqatek/models/product.dart';
 import 'package:warqatek/screens/customers_screen.dart';
 import 'package:warqatek/screens/document_detail_screen.dart';
+import 'package:warqatek/screens/manual_journal_screen.dart';
+import 'package:warqatek/widgets/app_empty_state.dart';
 import 'package:warqatek/screens/quick_sale_screen.dart';
 import 'package:warqatek/services/access/session_manager.dart';
 import 'package:warqatek/services/document_service.dart';
@@ -160,5 +162,19 @@ void main() {
     }
     expect(find.text(l10n.doneForDocument(number)), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));
+  });
+
+  // UX-1 X-12: an empty list says what to do next.
+  testWidgets('manual journal empty state offers the next action', (
+    tester,
+  ) async {
+    final l10n = AppLocalizations('ar');
+    await open(tester, const ManualJournalScreen());
+    final empty = find.byType(AppEmptyState);
+    expect(empty, findsOneWidget);
+    expect(
+      find.descendant(of: empty, matching: find.text(l10n.newManualEntry)),
+      findsOneWidget,
+    );
   });
 }
