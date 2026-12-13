@@ -157,6 +157,11 @@
 | B1.16 PR-02 inline product create | DONE | bd77e4e | POS empty result button + not-found snackbar action; item picker «إضافة «x» كمنتج» row; products.manage only; ProductFormScreen(initialName). Tests in ux_pos_cart_sheet_test, ux_product_picker_test |
 | B1.17 PR-01 product quick add | DONE | b05d233 | new product: type/units/tax-notes cards behind «تفاصيل إضافية»; «حفظ وإضافة آخر» (pushReplacement, caller gets first id). test/screens/ux_product_quick_add_test.dart. Guards + l10n + invariants + play compliance green locally |
 
+| B2.3 D-02 documents master-detail | DONE | 38954e7 | MasterDetailLayout (>= 840 dp body width): 380 dp list + DocumentDetailScreen in the pane (onClose instead of pop, onChanged refreshes list); remaining amount scales down in narrow tile. test/screens/ux_master_detail_test.dart |
+| B2.4 D-02 customers master-detail | DONE | 2177361 | same for customers/suppliers; selection cleared on tab switch/delete. Products NOT done: the tap opens the edit form (save/delete/dirty-guard pop the route); a pane form needs that reworked |
+| B2.5 AC-04 reconciliation layout | DONE | 5c48dc6 | pinned difference bar; >= 840 dp side by side, phone two tabs; delete tooltip + Undo (re-add). test/screens/ux_reconciliation_layout_test.dart |
+| B2.6 max content width | DONE | c51da13 | journal diff got ResponsiveCenter; guard test/guards/ux_content_width_guard_test.dart |
+
 #### UX-1 handoff (2026-12-13)
 - Branches (stacked, none merged): ux/home-polish (CI green 56a29a2) -> ux/less-typing (CI green 882a8c2) -> ux/tablet (P-03, N-01) -> ux/accounting-clarity (D-05, AC-02).
 - Next, in order: tablet D-02 master-detail (L), AC-04 reconciliation layout; accounting-clarity X-03 entry-point filtering + ScreenAccessGate on 7 screens, H-01/U-04 cashier home + template, P-04 open-shift check at POS entry, X-06 accounting effect line, X-07 basic wording, AC-01, AC-03, X-08, X-09 backup alert, U-01/U-02; then ux/polish (D-01 Documents FAB, X-10..X-14, P-07..P-09, H-04, D-08, N-03, R-01, R-02, RP-02, RP-03, S-03, ST-01, ST-02) and batch-1 leftovers (C-03, PR-01, PR-02, S-04, D-03 status chips).
