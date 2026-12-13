@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:share_plus/share_plus.dart';
@@ -17,10 +19,45 @@ import '../utils/print_settings.dart';
 import 'pdf/pdf_customer_statement_builder.dart';
 import 'pdf/pdf_document_builder.dart';
 import 'pdf/pdf_report_builder.dart';
+import 'pdf/pdf_share_file.dart';
 import 'package:printing/printing.dart';
 import 'analytics/analytics_service.dart';
 
 class PdfService {
+  /// Test hooks: where share files are written and who receives the share
+  /// request (the platform share sheet when null).
+  @visibleForTesting
+  static Directory? shareDirectoryOverride;
+  @visibleForTesting
+  static Future<void> Function(ShareParams params)? shareSinkOverride;
+
+  /// Single choke point for every PDF share: writes `<baseName>.pdf` to the
+  /// temp dir (rejecting non-PDF bytes, see [PdfShareFile]) and shares it as
+  /// `application/pdf`. Never used for ESC/POS printer files.
+  static Future<File> _sharePdfBytes(
+    Uint8List bytes, {
+    required String baseName,
+    String? text,
+  }) async {
+    final file = await PdfShareFile.write(
+      bytes: bytes,
+      baseName: baseName,
+      directory: shareDirectoryOverride,
+    );
+    final name = file.uri.pathSegments.last;
+    final params = ShareParams(
+      files: [XFile(file.path, mimeType: PdfShareFile.mimeType, name: name)],
+      text: text,
+    );
+    final sink = shareSinkOverride;
+    if (sink != null) {
+      await sink(params);
+    } else {
+      await SharePlus.instance.share(params);
+    }
+    return file;
+  }
+
   static Future<Uint8List> generateDocumentPdf({
     required Document doc,
     required Business business,
@@ -59,7 +96,7 @@ class PdfService {
     );
   }
 
-  static Future<void> sharePdf({
+  static Future<File> sharePdf({
     required Document doc,
     required Business business,
     Contact? contact,
@@ -79,17 +116,13 @@ class PdfService {
       paperSize: paperSize,
       sealSnapshot: sealSnapshot,
     );
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile.fromData(bytes, mimeType: 'application/pdf')],
-        fileNameOverrides: ['${safeFileName(doc.documentNumber)}.pdf'],
-      ),
-    );
+    final file = await _sharePdfBytes(bytes, baseName: doc.documentNumber);
     try {
       AnalyticsService.instance.track(AnalyticsEvent.pdfShared, {
         'kind': 'document',
       });
     } catch (_) {}
+    return file;
   }
 
   static Future<Uint8List> generateCustomerStatementPdf({
@@ -135,15 +168,7 @@ class PdfService {
 
     final baseName =
         'statement_${statement.contact.name}_${DateFormat('yyyyMMdd').format(statement.to)}';
-    final fileName = '${safeFileName(baseName)}.pdf';
-
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile.fromData(bytes, mimeType: 'application/pdf')],
-        fileNameOverrides: [fileName],
-        text: text,
-      ),
-    );
+    await _sharePdfBytes(bytes, baseName: baseName, text: text);
     try {
       AnalyticsService.instance.track(AnalyticsEvent.pdfShared, {
         'kind': 'statement',
@@ -215,15 +240,7 @@ class PdfService {
               ? fileName.substring(0, fileName.length - 4)
               : fileName)
         : '${data.title}_${DateFormat('yyyyMMdd').format(DateTime.now())}';
-    final safeName = '${safeFileName(rawBase)}.pdf';
-
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile.fromData(bytes, mimeType: 'application/pdf')],
-        fileNameOverrides: [safeName],
-        text: caption,
-      ),
-    );
+    await _sharePdfBytes(bytes, baseName: rawBase, text: caption);
     try {
       AnalyticsService.instance.track(AnalyticsEvent.pdfShared, {
         'kind': 'report',

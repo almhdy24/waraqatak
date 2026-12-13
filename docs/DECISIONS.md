@@ -352,3 +352,11 @@ A document never commits without its journal entries. A posting bug blocks the s
 - U-02: the role summary reads three permissions only (sales.create; payments.record or vouchers.create; reports.view_financials) — a hint, not the full list (the overrides sheet has that).
 - Files reformatted when touched (dart format): customers_screen, user_form_screen, stocktake_history_screen (formatter churn only).
 
+## D-FIX-SHARE — Share always sends a PDF (2026-12-12)
+
+- Root cause: the S2-11 overflow item "إيصال للطابعة الحرارية" opened the paper-width dialog and pushed raw ESC/POS bytes (`<NO>_escpos_mm80.bin`) through the system share sheet, so to the user it was indistinguishable from Share. The Share icon itself already built a PDF, but via in-memory `XFile.fromData` + name override.
+- Every PDF share (documents of all types, quick-sale receipt, customer statement, reports) now goes through `PdfService._sharePdfBytes` -> `PdfShareFile.write`: writes `<temp>/shared_pdf/<DOC-NUMBER>.pdf`, shares `XFile(path, mimeType: application/pdf)`. `PdfShareFile.assertSharable` rejects any name that is not `.pdf`, contains `escpos`/`.bin`, or bytes without the `%PDF` header (runtime guard); `test/guards/share_pdf_guard_test.dart` is the source guard.
+- Share keeps the existing page size rule (explicit size, else the user's default print size, default A4); the quick-sale receipt keeps its 80 mm receipt-style PDF. No paper-width dialog on Share.
+- The ESC/POS item stays as an explicit overflow action, relabelled "ملف خام للطابعة الحرارية" / "Thermal printer file (ESC/POS)"; its dialog title is «عرض الورق» / "Paper width" (GLOSSARY_AR.md is not on main). Print (system print dialog) is unchanged.
+- Merge note (2026-12-13, release/merge-all): GLOSSARY_AR.md is now on main; it has no printer-file term and reserves «إيصال» for «إيصال دفع», so the new labels («ملف خام للطابعة الحرارية», «عرض الورق») stand and agree with it.
+- Backup and attachment shares use real file paths whose extension gives share_plus the MIME type; left unchanged.
