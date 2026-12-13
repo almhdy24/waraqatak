@@ -156,4 +156,5 @@
 - Next, in order: tablet D-02 master-detail (L), AC-04 reconciliation layout; accounting-clarity X-03 entry-point filtering + ScreenAccessGate on 7 screens, H-01/U-04 cashier home + template, P-04 open-shift check at POS entry, X-06 accounting effect line, X-07 basic wording, AC-01, AC-03, X-08, X-09 backup alert, U-01/U-02; then ux/polish (D-01 Documents FAB, X-10..X-14, P-07..P-09, H-04, D-08, N-03, R-01, R-02, RP-02, RP-03, S-03, ST-01, ST-02) and batch-1 leftovers (C-03, PR-01, PR-02, S-04, D-03 status chips).
 - Local widget tests with SQLite run here (native assets copied from waraqatak-main); wrap DB calls inside testWidgets in tester.runAsync.
 - Nothing was run on a real device.
+- CI: ux/tablet green (49044527028). ux/accounting-clarity run 49045140210 failed only on ux_contact_picker_test inline-add (DB insert not finished within the fixed settle on the CI runner; timing, not behaviour): test now waits until the contact is picked (up to 40 settles).
 

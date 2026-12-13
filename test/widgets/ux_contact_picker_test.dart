@@ -140,7 +140,10 @@ void main() {
       '0933',
     );
     await tester.tap(find.byKey(const ValueKey('quick_contact_save')));
-    await settle(tester);
+    // Insert + read back are real DB I/O: wait for them (slow CI runners).
+    for (var i = 0; i < 40 && picked?.id == null; i++) {
+      await settle(tester);
+    }
     expect(picked?.id, isNotNull);
     expect(picked?.name, 'Zaid');
     final stored = await tester.runAsync(
