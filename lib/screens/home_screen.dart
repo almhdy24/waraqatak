@@ -9,7 +9,9 @@ import '../models/entitlement.dart';
 import '../services/business_alerts_service.dart';
 import '../services/feature_access.dart';
 import '../services/license_service.dart';
+import '../services/access/access_guard.dart';
 import '../services/access/permission_registry.dart';
+import '../services/access/session_manager.dart';
 import '../widgets/access/permission_gate.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/app_design_tokens.dart';
@@ -20,6 +22,7 @@ import '../widgets/app_loading_view.dart';
 import '../widgets/app_metric_card.dart';
 import '../widgets/app_section_header.dart';
 import '../widgets/app_status_colors.dart';
+import '../widgets/new_document_sheet.dart';
 import '../widgets/pro_upgrade_sheet.dart';
 import '../widgets/status_badge.dart';
 import 'activation_screen.dart';
@@ -27,21 +30,22 @@ import 'business_alerts_screen.dart';
 import 'cash_shift_screen.dart';
 import 'cheques_screen.dart';
 import 'business_setup_screen.dart';
-import 'custom_document_screen.dart';
 import 'document_detail_screen.dart';
+import 'documents_screen.dart';
 import 'invoice_screen.dart';
 import 'quick_sale_screen.dart';
 import 'inventory_screen.dart';
-import 'purchase_screen.dart';
-import 'quotation_screen.dart';
 import 'reports_screen.dart';
-import 'voucher_screen.dart';
 import 'notifications_inbox_screen.dart';
 import '../services/app_ops_service.dart';
 import '../widgets/responsive.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.onViewAllDocuments});
+
+  /// Switches the shell to the Documents tab (UX-1). When null (the screen
+  /// is pushed on its own) the Documents list is opened as a route.
+  final VoidCallback? onViewAllDocuments;
 
   @override
   HomeScreenState createState() => HomeScreenState();
@@ -150,6 +154,15 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  void _viewAllDocuments() {
+    final open = widget.onViewAllDocuments;
+    if (open != null) {
+      open();
+    } else {
+      _openScreen(const DocumentsScreen());
+    }
+  }
+
   Future<void> _openScreen(Widget screen) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
     if (mounted) _load();
@@ -210,80 +223,11 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  void _showOtherDocumentsSheet() {
-    final l10n = AppLocalizations.of(context);
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                l10n.createDocument,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.shopping_cart_outlined),
-              title: Text(l10n.purchase),
-              trailing: const ProBadge(),
-              onTap: () async {
-                Navigator.pop(ctx);
-                await _openProGated(
-                  Feature.purchases,
-                  () => _openScreen(const PurchaseScreen()),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.request_quote_outlined),
-              title: Text(l10n.quotation),
-              onTap: () {
-                Navigator.pop(ctx);
-                _openScreen(const QuotationScreen());
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.call_received),
-              title: Text(l10n.paymentReceipt),
-              onTap: () {
-                Navigator.pop(ctx);
-                _openScreen(
-                  const VoucherScreen(type: VoucherType.paymentReceipt),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.money_off),
-              title: Text(l10n.expenseVoucher),
-              onTap: () {
-                Navigator.pop(ctx);
-                _openScreen(
-                  const VoucherScreen(type: VoucherType.expenseVoucher),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.description_outlined),
-              title: Text(l10n.customDocument),
-              onTap: () {
-                Navigator.pop(ctx);
-                _openScreen(const CustomDocumentScreen());
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  void _showOtherDocumentsSheet() => NewDocumentSheet.show(
+    context,
+    open: _openScreen,
+    openProGated: _openProGated,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -297,10 +241,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (_error != null) {
       return Scaffold(
         body: ResponsiveCenter(
-          child: AppErrorState(
-            message: l10n.operationFailed,
-            onRetry: _load,
-          ),
+          child: AppErrorState(message: l10n.operationFailed, onRetry: _load),
         ),
       );
     }
@@ -351,7 +292,8 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       width: double.infinity,
                       height: 52,
                       child: FilledButton.icon(
-                        onPressed: () => _openScreen(const BusinessSetupScreen()),
+                        onPressed: () =>
+                            _openScreen(const BusinessSetupScreen()),
                         icon: const Icon(Icons.store_rounded),
                         label: Text(l10n.setupBusiness),
                       ),
@@ -380,6 +322,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final int lowStock = (d['lowStock'] as num?)?.toInt() ?? 0;
     final int outOfStock = (d['outOfStock'] as num?)?.toInt() ?? 0;
 
+    final canCreateInvoice = _can(PermissionRegistry.salesCreate);
+    final alertCount = _alerts.fold<int>(0, (s, a) => s + a.count);
+
     return Scaffold(
       appBar: AppBar(
         title: Text(_business!.name),
@@ -402,19 +347,32 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               );
             },
           ),
-          IconButton(
-            icon: const Icon(Icons.bar_chart_rounded),
-            tooltip: l10n.reports,
-            onPressed: () => _openScreen(const ReportsScreen()),
-          ),
         ],
       ),
+      // UX-1: «فاتورة جديدة» is the home primary action (same route as
+      // before), shown only to users allowed to create sales.
+      floatingActionButton: canCreateInvoice
+          ? FloatingActionButton.extended(
+              key: const ValueKey('home_new_invoice_fab'),
+              heroTag: 'home_new_invoice_fab',
+              onPressed: () => _openScreen(const InvoiceScreen()),
+              icon: const Icon(Icons.receipt_long),
+              label: Text(l10n.createInvoice),
+            )
+          : null,
       body: ResponsiveCenter(
         child: RefreshIndicator(
           onRefresh: _load,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
+            // Bottom room for the extended FAB so it never covers the last
+            // card.
+            padding: EdgeInsetsDirectional.fromSTEB(
+              _gap,
+              _gap,
+              _gap,
+              canCreateInvoice ? _fabClearance : _gap,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -422,59 +380,60 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 if (_buildSubscriptionBanner(l10n) case final banner?) banner,
 
                 // Quick actions
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 52),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () => _openScreen(const QuickSaleScreen()),
-                          icon: const Icon(Icons.point_of_sale),
-                          label: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              l10n.posQuickSale,
-                              style: const TextStyle(fontSize: 16),
+                // UX-1 X-03: only actions this user may complete.
+                if (canCreateInvoice || _canAnyOtherDocument)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 52),
+                    child: Row(
+                      children: [
+                        if (canCreateInvoice)
+                          Expanded(
+                            key: const ValueKey('home_quick_sale'),
+                            child: FilledButton.icon(
+                              onPressed: () =>
+                                  _openScreen(const QuickSaleScreen()),
+                              icon: const Icon(Icons.point_of_sale),
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  l10n.posQuickSale,
+                                  style: const TextStyle(fontSize: 16),
+                                ),
+                              ),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: primaryColor,
+                                foregroundColor: Theme.of(
+                                  context,
+                                ).colorScheme.onPrimary,
+                              ),
                             ),
                           ),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: primaryColor,
-                            foregroundColor: Theme.of(
-                              context,
-                            ).colorScheme.onPrimary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: FilledButton.tonalIcon(
-                          onPressed: () => _openScreen(const InvoiceScreen()),
-                          icon: const Icon(Icons.receipt_long),
-                          label: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              l10n.createInvoice,
-                              style: const TextStyle(fontSize: 16),
+                        if (canCreateInvoice && _canAnyOtherDocument)
+                          const SizedBox(width: 8),
+                        if (_canAnyOtherDocument)
+                          Expanded(
+                            key: const ValueKey('home_other_document'),
+                            child: OutlinedButton.icon(
+                              onPressed: _showOtherDocumentsSheet,
+                              icon: const Icon(Icons.add_circle_outline),
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  l10n.otherDocument,
+                                  style: const TextStyle(fontSize: 16),
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: primaryColor,
+                                side: BorderSide(color: primaryColor),
+                              ),
                             ),
                           ),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: _showOtherDocumentsSheet,
-                  icon: const Icon(Icons.add_circle_outline),
-                  label: Text(l10n.otherDocument),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: primaryColor,
-                    side: BorderSide(color: primaryColor),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                ),
 
-                const SizedBox(height: 20),
+                const SizedBox(height: _gap),
 
                 // Date range filter chips
                 SingleChildScrollView(
@@ -508,312 +467,271 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                 ),
 
-                const SizedBox(height: 16),
+                const SizedBox(height: _gap),
 
                 PermissionGate(
                   permission: PermissionRegistry.dashboardViewTotals,
                   child: Column(
                     children: [
                       // Financial cards 2x2
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _statCard(
-                              l10n.salesPeriod,
-                              '${_numFmt.format(sales)} $currencySymbol',
-                              icon: Icons.trending_up_rounded,
-                              color: AppStatusColors.fg(context, AppStatus.success),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _statCard(
-                              l10n.purchasesPeriod,
-                              '${_numFmt.format(purchases)} $currencySymbol',
-                              icon: Icons.shopping_cart_outlined,
-                              color: AppStatusColors.fg(context, AppStatus.warning),
-                            ),
-                          ),
-                        ],
+                      _metricPair(
+                        _statCard(
+                          l10n.salesPeriod,
+                          '${_numFmt.format(sales)} $currencySymbol',
+                          icon: Icons.trending_up_rounded,
+                          color: AppStatusColors.fg(context, AppStatus.success),
+                        ),
+                        _statCard(
+                          l10n.purchasesPeriod,
+                          '${_numFmt.format(purchases)} $currencySymbol',
+                          icon: Icons.shopping_cart_outlined,
+                          color: AppStatusColors.fg(context, AppStatus.warning),
+                        ),
                       ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _statCard(
-                              l10n.paymentsIn,
-                              '${_numFmt.format(paymentsIn)} $currencySymbol',
-                              icon: Icons.call_received_rounded,
-                              color: cs.tertiary,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _statCard(
-                              l10n.paymentsOut,
-                              '${_numFmt.format(paymentsOut)} $currencySymbol',
-                              icon: Icons.call_made_rounded,
-                              color: cs.error,
-                            ),
-                          ),
-                        ],
+                      const SizedBox(height: _gap),
+                      _metricPair(
+                        _statCard(
+                          l10n.paymentsIn,
+                          '${_numFmt.format(paymentsIn)} $currencySymbol',
+                          icon: Icons.call_received_rounded,
+                          color: cs.tertiary,
+                        ),
+                        _statCard(
+                          l10n.paymentsOut,
+                          '${_numFmt.format(paymentsOut)} $currencySymbol',
+                          icon: Icons.call_made_rounded,
+                          color: cs.error,
+                        ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: _gap),
                       // Balance cards (all-time)
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _statCard(
-                              l10n.receivable,
-                              '${_numFmt.format(customerOutstanding)} $currencySymbol',
-                              icon: Icons.person_outlined,
-                              color: customerOutstanding > 0
-                                  ? cs.error
-                                  : cs.outline,
-                              subtitle: l10n.allTimeBalance,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _statCard(
-                              l10n.payable,
-                              '${_numFmt.format(supplierPayable)} $currencySymbol',
-                              icon: Icons.store_outlined,
-                              color: supplierPayable > 0
-                                  ? AppStatusColors.fg(context, AppStatus.warning)
-                                  : cs.outline,
-                              subtitle: l10n.allTimeBalance,
-                            ),
-                          ),
-                        ],
+                      _metricPair(
+                        _statCard(
+                          key: const ValueKey('home_receivable_card'),
+                          l10n.receivable,
+                          '${_numFmt.format(customerOutstanding)} $currencySymbol',
+                          icon: Icons.person_outlined,
+                          // UX-1: money owed to you is good news (never
+                          // red); zero is neutral.
+                          color: customerOutstanding > 0
+                              ? AppStatusColors.fg(context, AppStatus.success)
+                              : AppStatusColors.fg(context, AppStatus.neutral),
+                          subtitle: l10n.allTimeBalance,
+                        ),
+                        _statCard(
+                          key: const ValueKey('home_payable_card'),
+                          l10n.payable,
+                          '${_numFmt.format(supplierPayable)} $currencySymbol',
+                          icon: Icons.store_outlined,
+                          color: supplierPayable > 0
+                              ? AppStatusColors.fg(context, AppStatus.warning)
+                              : AppStatusColors.fg(context, AppStatus.neutral),
+                          subtitle: l10n.allTimeBalance,
+                        ),
                       ),
                     ],
                   ),
                 ),
 
-                // Inventory status (only when there are tracked products)
+                // Inventory status (only when there are tracked products).
+                // UX-1: icon, then the title block in an Expanded (Pro chip
+                // after the title), so nothing overlaps at 360 dp / 1.3x.
                 if (totalProducts > 0) ...[
-                  const SizedBox(height: 12),
-                  InkWell(
+                  const SizedBox(height: _gap),
+                  _homeCard(
+                    key: const ValueKey('home_inventory_card'),
                     onTap: () => _openProGated(
                       Feature.inventory,
                       () => _openScreen(const InventoryScreen()),
                     ),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Card(
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(
-                          color: Theme.of(context).colorScheme.outlineVariant,
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.warehouse_outlined, size: 20),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Row(
+                    child: Row(
+                      children: [
+                        _leadingIcon(Icons.warehouse_outlined, cs.primary),
+                        const SizedBox(width: AppDesignTokens.space12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
                                 children: [
-                                  Text(
-                                    l10n.inventorySummary,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
+                                  Flexible(
+                                    child: Text(
+                                      l10n.inventorySummary,
+                                      style: _cardTitleStyle(context),
                                     ),
                                   ),
                                   if (!FeatureAccess.canAccess(
                                     Feature.inventory,
                                     _entitlement,
                                   )) ...[
-                                    const SizedBox(width: 6),
+                                    const SizedBox(
+                                      width: AppDesignTokens.space8,
+                                    ),
                                     const ProBadge(),
                                   ],
                                 ],
                               ),
-                            ),
-                            if (outOfStock > 0)
-                              _badge(
-                                '$outOfStock ${l10n.outOfStock}',
-                                cs.error,
-                              ),
-                            if (lowStock > 0) ...[
-                              const SizedBox(width: 6),
-                              _badge(
-                                '$lowStock ${l10n.lowStock}',
-                                AppStatusColors.fg(context, AppStatus.warning),
+                              const SizedBox(height: AppDesignTokens.space4),
+                              Wrap(
+                                spacing: AppDesignTokens.space6,
+                                runSpacing: AppDesignTokens.space4,
+                                children: [
+                                  if (outOfStock > 0)
+                                    _badge(
+                                      l10n.outOfStockCount(outOfStock),
+                                      cs.error,
+                                    ),
+                                  if (lowStock > 0)
+                                    _badge(
+                                      l10n.lowStockCount(lowStock),
+                                      AppStatusColors.fg(
+                                        context,
+                                        AppStatus.warning,
+                                      ),
+                                    ),
+                                  if (outOfStock == 0 && lowStock == 0)
+                                    Text(
+                                      l10n.trackedProductsCount(totalProducts),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                ],
                               ),
                             ],
-                            if (outOfStock == 0 && lowStock == 0)
-                              Text(
-                                '$totalProducts ${l10n.trackedProducts}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: cs.onSurfaceVariant,
-                                ),
-                              ),
-                            const SizedBox(width: 4),
-                            Icon(
-                              AppIcons.chevronForward(context),
-                              size: 18,
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: AppDesignTokens.space4),
+                        Icon(
+                          AppIcons.chevronForward(context),
+                          size: AppDesignTokens.icon18,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ],
                     ),
                   ),
                 ],
 
-                const SizedBox(height: 16),
+                const SizedBox(height: _gap),
 
                 // S2-10: business alerts
                 if (_alerts.isNotEmpty) ...[
-                  Card(
-                    child: ListTile(
-                      leading: Icon(
-                        Icons.notifications_active_outlined,
-                        color: AppStatusColors.fg(context, AppStatus.warning),
-                      ),
-                      title: Text(l10n.businessAlerts),
-                      subtitle: Text(
-                        _alerts
-                            .map((a) => l10n.alertTypeLabel(a.type.name))
-                            .join(' · '),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: _badge(
-                        _numFmt.format(
-                          _alerts.fold<int>(0, (s, a) => s + a.count),
+                  _homeCard(
+                    key: const ValueKey('home_alerts_card'),
+                    onTap: () => _openScreen(const BusinessAlertsScreen()),
+                    child: Row(
+                      children: [
+                        // UX-1: the alert count sits on the bell.
+                        Semantics(
+                          label: l10n.businessAlertsBadge(alertCount),
+                          excludeSemantics: true,
+                          child: Badge(
+                            key: const ValueKey('home_alerts_badge'),
+                            label: Text(_numFmt.format(alertCount)),
+                            isLabelVisible: alertCount > 0,
+                            child: _leadingIcon(
+                              Icons.notifications_active_outlined,
+                              AppStatusColors.fg(context, AppStatus.warning),
+                            ),
+                          ),
                         ),
-                        AppStatusColors.fg(context, AppStatus.warning),
-                      ),
-                      onTap: () => _openScreen(const BusinessAlertsScreen()),
+                        const SizedBox(width: AppDesignTokens.space12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.businessAlerts,
+                                style: _cardTitleStyle(context),
+                              ),
+                              const SizedBox(height: AppDesignTokens.space4),
+                              Text(
+                                _alerts
+                                    .map(
+                                      (a) => l10n.alertTypeLabel(a.type.name),
+                                    )
+                                    .join(' · '),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: cs.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: AppDesignTokens.space4),
+                        Icon(
+                          AppIcons.chevronForward(context),
+                          size: AppDesignTokens.icon18,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: _gap),
                 ],
 
-                // Reports shortcut
-                OutlinedButton.icon(
-                  onPressed: () => _openScreen(const ReportsScreen()),
-                  icon: const Icon(Icons.bar_chart_rounded),
-                  label: Text(l10n.viewReports),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: primaryColor,
-                    side: BorderSide(
-                      color: primaryColor.withValues(alpha: 0.4),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                ),
-
-                // S2-08: cash shift shortcut
-                PermissionGate(
-                  permission: PermissionRegistry.shiftsOpen,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: OutlinedButton.icon(
-                      onPressed: () => _openScreen(const CashShiftScreen()),
-                      icon: const Icon(Icons.point_of_sale_outlined),
-                      label: Text(l10n.cashShifts),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: primaryColor,
-                        side: BorderSide(
-                          color: primaryColor.withValues(alpha: 0.4),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                // UX-1: reports, cash shifts and cheques as one row of equal
+                // tiles (same routes and permission gates as before).
+                Row(
+                  key: const ValueKey('home_shortcuts_row'),
+                  children: [
+                    for (final (i, t) in [
+                      (
+                        Icons.bar_chart_rounded,
+                        l10n.viewReports,
+                        () => _openScreen(const ReportsScreen()),
                       ),
-                    ),
-                  ),
-                ),
-
-                // S2-14: cheques register shortcut
-                PermissionGate(
-                  permission: PermissionRegistry.chequesManage,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: OutlinedButton.icon(
-                      onPressed: () => _openScreen(const ChequesScreen()),
-                      icon: const Icon(Icons.money_outlined),
-                      label: Text(l10n.cheques),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: primaryColor,
-                        side: BorderSide(
-                          color: primaryColor.withValues(alpha: 0.4),
+                      if (_can(PermissionRegistry.shiftsOpen))
+                        (
+                          Icons.point_of_sale_outlined,
+                          l10n.cashShifts,
+                          () => _openScreen(const CashShiftScreen()),
                         ),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                    ),
-                  ),
+                      if (_can(PermissionRegistry.chequesManage))
+                        (
+                          Icons.money_outlined,
+                          l10n.cheques,
+                          () => _openScreen(const ChequesScreen()),
+                        ),
+                    ].indexed) ...[
+                      if (i > 0) const SizedBox(width: AppDesignTokens.space8),
+                      Expanded(child: _shortcutTile(t.$1, t.$2, t.$3)),
+                    ],
+                  ],
                 ),
 
-                const SizedBox(height: 24),
+                const SizedBox(height: _gap),
 
                 // Recent documents
+                // UX-1: no count bubble (always 5 or fewer); «عرض الكل»
+                // opens the Documents tab.
                 AppSectionHeader(
+                  key: const ValueKey('home_recent_header'),
                   title: l10n.recentDocuments,
-                  count: _recentDocuments.length,
-                  padding: const EdgeInsets.only(bottom: 8),
+                  actionLabel: _recentDocuments.isEmpty ? null : l10n.viewAll,
+                  onAction: _viewAllDocuments,
+                  padding: const EdgeInsetsDirectional.only(
+                    bottom: AppDesignTokens.space8,
+                  ),
                 ),
                 if (_recentDocuments.isEmpty)
                   AppEmptyState(
                     icon: Icons.receipt_long_outlined,
                     title: l10n.noDocuments,
-                    actionLabel: l10n.createInvoice,
-                    onAction: () => _openScreen(const InvoiceScreen()),
+                    actionLabel: canCreateInvoice ? l10n.createInvoice : null,
+                    onAction: canCreateInvoice
+                        ? () => _openScreen(const InvoiceScreen())
+                        : null,
                   )
                 else
                   ..._recentDocuments.map(
-                    (doc) => Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.surface,
-                        borderRadius: AppDesignTokens.br12,
-                        border: Border.all(
-                          color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.6),
-                        ),
-                        boxShadow: AppDesignTokens.softShadow(context),
+                    (doc) => Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        bottom: AppDesignTokens.space8,
                       ),
-                      child: ListTile(
-                        leading: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: primaryColor.withValues(alpha: 0.08),
-                            borderRadius: AppDesignTokens.br8,
-                          ),
-                          child: Icon(_iconForType(doc.type), color: primaryColor, size: 20),
-                        ),
-                        title: Text(
-                          doc.documentNumber,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                        ),
-                        subtitle: Text(
-                          doc.recipientName?.isNotEmpty == true
-                              ? doc.recipientName!
-                              : _dateFmt.format(doc.date),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        trailing: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              '${_numFmt.format(doc.total)} ${doc.currencySymbol}',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                            ),
-                            const SizedBox(height: 3),
-                            StatusBadge(status: doc.status),
-                          ],
-                        ),
+                      child: _homeCard(
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(
@@ -821,6 +739,48 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 DocumentDetailScreen(documentId: doc.id!),
                           ),
                         ).then((_) => _load()),
+                        child: Row(
+                          children: [
+                            _leadingIcon(_iconForType(doc.type), primaryColor),
+                            const SizedBox(width: AppDesignTokens.space12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    doc.documentNumber,
+                                    style: _cardTitleStyle(context),
+                                  ),
+                                  const SizedBox(
+                                    height: AppDesignTokens.space2,
+                                  ),
+                                  Text(
+                                    doc.recipientName?.isNotEmpty == true
+                                        ? doc.recipientName!
+                                        : _dateFmt.format(doc.date),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(color: cs.onSurfaceVariant),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: AppDesignTokens.space8),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  '${_numFmt.format(doc.total)} ${doc.currencySymbol}',
+                                  style: Theme.of(context).textTheme.titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: AppDesignTokens.space4),
+                                StatusBadge(status: doc.status),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -846,7 +806,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     switch (e.status) {
       case EntitlementStatus.trialActive:
         isWarning = e.trialDaysRemaining <= 5;
-        message = '${e.trialDaysRemaining} ${l10n.daysLeftInTrial}';
+        message = '${l10n.daysLeftInTrial}: ${e.trialDaysRemaining}';
         status = isWarning ? AppStatus.warning : AppStatus.success;
         actionLabel = l10n.enterActivationKeyAction;
         onAction = _openActivationScreen;
@@ -977,19 +937,146 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _statCard(
     String title,
     String value, {
+    Key? key,
     required IconData icon,
     required Color color,
     String? subtitle,
   }) {
     return AppMetricCard(
+      key: key,
       title: title,
       value: value,
       icon: icon,
-      color: color == Theme.of(context).colorScheme.outline ? null : color,
+      color: color,
       subtitle: subtitle,
       compact: true,
     );
   }
+
+  /// Two KPI cards side by side; stacked on narrow phones with large
+  /// text (UX-1 X-02) so amounts keep their full width.
+  Widget _metricPair(Widget a, Widget b) {
+    final mq = MediaQuery.of(context);
+    final stack = mq.size.width < 400 && mq.textScaler.scale(14) / 14 > 1.15;
+    if (stack) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          a,
+          const SizedBox(height: _gap),
+          b,
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: a),
+        const SizedBox(width: _gap),
+        Expanded(child: b),
+      ],
+    );
+  }
+
+  /// UX-1: one spacing constant between home blocks.
+  static const double _gap = AppDesignTokens.space16;
+
+  /// Extended FAB height (56) + its margin (16) + one gap.
+  static const double _fabClearance = 88;
+
+  /// Same rule as [PermissionGate]: everything is allowed in single-user
+  /// mode.
+  static bool get _canAnyOtherDocument => NewDocumentSheet.canCreateAny;
+
+  static bool _can(String permission) =>
+      !SessionManager.instance.isMultiUserEnabled ||
+      AccessGuard.can(permission);
+
+  /// UX-1: the home card style (same as [AppMetricCard]): radius 16,
+  /// outline border, soft shadow, 16 dp padding.
+  Widget _homeCard({Key? key, required Widget child, VoidCallback? onTap}) {
+    final cs = Theme.of(context).colorScheme;
+    final content = Padding(
+      padding: const EdgeInsets.all(AppDesignTokens.space16),
+      child: child,
+    );
+    return Container(
+      key: key,
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: AppDesignTokens.br16,
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+        boxShadow: AppDesignTokens.softShadow(context),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: AppDesignTokens.br16,
+        child: onTap == null
+            ? content
+            : InkWell(
+                borderRadius: AppDesignTokens.br16,
+                onTap: onTap,
+                child: content,
+              ),
+      ),
+    );
+  }
+
+  /// Icon above label, at least 48 dp tall; the label may wrap to two
+  /// lines at large text sizes instead of being cut.
+  Widget _shortcutTile(IconData icon, String label, VoidCallback onTap) {
+    final cs = Theme.of(context).colorScheme;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minHeight: AppDesignTokens.minTouchTarget,
+      ),
+      child: Material(
+        color: cs.primary.withValues(alpha: 0.06),
+        borderRadius: AppDesignTokens.br12,
+        child: InkWell(
+          borderRadius: AppDesignTokens.br12,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDesignTokens.space4,
+              vertical: AppDesignTokens.space8,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: cs.primary, size: AppDesignTokens.icon24),
+                const SizedBox(height: AppDesignTokens.space4),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: cs.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _leadingIcon(IconData icon, Color color) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(AppDesignTokens.space8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.18 : 0.10),
+        borderRadius: AppDesignTokens.br8,
+      ),
+      child: Icon(icon, size: AppDesignTokens.icon20, color: color),
+    );
+  }
+
+  static TextStyle? _cardTitleStyle(BuildContext context) => Theme.of(
+    context,
+  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600);
 
   Widget _badge(String text, Color color) {
     return Container(

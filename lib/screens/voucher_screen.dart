@@ -5,6 +5,7 @@ import '../localization/app_localizations.dart';
 import '../models/business.dart';
 import '../models/contact.dart';
 import '../services/access/access_guard.dart';
+import '../services/payment_method_defaults.dart';
 import '../services/access/permission_registry.dart';
 import '../services/document_service.dart';
 import '../models/currency.dart';
@@ -26,7 +27,10 @@ enum VoucherType { paymentReceipt, expenseVoucher }
 
 class VoucherScreen extends StatefulWidget {
   final VoucherType type;
-  const VoucherScreen({super.key, required this.type});
+
+  /// UX-1 C-02: opened from a customer / supplier (receive / pay).
+  final Contact? preselectedContact;
+  const VoucherScreen({super.key, required this.type, this.preselectedContact});
 
   @override
   State<VoucherScreen> createState() => _VoucherScreenState();
@@ -59,7 +63,8 @@ class _VoucherScreenState extends State<VoucherScreen> {
   bool get isReceipt => widget.type == VoucherType.paymentReceipt;
 
   bool get _isDirty =>
-      _selectedContact != null ||
+      (_selectedContact != null &&
+          _selectedContact?.id != widget.preselectedContact?.id) ||
       _amountController.text.isNotEmpty ||
       _reasonController.text.isNotEmpty;
 
@@ -78,6 +83,8 @@ class _VoucherScreenState extends State<VoucherScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedContact = widget.preselectedContact;
+    _contactName = widget.preselectedContact?.name;
     _amountController.addListener(() {
       if (mounted) setState(() {});
     });
@@ -95,6 +102,11 @@ class _VoucherScreenState extends State<VoucherScreen> {
   Future<void> _loadBusiness() async {
     final business = await DatabaseHelper.instance.getFirstBusiness();
     final methods = await DatabaseHelper.instance.getEnabledPaymentMethods();
+    // UX-1 X-01: last used here -> default method -> first enabled.
+    final initialMethod = await PaymentMethodDefaults.initialFor(
+      PaymentMethodDefaults.voucher,
+      methods,
+    );
     final categories = isReceipt
         ? const <Map<String, Object?>>[]
         : await DatabaseHelper.instance.getExpenseCategories();
@@ -103,9 +115,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
       _categories = categories;
       _business = business;
       _enabledMethods = methods;
-      if (!methods.any((m) => m.key == _paymentMethod)) {
-        _paymentMethod = methods.isNotEmpty ? methods.first.key : 'cash';
-      }
+      _paymentMethod = initialMethod ?? 'cash';
     });
     if (_selectedContact != null) {
       _fetchContactBalance(_selectedContact);
@@ -230,6 +240,12 @@ class _VoucherScreenState extends State<VoucherScreen> {
           : 'cash';
     }
 
+    // Remembered only once the save went through (below, per branch).
+    Future<void> rememberMethod() => PaymentMethodDefaults.remember(
+      PaymentMethodDefaults.voucher,
+      _paymentMethod,
+    );
+
     try {
       if (hasSelectedContact) {
         final receiptIds = await DocumentService.recordFifoPayment(
@@ -240,6 +256,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
           notes: _reasonController.text.trim(),
           reference: _referenceController.text,
         );
+        await rememberMethod();
         if (!mounted) return;
         if (receiptIds.length == 1) {
           Navigator.pushReplacement(
@@ -281,6 +298,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
               ? (isReceipt ? 'contribution' : 'drawing')
               : null,
         );
+        await rememberMethod();
         if (!mounted) return;
         Navigator.pushReplacement(
           context,
@@ -526,6 +544,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
                         ),
                         const SizedBox(height: 12),
                         ContactAutocompleteField(
+                          initialContact: widget.preselectedContact,
                           label: contactHint,
                           type: contactType,
                           onContactChanged: (contact) {

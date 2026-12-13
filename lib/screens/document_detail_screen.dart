@@ -12,7 +12,9 @@ import '../models/document_item.dart';
 import '../models/document_payment.dart';
 import '../models/document_status.dart';
 import '../services/access/access_guard.dart';
+import '../services/payment_method_defaults.dart';
 import '../services/access/permission_registry.dart';
+import '../services/accounting/document_journal_effect.dart';
 import '../services/document_service.dart';
 import '../services/pdf_service.dart';
 import '../services/installment_service.dart';
@@ -42,7 +44,21 @@ import '../widgets/responsive.dart';
 
 class DocumentDetailScreen extends StatefulWidget {
   final int documentId;
-  const DocumentDetailScreen({super.key, required this.documentId});
+
+  /// UX-1 D-02: set when shown in a master-detail pane instead of a route.
+  /// Called instead of popping (document deleted / not found).
+  final VoidCallback? onClose;
+
+  /// UX-1 D-02: called after every (re)load so the list beside the pane
+  /// can refresh status and amounts.
+  final VoidCallback? onChanged;
+
+  const DocumentDetailScreen({
+    super.key,
+    required this.documentId,
+    this.onClose,
+    this.onChanged,
+  });
 
   @override
   State<DocumentDetailScreen> createState() => _DocumentDetailScreenState();
@@ -50,6 +66,9 @@ class DocumentDetailScreen extends StatefulWidget {
 
 class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   Document? _document;
+
+  /// UX-1 X-06: net journal effect (users who see financials only).
+  DocumentJournalEffect? _effect;
   Business? _business;
   Contact? _contact;
   List<DocumentItem> _items = [];
@@ -78,6 +97,15 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     _load();
   }
 
+  void _close([bool changed = false]) {
+    final onClose = widget.onClose;
+    if (onClose != null) {
+      onClose();
+    } else {
+      Navigator.pop(context, changed ? true : null);
+    }
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -94,7 +122,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
             l10n.documentNotFoundDesc,
             severity: AppSnackBarSeverity.warning,
           );
-          Navigator.pop(context);
+          _close();
         }
         return;
       }
@@ -158,7 +186,13 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         isAllocatedVoucher = hasAlloc || doc.relatedDocumentId != null;
       }
 
+      final effect = AccessGuard.can(PermissionRegistry.reportsViewFinancials)
+          ? await DocumentJournalEffect.load(doc.id!)
+          : null;
       if (!mounted) return;
+      _effect = effect;
+      // UX-1 D-02: a reload after an action may change the list row.
+      if (_document != null) widget.onChanged?.call();
       setState(() {
         _document = doc;
         _business = futures[0] as Business?;
@@ -314,7 +348,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           l10n.deletedSuccessfully,
           severity: AppSnackBarSeverity.success,
         );
-        Navigator.pop(context, true);
+        _close(true);
       } catch (e) {
         if (!mounted) return;
         final errorMsg = ErrorUtils.toFriendlyMessage(e, l10n);
@@ -536,6 +570,12 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   Future<void> _showRecordPaymentSheet() async {
     final l10n = AppLocalizations.of(context);
     final doc = _document!;
+    // UX-1 X-01: last used here -> default method -> first enabled.
+    final initialMethod = await PaymentMethodDefaults.initialFor(
+      PaymentMethodDefaults.recordPayment,
+      _enabledMethods,
+    );
+    if (!mounted) return;
 
     await showModalBottomSheet(
       context: context,
@@ -546,6 +586,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       builder: (sheetCtx) => _RecordPaymentSheet(
         document: doc,
         enabledMethods: _enabledMethods,
+        initialMethod: initialMethod,
         onSubmit: (amount, selectedMethod, reference) async {
           Navigator.pop(sheetCtx);
           try {
@@ -554,6 +595,10 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
               amount: amount,
               paymentMethod: selectedMethod,
               reference: reference,
+            );
+            await PaymentMethodDefaults.remember(
+              PaymentMethodDefaults.recordPayment,
+              selectedMethod,
             );
             if (!mounted) return;
             AppSnackBar.show(
@@ -600,7 +645,10 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     if (!ok || !mounted) return;
     try {
       await InstallmentService.instance.cancelPlan(plan.plan.id);
-      if (mounted) _load();
+      if (!mounted) return;
+      // UX-1 X-13: say it worked (was a silent reload).
+      _doneSnack(l10n);
+      _load();
     } catch (e) {
       if (!mounted) return;
       AppSnackBar.show(
@@ -658,6 +706,12 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     );
   }
 
+  void _doneSnack(AppLocalizations l10n) => AppSnackBar.show(
+    context,
+    l10n.doneForDocument(_document?.documentNumber ?? ''),
+    severity: AppSnackBarSeverity.success,
+  );
+
   Future<void> _applyDeposit() async {
     if (await ApplyDepositDialog.show(context, _document!)) _load();
   }
@@ -674,6 +728,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     try {
       await DocumentService.cancelDepositApplication(p.id!);
       if (!mounted) return;
+      _doneSnack(l10n);
       _load();
     } catch (e) {
       if (!mounted) return;
@@ -750,7 +805,16 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         returnType != null &&
         _hasReturnable &&
         AccessGuard.can(DocumentService.returnPermissionFor(returnType));
-    final canCancel = !isCancelled && !isDraft;
+    // UX-1 D-05: offered only to users the service will let cancel (same
+    // rule as DatabaseHelper.cancelDocument).
+    final canCancel =
+        !isCancelled &&
+        !isDraft &&
+        AccessGuard.can(
+          doc.type == 'purchase' || doc.type == DocumentTypes.purchaseReturn
+              ? PermissionRegistry.purchasesCancel
+              : PermissionRegistry.salesCancel,
+        );
     final canApplyDeposit =
         ApplyDepositDialog.eligible(
           doc,
@@ -1056,6 +1120,11 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
               ),
             ),
 
+            if (_effect != null && !_effect!.isEmpty) ...[
+              const SizedBox(height: 6),
+              _effectLine(_effect!, l10n),
+            ],
+
             // ── Relationship cards ───────────────────────────
             if (isReturnDoc && _originalOfReturn != null) ...[
               const SizedBox(height: 10),
@@ -1350,7 +1419,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Text(doc.notes!),
+                    Text(l10n.documentNotes(doc.type, doc.notes!)),
                   ],
                 ),
               ),
@@ -1456,7 +1525,6 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                     const SizedBox(width: 4),
                                     IconButton(
                                       tooltip: l10n.cancelDepositApplication,
-                                      visualDensity: VisualDensity.compact,
                                       icon: Icon(
                                         Icons.undo_rounded,
                                         size: 18,
@@ -1553,8 +1621,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
               TextButton(
                 onPressed: _updateRefundStatus,
                 style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
                 child: Text(l10n.changeStatus),
               ),
@@ -1637,6 +1705,39 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       );
       if (mounted) _load();
     }
+  }
+
+  /// UX-1 X-06: "Debit: Cash 5,000 · Credit: Sales 4,348, VAT 652".
+  Widget _effectLine(DocumentJournalEffect e, AppLocalizations l10n) {
+    String side(List<MapEntry<String, int>> lines) => lines
+        .map(
+          (l) =>
+              '${l10n.accountName(l.key)} '
+              '${FormatUtils.formatMoney(MoneyUtils.fromMinorUnits(l.value, e.decimalDigits), decimals: e.decimalDigits)}',
+        )
+        .join(l10n.listSeparator);
+    final text = [
+      if (e.debits.isNotEmpty) '${l10n.debit}: ${side(e.debits)}',
+      if (e.credits.isNotEmpty) '${l10n.credit}: ${side(e.credits)}',
+    ].join(' · ');
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      key: const ValueKey('doc_accounting_effect'),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.account_balance_outlined, size: 16, color: cs.outline),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              '${l10n.accountingEffect}: $text',
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _card(Widget child) {
@@ -1735,7 +1836,9 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: style),
+          // The label wraps; the amount is never cut (X-02).
+          Expanded(child: Text(label, style: style)),
+          const SizedBox(width: 8),
           Text('${_fmt.format(value)} $sym', style: style),
         ],
       ),
@@ -1762,10 +1865,12 @@ class _RecordPaymentSheet extends StatefulWidget {
     required this.document,
     required this.enabledMethods,
     required this.onSubmit,
+    this.initialMethod,
   });
 
   final Document document;
   final List<PaymentMethod> enabledMethods;
+  final String? initialMethod;
   final Future<void> Function(double amount, String? method, String? reference)
   onSubmit;
 
@@ -1788,10 +1893,10 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
         widget.document.remaining,
         maxDecimals: 4,
       ),
-    );
-    _selectedMethod = widget.enabledMethods.isNotEmpty
-        ? widget.enabledMethods.first.key
-        : null;
+    )..addListener(() => setState(() {}));
+    _selectedMethod =
+        widget.initialMethod ??
+        PaymentMethodDefaults.pick(widget.enabledMethods);
   }
 
   @override
@@ -1805,6 +1910,25 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final doc = widget.document;
+    // UX-1 X-08: the amount is checked as it is typed and the message sits
+    // under the field; Record stays disabled until it is valid.
+    final typed = _amountController.text.trim();
+    final parsed = NumberInput.parse(typed);
+    String? amountError;
+    if (typed.isNotEmpty) {
+      if (parsed == null || parsed <= 0) {
+        amountError = l10n.invalidAmount;
+      } else if (MoneyUtils.isOverpayment(
+        parsed,
+        doc.remaining,
+        Currency.decimalDigitsForCode(doc.currencyCode),
+      )) {
+        amountError = l10n.voucherAmountExceedsOutstanding(
+          _fmt.format(doc.remaining),
+        );
+      }
+    }
+    final amountOk = parsed != null && parsed > 0 && amountError == null;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1840,8 +1964,10 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
                 ),
               ),
               const SizedBox(height: 6),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              // Wraps on narrow phones / large text instead of overflowing.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
                     '${l10n.remaining}: ${_fmt.format(doc.remaining)} ${doc.currencySymbol}',
@@ -1852,7 +1978,8 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
                   ),
                   TextButton.icon(
                     style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
+                      // UX-1 X-14: 48 dp target.
+                      minimumSize: const Size(48, 48),
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
                     icon: const Icon(Icons.flash_on_rounded, size: 16),
@@ -1875,12 +2002,33 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
                 showMultipliers: true,
                 decoration: InputDecoration(
                   labelText: l10n.paymentAmountLabel,
+                  errorText: amountError,
+                  errorMaxLines: 2,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
                   suffixText: doc.currencySymbol,
                 ),
                 autofocus: true,
+              ),
+              // UX-1 D-06: one-tap half (the full balance has its own
+              // button above).
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ActionChip(
+                  key: const ValueKey('pay_half'),
+                  label: Text(l10n.halfOfRemaining),
+                  onPressed: () => setState(() {
+                    _amountController.text = NumberInput.formatForInput(
+                      MoneyUtils.round(
+                        doc.remaining / 2,
+                        Currency.decimalDigitsForCode(doc.currencyCode),
+                      ),
+                      maxDecimals: 4,
+                    );
+                  }),
+                ),
               ),
               if (widget.enabledMethods.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -1911,7 +2059,8 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
               ),
               const SizedBox(height: 20),
               FilledButton(
-                onPressed: _isSubmitting
+                key: const ValueKey('record_payment_submit'),
+                onPressed: _isSubmitting || !amountOk
                     ? null
                     : () async {
                         if (_isSubmitting) return;

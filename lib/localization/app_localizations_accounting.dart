@@ -8,8 +8,8 @@ extension AccountingStrings on AppLocalizations {
   // S3-R2: owner equity / opening balance document errors
   String equityDocumentErrorMessage(String code) => switch (code) {
     'invalid_equity_voucher' => _t(
-      'سند المالك يجب أن يكون مستقلاً بدون جهة اتصال أو تصنيف وبالعملة الأساسية',
-      'Owner vouchers must be standalone, without contact or category, in the base currency',
+      'سند المالك يجب أن يكون بدون عميل أو مورد أو بند مصروف، وبالعملة الأساسية',
+      'Owner vouchers must have no customer, supplier or expense category, and be in the base currency',
     ),
     'invalid_opening' => _t('رصيد افتتاحي غير صالح', 'Invalid opening balance'),
     'not_editable' => _t(
@@ -20,7 +20,10 @@ extension AccountingStrings on AppLocalizations {
       'يوجد رصيد افتتاحي مُرحّل لهذا الطرف؛ ألغِه أولاً',
       'This party already has an opening balance; cancel it first',
     ),
-    _ => _t('تعذر حفظ المستند', 'Could not save the document'),
+    _ => _t(
+      'تعذّر حفظ المستند. حاول مرة أخرى.',
+      'Could not save the document. Try again.',
+    ),
   };
   // S3-15: accounting tools hub
   String get accountingToolsTitle => _t('أدوات المحاسبة', 'Accounting tools');
@@ -89,8 +92,8 @@ extension AccountingStrings on AppLocalizations {
   String get depreciateThrough =>
       _t('ترحيل الإهلاك حتى تاريخ', 'Post depreciation through');
   String depreciationPosted(int count, String total) => _t(
-    'تم ترحيل $count قيد إهلاك بإجمالي $total',
-    'Posted $count depreciation entries totalling $total',
+    'قيود الإهلاك المرحَّلة: $count، بإجمالي $total',
+    'Depreciation entries posted: $count, totalling $total',
   );
   String get disposeAsset => _t('بيع / استبعاد', 'Sell / dispose');
   String get disposalDate => _t('تاريخ البيع أو الاستبعاد', 'Disposal date');
@@ -108,7 +111,7 @@ extension AccountingStrings on AppLocalizations {
   String get noFixedAssets =>
       _t('لا توجد أصول ثابتة مسجلة', 'No fixed assets registered');
   String assetMonthsProgress(int done, int life) =>
-      _t('الإهلاك: $done من $life شهراً', 'Depreciated: $done of $life months');
+      _t('أشهر الإهلاك: $done من $life', 'Depreciated: $done of $life months');
   String assetStatusLabel(String status) => switch (status) {
     'active' => _t('قيد الاستخدام', 'In use'),
     'disposed' => _t('مُستبعد', 'Disposed'),
@@ -274,15 +277,15 @@ extension AccountingStrings on AppLocalizations {
   );
   String get openingDate => _t('تاريخ الأرصدة الافتتاحية', 'Opening date');
   String get openingReceivables =>
-      _t('أرصدة العملاء (مدينة)', 'Customer balances (owed to you)');
+      _t('أرصدة العملاء (المستحق لك)', 'Customer balances (owed to you)');
   String get openingPayables =>
-      _t('أرصدة الموردين (دائنة)', 'Supplier balances (you owe)');
+      _t('أرصدة الموردين (المستحق عليك)', 'Supplier balances (you owe)');
   String get openingMoney =>
       _t('النقدية والبنوك والمحافظ', 'Cash, bank and wallets');
   String get openingInventory => _t('المخزون الافتتاحي', 'Opening inventory');
   String openingInventoryPointer(int count, String value) => _t(
-    'المخزون الافتتاحي يُسجّل من شاشة المنتج (الكمية الافتتاحية): $count حركة بقيمة $value.',
-    'Opening inventory is entered per product (opening stock): $count movements worth $value.',
+    'المخزون الافتتاحي يُسجَّل من شاشة المنتج (الكمية الافتتاحية). عدد الحركات: $count، بقيمة $value.',
+    'Opening inventory is entered per product (opening stock). Movements: $count, worth $value.',
   );
   String get openingAlreadyPosted => _t('مُرحّل مسبقاً', 'Already posted');
   String get openingPostConfirm => _t(

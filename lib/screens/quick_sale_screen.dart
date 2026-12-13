@@ -22,6 +22,7 @@ import '../models/product_unit.dart';
 import '../models/tax_profile.dart';
 import '../models/currency.dart';
 import '../services/access/access_guard.dart';
+import '../services/payment_method_defaults.dart';
 import '../services/access/permission_registry.dart';
 import '../services/access/session_manager.dart';
 import '../services/document_service.dart';
@@ -49,6 +50,7 @@ import '../widgets/contact_autocomplete_field.dart';
 import '../widgets/discount_input_field.dart';
 import '../widgets/pos_product_tile.dart';
 import 'barcode_scanner_screen.dart';
+import 'product_form_screen.dart';
 import 'cash_shift_screen.dart';
 import 'document_detail_screen.dart';
 
@@ -295,7 +297,17 @@ class _HeldCart {
 
 class _QuickSaleScreenState extends State<QuickSaleScreen> {
   final _cart = PosCart();
+
+  /// UX-1 P-03: products + cart side by side from 600 dp (portrait
+  /// tablets, landscape phones); the cart takes 40% clamped to 320..420.
+  static const double twoPaneMinWidth = 600;
+  static double cartPaneWidth(double screenWidth) =>
+      (screenWidth * 0.4).clamp(320.0, 420.0);
+
   final _searchCtrl = TextEditingController();
+  // UX-1 P-02: the search keeps focus for fast typing / barcode wedges.
+  final _searchFocus = FocusNode();
+  bool get _isWide => MediaQuery.sizeOf(context).width >= 600;
   final _discountCtrl = TextEditingController();
   final _receivedCtrl = TextEditingController();
 
@@ -307,6 +319,10 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
 
   Business? _business;
   List<Product> _products = [];
+
+  /// UX-1 P-04: the shop requires an open shift and this user has none, so
+  /// a sale would be refused at Complete; say it before the first item.
+  bool _needsShift = false;
   Map<int, List<ProductUnit>> _productUnits = {};
   List<PaymentMethod> _methods = [];
   String? _method;
@@ -331,6 +347,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
   void dispose() {
     CatalogEvents.pricesChanged.removeListener(_onCatalogChanged);
     _searchCtrl.dispose();
+    _searchFocus.dispose();
     _discountCtrl.dispose();
     _receivedCtrl.dispose();
     super.dispose();
@@ -383,6 +400,16 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
       final business = results[0] as Business?;
       final prods = results[1] as List<Product>;
       final methods = results[2] as List<PaymentMethod>;
+      // UX-1 X-01/P-06: last used by this user -> default -> first.
+      final initialMethod = _method == null
+          ? await PaymentMethodDefaults.initialFor(
+              PaymentMethodDefaults.quickSale,
+              methods,
+            )
+          : null;
+      final needsShift =
+          await db.isOpenShiftRequired() && await db.getOpenCashShift() == null;
+      if (!mounted || gen != _loadGeneration) return;
       final units = results[3] as Map<int, List<ProductUnit>>;
       final taxProfilesList = results[4] as List<TaxProfile>;
       final taxProfilesMap = {
@@ -420,9 +447,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
             taxProfiles: taxProfilesMap,
           );
         }
-        _method ??=
-            methods.where((m) => m.isDefault).map((m) => m.key).firstOrNull ??
-            methods.firstOrNull?.key;
+        _method ??= initialMethod;
+        _needsShift = needsShift;
         _loading = false;
       });
       await _loadHeldCarts();
@@ -756,7 +782,57 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
     }
 
     // 6. Show product-not-found message only when no matching result exists
-    _toast(l10n.posProductNotFound);
+    // (UX-1 PR-02: with «add» for users who manage products).
+    if (_canCreateProduct) {
+      AppSnackBar.show(
+        context,
+        l10n.posProductNotFound,
+        actionLabel: l10n.addProduct,
+        onAction: () => _createProduct(raw),
+      );
+    } else {
+      _toast(l10n.posProductNotFound);
+    }
+  }
+
+  bool get _canCreateProduct =>
+      AccessGuard.can(PermissionRegistry.productsManage);
+
+  /// UX-1 PR-02: create the product a search/scan did not find (digits =
+  /// barcode, anything else = name), then add it to the cart.
+  Future<void> _createProduct(String text) async {
+    final raw = text.trim();
+    final isBarcode = RegExp(r'^\d{6,}$').hasMatch(raw);
+    final id = await Navigator.push<Object?>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProductFormScreen(
+          initialBarcode: isBarcode ? raw : null,
+          initialName: isBarcode || raw.isEmpty ? null : raw,
+        ),
+      ),
+    );
+    if (!mounted || id is! int) return;
+    await _load();
+    if (!mounted) return;
+    final created = _products.where((p) => p.id == id).firstOrNull;
+    if (created == null) return;
+    _searchCtrl.clear();
+    setState(() => _query = '');
+    _addProduct(created);
+  }
+
+  /// UX-1 P-05: credit/partial needs a customer; if the picker is closed
+  /// without one, the sale goes back to cash instead of staying in a mode
+  /// that fails at Complete.
+  Future<void> _pickCustomerForCredit(
+    AppLocalizations l10n,
+    void Function(VoidCallback) update,
+    VoidCallback? refresh,
+  ) async {
+    await _selectCustomer(l10n, refresh);
+    if (!mounted || _cart.customer != null) return;
+    update(() => _receivedCtrl.clear());
   }
 
   Future<void> _selectCustomer(
@@ -790,6 +866,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                 initialContact: _cart.customer,
                 label: l10n.customer,
                 type: 'customer',
+                // UX-1 P-05: recent customers show at once.
+                autofocus: _cart.customer == null,
                 onContactChanged: (contact) {
                   setState(() {
                     _cart.setCustomer(contact);
@@ -1082,6 +1160,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
       _discountCtrl.clear();
       _receivedCtrl.clear();
     });
+    if (mounted && _isWide) _searchFocus.requestFocus();
   }
 
   Future<void> _completeSale() async {
@@ -1140,6 +1219,12 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         contact: _cart.customer,
         posSale: true,
       );
+      if (payNowMethod != null || paymentMethod != null) {
+        await PaymentMethodDefaults.remember(
+          PaymentMethodDefaults.quickSale,
+          _method,
+        );
+      }
       if (!mounted) return;
       final change = (received != null && received > total)
           ? PosCart.changeFor(
@@ -1149,7 +1234,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
             )
           : 0.0;
       HapticFeedback.mediumImpact();
-      if (MediaQuery.sizeOf(context).width < 840) {
+      if (MediaQuery.sizeOf(context).width < twoPaneMinWidth) {
         Navigator.of(
           context,
         ).popUntil((r) => r is! PopupRoute); // close cart sheet
@@ -1264,7 +1349,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final wide = MediaQuery.sizeOf(context).width >= 840;
+    final wide = MediaQuery.sizeOf(context).width >= twoPaneMinWidth;
 
     return PopScope(
       canPop: _cart.isEmpty || _saving,
@@ -1398,7 +1483,10 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                 children: [
                   Expanded(child: _productPicker(l10n)),
                   const VerticalDivider(width: 1),
-                  SizedBox(width: 400, child: _cartPanel(l10n)),
+                  SizedBox(
+                    width: cartPaneWidth(MediaQuery.sizeOf(context).width),
+                    child: _cartPanel(l10n),
+                  ),
                 ],
               )
             : Column(
@@ -1416,10 +1504,40 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
     final products = _filtered;
     return Column(
       children: [
+        if (_needsShift)
+          MaterialBanner(
+            key: const ValueKey('pos_shift_required'),
+            backgroundColor: cs.errorContainer,
+            leading: Icon(
+              Icons.lock_clock_outlined,
+              color: cs.onErrorContainer,
+            ),
+            content: Text(
+              l10n.posOpenShiftFirst,
+              style: TextStyle(color: cs.onErrorContainer),
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CashShiftScreen()),
+                  );
+                  if (mounted) _load();
+                },
+                child: Text(l10n.openShift),
+              ),
+            ],
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
           child: TextField(
+            key: const ValueKey('pos_search'),
             controller: _searchCtrl,
+            focusNode: _searchFocus,
+            // Wide screens (scanner counters) start in the search; phones
+            // keep the keyboard closed until the user taps.
+            autofocus: _isWide,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               hintText: l10n.posSearchHint,
@@ -1439,6 +1557,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
             onChanged: (v) => setState(() => _query = v),
             onSubmitted: (v) {
               if (v.trim().isNotEmpty) _addByCode(v, l10n);
+              // Ready for the next code without another tap.
+              _searchFocus.requestFocus();
             },
           ),
         ),
@@ -1545,12 +1665,26 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
-                    child: Text(
-                      _products.isEmpty
-                          ? l10n.noProducts
-                          : l10n.posProductNotFound,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: cs.onSurfaceVariant),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _products.isEmpty
+                              ? l10n.noProducts
+                              : l10n.posProductNotFound,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: cs.onSurfaceVariant),
+                        ),
+                        if (_canCreateProduct && _query.trim().isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          FilledButton.tonalIcon(
+                            key: const ValueKey('pos_create_product'),
+                            onPressed: () => _createProduct(_query),
+                            icon: const Icon(Icons.add),
+                            label: Text(l10n.addProductNamed(_query.trim())),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 )
@@ -1667,12 +1801,15 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                           color: cs.onSurfaceVariant,
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          l10n.posEmptyCartHint,
-                          style: TextStyle(
-                            color: cs.onSurfaceVariant,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
+                        Flexible(
+                          child: Text(
+                            l10n.posEmptyCartHint,
+                            maxLines: 2,
+                            style: TextStyle(
+                              color: cs.onSurfaceVariant,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ],
@@ -1702,11 +1839,17 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                                   fontSize: 12,
                                 ),
                               ),
-                              AppAmountText(
-                                amount: total,
-                                currencySymbol: _business?.currencySymbol ?? '',
-                                fontSize: 19,
-                                fontWeight: FontWeight.bold,
+                              // UX-1 X-02: scaled, never cut.
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerStart,
+                                child: AppAmountText(
+                                  amount: total,
+                                  currencySymbol:
+                                      _business?.currencySymbol ?? '',
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ],
                           ),
@@ -1741,7 +1884,18 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         builder: (ctx, setSheet) => Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
           child: SizedBox(
-            height: MediaQuery.sizeOf(ctx).height * 0.85,
+            // UX-1 P-01: never taller than what the keyboard leaves free
+            // (safe area + drag handle kept out), so nothing is clipped.
+            height: math.max(
+              200.0,
+              math.min(
+                MediaQuery.sizeOf(ctx).height * 0.85,
+                MediaQuery.sizeOf(ctx).height -
+                    MediaQuery.viewInsetsOf(ctx).bottom -
+                    MediaQuery.paddingOf(ctx).top -
+                    56,
+              ),
+            ),
             child: _cartPanel(
               l10n,
               refresh: () {
@@ -2207,258 +2361,290 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
               ],
             ),
           ),
+        // UX-1 P-01: cart lines and the payment details scroll together;
+        // only the Complete button is pinned, so it is never clipped on a
+        // small phone, at large text or with the keyboard open.
         Expanded(
-          child: ListView.separated(
+          child: ListView(
+            key: const ValueKey('pos_cart_scroll'),
             padding: const EdgeInsets.symmetric(vertical: 4),
-            itemCount: _cart.lines.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (_, i) {
-              final line = _cart.lines[i];
-              final unitLabel = line.unit?.unitName ?? line.product.unit ?? '';
-              final tierLabel =
-                  (WholesaleFeature.isEnabledForBusiness(_business) &&
-                      line.pricingCategory == Contact.categoryWholesale)
-                  ? ' (${l10n.wholesalePricing})'
-                  : '';
-              return ListTile(
-                dense: true,
-                onTap: () => _editLine(i, update),
-                title: Text(
-                  line.product.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+            children: [
+              for (var i = 0; i < _cart.lines.length; i++) ...[
+                if (i > 0) const Divider(height: 1),
+                Builder(
+                  builder: (_) {
+                    final line = _cart.lines[i];
+                    final unitLabel =
+                        line.unit?.unitName ?? line.product.unit ?? '';
+                    final tierLabel =
+                        (WholesaleFeature.isEnabledForBusiness(_business) &&
+                            line.pricingCategory == Contact.categoryWholesale)
+                        ? ' (${l10n.wholesalePricing})'
+                        : '';
+                    return ListTile(
+                      dense: true,
+                      onTap: () => _editLine(i, update),
+                      title: Text(
+                        line.product.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        '${_fmt(line.unitPrice)} × ${FormatUtils.formatQuantity(line.quantity)} $unitLabel$tierLabel = ${_fmt(line.total)}',
+                      ),
+                      trailing: _QtyStepper(
+                        quantity: line.quantity,
+                        onMinus: () =>
+                            update(() => _setQty(i, line.quantity - 1)),
+                        onPlus: () =>
+                            update(() => _setQty(i, line.quantity + 1)),
+                        onTapQuantity: () => _promptDirectQuantity(i, update),
+                      ),
+                    );
+                  },
                 ),
-                subtitle: Text(
-                  '${_fmt(line.unitPrice)} × ${FormatUtils.formatQuantity(line.quantity)} $unitLabel$tierLabel = ${_fmt(line.total)}',
+              ],
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: SegmentedButton<int>(
+                              segments: [
+                                ButtonSegment<int>(
+                                  value: 0,
+                                  label: Text(l10n.posPayCashFull),
+                                  icon: const Icon(Icons.money, size: 16),
+                                ),
+                                ButtonSegment<int>(
+                                  value: 1,
+                                  label: Text(l10n.posPayCredit),
+                                  icon: const Icon(
+                                    Icons.assignment_ind_outlined,
+                                    size: 16,
+                                  ),
+                                ),
+                                ButtonSegment<int>(
+                                  value: 2,
+                                  label: Text(l10n.posPayPartial),
+                                  icon: const Icon(
+                                    Icons.payments_outlined,
+                                    size: 16,
+                                  ),
+                                ),
+                              ],
+                              selected: {
+                                if (received != null && received <= 0)
+                                  1
+                                else if (received != null &&
+                                    received > 0 &&
+                                    received < t.total)
+                                  2
+                                else
+                                  0,
+                              },
+                              onSelectionChanged: (set) {
+                                final mode = set.first;
+                                update(() {
+                                  if (mode == 0) {
+                                    _receivedCtrl.clear();
+                                  } else if (mode == 1) {
+                                    _receivedCtrl.text = '0';
+                                    if (_cart.customer == null) {
+                                      _pickCustomerForCredit(
+                                        l10n,
+                                        update,
+                                        refresh,
+                                      );
+                                    }
+                                  } else if (mode == 2) {
+                                    if (_receivedCtrl.text.isEmpty ||
+                                        received == 0 ||
+                                        received! >= t.total) {
+                                      _receivedCtrl.text =
+                                          NumberInput.formatForInput(
+                                            MoneyUtils.round(
+                                              t.total / 2,
+                                              _cart.decimalDigits,
+                                            ),
+                                          );
+                                    }
+                                    if (_cart.customer == null) {
+                                      _pickCustomerForCredit(
+                                        l10n,
+                                        update,
+                                        refresh,
+                                      );
+                                    }
+                                  }
+                                });
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DiscountInputField(
+                            selectorType: DiscountSelectorType.dropdown,
+                            isDense: true,
+                            subtotal: _totals.subtotal,
+                            currencySymbol: _business?.currencySymbol ?? '',
+                            decimalDigits: _cart.decimalDigits,
+                            initialDiscount: _cart.discount,
+                            enabled: AccessGuard.can(
+                              PermissionRegistry.salesEditDiscount,
+                            ),
+                            onDiscountChanged: (d) =>
+                                update(() => _cart.discount = d),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: AmountField(
+                            controller: _receivedCtrl,
+                            maxDecimals: 4,
+                            showMultipliers: false,
+                            decoration: InputDecoration(
+                              labelText: l10n.posAmountReceived,
+                              isDense: true,
+                            ),
+                            onChanged: (_) => update(() {}),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (suggestions.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: suggestions.map((s) {
+                            final isExact = (s - t.total).abs() < 0.0001;
+                            return ActionChip(
+                              visualDensity: VisualDensity.compact,
+                              label: Text(
+                                isExact
+                                    ? '${_fmt(s)} (${l10n.exact})'
+                                    : _fmt(s),
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              onPressed: () => update(() {
+                                _receivedCtrl.text = NumberInput.formatForInput(
+                                  s,
+                                );
+                              }),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    if (_methods.isNotEmpty)
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          for (final m in _methods)
+                            ChoiceChip(
+                              label: Text(m.label(l10n.langCode)),
+                              selected: _method == m.key,
+                              onSelected: (_) => update(() => _method = m.key),
+                            ),
+                        ],
+                      ),
+                    const SizedBox(height: 8),
+                    _totalRow(l10n.subtotal, _fmt(t.subtotal)),
+                    if (_cart.discount > 0)
+                      _totalRow(l10n.discount, '- ${_fmt(_cart.discount)}'),
+                    if (t.taxAmount > 0) _totalRow(l10n.tax, _fmt(t.taxAmount)),
+                    _totalRow(l10n.grandTotal, _fmt(t.total), big: true),
+                    if (change > 0)
+                      _totalRow(
+                        l10n.posChange,
+                        _fmt(change),
+                        color: AppDesignTokens.semanticSuccess(context),
+                      ),
+                    if (received != null && received < t.total) ...[
+                      _totalRow(
+                        l10n.paymentStatus,
+                        received <= 0 ? l10n.unpaidStatus : l10n.partialStatus,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      if (received > 0)
+                        _totalRow(
+                          l10n.paid,
+                          _fmt(math.max(0.0, received)),
+                          color: AppDesignTokens.semanticSuccess(context),
+                        ),
+                      _totalRow(
+                        l10n.remaining,
+                        _fmt(t.total - math.max(0.0, received)),
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      if (_customerDebt != null && _customerDebt! > 0)
+                        _totalRow(
+                          l10n.posCustomerTotalDebt,
+                          _fmt(
+                            _customerDebt! +
+                                (t.total - math.max(0.0, received)),
+                          ),
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                    ],
+                  ],
                 ),
-                trailing: _QtyStepper(
-                  quantity: line.quantity,
-                  onMinus: () => update(() => _setQty(i, line.quantity - 1)),
-                  onPlus: () => update(() => _setQty(i, line.quantity + 1)),
-                  onTapQuantity: () => _promptDirectQuantity(i, update),
-                ),
-              );
-            },
+              ),
+            ],
           ),
         ),
         const Divider(height: 1),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: SegmentedButton<int>(
-                        segments: [
-                          ButtonSegment<int>(
-                            value: 0,
-                            label: Text(l10n.posPayCashFull),
-                            icon: const Icon(Icons.money, size: 16),
-                          ),
-                          ButtonSegment<int>(
-                            value: 1,
-                            label: Text(l10n.posPayCredit),
-                            icon: const Icon(
-                              Icons.assignment_ind_outlined,
-                              size: 16,
-                            ),
-                          ),
-                          ButtonSegment<int>(
-                            value: 2,
-                            label: Text(l10n.posPayPartial),
-                            icon: const Icon(Icons.payments_outlined, size: 16),
-                          ),
-                        ],
-                        selected: {
-                          if (received != null && received <= 0)
-                            1
-                          else if (received != null &&
-                              received > 0 &&
-                              received < t.total)
-                            2
-                          else
-                            0,
-                        },
-                        onSelectionChanged: (set) {
-                          final mode = set.first;
-                          update(() {
-                            if (mode == 0) {
-                              _receivedCtrl.clear();
-                            } else if (mode == 1) {
-                              _receivedCtrl.text = '0';
-                              if (_cart.customer == null) {
-                                _selectCustomer(l10n, refresh);
-                              }
-                            } else if (mode == 2) {
-                              if (_receivedCtrl.text.isEmpty ||
-                                  received == 0 ||
-                                  received! >= t.total) {
-                                _receivedCtrl.text = NumberInput.formatForInput(
-                                  MoneyUtils.round(
-                                    t.total / 2,
-                                    _cart.decimalDigits,
-                                  ),
-                                );
-                              }
-                              if (_cart.customer == null) {
-                                _selectCustomer(l10n, refresh);
-                              }
-                            }
-                          });
-                        },
-                      ),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: SizedBox(
+            height: 54,
+            child: FilledButton.icon(
+              onPressed:
+                  _saving ||
+                      _method == null ||
+                      !AccessGuard.can(PermissionRegistry.salesCreate)
+                  ? null
+                  : _completeSale,
+              icon: _saving
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(
+                      (received != null && received <= 0)
+                          ? Icons.assignment_ind_outlined
+                          : ((received != null &&
+                                    received > 0 &&
+                                    received < t.total)
+                                ? Icons.payments_outlined
+                                : Icons.check_circle_outline),
                     ),
-                  ],
-                ),
+              label: Text(
+                (received != null && received <= 0)
+                    ? '${l10n.posCompleteCreditSale} · ${_fmt(t.total)}'
+                    : ((received != null && received > 0 && received < t.total)
+                          ? '${l10n.posCompletePartialSale} · ${_fmt(math.max(0.0, received))}'
+                          : '${l10n.posCompleteSale} · ${_fmt(t.total)}'),
+                style: const TextStyle(fontSize: 16),
               ),
-              Row(
-                children: [
-                  Expanded(
-                    child: DiscountInputField(
-                      selectorType: DiscountSelectorType.dropdown,
-                      isDense: true,
-                      subtotal: _totals.subtotal,
-                      currencySymbol: _business?.currencySymbol ?? '',
-                      decimalDigits: _cart.decimalDigits,
-                      initialDiscount: _cart.discount,
-                      enabled: AccessGuard.can(
-                        PermissionRegistry.salesEditDiscount,
-                      ),
-                      onDiscountChanged: (d) =>
-                          update(() => _cart.discount = d),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AmountField(
-                      controller: _receivedCtrl,
-                      maxDecimals: 4,
-                      showMultipliers: false,
-                      decoration: InputDecoration(
-                        labelText: l10n.posAmountReceived,
-                        isDense: true,
-                      ),
-                      onChanged: (_) => update(() {}),
-                    ),
-                  ),
-                ],
-              ),
-              if (suggestions.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: suggestions.map((s) {
-                      final isExact = (s - t.total).abs() < 0.0001;
-                      return ActionChip(
-                        visualDensity: VisualDensity.compact,
-                        label: Text(
-                          isExact ? '${_fmt(s)} (${l10n.exact})' : _fmt(s),
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        onPressed: () => update(() {
-                          _receivedCtrl.text = NumberInput.formatForInput(s);
-                        }),
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 10),
-              if (_methods.isNotEmpty)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    for (final m in _methods)
-                      ChoiceChip(
-                        label: Text(m.label(l10n.langCode)),
-                        selected: _method == m.key,
-                        onSelected: (_) => update(() => _method = m.key),
-                      ),
-                  ],
-                ),
-              const SizedBox(height: 8),
-              _totalRow(l10n.subtotal, _fmt(t.subtotal)),
-              if (_cart.discount > 0)
-                _totalRow(l10n.discount, '- ${_fmt(_cart.discount)}'),
-              if (t.taxAmount > 0) _totalRow(l10n.tax, _fmt(t.taxAmount)),
-              _totalRow(l10n.grandTotal, _fmt(t.total), big: true),
-              if (change > 0)
-                _totalRow(
-                  l10n.posChange,
-                  _fmt(change),
-                  color: AppDesignTokens.semanticSuccess(context),
-                ),
-              if (received != null && received < t.total) ...[
-                _totalRow(
-                  l10n.paymentStatus,
-                  received <= 0 ? l10n.unpaidStatus : l10n.partialStatus,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                if (received > 0)
-                  _totalRow(
-                    l10n.paid,
-                    _fmt(math.max(0.0, received)),
-                    color: AppDesignTokens.semanticSuccess(context),
-                  ),
-                _totalRow(
-                  l10n.remaining,
-                  _fmt(t.total - math.max(0.0, received)),
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                if (_customerDebt != null && _customerDebt! > 0)
-                  _totalRow(
-                    l10n.posCustomerTotalDebt,
-                    _fmt(_customerDebt! + (t.total - math.max(0.0, received))),
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-              ],
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 54,
-                child: FilledButton.icon(
-                  onPressed:
-                      _saving ||
-                          _method == null ||
-                          !AccessGuard.can(PermissionRegistry.salesCreate)
-                      ? null
-                      : _completeSale,
-                  icon: _saving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(
-                          (received != null && received <= 0)
-                              ? Icons.assignment_ind_outlined
-                              : ((received != null &&
-                                        received > 0 &&
-                                        received < t.total)
-                                    ? Icons.payments_outlined
-                                    : Icons.check_circle_outline),
-                        ),
-                  label: Text(
-                    (received != null && received <= 0)
-                        ? '${l10n.posCompleteCreditSale} · ${_fmt(t.total)}'
-                        : ((received != null &&
-                                  received > 0 &&
-                                  received < t.total)
-                              ? '${l10n.posCompletePartialSale} · ${_fmt(math.max(0.0, received))}'
-                              : '${l10n.posCompleteSale} · ${_fmt(t.total)}'),
-                    style: const TextStyle(fontSize: 16),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ],

@@ -168,6 +168,12 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
       } catch (_) {}
 
       if (!mounted) return;
+      // UX-1 polish: visible save confirmation (the form closes).
+      AppSnackBar.show(
+        context,
+        AppLocalizations.of(context).savedNamed(contact.name),
+        severity: AppSnackBarSeverity.success,
+      );
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;

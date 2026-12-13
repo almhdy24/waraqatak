@@ -167,7 +167,7 @@ class DatabaseRepairService {
           affectedCount: count,
           affectedIds: f.affectedIds,
           plannedChange: isAr
-              ? 'تصفير معرف سند القبض المحذوف مع الحفاظ التام على سجل سداد الفاتورة.'
+              ? 'تصفير معرف إيصال الدفع المحذوف مع الحفاظ التام على سجل سداد الفاتورة.'
               : 'Clear non-existent receipt ID pointer while preserving valid payment allocation.',
           recommendedAction: isAr
               ? 'إصلاح تلقائي آمن يزيل الإشارات المعطوبة ويمنع أخطاء المفاتيح الأجنبية.'
@@ -309,7 +309,7 @@ class DatabaseRepairService {
               ? 'لا يتم حذف البنود تلقائياً للحفاظ على القيمة المالية التاريخية للفاتورة.'
               : 'Line items are preserved to maintain historical document totals.',
           recommendedAction: isAr
-              ? 'راجع الفاتورة المعنية وتأكد من الصنف المسجل أو أعد إضافة الصنف في قائمة الأصناف.'
+              ? 'راجع الفاتورة المعنية وتأكد من المنتج المسجل أو أعد إضافة المنتج في قائمة المنتجات.'
               : 'Review the document and re-create or link the product manually.',
           isSafeAutoRepair: false,
         );
@@ -345,7 +345,7 @@ class DatabaseRepairService {
               ? 'لا يتم حذف حركات المخزون تلقائياً لتفادي الإخلال بسجل التدقيق التاريخي للبضاعة.'
               : 'Stock movements are not deleted automatically to protect audit history.',
           recommendedAction: isAr
-              ? 'راجع سجل حركات المخزون وقم بإجراء جرد فعلي لتصحيح كميات الأصناف.'
+              ? 'راجع سجل حركات المخزون وقم بإجراء جرد فعلي لتصحيح كميات المنتجات.'
               : 'Review the stock ledger and perform a stocktake to verify quantities.',
           isSafeAutoRepair: false,
         );
@@ -399,7 +399,7 @@ class DatabaseRepairService {
               ? 'لا يوجد تعديل تلقائي للمبالغ المالية الفائضة للحفاظ على حقوق العملاء.'
               : 'No automatic modification of financial cash surplus.',
           recommendedAction: isAr
-              ? 'راجع سندات القبض المرتبطة أو حرر سند استرداد نقدي للعميل.'
+              ? 'راجع إيصالات الدفع المرتبطة أو حرر سند استرداد نقدي للعميل.'
               : 'Review payment receipts linked to this document and issue a refund if appropriate.',
           isSafeAutoRepair: false,
         );
@@ -433,10 +433,10 @@ class DatabaseRepairService {
           affectedCount: count,
           affectedIds: f.affectedIds,
           plannedChange: isAr
-              ? 'لا يوجد تعديل تلقائي. يتطلب فحص علاقة سند القبض بالفاتورة والقيود المحاسبية يدوياً لمنع ازدواجية السداد.'
+              ? 'لا يوجد تعديل تلقائي. يتطلب فحص علاقة إيصال الدفع بالفاتورة والقيود المحاسبية يدوياً لمنع ازدواجية السداد.'
               : 'No automatic modification. Payment-to-document relationship and accounting entries must be reviewed manually before repair.',
           recommendedAction: isAr
-              ? 'راجع سند القبض والفاتورة المرتبطة وتحقق من حالة سداد العميل في كشف الحساب.'
+              ? 'راجع إيصال الدفع والفاتورة المرتبطة وتحقق من حالة سداد العميل في كشف الحساب.'
               : 'Review the receipt and parent invoice, and verify customer payment status in their account statement.',
           isSafeAutoRepair: false,
         );
@@ -454,7 +454,7 @@ class DatabaseRepairService {
               ? 'لا يتم حذف المدفوعات المسجلة تلقائياً لحين التحقق من تسوية المبالغ مع العميل.'
               : 'Payments are not cleared automatically until refund or reversal is confirmed.',
           recommendedAction: isAr
-              ? 'تحقق من تسوية المبالغ المستردة للعميل أو إلغاء سند القبض المرتبط يدوياً.'
+              ? 'تحقق من تسوية المبالغ المستردة للعميل أو إلغاء إيصال الدفع المرتبط يدوياً.'
               : 'Verify customer refund or adjust associated receipts manually.',
           isSafeAutoRepair: false,
         );
@@ -487,7 +487,7 @@ class DatabaseRepairService {
           affectedCount: count,
           affectedIds: f.affectedIds,
           plannedChange: isAr
-              ? 'تتطلب استخدام أداة الإصلاح الموجه لمعادلة الحركات الزائدة أو ربطها بالتسويات المخزنية.'
+              ? 'تتطلب استخدام أداة الإصلاح الموجه لمعادلة الحركات الزائدة أو ربطها بتسويات المخزون.'
               : 'Requires guided repair tool to neutralize surplus movements or pair with stock adjustments.',
           recommendedAction: isAr
               ? 'استخدم أداة الإصلاح الموجه لفحص حركات المستند ومعادلة التكرار بأمان مع أخذ نسخة احتياطية.'
@@ -508,7 +508,7 @@ class DatabaseRepairService {
               ? 'لا يتم تعديل حركات دفتر الأستاذ أو المخزون تلقائياً للحفاظ على القيود المحاسبية وتاريخ الحركات.'
               : 'No automatic ledger or movement changes to protect accounting entries and audit history.',
           recommendedAction: isAr
-              ? 'راجع حركات المخزون والمستندات المرتبطة لمعالجة الفوارق بين رصيد الأستاذ وحركات المخزن.'
+              ? 'راجع حركات المخزون والمستندات المرتبطة لمعالجة الفوارق بين رصيد الأستاذ وحركات المخزون.'
               : 'Review stock movements and linked documents to reconcile ledger balances with warehouse movements.',
           isSafeAutoRepair: false,
         );
@@ -523,10 +523,10 @@ class DatabaseRepairService {
           affectedCount: count,
           affectedIds: f.affectedIds,
           plannedChange: isAr
-              ? 'لا يتم توليد رصيد افتتاحي تلقائياً بدون معرفة الكمية والتكلفة الابتدائية الفعلية للصنف.'
+              ? 'لا يتم توليد رصيد افتتاحي تلقائياً بدون معرفة الكمية والتكلفة الابتدائية الفعلية للمنتج.'
               : 'No synthetic opening balance is generated without verified historical cost.',
           recommendedAction: isAr
-              ? 'راجع بطاقة الصنف وسجل له رصيداً افتتاحياً وتكلفة أولية من خلال شاشة تعديل الصنف.'
+              ? 'راجع بطاقة المنتج وسجل له رصيداً افتتاحياً وتكلفة أولية من خلال شاشة تعديل المنتج.'
               : 'Open the product editor and record an initial opening stock balance and cost.',
           isSafeAutoRepair: false,
         );
@@ -562,7 +562,7 @@ class DatabaseRepairService {
               ? 'لا يتم تعديل رصيد المخزون التالف تلقائياً دون مطابقة الجرد الفعلي للمنتج.'
               : 'Corrupted stock value is not modified automatically without inventory verification.',
           recommendedAction: isAr
-              ? 'قم بتعديل الصنف وأدخل الكمية الفعلية الصحيحة من خلال شاشة الأصناف.'
+              ? 'قم بتعديل المنتج وأدخل الكمية الفعلية الصحيحة من خلال شاشة المنتجات.'
               : 'Edit the product and input the verified stock quantity manually.',
           isSafeAutoRepair: false,
         );
@@ -598,7 +598,7 @@ class DatabaseRepairService {
               ? 'لا يتم فرض تكلفة تقديرية تلقائياً دون استناد إلى فواتير شراء موثقة.'
               : 'No speculative cost is assigned without purchase invoice evidence.',
           recommendedAction: isAr
-              ? 'راجع فواتير شراء هذا الصنف وأدخل متوسط التكلفة الصحيح يدوياً.'
+              ? 'راجع فواتير شراء هذا المنتج وأدخل متوسط التكلفة الصحيح يدوياً.'
               : 'Review purchase invoices for this product and input the verified average cost.',
           isSafeAutoRepair: false,
         );
@@ -634,7 +634,7 @@ class DatabaseRepairService {
               ? 'لا يتم فرض تكلفة تقديرية تلقائياً لمنع تشويه تقارير الأرباح والخسائر.'
               : 'No speculative cost will be assigned automatically.',
           recommendedAction: isAr
-              ? 'سجل فواتير الشراء أو عدّل الصنف وحدد تكلفة الشراء لتحسين دقة حساب الأرباح.'
+              ? 'سجل فواتير الشراء أو عدّل المنتج وحدد تكلفة الشراء لتحسين دقة حساب الأرباح.'
               : 'Record purchase invoices or update the product purchase price to calculate accurate profits.',
           isSafeAutoRepair: false,
         );
@@ -688,7 +688,7 @@ class DatabaseRepairService {
               ? 'لا يتم فرض تكلفة تقديرية بعد إصدار الفاتورة للحفاظ على مصداقية تقارير المبيعات.'
               : 'No speculative cost is assigned to issued sales invoices.',
           recommendedAction: isAr
-              ? 'تحقق من متوسط تكلفة الصنف وقت البيع وحدد تكلفة البند في تقرير أرباح المبيعات.'
+              ? 'تحقق من متوسط تكلفة المنتج وقت البيع وحدد تكلفة البند في تقرير أرباح المبيعات.'
               : 'Verify the product average cost at the time of sale.',
           isSafeAutoRepair: false,
         );
@@ -737,7 +737,7 @@ class DatabaseRepairService {
     }
     return switch (f.code) {
       'orphaned_document_items' => 'بنود فواتير يتيمة بدون مستند أصلي',
-      'broken_product_reference_in_items' => 'بنود مستندات مرتبطة بأصناف غير موجودة',
+      'broken_product_reference_in_items' => 'بنود مستندات مرتبطة بمنتجات غير موجودة',
       'orphaned_document_payments' => 'سجلات مدفوعات يتيمة بدون مستند أصلي',
       'broken_receipt_reference_in_payments' => 'سجلات مدفوعات مرتبطة بسندات قبض غير موجودة',
       'orphaned_stock_movements' => 'حركات مخزون يتيمة بدون صنف مسجل',
@@ -753,17 +753,17 @@ class DatabaseRepairService {
       'document_status_partial_invalid' => 'حالة المستند غير متطابقة مع مبالغ السداد المسجلة',
       'payment_records_exceed_document_paid' => 'اختلاف بين المبلغ المسدد وسجل المدفوعات (زيادة في سجلات الدفع)',
       'payment_records_less_than_document_paid' => 'اختلاف بين المبلغ المسدد وسجل المدفوعات (نقص في سجلات الدفع)',
-      'active_receipt_missing_payment_record' => 'سند قبض نشط غير مقيد في سجلات المدفوعات',
+      'active_receipt_missing_payment_record' => 'إيصال دفع نشط غير مقيد في سجلات المدفوعات',
       'cancelled_document_payment_mismatch' => 'مستند ملغى يحتوي على مدفوعات نشطة مسجلة',
-      'stock_movement_ledger_mismatch' => 'اختلاف رصيد المخزون عن سجل حركة الأصناف',
+      'stock_movement_ledger_mismatch' => 'اختلاف رصيد المخزون عن سجل حركة المنتجات',
       'document_movement_mismatch' => 'اختلاف حركات المخزون عن بنود المستند',
       'ledger_movement_inventory_mismatch' => 'اختلاف رصيد المخزون في دفتر الأستاذ عن سجل الحركات',
-      'missing_opening_stock' => 'صنف يحتوي على حركات مخزون بدون رصيد افتتاحي',
+      'missing_opening_stock' => 'منتج يحتوي على حركات مخزون بدون رصيد افتتاحي',
       'negative_stock_quantity' => 'رصيد مخزون سالب للبضاعة',
       'suspicious_nan_or_infinite_stock' => 'قيمة غير رقمية أو تالفة في رصيد المخزون',
       'legacy_schema_costing_unsupported' => 'أعمدة تكلفة المخزون مفقودة في بنية قاعدة البيانات',
-      'product_cost_status_known_missing_cost' => 'صنف بحالة تكلفة معروفة بدون متوسط تكلفة مسجل',
-      'product_negative_average_cost' => 'متوسط تكلفة سالب للصنف',
+      'product_cost_status_known_missing_cost' => 'منتج بحالة تكلفة معروفة بدون متوسط تكلفة مسجل',
+      'product_negative_average_cost' => 'متوسط تكلفة سالب للمنتج',
       'product_held_stock_unknown_cost' => 'مخزون فعلي متوفر بتكلفة مجهولة أو غير محددة',
       'movement_known_status_missing_cost' => 'حركة مخزون محددة بتكلفة معروفة دون تسجيل تكلفة الوحدة',
       'movement_total_cost_mismatch' => 'عدم تطابق إجمالي تكلفة حركة المخزون مع حاصل (الكمية × تكلفة الوحدة)',
@@ -786,13 +786,13 @@ class DatabaseRepairService {
       'orphaned_document_items' =>
         'تم العثور على $count من بنود الفواتير تشير إلى مستندات محذوفة أو غير موجودة.',
       'broken_product_reference_in_items' =>
-        'تم العثور على $count من بنود المستندات تشير إلى أصناف محذوفة أو غير مسجلة في قائمة الأصناف.',
+        'تم العثور على $count من بنود المستندات تشير إلى منتجات محذوفة أو غير مسجلة في قائمة المنتجات.',
       'orphaned_document_payments' =>
         'تم العثور على $count من سجلات المدفوعات تشير إلى مستندات غير موجودة في قاعدة البيانات.',
       'broken_receipt_reference_in_payments' =>
         'تم العثور على $count من سجلات المدفوعات تشير إلى سندات قبض محذوفة مع بقاء حركة الدفع سليمة.',
       'orphaned_stock_movements' =>
-        'تم العثور على $count من حركات المخزون تشير إلى أصناف محذوفة أو غير موجودة.',
+        'تم العثور على $count من حركات المخزون تشير إلى منتجات محذوفة أو غير موجودة.',
       'broken_document_reference_in_movements' =>
         'تم العثور على $count من حركات المخزون تشير إلى مستندات محذوفة مع بقاء الكميات والتكلفة سليمة.',
       'broken_related_document_in_documents' =>
@@ -802,7 +802,7 @@ class DatabaseRepairService {
       'document_total_calculation_mismatch' =>
         'تم العثور على $count من المستندات حيث لا يساوي الإجمالي: (المجموع الفرعي - الخصم + الضريبة).',
       'document_items_sum_mismatch' =>
-        'تم العثور على $count من المستندات حيث يختلف مجموع بنود الأصناف عن إجمالي المستند المسجل.',
+        'تم العثور على $count من المستندات حيث يختلف مجموع بنود المنتجات عن إجمالي المستند المسجل.',
       'document_remaining_calculation_mismatch' =>
         'تم العثور على $count من المستندات حيث يختلف المبلغ المتبقي عن حاصل طرح المبلغ المدفوع من الإجمالي.',
       'document_overpaid' =>
@@ -818,29 +818,29 @@ class DatabaseRepairService {
       'payment_records_less_than_document_paid' =>
         'تم العثور على $count من المستندات حيث يقل مجموع سجلات المدفوعات عن المبلغ المسدد المسجل بالفاتورة.',
       'active_receipt_missing_payment_record' =>
-        'تم العثور على $count من سندات القبض النشطة غير مقيدة في جدول سجلات المدفوعات للفاتورة الأصلية.',
+        'تم العثور على $count من إيصالات الدفع النشطة غير مقيدة في جدول سجلات المدفوعات للفاتورة الأصلية.',
       'cancelled_document_payment_mismatch' =>
         'تم العثور على $count من المستندات الملغاة وما زالت تحتوي على مدفوعات مسجلة أو مبالغ مسددة.',
       'stock_movement_ledger_mismatch' =>
-        'تم العثور على $count من الأصناف حيث لا يتطابق رصيد المخزون الحالي مع مجموع حركات المخزون المسجلة.',
+        'تم العثور على $count من المنتجات حيث لا يتطابق رصيد المخزون الحالي مع مجموع حركات المخزون المسجلة.',
       'document_movement_mismatch' =>
         'تم العثور على $count من المستندات حيث لا يتطابق صافي حركات المخزون المسجلة مع كميات البنود في المستند.',
       'ledger_movement_inventory_mismatch' =>
-        'تم العثور على $count من الأصناف حيث يختلف رصيد المخزون المحسوب دفترياً عن مجموع حركات المخزون الفعلية.',
+        'تم العثور على $count من المنتجات حيث يختلف رصيد المخزون المحسوب دفترياً عن مجموع حركات المخزون الفعلية.',
       'missing_opening_stock' =>
-        'تم العثور على $count من الأصناف مسجل لها حركات مخزون ولكن بدون قيد رصيد افتتاحي أولي.',
+        'تم العثور على $count من المنتجات مسجل لها حركات مخزون ولكن بدون قيد رصيد افتتاحي أولي.',
       'negative_stock_quantity' =>
-        'تم العثور على $count من الأصناف يظهر لها رصيد مخزون سالب، مما يشير إلى تسجيل مبيعات تفوق الوارد.',
+        'تم العثور على $count من المنتجات يظهر لها رصيد مخزون سالب، مما يشير إلى تسجيل مبيعات تفوق الوارد.',
       'suspicious_nan_or_infinite_stock' =>
-        'تم العثور على $count من الأصناف برصيد مخزون يحتوي على قيمة تالفة أو غير معرّفة.',
+        'تم العثور على $count من المنتجات برصيد مخزون يحتوي على قيمة تالفة أو غير معرّفة.',
       'legacy_schema_costing_unsupported' =>
         'قاعدة البيانات تفتقر إلى حقول تكلفة المخزون (متوسط التكلفة وتكلفة الوحدة).',
       'product_cost_status_known_missing_cost' =>
-        'تم العثور على $count من الأصناف محددة بتكلفة معروفة ولكن حقل متوسط التكلفة فارغ.',
+        'تم العثور على $count من المنتجات محددة بتكلفة معروفة ولكن حقل متوسط التكلفة فارغ.',
       'product_negative_average_cost' =>
-        'تم العثور على $count من الأصناف بمتوسط تكلفة سالب، وهو مؤشر على حركة شراء أو تعديل خاطئ.',
+        'تم العثور على $count من المنتجات بمتوسط تكلفة سالب، وهو مؤشر على حركة شراء أو تعديل خاطئ.',
       'product_held_stock_unknown_cost' =>
-        'تم العثور على $count من الأصناف متوفرة في المخزن ولكن بدون تكلفة محددة لحساب الأرباح بدقة.',
+        'تم العثور على $count من المنتجات متوفرة في المخزون ولكن بدون تكلفة محددة لحساب الأرباح بدقة.',
       'movement_known_status_missing_cost' =>
         'تم العثور على $count من حركات المخزون بحالة تكلفة معروفة ولكن بدون تسجيل سعر تكلفة الوحدة.',
       'movement_total_cost_mismatch' =>

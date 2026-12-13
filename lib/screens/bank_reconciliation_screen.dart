@@ -10,7 +10,9 @@ import '../utils/error_utils.dart';
 import '../utils/format_utils.dart';
 import '../utils/money_utils.dart';
 import '../utils/number_input.dart';
+import '../widgets/app_date_picker.dart';
 import '../widgets/access/screen_access_gate.dart';
+import '../widgets/amount_field.dart';
 import '../widgets/app_error_state.dart';
 import '../widgets/app_loading_view.dart';
 import '../widgets/app_snackbar.dart';
@@ -97,7 +99,7 @@ class _BankReconciliationScreenState extends State<BankReconciliationScreen> {
                   subtitle: Text(FormatUtils.formatDate(date)),
                   trailing: const Icon(Icons.calendar_today_outlined),
                   onTap: () async {
-                    final d = await showDatePicker(
+                    final d = await AppDatePicker.show(
                       context: ctx,
                       initialDate: date,
                       firstDate: DateTime(2000),
@@ -107,22 +109,16 @@ class _BankReconciliationScreenState extends State<BankReconciliationScreen> {
                   },
                 ),
                 if (first)
-                  TextField(
+                  AmountField(
                     controller: opening,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                      signed: true,
-                    ),
+                    allowNegative: true,
                     decoration: InputDecoration(
                       labelText: l10n.statementOpeningBalance,
                     ),
                   ),
-                TextField(
+                AmountField(
                   controller: balance,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                    signed: true,
-                  ),
+                  allowNegative: true,
                   decoration: InputDecoration(
                     labelText: l10n.statementClosingBalance,
                   ),
@@ -353,7 +349,7 @@ class _ReconciliationSessionScreenState
                 title: Text(l10n.date),
                 subtitle: Text(FormatUtils.formatDate(date)),
                 onTap: () async {
-                  final d = await showDatePicker(
+                  final d = await AppDatePicker.show(
                     context: ctx,
                     initialDate: date,
                     firstDate: DateTime(2000),
@@ -362,12 +358,9 @@ class _ReconciliationSessionScreenState
                   if (d != null) setD(() => date = d);
                 },
               ),
-              TextField(
+              AmountField(
                 controller: amount,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                  signed: true,
-                ),
+                allowNegative: true,
                 decoration: InputDecoration(labelText: l10n.amount),
               ),
               TextField(
@@ -404,6 +397,31 @@ class _ReconciliationSessionScreenState
         reference: ref.text,
       );
     });
+  }
+
+  /// UX-1 AC-04: delete at once, offer Undo (re-adds the same line; the
+  /// session is still open, and statement lines are not ledger rows).
+  Future<void> _deleteLine(StatementLine line, ReconciliationView v) async {
+    final l10n = AppLocalizations.of(context);
+    var deleted = false;
+    await _run(() async {
+      await BankReconciliationService.deleteStatementLine(widget.id, line.id);
+      deleted = true;
+    });
+    if (!deleted || !mounted) return;
+    AppSnackBar.showUndo(
+      context,
+      l10n.statementLineDeleted,
+      actionLabel: l10n.undo,
+      onUndo: () => _run(
+        () => BankReconciliationService.addStatementLine(
+          widget.id,
+          date: line.date,
+          amount: v.money(line.amountMinor),
+          reference: line.reference,
+        ),
+      ),
+    );
   }
 
   Future<void> _importCsv() async {
@@ -450,6 +468,7 @@ class _ReconciliationSessionScreenState
           ],
         ),
         body: ResponsiveCenter(
+          maxWidth: 1200,
           child: _error != null
               ? AppErrorState(message: _error!, onRetry: _load)
               : v == null
@@ -486,123 +505,182 @@ class _ReconciliationSessionScreenState
     );
     final changed = v.changedKeys;
     final open = v.session.isOpen;
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: [
-        Card(
-          elevation: 0,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  '${v.session.accountCode} · '
-                  '${l10n.statementDate}: '
-                  '${FormatUtils.formatDate(v.session.statementDate)} · '
-                  '${open ? l10n.reconciliationOpen : l10n.reconciliationFinalized}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const Divider(),
-                row(l10n.statementOpeningBalance, v.session.openingMinor),
-                row(l10n.statementClosingBalance, v.session.statementMinor),
-                row(l10n.clearedBalance, v.clearedMinor),
-                row(
-                  l10n.reconciliationDifference,
-                  v.differenceMinor,
-                  bold: true,
-                ),
-                row(l10n.bookBalance, v.bookMinor),
-                row(l10n.bookVsStatementDifference, v.bookVsStatementMinor),
-                row(l10n.statementLinesTotal, v.statementLinesTotalMinor),
-              ],
+    final summary = Card(
+      elevation: 0,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${v.session.accountCode} · '
+              '${l10n.statementDate}: '
+              '${FormatUtils.formatDate(v.session.statementDate)} · '
+              '${open ? l10n.reconciliationOpen : l10n.reconciliationFinalized}',
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
-          ),
+            const Divider(),
+            row(l10n.statementOpeningBalance, v.session.openingMinor),
+            row(l10n.statementClosingBalance, v.session.statementMinor),
+            row(l10n.clearedBalance, v.clearedMinor),
+            row(l10n.reconciliationDifference, v.differenceMinor, bold: true),
+            row(l10n.bookBalance, v.bookMinor),
+            row(l10n.bookVsStatementDifference, v.bookVsStatementMinor),
+            row(l10n.statementLinesTotal, v.statementLinesTotalMinor),
+          ],
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: open
-              ? FilledButton.icon(
-                  icon: const Icon(Icons.verified_outlined),
-                  label: Text(l10n.finalizeReconciliation),
-                  onPressed: _busy || v.differenceMinor != 0
-                      ? null
-                      : () => _run(
-                          () => BankReconciliationService.finalize(widget.id),
-                          toast: true,
-                        ),
-                )
-              : OutlinedButton.icon(
-                  icon: const Icon(Icons.lock_open_outlined),
-                  label: Text(l10n.reopenReconciliation),
-                  onPressed: _busy
-                      ? null
-                      : () => _run(
-                          () => BankReconciliationService.reopen(widget.id),
-                          toast: true,
-                        ),
-                ),
-        ),
-        Text(
-          l10n.statementLines,
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
-        if (open)
-          Text(
-            l10n.statementCsvHint,
-            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-          ),
-        for (final line in v.lines)
-          ListTile(
-            dense: true,
-            title: Text(line.reference ?? '—'),
-            subtitle: Text(FormatUtils.formatDate(line.date)),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(m(line.amountMinor)),
-                if (open)
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: _busy
-                        ? null
-                        : () => _run(
-                            () => BankReconciliationService.deleteStatementLine(
-                              widget.id,
-                              line.id,
-                            ),
-                          ),
-                  ),
-              ],
-            ),
-          ),
-        const Divider(),
-        Text(
-          l10n.bookTransactions,
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
-        for (final t in v.transactions)
-          CheckboxListTile(
-            dense: true,
-            value: v.ticked.containsKey(t.key),
-            onChanged: !open || _busy
-                ? null
-                : (on) => _run(
-                    () => BankReconciliationService.setReconciled(
-                      widget.id,
-                      t,
-                      reconciled: on == true,
+      ),
+    );
+    final action = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: open
+          ? FilledButton.icon(
+              icon: const Icon(Icons.verified_outlined),
+              label: Text(l10n.finalizeReconciliation),
+              onPressed: _busy || v.differenceMinor != 0
+                  ? null
+                  : () => _run(
+                      () => BankReconciliationService.finalize(widget.id),
+                      toast: true,
                     ),
-                  ),
-            title: Text(t.label.isEmpty ? '—' : t.label),
-            subtitle: Text(
-              changed.contains(t.key)
-                  ? '${FormatUtils.formatDate(t.date)} · ${l10n.itemChanged}'
-                  : FormatUtils.formatDate(t.date),
+            )
+          : OutlinedButton.icon(
+              icon: const Icon(Icons.lock_open_outlined),
+              label: Text(l10n.reopenReconciliation),
+              onPressed: _busy
+                  ? null
+                  : () => _run(
+                      () => BankReconciliationService.reopen(widget.id),
+                      toast: true,
+                    ),
             ),
-            secondary: Text(m(t.amountMinor)),
+    );
+    final lineTiles = <Widget>[
+      Text(l10n.statementLines, style: Theme.of(context).textTheme.titleSmall),
+      if (open)
+        Text(
+          l10n.statementCsvHint,
+          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+        ),
+      for (final line in v.lines)
+        ListTile(
+          dense: true,
+          title: Text(line.reference ?? '—'),
+          subtitle: Text(FormatUtils.formatDate(line.date)),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(m(line.amountMinor)),
+              if (open)
+                IconButton(
+                  key: ValueKey('recon_delete_line_${line.id}'),
+                  tooltip: l10n.delete,
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: _busy ? null : () => _deleteLine(line, v),
+                ),
+            ],
           ),
-      ],
+        ),
+    ];
+    final txTiles = <Widget>[
+      Text(
+        l10n.bookTransactions,
+        style: Theme.of(context).textTheme.titleSmall,
+      ),
+      for (final t in v.transactions)
+        CheckboxListTile(
+          dense: true,
+          value: v.ticked.containsKey(t.key),
+          onChanged: !open || _busy
+              ? null
+              : (on) => _run(
+                  () => BankReconciliationService.setReconciled(
+                    widget.id,
+                    t,
+                    reconciled: on == true,
+                  ),
+                ),
+          title: Text(t.label.isEmpty ? '—' : t.label),
+          subtitle: Text(
+            changed.contains(t.key)
+                ? '${FormatUtils.formatDate(t.date)} · ${l10n.itemChanged}'
+                : FormatUtils.formatDate(t.date),
+          ),
+          secondary: Text(m(t.amountMinor)),
+        ),
+    ];
+    // UX-1 AC-04: the running difference stays visible while ticking.
+    final differenceBar = Material(
+      key: const ValueKey('recon_difference_bar'),
+      color: scheme.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: row(
+          l10n.reconciliationDifference,
+          v.differenceMinor,
+          bold: true,
+        ),
+      ),
+    );
+    const pad = EdgeInsets.all(12);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= Breakpoints.masterDetail) {
+          // Statement and book side by side.
+          return Column(
+            children: [
+              differenceBar,
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: ListView(
+                        key: const ValueKey('recon_statement_pane'),
+                        padding: pad,
+                        children: [summary, action, ...lineTiles],
+                      ),
+                    ),
+                    const VerticalDivider(width: 1),
+                    Expanded(
+                      child: ListView(
+                        key: const ValueKey('recon_book_pane'),
+                        padding: pad,
+                        children: txTiles,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        }
+        return DefaultTabController(
+          length: 2,
+          child: Column(
+            children: [
+              differenceBar,
+              TabBar(
+                tabs: [
+                  Tab(text: l10n.statementLines),
+                  Tab(text: l10n.bookTransactions),
+                ],
+              ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    ListView(
+                      padding: pad,
+                      children: [summary, action, ...lineTiles],
+                    ),
+                    ListView(padding: pad, children: txTiles),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

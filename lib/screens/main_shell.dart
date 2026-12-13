@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../localization/app_localizations.dart';
 import '../widgets/journal_switch_prompt.dart';
+import '../services/access/access_guard.dart';
+import '../services/access/permission_registry.dart';
 import '../services/access/session_manager.dart';
 import '../services/access/user_session_scope.dart';
 import '../services/analytics/analytics_service.dart';
@@ -13,6 +15,7 @@ import 'customers_screen.dart';
 import 'documents_screen.dart';
 import 'home_screen.dart';
 import 'products_screen.dart';
+import 'quick_sale_screen.dart';
 import 'settings_screen.dart';
 
 class MainShell extends StatefulWidget {
@@ -123,6 +126,18 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
+  bool get _canSell =>
+      !SessionManager.instance.isMultiUserEnabled ||
+      AccessGuard.can(PermissionRegistry.salesCreate);
+
+  Future<void> _openQuickSale() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const QuickSaleScreen()),
+    );
+    if (mounted && _index == 0) _homeKey.currentState?.reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = UserSessionScope.of(context);
@@ -153,7 +168,7 @@ class _MainShellState extends State<MainShell> {
     final pages = IndexedStack(
       index: _index,
       children: [
-        HomeScreen(key: _homeKey),
+        HomeScreen(key: _homeKey, onViewAllDocuments: () => _select(1)),
         _built.contains(1)
             ? DocumentsScreen(refreshToken: _documentsRefreshToken)
             : const SizedBox.shrink(),
@@ -185,6 +200,28 @@ class _MainShellState extends State<MainShell> {
                     ? NavigationRailLabelType.none
                     : NavigationRailLabelType.all,
                 groupAlignment: -0.85,
+                // UX-1 N-01: the cashier's main action one tap away on
+                // tablets (same screen and rule as the home button).
+                leading: _canSell
+                    ? Padding(
+                        padding: const EdgeInsetsDirectional.only(top: 8),
+                        child: extended
+                            ? FloatingActionButton.extended(
+                                key: const ValueKey('rail_quick_sale'),
+                                heroTag: 'rail_quick_sale',
+                                onPressed: _openQuickSale,
+                                icon: const Icon(Icons.point_of_sale),
+                                label: Text(l10n.posQuickSale),
+                              )
+                            : FloatingActionButton(
+                                key: const ValueKey('rail_quick_sale'),
+                                heroTag: 'rail_quick_sale',
+                                tooltip: l10n.posQuickSale,
+                                onPressed: _openQuickSale,
+                                child: const Icon(Icons.point_of_sale),
+                              ),
+                      )
+                    : null,
                 destinations: [
                   for (final d in destinations)
                     NavigationRailDestination(

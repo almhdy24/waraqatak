@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../database/database_helper.dart';
 import '../localization/app_localizations.dart';
 import '../models/cash_shift.dart';
+import '../services/access/access_context.dart';
 import '../services/access/access_guard.dart';
 import '../services/access/permission_registry.dart';
 import '../utils/error_utils.dart';
@@ -74,51 +75,21 @@ class _CashShiftScreenState extends State<CashShiftScreen> {
     required String title,
     required String label,
     Widget? header,
-  }) async {
-    final l10n = AppLocalizations.of(context);
-    final amountCtrl = TextEditingController();
-    final noteCtrl = TextEditingController();
-    final ok = await showDialog<bool>(
+    double? initialAmount,
+    double? expected,
+  }) {
+    // The dialog owns its controllers (disposed with it, after the exit
+    // animation), so nothing is used after dispose.
+    return showDialog<({double amount, String note})>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (header != null) header,
-              AmountField(
-                controller: amountCtrl,
-                autofocus: true,
-                decoration: InputDecoration(labelText: label),
-              ),
-              const SizedBox(height: AppDesignTokens.space12),
-              TextField(
-                controller: noteCtrl,
-                decoration: InputDecoration(labelText: l10n.notes),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l10n.save),
-          ),
-        ],
+      builder: (_) => _ShiftAmountDialog(
+        title: title,
+        label: label,
+        header: header,
+        initialAmount: initialAmount,
+        expected: expected,
       ),
     );
-    final amount = NumberInput.parse(amountCtrl.text);
-    final note = noteCtrl.text;
-    amountCtrl.dispose();
-    noteCtrl.dispose();
-    if (ok != true) return null;
-    return (amount: amount ?? -1, note: note);
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -147,9 +118,15 @@ class _CashShiftScreenState extends State<CashShiftScreen> {
 
   Future<void> _openShift() async {
     final l10n = AppLocalizations.of(context);
+    // UX-1 S-02: start from the cash counted at this user's last close.
+    final me = AccessContext.currentUserId;
+    final lastClosed = _shifts
+        .where((s) => s.closedAt != null && s.openedBy == me)
+        .firstOrNull;
     final r = await _askAmount(
       title: l10n.openShift,
       label: l10n.shiftOpeningCash,
+      initialAmount: lastClosed?.countedCash,
     );
     if (r == null || !mounted) return;
     await _run(
@@ -169,6 +146,7 @@ class _CashShiftScreenState extends State<CashShiftScreen> {
     final r = await _askAmount(
       title: l10n.closeShift,
       label: l10n.countedCash,
+      expected: totals.expectedCash,
       header: Padding(
         padding: const EdgeInsets.only(bottom: AppDesignTokens.space12),
         child: Column(
@@ -359,6 +337,114 @@ class _CashShiftScreenState extends State<CashShiftScreen> {
                 ),
         ),
       ),
+    );
+  }
+}
+
+/// UX-1 S-01 / S-02: amount dialog of the shift screen. Save needs an
+/// amount; when closing, the difference to the expected cash is shown
+/// live before saving.
+class _ShiftAmountDialog extends StatefulWidget {
+  const _ShiftAmountDialog({
+    required this.title,
+    required this.label,
+    this.header,
+    this.initialAmount,
+    this.expected,
+  });
+
+  final String title;
+  final String label;
+  final Widget? header;
+  final double? initialAmount;
+  final double? expected;
+
+  @override
+  State<_ShiftAmountDialog> createState() => _ShiftAmountDialogState();
+}
+
+class _ShiftAmountDialogState extends State<_ShiftAmountDialog> {
+  late final TextEditingController _amount = TextEditingController(
+    text: widget.initialAmount == null
+        ? ''
+        : NumberInput.formatForInput(widget.initialAmount!),
+  );
+  final TextEditingController _note = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _amount.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final amount = NumberInput.parse(_amount.text);
+    final expected = widget.expected;
+    final diff = (amount == null || expected == null)
+        ? null
+        : amount - expected;
+    final even = diff != null && diff.abs() < 0.005;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.header != null) widget.header!,
+            AmountField(
+              controller: _amount,
+              autofocus: true,
+              decoration: InputDecoration(labelText: widget.label),
+            ),
+            if (diff != null) ...[
+              const SizedBox(height: AppDesignTokens.space8),
+              Text(
+                key: const ValueKey('shift_live_difference'),
+                even
+                    ? '${l10n.shiftDifference}: ${FormatUtils.formatMoney(diff)}'
+                    : '${l10n.shiftDifference}: ${FormatUtils.formatMoney(diff)} '
+                          '(${diff < 0 ? l10n.shiftShort : l10n.shiftOver})',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: AppStatusColors.fg(
+                    context,
+                    even ? AppStatus.success : AppStatus.warning,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: AppDesignTokens.space12),
+            TextField(
+              controller: _note,
+              decoration: InputDecoration(labelText: l10n.notes),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          key: const ValueKey('shift_amount_save'),
+          onPressed: amount == null || amount < 0
+              ? null
+              : () =>
+                    Navigator.pop(context, (amount: amount, note: _note.text)),
+          child: Text(l10n.save),
+        ),
+      ],
     );
   }
 }

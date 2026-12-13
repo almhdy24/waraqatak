@@ -9,12 +9,14 @@ import '../models/payment_method.dart';
 import '../models/product.dart';
 import '../models/product_unit.dart';
 import '../services/document_service.dart';
+import '../services/payment_method_defaults.dart';
 import '../services/feature_access.dart';
 import '../services/license_service.dart';
 import '../utils/error_utils.dart';
 import '../utils/money_utils.dart';
 import '../utils/number_input.dart';
 import '../widgets/amount_field.dart';
+import '../widgets/document_date_field.dart';
 import '../widgets/app_amount_text.dart';
 import '../widgets/app_confirm_dialog.dart';
 import '../widgets/app_design_tokens.dart';
@@ -48,6 +50,8 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
 
   InvoicePaymentOption _paymentOption = InvoicePaymentOption.fullyPaid;
   String _paymentMethod = 'cash';
+  // UX-1 I-02: document date (default today).
+  DateTime _docDay = DateTime.now();
   List<PaymentMethod> _enabledMethods = [];
 
   final List<TextEditingController> _productNameControllers = [];
@@ -67,6 +71,8 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
 
   Business? _business;
   Contact? _selectedContact;
+  final _customerFieldKey = GlobalKey();
+  String? _customerError;
   bool _saving = false;
 
   @override
@@ -107,6 +113,11 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
       activeOnly: true,
     );
     final methods = await DatabaseHelper.instance.getEnabledPaymentMethods();
+    // UX-1 X-01: last used here -> default method -> first enabled.
+    final initialMethod = await PaymentMethodDefaults.initialFor(
+      PaymentMethodDefaults.invoice,
+      methods,
+    );
     if (!mounted) return;
     setState(() {
       _business = business;
@@ -115,9 +126,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
           if (p.id != null) p.id!: p.rate,
       };
       _enabledMethods = methods;
-      if (methods.isNotEmpty && !methods.any((m) => m.key == _paymentMethod)) {
-        _paymentMethod = methods.first.key;
-      }
+      if (initialMethod != null) _paymentMethod = initialMethod;
     });
   }
 
@@ -308,11 +317,16 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
       if ((_paymentOption == InvoicePaymentOption.credit || remaining > 0) &&
           _selectedContact == null &&
           !isDraft) {
-        AppSnackBar.show(
-          context,
-          l10n.customerRequiredForCreditSale,
-          severity: AppSnackBarSeverity.warning,
-        );
+        // UX-1 X-08: say it on the field, and bring the field into view.
+        setState(() => _customerError = l10n.customerRequiredForCreditSale);
+        final fieldContext = _customerFieldKey.currentContext;
+        if (fieldContext != null && fieldContext.mounted) {
+          Scrollable.ensureVisible(
+            fieldContext,
+            duration: const Duration(milliseconds: 250),
+            alignment: 0.2,
+          );
+        }
         return;
       }
 
@@ -360,12 +374,18 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
         discount: _discount,
         paid: _paidFor(totals.total),
         notes: _notesController.text,
-        date: DateTime.now(),
+        date: DocumentDateField.timestampFor(_docDay),
         isDraft: isDraft,
         paymentMethod: _paymentOption == InvoicePaymentOption.credit
             ? null
             : _paymentMethod,
       );
+      if (_paymentOption != InvoicePaymentOption.credit) {
+        await PaymentMethodDefaults.remember(
+          PaymentMethodDefaults.invoice,
+          _paymentMethod,
+        );
+      }
 
       // S2-06: offer the customer's unapplied deposit on a credit invoice.
       if (!isDraft && mounted) {
@@ -494,13 +514,23 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsetsDirectional.all(16),
               children: [
+                DocumentDateField(
+                  date: _docDay,
+                  onChanged: (d) => setState(() => _docDay = d),
+                ),
+                const SizedBox(height: 12),
                 ContactAutocompleteField(
+                  key: _customerFieldKey,
                   label: l10n.customer,
                   type: 'customer',
                   initialContact: _selectedContact,
                   controller: _customerController,
+                  errorText: _customerError,
                   onContactChanged: (contact) async {
-                    setState(() => _selectedContact = contact);
+                    setState(() {
+                      _selectedContact = contact;
+                      if (contact != null) _customerError = null;
+                    });
                     if (WholesaleFeature.isEnabledForBusiness(_business)) {
                       final newCat =
                           contact?.pricingCategory ?? Contact.categoryRetail;
@@ -685,6 +715,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                     final opt = set.first;
                     setState(() {
                       _paymentOption = opt;
+                      _customerError = null;
                       if (opt == InvoicePaymentOption.fullyPaid) {
                         _paidController.text = NumberInput.formatForInput(
                           _totals.total,

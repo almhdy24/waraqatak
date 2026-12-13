@@ -8,7 +8,10 @@ import '../utils/error_utils.dart';
 import '../utils/format_utils.dart';
 import '../utils/money_utils.dart';
 import '../utils/number_input.dart';
+import '../widgets/app_empty_state.dart';
+import '../widgets/app_date_picker.dart';
 import '../widgets/access/screen_access_gate.dart';
+import '../widgets/amount_field.dart';
 import '../widgets/app_error_state.dart';
 import '../widgets/app_loading_view.dart';
 import '../widgets/app_snackbar.dart';
@@ -94,7 +97,7 @@ class _FixedAssetsScreenState extends State<FixedAssetsScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<DateTime?> _pickDate(DateTime initial) => showDatePicker(
+  Future<DateTime?> _pickDate(DateTime initial) => AppDatePicker.show(
     context: context,
     initialDate: initial,
     firstDate: DateTime(2000),
@@ -242,9 +245,11 @@ class _FixedAssetsScreenState extends State<FixedAssetsScreen> {
                     Text(l10n.fixedAssetsIntro),
                     const SizedBox(height: 8),
                     if (assets.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Center(child: Text(l10n.noFixedAssets)),
+                      AppEmptyState(
+                        icon: Icons.domain_outlined,
+                        title: l10n.noFixedAssets,
+                        actionLabel: l10n.newFixedAsset,
+                        onAction: _busy || _loading ? null : _register,
                       ),
                     for (final a in assets) _tile(a),
                   ],
@@ -302,7 +307,6 @@ class _AssetDialogState extends State<_AssetDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final accounts = FixedAssetService.fundingAccounts();
-    const numeric = TextInputType.numberWithOptions(decimal: true);
     return AlertDialog(
       title: Text(l10n.newFixedAsset),
       content: SingleChildScrollView(
@@ -319,7 +323,7 @@ class _AssetDialogState extends State<_AssetDialog> {
               subtitle: Text(FormatUtils.formatDate(_date)),
               trailing: const Icon(Icons.calendar_today_outlined),
               onTap: () async {
-                final d = await showDatePicker(
+                final d = await AppDatePicker.show(
                   context: context,
                   initialDate: _date,
                   firstDate: DateTime(2000),
@@ -328,14 +332,12 @@ class _AssetDialogState extends State<_AssetDialog> {
                 if (d != null) setState(() => _date = d);
               },
             ),
-            TextField(
+            AmountField(
               controller: _cost,
-              keyboardType: numeric,
               decoration: InputDecoration(labelText: l10n.assetCost),
             ),
-            TextField(
+            AmountField(
               controller: _salvage,
-              keyboardType: numeric,
               decoration: InputDecoration(labelText: l10n.salvageValue),
             ),
             TextField(
@@ -436,7 +438,7 @@ class _DisposalDialogState extends State<_DisposalDialog> {
               subtitle: Text(FormatUtils.formatDate(_date)),
               trailing: const Icon(Icons.calendar_today_outlined),
               onTap: () async {
-                final d = await showDatePicker(
+                final d = await AppDatePicker.show(
                   context: context,
                   initialDate: _date,
                   firstDate: DateTime(2000),
@@ -445,11 +447,8 @@ class _DisposalDialogState extends State<_DisposalDialog> {
                 if (d != null) setState(() => _date = d);
               },
             ),
-            TextField(
+            AmountField(
               controller: _proceeds,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
               decoration: InputDecoration(labelText: l10n.disposalProceeds),
             ),
             DropdownButtonFormField<String>(

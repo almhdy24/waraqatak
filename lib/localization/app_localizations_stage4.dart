@@ -15,25 +15,25 @@ extension Stage4Strings on AppLocalizations {
   String get warehousesEnabledLabel =>
       _t('تفعيل المخازن المتعددة', 'Enable multiple warehouses');
   String get warehousesEnabledHint => _t(
-    'عند التفعيل يُتحقق من توفر المخزون في مخزن المستند وتُسمح التحويلات',
-    'When on, sales check stock in the document warehouse and transfers are allowed',
+    'عند التفعيل يُتحقق من توفر الكمية في مخزن المستند ويُسمح بالتحويل بين المخازن',
+    'When on, sales check stock in the document warehouse and transfers between warehouses are allowed',
   );
   String get defaultWarehouseName => _t('المخزن الرئيسي', 'Main warehouse');
   String get addWarehouse => _t('إضافة مخزن', 'Add warehouse');
   String get warehouseName => _t('اسم المخزن', 'Warehouse name');
-  String get selectProduct => _t('اختر صنفاً', 'Select a product');
+  String get selectProduct => _t('اختر منتجاً', 'Select a product');
   String get stockTransfer => _t('تحويل مخزني', 'Stock transfer');
   String get fromWarehouse => _t('من مخزن', 'From warehouse');
   String get toWarehouse => _t('إلى مخزن', 'To warehouse');
-  String get warehouseInactive => _t('موقوف', 'Inactive');
-  String get deactivateWarehouse => _t('إيقاف', 'Deactivate');
+  String get warehouseInactive => _t('غير نشط', 'Inactive');
+  String get deactivateWarehouse => _t('تعطيل', 'Deactivate');
   String get activateWarehouse => _t('تفعيل', 'Activate');
   String get stockByWarehouse => _t('المخزون حسب المخزن', 'Stock by warehouse');
   String warehouseLabel(String name, bool isDefault) =>
       isDefault && name == 'Main' ? defaultWarehouseName : name;
   String warehouseErrorMessage(String code) => switch (code) {
     'disabled' => _t(
-      'المخازن المتعددة غير مفعلة',
+      'المخازن المتعددة غير مفعّلة',
       'Multiple warehouses are off',
     ),
     'invalid_name' => _t('اسم غير صالح', 'Invalid name'),
@@ -47,14 +47,17 @@ extension Stage4Strings on AppLocalizations {
       'الكمية غير متوفرة في المخزن المصدر',
       'Not enough stock in the source warehouse',
     ),
-    'not_stocked' => _t('الصنف لا يُتابع مخزونه', 'This item is not stocked'),
+    'not_stocked' => _t(
+      'هذا المنتج لا يُتابَع مخزونه',
+      'This item is not stocked',
+    ),
     'default_locked' => _t(
-      'لا يمكن إيقاف المخزن الرئيسي',
+      'لا يمكن تعطيل المخزن الرئيسي',
       'The main warehouse cannot be deactivated',
     ),
     'has_stock' => _t(
-      'المخزن به رصيد؛ حوّله أولاً',
-      'The warehouse holds stock; transfer it first',
+      'المخزن فيه بضاعة؛ حوّلها إلى مخزن آخر أولاً',
+      'The warehouse holds stock; transfer it to another warehouse first',
     ),
     _ => _t('تعذر تنفيذ العملية', 'The operation failed'),
   };
@@ -68,18 +71,21 @@ extension Stage4Strings on AppLocalizations {
   String get expiredLabel => _t('منتهية', 'Expired');
   String get batchRemaining => _t('المتبقي (تقديري)', 'Remaining (estimated)');
   String get batchesHint => _t(
-    'المتبقي محسوب بافتراض صرف الأقرب انتهاءً أولاً',
+    'المتبقي محسوب بافتراض خروج الأقرب انتهاءً أولاً',
     'Remaining assumes the earliest expiry leaves first',
   );
   String get expiringWithinDays =>
-      _t('ينتهي خلال (يوم)', 'Expiring within (days)');
+      _t('ينتهي خلال (بالأيام)', 'Expiring within (days)');
   String get noExpiringBatches =>
       _t('لا توجد تشغيلات قريبة الانتهاء', 'No batches expiring soon');
   String get voidBatch => _t('إلغاء التشغيلة', 'Void batch');
   String batchErrorMessage(String code) => switch (code) {
     'invalid_batch' => _t('رقم تشغيلة غير صالح', 'Invalid batch number'),
     'invalid_quantity' => _t('كمية غير صالحة', 'Invalid quantity'),
-    'not_stocked' => _t('الصنف لا يُتابع مخزونه', 'This item is not stocked'),
+    'not_stocked' => _t(
+      'هذا المنتج لا يُتابَع مخزونه',
+      'This item is not stocked',
+    ),
     'not_found' => _t('التشغيلة غير موجودة', 'Batch not found'),
     _ => _t('تعذر تنفيذ العملية', 'The operation failed'),
   };
@@ -109,8 +115,8 @@ extension Stage4Strings on AppLocalizations {
   String get removeAttachment => _t('حذف المرفق', 'Remove attachment');
   String attachmentErrorMessage(String code) => switch (code) {
     'too_large' => _t(
-      'الملف أكبر من 10 ميجابايت',
-      'The file is larger than 10 MB',
+      'الملف أكبر من 10 ميغابايت. اختر ملفاً أصغر.',
+      'The file is larger than 10 MB. Choose a smaller file.',
     ),
     'empty' => _t('الملف فارغ', 'The file is empty'),
     'not_found' => _t('غير موجود', 'Not found'),
@@ -119,7 +125,7 @@ extension Stage4Strings on AppLocalizations {
 
   // S4-08: orders / delivery notes / POs / goods receipts
   String get ordersTitle => _t(
-    'الطلبات وأذون التسليم والاستلام',
+    'الطلبات وأذونات التسليم والاستلام',
     'Orders, delivery notes & receipts',
   );
   String orderKindLabel(String k) => switch (k) {
@@ -135,12 +141,12 @@ extension Stage4Strings on AppLocalizations {
   };
   String get newOrder => _t('مستند جديد', 'New document');
   String get convertToDraft =>
-      _t('تحويل إلى مسودة فاتورة', 'Convert to draft bill');
+      _t('تحويل إلى مسودة فاتورة', 'Convert to draft invoice');
   String get toFulfilment =>
-      _t('إنشاء إذن تسليم/استلام', 'Create delivery/receipt note');
+      _t('إنشاء إذن تسليم أو استلام', 'Create delivery/receipt note');
   String get ordersHint => _t(
-    'هذه المستندات لا تحرك المخزون ولا الحسابات حتى تُصدر الفاتورة',
-    'These documents move no stock or accounts until the bill is issued',
+    'هذه المستندات لا تغيّر المخزون ولا الحسابات حتى تُصدَر الفاتورة',
+    'These documents do not change stock or accounts until the invoice is issued',
   );
   String orderErrorMessage(String code) => switch (code) {
     'no_lines' => _t('أضف بنداً واحداً على الأقل', 'Add at least one line'),
@@ -170,7 +176,7 @@ extension Stage4Strings on AppLocalizations {
   String employeeErrorMessage(String code) => switch (code) {
     'invalid_name' => _t('اسم غير صالح', 'Invalid name'),
     'invalid_amount' => _t('مبلغ غير صالح', 'Invalid amount'),
-    'inactive' => _t('الموظف موقوف', 'The employee is inactive'),
+    'inactive' => _t('الموظف غير نشط', 'The employee is inactive'),
     _ => _t('تعذر تنفيذ العملية', 'The operation failed'),
   };
 
@@ -189,15 +195,15 @@ extension Stage4Strings on AppLocalizations {
       _t('البدء والتوقعات والملصقات', 'Getting started, forecast & labels');
   String get gettingStarted => _t('خطوات البدء', 'Getting started');
   String onboardingStep(String k) => switch (k) {
-    'business' => _t('بيانات النشاط', 'Business details'),
-    'product' => _t('إضافة صنف', 'Add a product'),
+    'business' => _t('بيانات النشاط التجاري', 'Business details'),
+    'product' => _t('إضافة منتج', 'Add a product'),
     'contact' => _t('إضافة عميل أو مورد', 'Add a customer or supplier'),
     'invoice' => _t('إصدار أول فاتورة', 'Issue a first invoice'),
     'payment_methods' => _t(
       'تفعيل طرق دفع (بنكك…)',
       'Enable payment methods (Bankak…)',
     ),
-    _ => _t('أخذ نسخة احتياطية', 'Make a backup'),
+    _ => _t('إنشاء نسخة احتياطية', 'Make a backup'),
   };
   String get stockForecast =>
       _t('توقع نفاد المخزون (30 يوماً)', 'Stock forecast (30 days)');

@@ -11,6 +11,8 @@ import '../../services/license_service.dart';
 import '../../services/pdf/pdf_report_builder.dart';
 import '../../services/pdf_service.dart';
 import '../../utils/format_utils.dart';
+import '../../utils/error_utils.dart';
+import '../../widgets/app_error_state.dart';
 import '../../widgets/app_status_colors.dart';
 import '../../widgets/access/screen_access_gate.dart';
 import '../../widgets/pro_upgrade_sheet.dart';
@@ -370,7 +372,9 @@ class _AdvancedInventoryAnalyticsScreenState
                     children: [
                       _chip(
                         l10n.inventoryTurnover,
-                        FormatUtils.formatDecimal(_metrics!.inventoryTurnoverRatio),
+                        FormatUtils.formatDecimal(
+                          _metrics!.inventoryTurnoverRatio,
+                        ),
                         AppStatusColors.fg(context, AppStatus.info),
                       ),
                       const SizedBox(width: 8),
@@ -407,7 +411,13 @@ class _AdvancedInventoryAnalyticsScreenState
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
                     : _error != null
-                    ? Center(child: Text(_error!))
+                    ? AppErrorState(
+                        message: ErrorUtils.toFriendlyMessage(
+                          _error!,
+                          AppLocalizations.of(context),
+                        ),
+                        onRetry: _load,
+                      )
                     : TabBarView(
                         controller: _tabController,
                         children: [

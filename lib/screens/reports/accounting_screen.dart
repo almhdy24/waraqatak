@@ -5,6 +5,7 @@ import '../../database/database_helper.dart';
 import '../../localization/app_localizations.dart';
 import '../../models/currency.dart';
 import '../../models/date_range_filter.dart';
+import '../../services/accounting_terms_pref.dart';
 import '../../services/access/access_guard.dart';
 import '../../services/access/permission_registry.dart';
 import '../../services/accounting/ledger.dart';
@@ -78,10 +79,16 @@ class _AccountingScreenState extends State<AccountingScreen>
     vsync: this,
   );
 
+  /// UX-1 X-07: textbook terms or plain wording on the tabs.
+  bool _showTerms = true;
+
   @override
   void initState() {
     super.initState();
     _load();
+    AccountingTermsPref.load().then((v) {
+      if (mounted) setState(() => _showTerms = v);
+    });
   }
 
   @override
@@ -497,6 +504,19 @@ class _AccountingScreenState extends State<AccountingScreen>
           title: Text(l10n.accounting),
           centerTitle: true,
           actions: [
+            IconButton(
+              key: const ValueKey('accounting_terms_toggle'),
+              tooltip: _showTerms
+                  ? l10n.usePlainWording
+                  : l10n.showAccountingTerms,
+              isSelected: _showTerms,
+              icon: const Icon(Icons.school_outlined),
+              selectedIcon: const Icon(Icons.school),
+              onPressed: () {
+                setState(() => _showTerms = !_showTerms);
+                AccountingTermsPref.save(_showTerms);
+              },
+            ),
             if (ReportExportMenu.canExport())
               IconButton(
                 icon: const Icon(Icons.picture_as_pdf_outlined),
@@ -511,9 +531,17 @@ class _AccountingScreenState extends State<AccountingScreen>
             isScrollable: true,
             tabAlignment: TabAlignment.start,
             tabs: [
-              Tab(text: l10n.incomeStatement),
-              Tab(text: l10n.balanceSheet),
-              Tab(text: l10n.trialBalance),
+              Tab(
+                text: _showTerms
+                    ? l10n.incomeStatement
+                    : l10n.incomeStatementPlain,
+              ),
+              Tab(
+                text: _showTerms ? l10n.balanceSheet : l10n.balanceSheetPlain,
+              ),
+              Tab(
+                text: _showTerms ? l10n.trialBalance : l10n.trialBalancePlain,
+              ),
               Tab(text: l10n.chartOfAccounts),
             ],
           ),

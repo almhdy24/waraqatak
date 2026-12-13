@@ -11,6 +11,7 @@ import '../../utils/arabic_search_utils.dart';
 import '../../utils/error_utils.dart';
 import '../../utils/format_utils.dart';
 import '../../utils/number_input.dart';
+import '../../widgets/app_error_state.dart';
 import '../../widgets/amount_field.dart';
 import '../../widgets/app_icons.dart';
 import '../../widgets/app_snackbar.dart';
@@ -57,8 +58,9 @@ class _StocktakeScreenState extends State<StocktakeScreen> {
           feature: Feature.stocktake,
         );
         if (activated && mounted) {
-          final updated =
-              await LicenseService.instance.checkEntitlement(force: true);
+          final updated = await LicenseService.instance.checkEntitlement(
+            force: true,
+          );
           if (FeatureAccess.canAccess(Feature.stocktake, updated)) {
             await _load();
             return;
@@ -194,7 +196,10 @@ class _StocktakeScreenState extends State<StocktakeScreen> {
         if (!mounted) return;
         AppSnackBar.show(
           context,
-          e.toString(),
+          ErrorUtils.getFriendlyErrorMessage(
+            e,
+            l10n: AppLocalizations.of(context),
+          ),
           severity: AppSnackBarSeverity.error,
         );
         setState(() => _loading = false);
@@ -394,7 +399,12 @@ class _StocktakeScreenState extends State<StocktakeScreen> {
                         decoration: BoxDecoration(
                           color: AppStatusColors.bg(ctx, AppStatus.warning),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AppStatusColors.border(ctx, AppStatus.warning)),
+                          border: Border.all(
+                            color: AppStatusColors.border(
+                              ctx,
+                              AppStatus.warning,
+                            ),
+                          ),
                         ),
                         child: Row(
                           children: [
@@ -409,7 +419,10 @@ class _StocktakeScreenState extends State<StocktakeScreen> {
                                 l10n.interimMovementWarning,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: AppStatusColors.fg(ctx, AppStatus.warning),
+                                  color: AppStatusColors.fg(
+                                    ctx,
+                                    AppStatus.warning,
+                                  ),
                                 ),
                               ),
                             ),
@@ -568,7 +581,10 @@ class _StocktakeScreenState extends State<StocktakeScreen> {
     if (_error != null) {
       return Scaffold(
         appBar: AppBar(title: Text(l10n.stocktakeTitle)),
-        body: Center(child: Text(_error!)),
+        body: AppErrorState(
+          message: ErrorUtils.toFriendlyMessage(_error!, l10n),
+          onRetry: _load,
+        ),
       );
     }
 
@@ -686,11 +702,7 @@ class _StocktakeScreenState extends State<StocktakeScreen> {
                   value: 'cancel',
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.cancel_outlined,
-                        color: cs.error,
-                        size: 20,
-                      ),
+                      Icon(Icons.cancel_outlined, color: cs.error, size: 20),
                       const SizedBox(width: 8),
                       Text(
                         l10n.cancelStocktakeSession,
@@ -727,7 +739,9 @@ class _StocktakeScreenState extends State<StocktakeScreen> {
                   _statChip(
                     l10n.variance,
                     '$discrepantCount',
-                    color: discrepantCount > 0 ? cs.error : AppStatusColors.fg(context, AppStatus.success),
+                    color: discrepantCount > 0
+                        ? cs.error
+                        : AppStatusColors.fg(context, AppStatus.success),
                   ),
                 ],
               ),
@@ -853,8 +867,14 @@ class _StocktakeScreenState extends State<StocktakeScreen> {
                                       fontWeight: FontWeight.bold,
                                       fontSize: 12,
                                       color: it.isCounted
-                                          ? AppStatusColors.fg(context, AppStatus.success)
-                                          : AppStatusColors.fg(context, AppStatus.warning),
+                                          ? AppStatusColors.fg(
+                                              context,
+                                              AppStatus.success,
+                                            )
+                                          : AppStatusColors.fg(
+                                              context,
+                                              AppStatus.warning,
+                                            ),
                                     ),
                                   ),
                                   if (it.isCounted)
@@ -867,9 +887,15 @@ class _StocktakeScreenState extends State<StocktakeScreen> {
                                         fontWeight: FontWeight.w500,
                                         color: hasDiscrepancy
                                             ? (variance > 0
-                                                  ? AppStatusColors.fg(context, AppStatus.info)
+                                                  ? AppStatusColors.fg(
+                                                      context,
+                                                      AppStatus.info,
+                                                    )
                                                   : cs.error)
-                                            : AppStatusColors.fg(context, AppStatus.success),
+                                            : AppStatusColors.fg(
+                                                context,
+                                                AppStatus.success,
+                                              ),
                                       ),
                                     ),
                                 ],
@@ -984,7 +1010,13 @@ class _StocktakeScreenState extends State<StocktakeScreen> {
             color: color,
           ),
         ),
-        Text(label, style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
       ],
     );
   }

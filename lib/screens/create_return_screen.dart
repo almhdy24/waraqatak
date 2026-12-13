@@ -110,6 +110,13 @@ class _CreateReturnScreenState extends State<CreateReturnScreen> {
   }
 
   /// S2-R3: preview from the same stored amounts as the database.
+  void _step(TextEditingController ctrl, int delta, double remaining) {
+    final current = NumberInput.parse(ctrl.text) ?? 0;
+    final next = (current + delta).clamp(0, remaining).toDouble();
+    ctrl.text = next == 0 ? '' : NumberInput.formatForInput(next);
+    _refreshPreview();
+  }
+
   Future<void> _refreshPreview() async {
     final original = _original;
     final entered = _entered();
@@ -313,12 +320,21 @@ class _CreateReturnScreenState extends State<CreateReturnScreen> {
                 subtitle: preview == null
                     ? null
                     : Text(_splitText(l10n, preview, sym)),
-                trailing: Text(
-                  preview == null
-                      ? l10n.invalidReturnQuantity
-                      : '${FormatUtils.formatMoney(preview.total)} $sym',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: preview == null ? theme.colorScheme.error : null,
+                // Narrow phones / large text: scale down, never overflow
+                // or cut the amount.
+                trailing: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 160),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Text(
+                      preview == null
+                          ? l10n.invalidReturnQuantity
+                          : '${FormatUtils.formatMoney(preview.total)} $sym',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: preview == null ? theme.colorScheme.error : null,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -373,6 +389,15 @@ class _CreateReturnScreenState extends State<CreateReturnScreen> {
             const SizedBox(height: AppDesignTokens.space8),
             Row(
               children: [
+                // UX-1 R-02: −/+ like the POS cart, clamped to 0..remaining.
+                IconButton(
+                  key: ValueKey('return_minus_${l.item.id}'),
+                  tooltip: l10n.decreaseQuantity,
+                  icon: const Icon(Icons.remove),
+                  onPressed: enabled
+                      ? () => _step(ctrl, -1, l.remaining)
+                      : null,
+                ),
                 Expanded(
                   child: TextField(
                     controller: ctrl,
@@ -388,6 +413,12 @@ class _CreateReturnScreenState extends State<CreateReturnScreen> {
                     ),
                     onChanged: (_) => _refreshPreview(),
                   ),
+                ),
+                IconButton(
+                  key: ValueKey('return_plus_${l.item.id}'),
+                  tooltip: l10n.increaseQuantity,
+                  icon: const Icon(Icons.add),
+                  onPressed: enabled ? () => _step(ctrl, 1, l.remaining) : null,
                 ),
                 const SizedBox(width: AppDesignTokens.space8),
                 TextButton(

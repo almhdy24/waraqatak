@@ -81,6 +81,16 @@
 | S4-R | Independent review of S4-03..S4-13 | DONE | 02abca7, c321463, 6bbad78, 6d70375, e9b84a9, 00a10b2 | see handoff FINAL REVIEW |
 | REL | Release prep 1.5.0+33 | DONE | chore(release): 1.5.0+33 | version bump, notes AR/EN (<=500 chars), CHANGELOG [1.5.0], docs/release-notes-1.5.0.md; not pushed, not tagged |
 
+## L10N-AR (Arabic unification, branch l10n/arabic-unify)
+
+| Step | Status | Commit | Notes |
+|---|---|---|---|
+| 1 Glossary | DONE | (glossary commit) | docs/GLOSSARY_AR.md, D-L10N-AR |
+| 2 Audit | DONE | - | 2396 _t pairs extracted and read; hard-coded Arabic in lib/ scanned (license notifications, repair service) |
+| 3 Fix AR | DONE | 398b35f..ac27bb3 | 185 Arabic strings changed in l10n (+3 non-_t literals), 16 license notifications, 33 repair-service lines; 2 call sites (trial days label) |
+| 4 Fix EN | DONE | same commits | 79 English strings aligned (bill->invoice, receipts, counts, "(s)" forms) |
+| 5 Verify | DONE | 49afbdf | local: lint (+4 glossary guards), quality, plural, phase_5a, images parity, hardcoded_text guard, screen_policy guard, error_utils, license_redesign, subscription_landing, repair service, diagnostic screen, app_notifications: PASS; play compliance OK; dart analyze clean. CI run 49023706265: Analyze & Test + Build APKs success |
+
 ## Decisions
 
 - RELEASE (user request, end of run): prepare version bump, AR/EN notes (<=500 chars), CHANGELOG, local git tag. Building/uploading to Google Play is NOT possible from this phone (no flutter build, no signing keys): left for CI/PC.
@@ -109,3 +119,78 @@
 - Baseline: commits cd095cf, 59b67e2 (P0 fixes F-01/F-01b), 4c90309 (docs). 25 related test files green at baseline.
 - Gotcha: shell `find`/`grep` are broken shell functions; run `unset -f find grep rg` first in every Bash call.
 - DB tests run with `flutter test <file>` (sqflite FFI works in Termux).
+
+## UX-1 / Phase 2
+
+- 2026-12-12, branch `ux/review` (off d000c12): product-design review from code only, `docs/UX_REVIEW.md` (no lib/ change, nothing run on device). 4 P0 / 41 P1 / 31 P2 across shell, home, POS, documents, contacts, products, shifts/cheques, returns, reports, accounting, settings, multi-user. P0: default payment method ignored outside POS (X-01/I-01, wrong account since S3-03), money ellipsis in `AppMetricCard` (X-02), POS phone cart sheet height/keyboard (P-01). Plan in four batches: ux/less-typing, ux/tablet, ux/accounting-clarity, ux/polish. Layout/text-scale findings marked [not verified on device].
+
+### UX-1 implementation (branch `ux/home-polish`, stacked batches after it)
+
+| Step | Status | Commit | Notes |
+|---|---|---|---|
+| 0.1 Branch base | DONE | 5fb3c92 | ux/home-polish off origin/l10n/arabic-unify + merge --no-ff origin/ux/review (no conflict) |
+| 0.2a System memos at display | DONE | (next commit) | D-UX-1: systemMemo/documentNotes display mapping, employee notes in app language; test system_memo_l10n_test |
+| 0.2b Other small review items | LEFT (noted) | - | 'Return credit' memo text does not exist in lib (nothing to do); remaining PROGRESS P2s (2-transaction order convert/employee pay/variant create, attachment files after restore, contacts import duplicate check at preview only, transfer with unknown average cost) touch transactions/ledger, not low-risk UI: left |
+| 1.1-1.8 Home polish | DONE | (next commit) | inventory card Row/Expanded + Pro chip, Arabic plural, new-invoice FAB (sales.create), shortcut tile row (reports/shifts/cheques, app-bar chart removed), receivable success / payable warning / zero neutral, one card style (radius 16, 16 dp gap, w600 titles), alerts count on bell, recent docs: no count, «عرض الكل» -> Documents tab, bolder amount, issued chip in theme primary. test/widgets/ux_home_polish_test.dart (8 widget tests, 360x760 at 1.3x, run locally green) |
+| CI ux/home-polish | GREEN | 56a29a2 | runs 49026489405 + 49032292155 success; local: fuzz parity (10 seeds) 1:41, backbone/units/edit/stock-writer/architecture guards, l10n lint/quality/plural, hardcoded-text + screen-policy guards, a11y sweep, play compliance OK |
+| B1.1 X-01 default payment method (P0) | DONE | (next commit) | branch ux/less-typing off ux/home-polish. PaymentMethodDefaults: last used per screen+user (SharedPreferences) -> isDefault -> first; invoice, purchase, voucher, record-payment sheet, POS; remembered only after a successful save. test/screens/ux_default_payment_method_test.dart (4 screen tests fail before the fix) |
+| B1.2 X-02 money never cut (P0) | DONE | (next commit) | AppMetricCard value -> AppFittedValue (one line / scale down to 0.75 / wrap at spaces / scale a single long word); home KPI pairs stack below 400 dp when text scale > 1.15 (used by home + 7 reports). test/widgets/app_fitted_value_test.dart (4 fail before), home stacking tests |
+| B1.3 P-01 POS phone cart sheet (P0) | DONE | (next commit) | lines + payment details in one ListView, Complete button pinned below; sheet height = min(0.85h, h - keyboard - safe top - handle); empty-cart hint and bottom-bar total no longer overflow at 1.3x. test/screens/ux_pos_cart_sheet_test.dart (360x640, 1.3x, keyboard 0/260; fails before). Large reindent of the moved block in quick_sale_screen (formatter) |
+| B1.4 X-04/P-05/I-03 contact picker | DONE | (next commit) | ContactAutocompleteField: on focus shows recent (last 5 by doc date) + frequent (top 5) active contacts (DatabaseHelper.getSuggestedContacts, read-only); no exact match -> «إضافة «name»» row -> name+phone dialog -> insertContact (contacts.manage, single-user always) -> selected; autofocus param (POS sheet). POS credit/partial reverts to cash when the picker closes without a customer. test/widgets/ux_contact_picker_test.dart (3) |
+| B1.5 C-02 receive payment on contact | DONE | (next commit) | customer detail: «استلام دفعة» (supplier: «دفع للمورد») gated by vouchers.create -> VoucherScreen(preselectedContact) (FIFO allocation as before); dirty-guard ignores the preselected contact. Test in voucher_balance_shortcut_test. C-03 WhatsApp reminder not done |
+| B1.6 I-02 date on invoice/purchase create | DONE | (next commit) | DocumentDateField (picker up to today + «اليوم»/«أمس» chips); saved as now for today, else that day at the current time (DocumentService already takes date; period lock still enforced there). test/widgets/document_date_field_test.dart |
+| B1.7 D-06 payment sheet quick amount | DONE | (next commit) | «نصف المتبقي» chip (rounded to currency digits) next to the existing pay-full-balance; test also checks the sheet opens on the default method (X-01) |
+| B1.8 D-03 remembered document filters | DONE | (next commit) | type + «غير مدفوع» filters remembered per user (UiPrefs, SharedPreferences); date range deliberately not remembered. Status chip filter NOT done (needs a getDocumentsPage status param). test/screens/ux_documents_filters_test.dart |
+| B1.9 P-02 POS search focus | DONE | (next commit) | FocusNode; autofocus and refocus after a sale only at >= 600 dp (phones keep the keyboard closed until tapped); refocus after every submitted code. Test in ux_pos_cart_sheet_test |
+| B1.10 S-01/S-02 shift dialogs | DONE | (next commit) | amount dialog is its own StatefulWidget (fixes controllers disposed during the exit animation); Save disabled while empty (was sent as -1); live «الفرق: … (عجز/زيادة)» while counting at close; opening prefilled with this user's last counted cash. No extra confirm step (figures are shown before Save). test/screens/ux_cash_shift_dialog_test.dart |
+| B1.11 X-05 AmountField on accounting screens | DONE | (next commit) | cheques, budgets, employees, opening balances (signed), manual journal debit/credit, fixed assets cost/salvage/proceeds, bank reconciliation (signed): all already parse with NumberInput.parse, so values are unchanged. Guard test test/guards/ux_amount_field_guard_test.dart. Installment count field left (a count, not money). S-04 searchable cheque party NOT done |
+| B1.12 I-04 product picker suggestions | DONE | (next commit) | ProductAutocompleteField: on focus with an empty field shows the most sold active products (DatabaseHelper.getFrequentProducts, read-only), through the same debounce path. test/widgets/ux_product_picker_test.dart. PR-02 inline product create NOT done |
+| B1 close | DONE | 882a8c2 | less-typing done: X-01, X-02, P-01, X-04/P-05/I-03, C-02, I-02, D-06(half), D-03(remembered type/unpaid), P-02, S-01/S-02, X-05, I-04. NOT done: C-03 WhatsApp from customer, PR-01 product quick-add, PR-02 inline product create, S-04 searchable cheque party, D-03 status chips. Local guards (architecture, edit, units, stock writer, screen policy, l10n lint, hardcoded text, swallowed catch) + play compliance OK |
+| B2.1 P-03 POS two-pane from 600 dp | DONE | (next commit) | branch ux/tablet off ux/less-typing; cart width 40% clamped 320..420; test in ux_pos_cart_sheet_test (700 dp two-pane, 360 dp sheet) |
+| B2.2 N-01 rail Quick sale | DONE | (next commit) | NavigationRail leading FAB (extended label >= 1000 dp) -> QuickSaleScreen, gated like the home button (sales.create; all in single-user). NOT widget-tested: MainShell needs plugin mocks (analytics/update/notices) only the skipped showcase sets up; analyze clean |
+| B3.1 D-05 cancel gated | DONE | (next commit) | branch ux/accounting-clarity off ux/tablet. Detail screen offers Cancel only with sales.cancel / purchases.cancel (purchase + purchase return), the exact rule DatabaseHelper.cancelDocument enforces. Not separately widget-tested (multi-user session setup); existing detail tests green |
+| B3.2 AC-02 year-end re-auth | DONE | (next commit) | year-end close and its reversal confirm through SensitiveActionGate.confirmOrReauthenticate (PIN when multi-user, plain confirm otherwise), like the period lock. Year-end service untouched. Not widget-tested (no existing year-end screen test) |
+
+| B1.13 C-03 WhatsApp reminder | DONE | 43bae09 | customer detail «إرسال تذكير بالسداد» for debtors (base-currency balance), shared PaymentReminder (aging uses it too). test/screens/ux_customer_reminder_test.dart |
+| B1.14 S-04 cheque party | DONE | 13a8aac | ContactAutocompleteField (type by direction), stale linked-doc load ignored; direction dropdown overflow fixed. test/screens/ux_cheque_party_test.dart |
+| B1.15 D-03 status chip | DONE | 467daa9 | getDocumentsPage(status:), chip + sheet, remembered (pref gains 3rd field, old 2-field value still loads). test in ux_documents_filters_test |
+| B1.16 PR-02 inline product create | DONE | bd77e4e | POS empty result button + not-found snackbar action; item picker «إضافة «x» كمنتج» row; products.manage only; ProductFormScreen(initialName). Tests in ux_pos_cart_sheet_test, ux_product_picker_test |
+| B1.17 PR-01 product quick add | DONE | b05d233 | new product: type/units/tax-notes cards behind «تفاصيل إضافية»; «حفظ وإضافة آخر» (pushReplacement, caller gets first id). test/screens/ux_product_quick_add_test.dart. Guards + l10n + invariants + play compliance green locally |
+
+| B2.3 D-02 documents master-detail | DONE | 38954e7 | MasterDetailLayout (>= 840 dp body width): 380 dp list + DocumentDetailScreen in the pane (onClose instead of pop, onChanged refreshes list); remaining amount scales down in narrow tile. test/screens/ux_master_detail_test.dart |
+| B2.4 D-02 customers master-detail | DONE | 2177361 | same for customers/suppliers; selection cleared on tab switch/delete. Products NOT done: the tap opens the edit form (save/delete/dirty-guard pop the route); a pane form needs that reworked |
+| B2.5 AC-04 reconciliation layout | DONE | 5c48dc6 | pinned difference bar; >= 840 dp side by side, phone two tabs; delete tooltip + Undo (re-add). test/screens/ux_reconciliation_layout_test.dart |
+| B2.6 max content width | DONE | c51da13 | journal diff got ResponsiveCenter; guard test/guards/ux_content_width_guard_test.dart |
+
+| B3.3 X-06 accounting effect line | DONE | 75c6160 | DocumentJournalEffect (read-only SQL, reverseDocument ownership rules + reversals); line under header, reports.view_financials only. test/screens/ux_accounting_effect_test.dart. Tap-through to account ledger NOT done |
+| B3.4 X-08 inline validation | DONE (invoice, payment sheet) | 82741cb, ded147e | invoice customer-required on the field + scroll; payment sheet live errorText, Record disabled. POS credit-without-customer still a snackbar (P-05 already reverts to cash) |
+| B3.5 X-07 plain wording | DONE | 617dd3d | statements tabs plain by default, app-bar toggle per user (accountant default = terms); PDFs/exports unchanged. test/screens/ux_accounting_terms_test.dart |
+| B3.6 X-03 home entry points | DONE (home) | 00d6614 | quick sale / other-document sheet filtered by the DocumentService create rule. Documents chips, shell tabs, ScreenAccessGate on 7 screens NOT done |
+| B3.7 P-04 shift on POS entry | DONE | 1b6824c | banner + «فتح وردية» when required and none open. test in ux_pos_cart_sheet_test |
+| B3.8 X-11 shared dialogs | DONE | dd2ff18 | AppConfirmDialog for manual reversal; AppDatePicker everywhere (guard) |
+
+| B4.0 ux/polish branch | STARTED | c316db6.. | branch ux/polish off ux/accounting-clarity 5034701 (CI green); accounting-clarity leftovers continue here as commits tagged (accounting-clarity) |
+| B4.1 X-14 48 dp targets | DONE | c316db6 | payment sheet buttons, deposit undo, customers chip; test/screens/ux_tap_targets_test.dart (androidTapTargetGuideline on POS, customers, payment sheet) |
+| B4.2 X-13 success confirmation | DONE | d946cc8 | installment-plan cancel, deposit-application cancel: «تمت العملية: <number>» |
+| B4.3 X-12 empty/error states | DONE | 149797b | AppEmptyState with action (manual journal, fixed assets, attachments), AppErrorState+retry (stocktake x2, audit history, bulk pricing, inventory analytics); guard |
+| B4.4 AA contrast | CHECKED | (test) | textContrastGuideline passes on documents and customers (no change needed) |
+| B4.5 D-01 Documents FAB | DONE | 54a9b96 | shared NewDocumentSheet (Home + Documents), permission-filtered |
+| B3.9 AC-03 manual entry | DONE | 58fce55 | searchable account sheet, «الفرق», «إكمال الفرق», Save only when balanced. test/screens/ux_manual_entry_test.dart |
+| B3.10 X-09 backup alert | DONE | b8473bf | BusinessAlertType.backupOverdue (backup.create, > 7 days or never, only once documents exist) -> Settings. test/services/ux_backup_alert_test.dart |
+| B3.11 U-01 / U-02 users | DONE | 895daa5, 1640543 | override rows: description + «حسب الدور/سماح/منع»; role summary (sells / cash / reports). test/screens/ux_user_overrides_test.dart |
+
+| B4.6 RP-03 report period remembered | DONE | 2a1c349 | per user; preset by name (recomputed), custom by dates. test/screens/ux_reports_range_test.dart |
+| B4.7 R-02 return steppers | DONE | 9a37b91 | −/+ clamped to returnable; estimated total no longer overflows. test in ux_tap_targets_test |
+| B4.8 save confirmation | DONE | 324619d | product + contact forms «تم حفظ «name»» |
+| B4.9 ST-02 hub empty state | NOT NEEDED | - | unreachable: the hub requires reports.view_financials and lists a tool with that permission |
+
+#### UX-1 handoff (2026-12-13)
+- 2026-12-13 (session 3): ux/polish pushed (stack head 324619d + docs). Local on head: analyze clean; guards (hardcoded text, l10n lint/quality, screen policy, architecture, edit, stock writer, swallowed catch), backbone + units invariants green, run one file at a time (RAM). Fuzz parity not re-run: no ledger/posting write code touched (X-06 is a read-only query). Remaining: H-01/U-04 cashier home + Cashier template (U-04 needs a seeded role -> migration, not done), X-03 rest (documents type chips, shell tabs, ScreenAccessGate on 7 screens), AC-01 hub statements group, X-06 tap-through, POS credit inline error, products master-detail; polish: X-10 font floor, P-07..P-09, H-04, D-08, N-03, R-01, R-02, RP-02, RP-03, S-03, ST-01, ST-02, save confirmation on remaining forms.
+- 2026-12-13 (session 2): less-typing leftovers, tablet D-02 (documents, customers), AC-04, width guard, accounting-clarity X-06/X-07/X-08/X-03(home)/P-04/X-11 all on ux/accounting-clarity (see rows above). CI: Analyze & Test green on ded147e; its Build Release APKs job failed on a Maven Central network error (not code). Remaining accounting-clarity: H-01/U-04 cashier home + template, X-03 rest, AC-01, AC-03, X-09, U-01/U-02, products master-detail.
+- Branches (stacked, none merged): ux/home-polish (CI green 56a29a2) -> ux/less-typing (CI green 882a8c2) -> ux/tablet (P-03, N-01) -> ux/accounting-clarity (D-05, AC-02).
+- Next, in order: tablet D-02 master-detail (L), AC-04 reconciliation layout; accounting-clarity X-03 entry-point filtering + ScreenAccessGate on 7 screens, H-01/U-04 cashier home + template, P-04 open-shift check at POS entry, X-06 accounting effect line, X-07 basic wording, AC-01, AC-03, X-08, X-09 backup alert, U-01/U-02; then ux/polish (D-01 Documents FAB, X-10..X-14, P-07..P-09, H-04, D-08, N-03, R-01, R-02, RP-02, RP-03, S-03, ST-01, ST-02) and batch-1 leftovers (C-03, PR-01, PR-02, S-04, D-03 status chips).
+- Local widget tests with SQLite run here (native assets copied from waraqatak-main); wrap DB calls inside testWidgets in tester.runAsync.
+- Nothing was run on a real device.
+- CI: ux/tablet green (49044527028). ux/accounting-clarity run 49045140210 failed only on ux_contact_picker_test inline-add (DB insert not finished within the fixed settle on the CI runner; timing, not behaviour): test now waits until the contact is picked (up to 40 settles).
+- CI: ux/accounting-clarity green (49045983172, e4797b9). All four pushed branches green at their heads except ux/polish (not started).
+

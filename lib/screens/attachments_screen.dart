@@ -6,6 +6,7 @@ import '../localization/app_localizations.dart';
 import '../services/attachment_service.dart';
 import '../utils/error_utils.dart';
 import '../utils/format_utils.dart';
+import '../widgets/app_empty_state.dart';
 import '../widgets/access/screen_access_gate.dart';
 import '../widgets/app_error_state.dart';
 import '../widgets/app_loading_view.dart';
@@ -96,7 +97,12 @@ class _AttachmentsScreenState extends State<AttachmentsScreen> {
               : _error != null
               ? AppErrorState(message: _error!, onRetry: _load)
               : _rows.isEmpty
-              ? Center(child: Text(l10n.noAttachments))
+              ? AppEmptyState(
+                  icon: Icons.attach_file,
+                  title: l10n.noAttachments,
+                  actionLabel: l10n.addAttachment,
+                  onAction: _add,
+                )
               : ListView(
                   children: [
                     for (final a in _rows)

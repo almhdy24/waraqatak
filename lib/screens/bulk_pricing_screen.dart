@@ -12,6 +12,7 @@ import '../services/feature_access.dart';
 import '../services/license_service.dart';
 import '../utils/arabic_search_utils.dart';
 import '../utils/error_utils.dart';
+import '../widgets/app_error_state.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/pro_upgrade_sheet.dart';
 import '../widgets/responsive.dart';
@@ -69,8 +70,9 @@ class _BulkPricingScreenState extends State<BulkPricingScreen> {
           feature: Feature.bulkPriceUpdate,
         );
         if (activated && mounted) {
-          final updated =
-              await LicenseService.instance.checkEntitlement(force: true);
+          final updated = await LicenseService.instance.checkEntitlement(
+            force: true,
+          );
           if (FeatureAccess.canAccess(Feature.bulkPriceUpdate, updated)) {
             await _load();
             return;
@@ -362,7 +364,7 @@ class _BulkPricingScreenState extends State<BulkPricingScreen> {
     if (_error != null) {
       return Scaffold(
         appBar: AppBar(title: Text(l10n.bulkPricingTitle)),
-        body: Center(child: Text(_error!)),
+        body: AppErrorState(message: _error!, onRetry: _load),
       );
     }
 

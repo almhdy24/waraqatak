@@ -36,7 +36,9 @@ class AppMetricCard extends StatelessWidget {
         : accentColor.withValues(alpha: 0.10);
 
     final cardContent = Padding(
-      padding: EdgeInsets.all(compact ? AppDesignTokens.space12 : AppDesignTokens.space16),
+      padding: EdgeInsets.all(
+        compact ? AppDesignTokens.space12 : AppDesignTokens.space16,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -66,16 +68,21 @@ class AppMetricCard extends StatelessWidget {
               if (trailing != null) trailing!,
             ],
           ),
-          SizedBox(height: compact ? AppDesignTokens.space8 : AppDesignTokens.space12),
-          Text(
+          SizedBox(
+            height: compact ? AppDesignTokens.space8 : AppDesignTokens.space12,
+          ),
+          // UX-1 X-02: a money value is never cut with an ellipsis.
+          AppFittedValue(
             value,
-            style: (compact ? theme.textTheme.titleMedium : theme.textTheme.headlineSmall)?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: cs.onSurface,
-              letterSpacing: -0.2,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            style:
+                (compact
+                        ? theme.textTheme.titleMedium
+                        : theme.textTheme.headlineSmall)
+                    ?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: cs.onSurface,
+                      letterSpacing: -0.2,
+                    ),
           ),
           if (subtitle != null && subtitle!.isNotEmpty) ...[
             const SizedBox(height: AppDesignTokens.space4),
@@ -110,6 +117,62 @@ class AppMetricCard extends StatelessWidget {
               )
             : cardContent,
       ),
+    );
+  }
+}
+
+/// Shows [value] whole: on one line when it fits; scaled down to at most
+/// [minScale] when that is enough; otherwise wrapped at its spaces (e.g.
+/// the number on one line, the currency on the next). A single word wider
+/// than the card is scaled down further rather than split or cut.
+class AppFittedValue extends StatelessWidget {
+  const AppFittedValue(
+    this.value, {
+    super.key,
+    this.style,
+    this.minScale = 0.75,
+  });
+
+  final String value;
+  final TextStyle? style;
+  final double minScale;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final direction = Directionality.of(context);
+        final scaler = MediaQuery.textScalerOf(context);
+        final effective = DefaultTextStyle.of(context).style.merge(style);
+        double widthOf(String text) {
+          final tp = TextPainter(
+            text: TextSpan(text: text, style: effective),
+            textDirection: direction,
+            textScaler: scaler,
+            maxLines: 1,
+          )..layout();
+          final w = tp.width;
+          tp.dispose();
+          return w;
+        }
+
+        final max = constraints.maxWidth;
+        final oneLine = Text(value, style: style, maxLines: 1, softWrap: false);
+        final full = widthOf(value);
+        if (!max.isFinite || full <= max) return oneLine;
+        final longestWord = value
+            .split(' ')
+            .map(widthOf)
+            .fold<double>(0, (a, b) => b > a ? b : a);
+        if (max / full >= minScale || longestWord > max) {
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: oneLine,
+          );
+        }
+        return Text(value, style: style, softWrap: true);
+      },
     );
   }
 }

@@ -10,11 +10,15 @@ import '../models/document_status.dart';
 import 'contact_form_screen.dart';
 import 'document_detail_screen.dart';
 import 'invoice_screen.dart';
+import 'voucher_screen.dart';
+import '../services/access/permission_registry.dart';
+import '../widgets/access/permission_gate.dart';
 import 'purchase_screen.dart';
 import '../services/feature_access.dart';
 import '../services/license_service.dart';
 import '../utils/error_utils.dart';
 import '../utils/name_initials.dart';
+import '../utils/payment_reminder.dart';
 import '../utils/url_launcher_utils.dart';
 import '../widgets/app_amount_text.dart';
 import '../widgets/app_design_tokens.dart';
@@ -29,7 +33,15 @@ import '../widgets/status_badge.dart';
 
 class CustomerDetailScreen extends StatefulWidget {
   final Contact contact;
-  const CustomerDetailScreen({super.key, required this.contact});
+
+  /// UX-1 D-02: called after a reload (not the first load) so a list shown
+  /// beside this pane can refresh balances.
+  final VoidCallback? onChanged;
+  const CustomerDetailScreen({
+    super.key,
+    required this.contact,
+    this.onChanged,
+  });
 
   @override
   State<CustomerDetailScreen> createState() => _CustomerDetailScreenState();
@@ -42,6 +54,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   double _outstanding = 0;
   Map<String, double> _outstandingByCurrency = {};
   String? _error;
+  bool _loadedOnce = false;
 
   static final _fmt = NumberFormat('#,##0');
   static final _dateFmt = DateFormat('dd/MM/yyyy');
@@ -69,9 +82,18 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       final contactId = _contact.id;
       final results = await Future.wait([
         db.getFirstBusiness(),
-        if (contactId != null) db.getDocumentsByContact(contactId) else Future.value(<Document>[]),
-        if (contactId != null) db.getContactOutstandingByCurrency(contactId, docType) else Future.value(<String, double>{}),
-        if (contactId != null) db.getContactById(contactId) else Future.value(null),
+        if (contactId != null)
+          db.getDocumentsByContact(contactId)
+        else
+          Future.value(<Document>[]),
+        if (contactId != null)
+          db.getContactOutstandingByCurrency(contactId, docType)
+        else
+          Future.value(<String, double>{}),
+        if (contactId != null)
+          db.getContactById(contactId)
+        else
+          Future.value(null),
       ]);
       if (!mounted) return;
       final biz = results[0] as Business?;
@@ -80,6 +102,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       final baseOutstanding = byCurrency[baseCurrency] ?? 0.0;
       final freshContact = results[3] as Contact?;
 
+      if (_loadedOnce) widget.onChanged?.call();
+      _loadedOnce = true;
       setState(() {
         if (freshContact != null) {
           _contact = freshContact;
@@ -98,9 +122,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   Future<void> _editContact() async {
     final result = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
-        builder: (_) => ContactFormScreen(contact: _contact),
-      ),
+      MaterialPageRoute(builder: (_) => ContactFormScreen(contact: _contact)),
     );
     if (result == true && mounted) {
       _load();
@@ -141,6 +163,30 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     if (mounted) {
       _load();
     }
+  }
+
+  Future<void> _sendReminder(AppLocalizations l10n, String currency) {
+    final text = l10n.agingReminderMessage(
+      _contact.name.isEmpty ? l10n.unspecified : _contact.name,
+      _fmt.format(_outstanding),
+      currency,
+    );
+    return PaymentReminder.send(text: text, phone: _contact.phone);
+  }
+
+  Future<void> _openPaymentVoucher() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => VoucherScreen(
+          type: _isSupplier
+              ? VoucherType.expenseVoucher
+              : VoucherType.paymentReceipt,
+          preselectedContact: _contact,
+        ),
+      ),
+    );
+    if (mounted) _load();
   }
 
   Future<void> _openStatement() =>
@@ -322,8 +368,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                   ],
                 ),
               ),
-              if (_contact.phone != null ||
-                  _contact.email != null) ...[
+              if (_contact.phone != null || _contact.email != null) ...[
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
@@ -349,10 +394,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                         ),
                       ),
                     if (_contact.address != null)
-                      _InfoChip(
-                        Icons.location_on_outlined,
-                        _contact.address!,
-                      ),
+                      _InfoChip(Icons.location_on_outlined, _contact.address!),
                   ],
                 ),
               ],
@@ -502,6 +544,44 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
             label: Text(_isSupplier ? l10n.newPurchase : l10n.createInvoice),
           ),
         ),
+        // UX-1 C-02: the most frequent action for a debtor: receive a
+        // payment (pay, for a supplier) with the contact already chosen.
+        PermissionGate(
+          permission: PermissionRegistry.vouchersCreate,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(top: 8),
+            child: SizedBox(
+              height: 48,
+              child: OutlinedButton.icon(
+                key: const ValueKey('contact_receive_payment'),
+                onPressed: _openPaymentVoucher,
+                icon: Icon(
+                  _isSupplier ? Icons.call_made_rounded : Icons.call_received,
+                ),
+                label: Text(
+                  _isSupplier
+                      ? l10n.paySupplierAction
+                      : l10n.receivePaymentAction,
+                ),
+              ),
+            ),
+          ),
+        ),
+        // UX-1 C-03: remind a debtor on WhatsApp (share sheet without a
+        // usable phone), same text as the aging report.
+        if (!_isSupplier && _outstanding > 0)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(top: 8),
+            child: SizedBox(
+              height: 48,
+              child: OutlinedButton.icon(
+                key: const ValueKey('contact_send_reminder'),
+                onPressed: () => _sendReminder(l10n, currency),
+                icon: const Icon(Icons.chat_outlined),
+                label: Text(l10n.sendPaymentReminder),
+              ),
+            ),
+          ),
         // S2-07: suppliers get the mirror statement.
         const SizedBox(height: 8),
         SizedBox(
@@ -548,11 +628,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   }
 
   Color _contactColor(String name, ColorScheme cs) {
-    final colors = [
-      cs.primary,
-      cs.secondary,
-      cs.tertiary,
-    ];
+    final colors = [cs.primary, cs.secondary, cs.tertiary];
     return colors[initialOf(name).runes.first % colors.length];
   }
 }
@@ -646,12 +722,18 @@ class _StatCard extends StatelessWidget {
         ),
         Text(
           currency,
-          style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.outline),
+          style: TextStyle(
+            fontSize: 10,
+            color: Theme.of(context).colorScheme.outline,
+          ),
         ),
         const SizedBox(height: 2),
         Text(
           label,
-          style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          style: TextStyle(
+            fontSize: 10,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -772,8 +854,6 @@ class _ErrorView extends StatelessWidget {
   const _ErrorView({required this.message, required this.onRetry});
 
   @override
-  Widget build(BuildContext context) => AppErrorState(
-        message: message,
-        onRetry: onRetry,
-      );
+  Widget build(BuildContext context) =>
+      AppErrorState(message: message, onRetry: onRetry);
 }

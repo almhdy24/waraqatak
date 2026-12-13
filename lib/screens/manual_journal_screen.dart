@@ -4,14 +4,19 @@ import '../localization/app_localizations.dart';
 import '../services/accounting/chart_of_accounts_service.dart';
 import '../services/accounting/ledger.dart';
 import '../services/accounting/manual_journal_service.dart';
+import '../utils/arabic_search_utils.dart';
 import '../utils/error_utils.dart';
 import '../utils/format_utils.dart';
 import '../utils/money_utils.dart';
 import '../utils/number_input.dart';
+import '../widgets/app_empty_state.dart';
 import '../widgets/access/screen_access_gate.dart';
+import '../widgets/amount_field.dart';
 import '../widgets/app_error_state.dart';
 import '../widgets/app_loading_view.dart';
 import '../widgets/app_snackbar.dart';
+import '../widgets/app_date_picker.dart';
+import '../widgets/app_confirm_dialog.dart';
 import '../widgets/responsive.dart';
 
 /// S3-06: manual journal entries (post, list, reverse). Enforcement, period
@@ -69,22 +74,13 @@ class _ManualJournalScreenState extends State<ManualJournalScreen> {
 
   Future<void> _reverse(ManualJournalRecord r) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.reverseEntry),
-        content: Text(l10n.reverseEntryConfirm),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l10n.reverseEntry),
-          ),
-        ],
-      ),
+    // UX-1 X-11: the shared confirm dialog (a reversal cannot be undone).
+    final ok = await AppConfirmDialog.show(
+      context,
+      title: l10n.reverseEntry,
+      message: l10n.reverseEntryConfirm,
+      confirmLabel: l10n.reverseEntry,
+      isDestructive: true,
     );
     if (ok != true || !mounted) return;
     try {
@@ -133,7 +129,12 @@ class _ManualJournalScreenState extends State<ManualJournalScreen> {
               : _error != null
               ? AppErrorState(message: _error!, onRetry: _load)
               : _rows.isEmpty
-              ? Center(child: Text(l10n.noManualEntries))
+              ? AppEmptyState(
+                  icon: Icons.menu_book_outlined,
+                  title: l10n.noManualEntries,
+                  actionLabel: l10n.newManualEntry,
+                  onAction: _new,
+                )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
                   children: [
@@ -141,7 +142,7 @@ class _ManualJournalScreenState extends State<ManualJournalScreen> {
                       Card(
                         elevation: 0,
                         child: ExpansionTile(
-                          title: Text(r.memo),
+                          title: Text(l10n.systemMemo(r.memo)),
                           subtitle: Text(
                             [
                               FormatUtils.formatDate(r.date),
@@ -231,6 +232,38 @@ class _ManualEntryFormScreenState extends State<ManualEntryFormScreen> {
   double _sum(TextEditingController Function(_LineCtl) f) =>
       _lines.fold(0.0, (s, l) => s + (NumberInput.parse(f(l).text) ?? 0));
 
+  void _fillDifference(double dr, double cr) {
+    final diff = (dr - cr).abs();
+    if (diff == 0) return;
+    // Debits exceed credits -> the missing amount is a credit, and back.
+    final needCredit = dr > cr;
+    var line = _lines.last;
+    final other = needCredit ? line.debit : line.credit;
+    if ((NumberInput.parse(other.text) ?? 0) != 0) {
+      line = _LineCtl();
+      _lines.add(line);
+    }
+    final target = needCredit ? line.credit : line.debit;
+    final current = NumberInput.parse(target.text) ?? 0;
+    target.text = NumberInput.formatForInput(current + diff, maxDecimals: 4);
+    setState(() {});
+  }
+
+  Future<void> _pickAccount(_LineCtl line) async {
+    final l10n = AppLocalizations.of(context);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => _AccountPickerSheet(
+        accounts: _accounts,
+        nameOf: l10n.accountName,
+        hint: l10n.search,
+      ),
+    );
+    if (picked != null && mounted) setState(() => line.account = picked);
+  }
+
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
     setState(() => _saving = true);
@@ -271,6 +304,9 @@ class _ManualEntryFormScreenState extends State<ManualEntryFormScreen> {
     final l10n = AppLocalizations.of(context);
     final dr = _sum((l) => l.debit);
     final cr = _sum((l) => l.credit);
+    // The service still validates; this only keeps Save off until it would
+    // pass the balance rule.
+    final balanced = dr > 0 && (dr - cr).abs() < 0.0005;
     return ScreenAccessGate(
       screenType: ManualEntryFormScreen,
       child: Scaffold(
@@ -285,7 +321,7 @@ class _ManualEntryFormScreenState extends State<ManualEntryFormScreen> {
                 subtitle: Text(FormatUtils.formatDate(_date)),
                 trailing: const Icon(Icons.calendar_today_outlined),
                 onTap: () async {
-                  final d = await showDatePicker(
+                  final d = await AppDatePicker.show(
                     context: context,
                     initialDate: _date,
                     firstDate: DateTime(2000),
@@ -306,33 +342,29 @@ class _ManualEntryFormScreenState extends State<ManualEntryFormScreen> {
                     padding: const EdgeInsets.all(8),
                     child: Column(
                       children: [
-                        DropdownButtonFormField<String>(
-                          initialValue: l.account,
-                          isExpanded: true,
-                          decoration: InputDecoration(
-                            labelText: l10n.accountColumn,
+                        // UX-1 AC-03: searchable account (code or name).
+                        InkWell(
+                          key: ValueKey('mj_account_${_lines.indexOf(l)}'),
+                          onTap: () => _pickAccount(l),
+                          child: InputDecorator(
+                            decoration: InputDecoration(
+                              labelText: l10n.accountColumn,
+                              suffixIcon: const Icon(Icons.search),
+                            ),
+                            isEmpty: l.account == null,
+                            child: Text(
+                              l.account == null
+                                  ? ''
+                                  : '${l.account} ${l10n.accountName(l.account!)}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          items: [
-                            for (final a in _accounts)
-                              DropdownMenuItem(
-                                value: a.code,
-                                child: Text(
-                                  '${a.code} ${l10n.accountName(a.code)}',
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                          ],
-                          onChanged: (v) => setState(() => l.account = v),
                         ),
                         Row(
                           children: [
                             Expanded(
-                              child: TextField(
+                              child: AmountField(
                                 controller: l.debit,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
                                 decoration: InputDecoration(
                                   labelText: l10n.debit,
                                 ),
@@ -341,12 +373,8 @@ class _ManualEntryFormScreenState extends State<ManualEntryFormScreen> {
                             ),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: TextField(
+                              child: AmountField(
                                 controller: l.credit,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
                                 decoration: InputDecoration(
                                   labelText: l10n.credit,
                                 ),
@@ -382,17 +410,109 @@ class _ManualEntryFormScreenState extends State<ManualEntryFormScreen> {
                   '${l10n.credit} ${FormatUtils.formatMoney(cr)}',
                 ),
                 trailing: Icon(
-                  (dr - cr).abs() < 0.0005 && dr > 0
-                      ? Icons.check_circle
-                      : Icons.error_outline,
+                  balanced ? Icons.check_circle : Icons.error_outline,
+                  color: balanced ? null : Theme.of(context).colorScheme.error,
                 ),
               ),
+              // UX-1 AC-03: the difference in words, and one tap to put it
+              // on the last line.
+              if (!balanced && (dr > 0 || cr > 0))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.journalDifference(
+                            FormatUtils.formatMoney((dr - cr).abs()),
+                          ),
+                          key: const ValueKey('mj_difference'),
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        key: const ValueKey('mj_fill_difference'),
+                        onPressed: () => _fillDifference(dr, cr),
+                        child: Text(l10n.fillDifference),
+                      ),
+                    ],
+                  ),
+                ),
               FilledButton(
-                onPressed: _saving ? null : _save,
+                key: const ValueKey('mj_save'),
+                onPressed: _saving || !balanced ? null : _save,
                 child: Text(l10n.save),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// UX-1 AC-03: account list filtered by code or name as you type.
+class _AccountPickerSheet extends StatefulWidget {
+  final List<ChartAccount> accounts;
+  final String Function(String code) nameOf;
+  final String hint;
+  const _AccountPickerSheet({
+    required this.accounts,
+    required this.nameOf,
+    required this.hint,
+  });
+
+  @override
+  State<_AccountPickerSheet> createState() => _AccountPickerSheetState();
+}
+
+class _AccountPickerSheetState extends State<_AccountPickerSheet> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final q = ArabicSearchUtils.normalize(_q.trim());
+    final rows = widget.accounts.where((a) {
+      if (q.isEmpty) return true;
+      return a.code.contains(q) ||
+          ArabicSearchUtils.normalize(widget.nameOf(a.code)).contains(q);
+    }).toList();
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.7,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: TextField(
+                key: const ValueKey('mj_account_search'),
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: widget.hint,
+                  prefixIcon: const Icon(Icons.search),
+                ),
+                onChanged: (v) => setState(() => _q = v),
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                itemCount: rows.length,
+                itemBuilder: (context, i) {
+                  final a = rows[i];
+                  return ListTile(
+                    key: ValueKey('mj_account_option_${a.code}'),
+                    leading: Text(a.code),
+                    title: Text(widget.nameOf(a.code)),
+                    onTap: () => Navigator.pop(context, a.code),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );

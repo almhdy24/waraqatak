@@ -9,6 +9,7 @@ import '../services/batch_service.dart';
 import '../utils/error_utils.dart';
 import '../utils/format_utils.dart';
 import '../utils/number_input.dart';
+import '../widgets/app_date_picker.dart';
 import '../widgets/access/screen_access_gate.dart';
 import '../widgets/app_error_state.dart';
 import '../widgets/app_loading_view.dart';
@@ -126,7 +127,7 @@ class _BatchesScreenState extends State<BatchesScreen> {
                   trailing: const Icon(Icons.event),
                   onTap: () async {
                     final now = DateTime.now();
-                    final d = await showDatePicker(
+                    final d = await AppDatePicker.show(
                       context: ctx,
                       initialDate: expiry ?? now,
                       firstDate: DateTime(now.year - 5),

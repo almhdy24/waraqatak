@@ -123,6 +123,7 @@ class EmployeeService {
     String paymentMethod = 'cash',
     DateTime? date,
     String? period,
+    String? kindLabel,
   }) async {
     AccessGuard.require(PermissionRegistry.employeesManage);
     if (!kinds.contains(kind) ||
@@ -150,7 +151,9 @@ class EmployeeService {
       paymentMethod: paymentMethod,
       date: date,
       recipientName: emp.name,
-      notes: '$kind${period == null ? '' : ' $period'}',
+      // UX-1: the caller passes the kind in the app language (display
+      // text only; employee_payments.kind keeps the key).
+      notes: '${kindLabel ?? kind}${period == null ? '' : ' $period'}',
     );
     await db.transaction((txn) async {
       await txn.insert('employee_payments', {

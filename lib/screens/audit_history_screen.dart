@@ -9,6 +9,7 @@ import '../services/csv_service.dart';
 import '../services/pdf/pdf_report_builder.dart';
 import '../services/pdf_service.dart';
 import '../utils/error_utils.dart';
+import '../widgets/app_error_state.dart';
 import '../widgets/app_status_colors.dart';
 import '../widgets/access/screen_access_gate.dart';
 import '../widgets/pro_upgrade_sheet.dart';
@@ -295,7 +296,7 @@ class _AuditHistoryScreenState extends State<AuditHistoryScreen> {
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
                     : _error != null
-                    ? Center(child: Text(_error!))
+                    ? AppErrorState(message: _error!, onRetry: _load)
                     : _events.isEmpty
                     ? Center(child: Text(l10n.noDataForPeriod))
                     : ListView.separated(

@@ -285,7 +285,7 @@ void main() {
       widget.onActivated?.call();
       await tester.pumpAndSettle();
 
-      expect(find.text('تم التفعيل!'), findsOneWidget);
+      expect(find.text('تم التفعيل'), findsOneWidget);
       expect(find.text('المميزات المتاحة مع Pro:'), findsOneWidget);
       expect(find.text('الدخول إلى ورقتك'), findsOneWidget);
     });
