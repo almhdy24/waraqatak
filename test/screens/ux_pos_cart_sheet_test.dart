@@ -235,4 +235,42 @@ void main() {
       findsOneWidget,
     );
   });
+
+  // UX-1 P-04: required shift is announced on entry, not at Complete.
+  testWidgets('required shift: banner before the first item', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final banner = find.byKey(const ValueKey('pos_shift_required'));
+    await tester.pumpWidget(buildApp(const QuickSaleScreen(), 1.0));
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+    expect(banner, findsNothing);
+
+    await tester.runAsync(
+      () => DatabaseHelper.instance.setRequireOpenShift(true),
+    );
+    addTearDown(
+      () => tester.runAsync(
+        () => DatabaseHelper.instance.setRequireOpenShift(false),
+      ),
+    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(buildApp(const QuickSaleScreen(), 1.0));
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+    expect(banner, findsOneWidget);
+    expect(
+      find.descendant(of: banner, matching: find.byType(FilledButton)),
+      findsOneWidget,
+    );
+  });
 }

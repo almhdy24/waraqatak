@@ -319,6 +319,10 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
 
   Business? _business;
   List<Product> _products = [];
+
+  /// UX-1 P-04: the shop requires an open shift and this user has none, so
+  /// a sale would be refused at Complete; say it before the first item.
+  bool _needsShift = false;
   Map<int, List<ProductUnit>> _productUnits = {};
   List<PaymentMethod> _methods = [];
   String? _method;
@@ -403,6 +407,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
               methods,
             )
           : null;
+      final needsShift =
+          await db.isOpenShiftRequired() && await db.getOpenCashShift() == null;
       if (!mounted || gen != _loadGeneration) return;
       final units = results[3] as Map<int, List<ProductUnit>>;
       final taxProfilesList = results[4] as List<TaxProfile>;
@@ -442,6 +448,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
           );
         }
         _method ??= initialMethod;
+        _needsShift = needsShift;
         _loading = false;
       });
       await _loadHeldCarts();
@@ -1497,6 +1504,31 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
     final products = _filtered;
     return Column(
       children: [
+        if (_needsShift)
+          MaterialBanner(
+            key: const ValueKey('pos_shift_required'),
+            backgroundColor: cs.errorContainer,
+            leading: Icon(
+              Icons.lock_clock_outlined,
+              color: cs.onErrorContainer,
+            ),
+            content: Text(
+              l10n.posOpenShiftFirst,
+              style: TextStyle(color: cs.onErrorContainer),
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CashShiftScreen()),
+                  );
+                  if (mounted) _load();
+                },
+                child: Text(l10n.openShift),
+              ),
+            ],
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
           child: TextField(

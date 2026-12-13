@@ -180,4 +180,10 @@ extension UxStrings on AppLocalizations {
   String get showAccountingTerms =>
       _t('عرض المصطلحات المحاسبية', 'Show accounting terms');
   String get usePlainWording => _t('استخدام كلمات بسيطة', 'Use plain wording');
+
+  // Batch 3 P-04
+  String get posOpenShiftFirst => _t(
+    'يجب فتح وردية قبل البيع في هذا المتجر.',
+    'This shop requires an open shift before selling.',
+  );
 }
