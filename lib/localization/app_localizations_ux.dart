@@ -198,4 +198,9 @@ extension UxStrings on AppLocalizations {
   String journalDifference(String amount) =>
       _t('الفرق: ${AppLocalizations._iso(amount)}', 'Difference: $amount');
   String get fillDifference => _t('إكمال الفرق', 'Fill difference');
+
+  // Batch 3 U-01
+  String get overrideRoleDefault => _t('حسب الدور', 'Role default');
+  String get overrideAllow => _t('سماح', 'Allow');
+  String get overrideDeny => _t('منع', 'Deny');
 }
