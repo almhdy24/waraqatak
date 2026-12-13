@@ -11,8 +11,10 @@ import 'package:warqatek/localization/app_localizations.dart';
 import 'package:warqatek/models/business.dart';
 import 'package:warqatek/screens/documents_screen.dart';
 import 'package:warqatek/services/access/session_manager.dart';
+import 'package:warqatek/services/document_service.dart';
 
-/// UX-1 D-03: the Documents type / unpaid filters survive a restart.
+/// UX-1 D-03: the Documents type / unpaid / status filters survive a
+/// restart.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -93,5 +95,68 @@ void main() {
     expect(selected(tester, 'فاتورة شراء'), isTrue);
     expect(selected(tester, 'غير مدفوع'), isTrue);
     expect(selected(tester, 'الكل'), isFalse);
+  });
+
+  testWidgets('status filter shows only that status and is restored', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(2400, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final numbers = await tester.runAsync(() async {
+      final business = (await DatabaseHelper.instance.getFirstBusiness())!;
+      Future<String> make(double paid) async {
+        final id = await DocumentService.createDocument(
+          type: 'invoice',
+          business: business,
+          items: const [
+            DocumentItemInput(description: 'S', quantity: 1, price: 100),
+          ],
+          paid: paid,
+        );
+        return (await DatabaseHelper.instance.getDocumentById(
+          id,
+        ))!.documentNumber;
+      }
+
+      return [await make(100), await make(0)];
+    });
+    final paidNo = numbers![0];
+    final openNo = numbers[1];
+    final l10n = AppLocalizations('ar');
+
+    await tester.pumpWidget(app());
+    await settle(tester);
+    expect(find.textContaining(paidNo), findsOneWidget);
+    expect(find.textContaining(openNo), findsOneWidget);
+
+    final chip = find.byKey(const ValueKey('documents_status_chip'));
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('documents_status_paid')));
+    await settle(tester);
+    expect(find.textContaining(paidNo), findsOneWidget);
+    expect(find.textContaining(openNo), findsNothing);
+    expect(
+      find.descendant(of: chip, matching: find.text(l10n.statusPaid)),
+      findsOneWidget,
+    );
+
+    // "Restart": the status filter comes back.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app());
+    await settle(tester);
+    await settle(tester);
+    expect(find.textContaining(openNo), findsNothing);
+    expect(tester.widget<FilterChip>(chip).selected, isTrue);
+
+    // Tap again: cleared, both back.
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await settle(tester);
+    expect(find.textContaining(openNo), findsOneWidget);
+    expect(tester.widget<FilterChip>(chip).selected, isFalse);
   });
 }

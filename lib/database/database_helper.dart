@@ -10940,6 +10940,7 @@ class DatabaseHelper {
     String? type,
     String query = '',
     bool onlyUnpaid = false,
+    String? status,
     DateTime? from,
     DateTime? to,
     int limit = 50,
@@ -10948,6 +10949,12 @@ class DatabaseHelper {
     final db = await database;
     final where = <String>[];
     final args = <Object?>[];
+    // UX-1 D-03: exact status filter (draft / issued / partially_paid /
+    // paid / cancelled).
+    if (status != null) {
+      where.add('status = ?');
+      args.add(status);
+    }
     if (query.isNotEmpty) {
       final q = '%${ArabicSearchUtils.normalize(query)}%';
       final normNotes = ArabicSearchUtils.sqlNormalize('notes');

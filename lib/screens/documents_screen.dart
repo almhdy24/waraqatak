@@ -34,6 +34,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   bool _isLoading = false;
   int _searchVersion = 0;
   bool _onlyUnpaid = false;
+  String? _status;
   DateTimeRange? _dateRange;
 
   static final _numFmt = NumberFormat('#,##0.##');
@@ -63,15 +64,64 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   Future<void> _restoreFiltersThenLoad() async {
     final saved = await UiPrefs.get(_filtersPref);
     final parts = saved?.split('|');
-    if (mounted && parts != null && parts.length == 2) {
+    if (mounted && parts != null && parts.length >= 2) {
       if (_types.contains(parts[0])) _filterType = parts[0];
       _onlyUnpaid = parts[1] == '1';
+      if (parts.length >= 3 && _statuses.contains(parts[2])) {
+        _status = parts[2];
+      }
     }
     if (mounted) _load();
   }
 
-  void _saveFilters() =>
-      UiPrefs.set(_filtersPref, '$_filterType|${_onlyUnpaid ? 1 : 0}');
+  static const _statuses = [
+    DocumentStatus.draft,
+    DocumentStatus.issued,
+    DocumentStatus.partiallyPaid,
+    DocumentStatus.paid,
+    DocumentStatus.cancelled,
+  ];
+
+  void _saveFilters() => UiPrefs.set(
+    _filtersPref,
+    '$_filterType|${_onlyUnpaid ? 1 : 0}|${_status ?? ''}',
+  );
+
+  Future<void> _pickStatus(AppLocalizations l10n) async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final s in _statuses)
+              ListTile(
+                key: ValueKey('documents_status_$s'),
+                title: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: StatusBadge(status: s),
+                ),
+                onTap: () => Navigator.pop(ctx, s),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _status = picked);
+    _saveFilters();
+    _load();
+  }
+
+  static String _statusLabel(AppLocalizations l10n, String s) => switch (s) {
+    DocumentStatus.draft => l10n.statusDraft,
+    DocumentStatus.issued => l10n.statusIssued,
+    DocumentStatus.partiallyPaid => l10n.statusPartiallyPaid,
+    DocumentStatus.paid => l10n.statusPaid,
+    DocumentStatus.cancelled => l10n.statusCancelled,
+    _ => s,
+  };
 
   @override
   void didUpdateWidget(covariant DocumentsScreen oldWidget) {
@@ -89,6 +139,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         type: _filterType == 'all' ? null : _filterType,
         query: _query,
         onlyUnpaid: _onlyUnpaid,
+        status: _status,
         from: _dateRange?.start,
         to: _dateRange?.end,
         limit: pageSize,
@@ -224,6 +275,27 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                       setState(() => _onlyUnpaid = selected);
                       _saveFilters();
                       _load();
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  // UX-1 D-03: one status at a time; tap again to clear.
+                  FilterChip(
+                    key: const ValueKey('documents_status_chip'),
+                    avatar: const Icon(Icons.flag_outlined, size: 16),
+                    label: Text(
+                      _status == null
+                          ? l10n.status
+                          : _statusLabel(l10n, _status!),
+                    ),
+                    selected: _status != null,
+                    onSelected: (_) {
+                      if (_status != null) {
+                        setState(() => _status = null);
+                        _saveFilters();
+                        _load();
+                      } else {
+                        _pickStatus(l10n);
+                      }
                     },
                   ),
                   const SizedBox(width: 8),
