@@ -162,4 +162,8 @@ extension UxStrings on AppLocalizations {
       _t('اختر جهة اتصال لعرض تفاصيلها', 'Select a contact to see it here');
   String get selectProductToView =>
       _t('اختر منتجاً لعرض تفاصيله', 'Select a product to see it here');
+
+  // Batch 2 AC-04
+  String get statementLineDeleted =>
+      _t('تم حذف سطر الكشف', 'Statement line deleted');
 }
