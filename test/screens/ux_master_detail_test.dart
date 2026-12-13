@@ -9,6 +9,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:warqatek/database/database_helper.dart';
 import 'package:warqatek/localization/app_localizations.dart';
 import 'package:warqatek/models/business.dart';
+import 'package:warqatek/models/contact.dart';
+import 'package:warqatek/screens/customer_detail_screen.dart';
+import 'package:warqatek/screens/customers_screen.dart';
 import 'package:warqatek/screens/document_detail_screen.dart';
 import 'package:warqatek/screens/documents_screen.dart';
 import 'package:warqatek/services/access/session_manager.dart';
@@ -50,6 +53,9 @@ void main() {
       paid: 0,
     );
     number = (await db.getDocumentById(id))!.documentNumber;
+    await db.insertContact(
+      const Contact(name: 'Customer Pane', phone: '0911', type: 'customer'),
+    );
   });
 
   tearDownAll(() async {
@@ -66,7 +72,11 @@ void main() {
     }
   }
 
-  Future<void> open(WidgetTester tester, double width) async {
+  Future<void> open(
+    WidgetTester tester,
+    double width, [
+    Widget home = const DocumentsScreen(),
+  ]) async {
     tester.view.physicalSize = Size(width, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -74,15 +84,15 @@ void main() {
       LanguageProvider(
         langCode: 'ar',
         onChangeLanguage: (_) async {},
-        child: const MaterialApp(
-          locale: Locale('ar'),
-          supportedLocales: [Locale('ar'), Locale('en')],
-          localizationsDelegates: [
+        child: MaterialApp(
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: const [
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          home: DocumentsScreen(),
+          home: home,
         ),
       ),
     );
@@ -116,6 +126,30 @@ void main() {
     await tester.tap(find.textContaining(number).first);
     await settle(tester);
     expect(find.byType(DocumentDetailScreen), findsOneWidget);
+    expect(pane, findsNothing);
+  });
+
+  testWidgets('customers at 1200 dp: detail beside the list', (tester) async {
+    await open(tester, 1200, const CustomersScreen());
+    expect(
+      find.text(AppLocalizations('ar').selectContactToView),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Customer Pane').first);
+    await settle(tester);
+    expect(
+      find.descendant(of: pane, matching: find.byType(CustomerDetailScreen)),
+      findsOneWidget,
+    );
+    expect(find.byType(CustomersScreen), findsOneWidget);
+  });
+
+  testWidgets('customers at 600 dp: detail pushed', (tester) async {
+    await open(tester, 600, const CustomersScreen());
+    expect(pane, findsNothing);
+    await tester.tap(find.text('Customer Pane').first);
+    await settle(tester);
+    expect(find.byType(CustomerDetailScreen), findsOneWidget);
     expect(pane, findsNothing);
   });
 }

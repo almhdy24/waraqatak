@@ -33,7 +33,15 @@ import '../widgets/status_badge.dart';
 
 class CustomerDetailScreen extends StatefulWidget {
   final Contact contact;
-  const CustomerDetailScreen({super.key, required this.contact});
+
+  /// UX-1 D-02: called after a reload (not the first load) so a list shown
+  /// beside this pane can refresh balances.
+  final VoidCallback? onChanged;
+  const CustomerDetailScreen({
+    super.key,
+    required this.contact,
+    this.onChanged,
+  });
 
   @override
   State<CustomerDetailScreen> createState() => _CustomerDetailScreenState();
@@ -46,6 +54,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   double _outstanding = 0;
   Map<String, double> _outstandingByCurrency = {};
   String? _error;
+  bool _loadedOnce = false;
 
   static final _fmt = NumberFormat('#,##0');
   static final _dateFmt = DateFormat('dd/MM/yyyy');
@@ -93,6 +102,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       final baseOutstanding = byCurrency[baseCurrency] ?? 0.0;
       final freshContact = results[3] as Contact?;
 
+      if (_loadedOnce) widget.onChanged?.call();
+      _loadedOnce = true;
       setState(() {
         if (freshContact != null) {
           _contact = freshContact;

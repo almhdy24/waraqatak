@@ -10,6 +10,7 @@ import '../widgets/app_error_state.dart';
 import '../widgets/app_loading_view.dart';
 import '../widgets/app_search_bar.dart';
 import '../widgets/app_snackbar.dart';
+import '../widgets/master_detail_layout.dart';
 import 'contact_form_screen.dart';
 import 'customer_detail_screen.dart';
 import '../widgets/responsive.dart';
@@ -32,6 +33,10 @@ class _CustomersScreenState extends State<CustomersScreen>
   bool _isLoading = false;
   int _loadVersion = 0;
 
+  /// UX-1 D-02: contact shown beside the list (two-pane widths only).
+  Contact? _selected;
+  bool _twoPane = false;
+
   String get _filterType => _tabCtrl.index == 0 ? 'customer' : 'supplier';
 
   @override
@@ -39,7 +44,11 @@ class _CustomersScreenState extends State<CustomersScreen>
     super.initState();
     _tabCtrl = TabController(length: 2, vsync: this)
       ..addListener(() {
-        if (!_tabCtrl.indexIsChanging) _load();
+        if (_tabCtrl.indexIsChanging) return;
+        if (_selected != null && _selected!.type != _filterType) {
+          setState(() => _selected = null);
+        }
+        _load();
       });
     _load();
   }
@@ -65,10 +74,12 @@ class _CustomersScreenState extends State<CustomersScreen>
     try {
       final db = DatabaseHelper.instance;
       final contacts = _query.isNotEmpty
-          ? await db.searchContacts(_query,
-              type: _filterType, activeOnly: _activeOnly)
-          : await db.getAllContacts(
-              type: _filterType, activeOnly: _activeOnly);
+          ? await db.searchContacts(
+              _query,
+              type: _filterType,
+              activeOnly: _activeOnly,
+            )
+          : await db.getAllContacts(type: _filterType, activeOnly: _activeOnly);
       if (!mounted || version != _loadVersion) return;
       setState(() {
         _contacts = contacts;
@@ -95,8 +106,10 @@ class _CustomersScreenState extends State<CustomersScreen>
 
   Future<void> _toggleActive(Contact contact) async {
     final l10n = AppLocalizations.of(context);
-    await DatabaseHelper.instance
-        .setContactActive(contact.id!, active: !contact.active);
+    await DatabaseHelper.instance.setContactActive(
+      contact.id!,
+      active: !contact.active,
+    );
     if (!mounted) return;
     AppSnackBar.show(
       context,
@@ -107,7 +120,9 @@ class _CustomersScreenState extends State<CustomersScreen>
 
   Future<void> _deleteContact(Contact contact) async {
     final l10n = AppLocalizations.of(context);
-    final docCount = await DatabaseHelper.instance.countContactDocuments(contact.id!);
+    final docCount = await DatabaseHelper.instance.countContactDocuments(
+      contact.id!,
+    );
     if (!mounted) return;
     if (docCount > 0) {
       final archive = await showDialog<bool>(
@@ -128,7 +143,10 @@ class _CustomersScreenState extends State<CustomersScreen>
         ),
       );
       if (archive == true && mounted && contact.active) {
-        await DatabaseHelper.instance.setContactActive(contact.id!, active: false);
+        await DatabaseHelper.instance.setContactActive(
+          contact.id!,
+          active: false,
+        );
         if (!mounted) return;
         AppSnackBar.show(
           context,
@@ -146,8 +164,9 @@ class _CustomersScreenState extends State<CustomersScreen>
         content: Text(l10n.deleteCustomerMessage),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(l10n.cancel)),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: FilledButton.styleFrom(
@@ -163,6 +182,7 @@ class _CustomersScreenState extends State<CustomersScreen>
     try {
       await DatabaseHelper.instance.deleteContact(contact.id!);
       if (!mounted) return;
+      if (_selected?.id == contact.id) setState(() => _selected = null);
       AppSnackBar.show(
         context,
         l10n.operationSuccessful,
@@ -180,10 +200,13 @@ class _CustomersScreenState extends State<CustomersScreen>
   }
 
   void _openDetail(Contact contact) async {
+    if (_twoPane) {
+      setState(() => _selected = contact);
+      return;
+    }
     await Navigator.push(
       context,
-      MaterialPageRoute(
-          builder: (_) => CustomerDetailScreen(contact: contact)),
+      MaterialPageRoute(builder: (_) => CustomerDetailScreen(contact: contact)),
     );
     _load();
   }
@@ -192,10 +215,8 @@ class _CustomersScreenState extends State<CustomersScreen>
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ContactFormScreen(
-          contact: contact,
-          initialType: _filterType,
-        ),
+        builder: (_) =>
+            ContactFormScreen(contact: contact, initialType: _filterType),
       ),
     );
     _load();
@@ -213,71 +234,93 @@ class _CustomersScreenState extends State<CustomersScreen>
           controller: _tabCtrl,
           tabs: [
             Tab(
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.people_alt_outlined, size: 18),
-                const SizedBox(width: 6),
-                Text(l10n.customer),
-              ]),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.people_alt_outlined, size: 18),
+                  const SizedBox(width: 6),
+                  Text(l10n.customer),
+                ],
+              ),
             ),
             Tab(
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.store_outlined, size: 18),
-                const SizedBox(width: 6),
-                Text(l10n.supplier),
-              ]),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.store_outlined, size: 18),
+                  const SizedBox(width: 6),
+                  Text(l10n.supplier),
+                ],
+              ),
             ),
           ],
         ),
       ),
-      body: ResponsiveCenter(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: AppSearchBar(
-                      hintText: l10n.search,
-                      onChanged: (v) {
-                        _query = v;
-                        _load();
-                      },
-                      onClear: () {
-                        _query = '';
-                        _load();
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilterChip(
-                    label: Text(
-                      l10n.activeOnly,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    selected: _activeOnly,
-                    onSelected: (v) {
-                      setState(() => _activeOnly = v);
-                      _load();
-                    },
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ],
+      body: MasterDetailLayout(
+        detail: _selected == null
+            ? null
+            : CustomerDetailScreen(
+                key: ValueKey('contact_pane_${_selected!.id}'),
+                contact: _selected!,
+                onChanged: _load,
               ),
-            ),
-            if (_isLoading && _contacts != null)
-              const LinearProgressIndicator(minHeight: 2),
-            Expanded(
-              child: TabBarView(
-                controller: _tabCtrl,
-                children: [
-                  _buildList(context, l10n),
-                  _buildList(context, l10n),
-                ],
-              ),
-            ),
-          ],
+        placeholder: AppEmptyState(
+          icon: Icons.people_alt_outlined,
+          title: l10n.selectContactToView,
         ),
+        masterBuilder: (context, twoPane) {
+          _twoPane = twoPane;
+          return ResponsiveCenter(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: AppSearchBar(
+                          hintText: l10n.search,
+                          onChanged: (v) {
+                            _query = v;
+                            _load();
+                          },
+                          onClear: () {
+                            _query = '';
+                            _load();
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilterChip(
+                        label: Text(
+                          l10n.activeOnly,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        selected: _activeOnly,
+                        onSelected: (v) {
+                          setState(() => _activeOnly = v);
+                          _load();
+                        },
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                ),
+                if (_isLoading && _contacts != null)
+                  const LinearProgressIndicator(minHeight: 2),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabCtrl,
+                    children: [
+                      _buildList(context, l10n),
+                      _buildList(context, l10n),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'fab_customers',
@@ -308,9 +351,13 @@ class _CustomersScreenState extends State<CustomersScreen>
         );
       }
       return AppEmptyState(
-        icon: _filterType == 'supplier' ? Icons.store_outlined : Icons.people_alt_outlined,
+        icon: _filterType == 'supplier'
+            ? Icons.store_outlined
+            : Icons.people_alt_outlined,
         title: _filterType == 'supplier' ? l10n.noSuppliers : l10n.noCustomers,
-        actionLabel: _filterType == 'supplier' ? l10n.addSupplierNew : l10n.addCustomerNew,
+        actionLabel: _filterType == 'supplier'
+            ? l10n.addSupplierNew
+            : l10n.addCustomerNew,
         onAction: () => _openForm(),
       );
     }
@@ -323,6 +370,7 @@ class _CustomersScreenState extends State<CustomersScreen>
         separatorBuilder: (_, __) => const SizedBox(height: 8),
         itemBuilder: (context, i) => _ContactCard(
           contact: contacts[i],
+          selected: _twoPane && contacts[i].id == _selected?.id,
           onTap: () => _openDetail(contacts[i]),
           onEdit: () => _openForm(contacts[i]),
           onToggleActive: () => _toggleActive(contacts[i]),
@@ -341,9 +389,11 @@ class _ContactCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onToggleActive;
   final VoidCallback onDelete;
+  final bool selected;
 
   const _ContactCard({
     required this.contact,
+    this.selected = false,
     required this.onTap,
     required this.onEdit,
     required this.onToggleActive,
@@ -351,11 +401,7 @@ class _ContactCard extends StatelessWidget {
   });
 
   Color _avatarColor(String name, ColorScheme cs) {
-    final colors = [
-      cs.primary,
-      cs.secondary,
-      cs.tertiary,
-    ];
+    final colors = [cs.primary, cs.secondary, cs.tertiary];
     return colors[initialOf(name).runes.first % colors.length];
   }
 
@@ -369,7 +415,7 @@ class _ContactCard extends StatelessWidget {
     return Opacity(
       opacity: contact.active ? 1.0 : 0.6,
       child: Material(
-        color: cs.surface,
+        color: selected ? cs.secondaryContainer : cs.surface,
         borderRadius: BorderRadius.circular(AppDesignTokens.cardRadius),
         child: InkWell(
           onTap: onTap,
@@ -379,7 +425,9 @@ class _ContactCard extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppDesignTokens.cardRadius),
               border: Border.all(
-                color: contact.active
+                color: selected
+                    ? cs.primary
+                    : contact.active
                     ? cs.outlineVariant
                     : cs.outlineVariant.withValues(alpha: 0.5),
               ),
@@ -448,31 +496,48 @@ class _ContactCard extends StatelessWidget {
                           Text(
                             isSupplier ? l10n.supplier : l10n.customer,
                             style: TextStyle(
-                                fontSize: 12,
-                                color: color,
-                                fontWeight: FontWeight.w500),
+                              fontSize: 12,
+                              color: color,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                           if (contact.phone != null) ...[
                             const SizedBox(width: 10),
-                            Icon(Icons.phone_outlined,
-                                size: 13, color: cs.onSurfaceVariant),
+                            Icon(
+                              Icons.phone_outlined,
+                              size: 13,
+                              color: cs.onSurfaceVariant,
+                            ),
                             const SizedBox(width: 3),
-                            Text(contact.phone!,
-                                style: TextStyle(
-                                    fontSize: 12, color: cs.onSurfaceVariant)),
+                            Text(
+                              contact.phone!,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
                           ],
                         ],
                       ),
                       if (contact.email != null) ...[
                         const SizedBox(height: 2),
-                        Row(children: [
-                          Icon(Icons.email_outlined,
-                              size: 13, color: cs.onSurfaceVariant),
-                          const SizedBox(width: 3),
-                          Text(contact.email!,
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.email_outlined,
+                              size: 13,
+                              color: cs.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              contact.email!,
                               style: TextStyle(
-                                  fontSize: 12, color: cs.onSurfaceVariant)),
-                        ]),
+                                fontSize: 12,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ],
                   ),
@@ -480,8 +545,11 @@ class _ContactCard extends StatelessWidget {
 
                 // Menu
                 PopupMenuButton<String>(
-                  icon: Icon(Icons.more_vert,
-                      color: cs.onSurfaceVariant, size: 20),
+                  icon: Icon(
+                    Icons.more_vert,
+                    color: cs.onSurfaceVariant,
+                    size: 20,
+                  ),
                   onSelected: (v) {
                     if (v == 'edit') onEdit();
                     if (v == 'toggle') onToggleActive();
@@ -501,12 +569,16 @@ class _ContactCard extends StatelessWidget {
                       value: 'toggle',
                       child: ListTile(
                         dense: true,
-                        leading: Icon(contact.active
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined),
-                        title: Text(contact.active
-                            ? l10n.deactivateContact
-                            : l10n.activateContact),
+                        leading: Icon(
+                          contact.active
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                        title: Text(
+                          contact.active
+                              ? l10n.deactivateContact
+                              : l10n.activateContact,
+                        ),
                         contentPadding: EdgeInsets.zero,
                       ),
                     ),
@@ -514,10 +586,11 @@ class _ContactCard extends StatelessWidget {
                       value: 'delete',
                       child: ListTile(
                         dense: true,
-                        leading: Icon(Icons.delete_outline,
-                            color: cs.error),
-                        title: Text(l10n.delete,
-                            style: TextStyle(color: cs.error)),
+                        leading: Icon(Icons.delete_outline, color: cs.error),
+                        title: Text(
+                          l10n.delete,
+                          style: TextStyle(color: cs.error),
+                        ),
                         contentPadding: EdgeInsets.zero,
                       ),
                     ),
@@ -539,15 +612,14 @@ class _StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(label,
-            style: TextStyle(
-                fontSize: 10,
-                color: color,
-                fontWeight: FontWeight.w600)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(6),
+    ),
+    child: Text(
+      label,
+      style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.w600),
+    ),
+  );
 }
