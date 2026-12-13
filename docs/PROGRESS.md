@@ -151,6 +151,12 @@
 | B3.1 D-05 cancel gated | DONE | (next commit) | branch ux/accounting-clarity off ux/tablet. Detail screen offers Cancel only with sales.cancel / purchases.cancel (purchase + purchase return), the exact rule DatabaseHelper.cancelDocument enforces. Not separately widget-tested (multi-user session setup); existing detail tests green |
 | B3.2 AC-02 year-end re-auth | DONE | (next commit) | year-end close and its reversal confirm through SensitiveActionGate.confirmOrReauthenticate (PIN when multi-user, plain confirm otherwise), like the period lock. Year-end service untouched. Not widget-tested (no existing year-end screen test) |
 
+| B1.13 C-03 WhatsApp reminder | DONE | 43bae09 | customer detail «إرسال تذكير بالسداد» for debtors (base-currency balance), shared PaymentReminder (aging uses it too). test/screens/ux_customer_reminder_test.dart |
+| B1.14 S-04 cheque party | DONE | 13a8aac | ContactAutocompleteField (type by direction), stale linked-doc load ignored; direction dropdown overflow fixed. test/screens/ux_cheque_party_test.dart |
+| B1.15 D-03 status chip | DONE | 467daa9 | getDocumentsPage(status:), chip + sheet, remembered (pref gains 3rd field, old 2-field value still loads). test in ux_documents_filters_test |
+| B1.16 PR-02 inline product create | DONE | bd77e4e | POS empty result button + not-found snackbar action; item picker «إضافة «x» كمنتج» row; products.manage only; ProductFormScreen(initialName). Tests in ux_pos_cart_sheet_test, ux_product_picker_test |
+| B1.17 PR-01 product quick add | DONE | b05d233 | new product: type/units/tax-notes cards behind «تفاصيل إضافية»; «حفظ وإضافة آخر» (pushReplacement, caller gets first id). test/screens/ux_product_quick_add_test.dart. Guards + l10n + invariants + play compliance green locally |
+
 #### UX-1 handoff (2026-12-13)
 - Branches (stacked, none merged): ux/home-polish (CI green 56a29a2) -> ux/less-typing (CI green 882a8c2) -> ux/tablet (P-03, N-01) -> ux/accounting-clarity (D-05, AC-02).
 - Next, in order: tablet D-02 master-detail (L), AC-04 reconciliation layout; accounting-clarity X-03 entry-point filtering + ScreenAccessGate on 7 screens, H-01/U-04 cashier home + template, P-04 open-shift check at POS entry, X-06 accounting effect line, X-07 basic wording, AC-01, AC-03, X-08, X-09 backup alert, U-01/U-02; then ux/polish (D-01 Documents FAB, X-10..X-14, P-07..P-09, H-04, D-08, N-03, R-01, R-02, RP-02, RP-03, S-03, ST-01, ST-02) and batch-1 leftovers (C-03, PR-01, PR-02, S-04, D-03 status chips).
