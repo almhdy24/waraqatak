@@ -199,3 +199,7 @@
 - 2026-12-13, branch `plan/db-structure`: `docs/DB_REFACTOR_PLAN.md`, planning only (no lib/ or test/ change, no tests run).
   It covers an inventory of `database_helper.dart` (12,591 lines, 43 measured groups), guard tests that read it by path and method order, the target architecture (facade + `part` DAOs + migration registry), the SQLite best-practice gaps (no WAL/busy_timeout/pre-migration backup, no fresh-vs-upgrade schema test), and 15 ordered PRs.
 - Next: PR-1 guard hardening (tests only), then PR-2 safety-net tests, then PR-3 migrations to files.
+
+## MERGE-1 (2026-12-14)
+- release/merge-all (ux/polish incl. l10n/arabic-unify + ux/*, fix/share-pdf, plan/db-structure) fast-forwarded into main at b7d86b7 after run 49161716960 "Analyze & Test" passed (APK build intentionally not awaited, see D-CI-1).
+- Not merged: feat/analytics-sdk (other session's uncommitted edits), feat/analytics-v2 (app side not started), api-analytics (API repo, unpushed).

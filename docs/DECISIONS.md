@@ -360,3 +360,6 @@ A document never commits without its journal entries. A posting bug blocks the s
 - The ESC/POS item stays as an explicit overflow action, relabelled "ملف خام للطابعة الحرارية" / "Thermal printer file (ESC/POS)"; its dialog title is «عرض الورق» / "Paper width" (GLOSSARY_AR.md is not on main). Print (system print dialog) is unchanged.
 - Merge note (2026-12-13, release/merge-all): GLOSSARY_AR.md is now on main; it has no printer-file term and reserves «إيصال» for «إيصال دفع», so the new labels («ملف خام للطابعة الحرارية», «عرض الورق») stand and agree with it.
 - Backup and attachment shares use real file paths whose extension gives share_plus the MIME type; left unchanged.
+
+## D-CI-1 CI runs tests only (2026-12-14)
+Owner decision: push/PR CI (`ci.yml`) runs analyze + tests only. The APK/AAB build job runs only on manual dispatch; official builds stay in `release.yml` (tag `v*`). Merges to main wait for "Analyze & Test" only. Also: DB work split — Codex (cx2) may do guard fixes, safety-net tests, verbatim migration moves, read-only query extraction; Claude does all document/payment/stock/journal write-path work and reviews every Codex diff.
