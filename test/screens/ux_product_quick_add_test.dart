@@ -155,7 +155,31 @@ void main() {
           .text,
       isEmpty,
     );
-    expect(find.text(l10n.productSavedNamed('Tea')), findsOneWidget);
+    expect(find.text(l10n.savedNamed('Tea')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  // UX-1 polish: a plain save closes the form and says so.
+  testWidgets('save shows a confirmation', (tester) async {
+    await open(tester, const ProductFormScreen());
+    await tester.enterText(
+      find.widgetWithText(TextFormField, l10n.productName),
+      'Sugar',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, l10n.unitPrice).first,
+      '90',
+    );
+    await tester.pump();
+    await tester.tap(find.text(l10n.saveProduct));
+    for (
+      var i = 0;
+      i < 30 && find.text(l10n.savedNamed('Sugar')).evaluate().isEmpty;
+      i++
+    ) {
+      await settle(tester, 1);
+    }
+    expect(find.text(l10n.savedNamed('Sugar')), findsWidgets);
     await tester.pump(const Duration(seconds: 10));
   });
 }

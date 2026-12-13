@@ -152,7 +152,7 @@ extension UxStrings on AppLocalizations {
   // Batch 1 PR-01
   String get moreDetails => _t('تفاصيل إضافية', 'More details');
   String get saveAndAddAnother => _t('حفظ وإضافة آخر', 'Save & add another');
-  String productSavedNamed(String name) =>
+  String savedNamed(String name) =>
       _t('تم حفظ «${AppLocalizations._iso(name)}»', 'Saved "$name"');
 
   // Batch 2 D-02

@@ -673,7 +673,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         final l10n = AppLocalizations.of(context);
         AppSnackBar.show(
           context,
-          l10n.productSavedNamed(product.name),
+          l10n.savedNamed(product.name),
           severity: AppSnackBarSeverity.success,
         );
         Navigator.pushReplacement(
@@ -683,6 +683,12 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         );
         return;
       }
+      // UX-1 polish: visible save confirmation (the form closes).
+      AppSnackBar.show(
+        context,
+        AppLocalizations.of(context).savedNamed(product.name),
+        severity: AppSnackBarSeverity.success,
+      );
       Navigator.pop(context, id);
     } catch (e) {
       if (!mounted) return;
