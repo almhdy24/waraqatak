@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:url_launcher/url_launcher.dart';
 import '../../database/database_helper.dart';
 import '../../localization/app_localizations.dart';
 import '../../models/business.dart';
@@ -13,7 +12,7 @@ import '../../services/feature_access.dart';
 import '../../services/license_service.dart';
 import '../../services/pdf/pdf_report_builder.dart';
 import '../../services/pdf_service.dart';
-import '../../utils/phone_utils.dart';
+import '../../utils/payment_reminder.dart';
 import '../../widgets/access/screen_access_gate.dart';
 import '../../widgets/app_design_tokens.dart';
 import '../../widgets/app_empty_state.dart';
@@ -329,22 +328,7 @@ class _AgingReportScreenState extends State<AgingReportScreen>
       baseCurrency,
     );
 
-    final normalized = normalizeSudanPhone(item.phone);
-    if (normalized != null) {
-      final uri = Uri.parse(
-        'https://wa.me/$normalized?text=${Uri.encodeComponent(text)}',
-      );
-      try {
-        final launched = await launchUrl(
-          uri,
-          mode: LaunchMode.externalApplication,
-        );
-        if (launched) return;
-      } catch (_) {
-        // Fall back to system share sheet
-      }
-    }
-    await PdfService.shareText(text: text);
+    await PaymentReminder.send(text: text, phone: item.phone);
   }
 
   void _openExportMenu(
