@@ -473,8 +473,9 @@ class _UserFormScreenState extends State<UserFormScreen> {
                                 : null,
                           ),
                           validator: (v) {
-                            if (v == null || v.trim().isEmpty)
+                            if (v == null || v.trim().isEmpty) {
                               return l10n.required;
+                            }
                             final trimmed = v.trim();
                             if (trimmed.length < 3 ||
                                 trimmed.length > 32 ||
