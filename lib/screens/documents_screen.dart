@@ -13,6 +13,7 @@ import '../widgets/app_error_state.dart';
 import '../widgets/app_loading_view.dart';
 import '../widgets/app_search_bar.dart';
 import '../widgets/app_snackbar.dart';
+import '../widgets/master_detail_layout.dart';
 import '../widgets/status_badge.dart';
 import 'document_detail_screen.dart';
 import '../widgets/responsive.dart';
@@ -36,6 +37,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   bool _onlyUnpaid = false;
   String? _status;
   DateTimeRange? _dateRange;
+
+  /// UX-1 D-02: document shown in the detail pane (two-pane widths only).
+  int? _selectedId;
 
   static final _numFmt = NumberFormat('#,##0.##');
   static final _dateFmt = DateFormat('dd/MM/yyyy');
@@ -235,101 +239,124 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           ),
         ],
       ),
-      body: ResponsiveCenter(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: AppSearchBar(
-                hintText: '${l10n.search}...',
-                onChanged: (v) {
-                  _query = v;
+      body: MasterDetailLayout(
+        detail: _selectedId == null
+            ? null
+            : DocumentDetailScreen(
+                key: ValueKey('doc_pane_$_selectedId'),
+                documentId: _selectedId!,
+                onClose: () {
+                  setState(() => _selectedId = null);
                   _load();
                 },
-                onClear: () {
-                  _query = '';
-                  _load();
-                },
+                onChanged: _load,
               ),
-            ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: Row(
-                children: [
-                  _chip('all', l10n.all),
-                  _chip('invoice', l10n.invoice),
-                  _chip('purchase', l10n.purchase),
-                  _chip('quotation', l10n.quotation),
-                  _chip('payment_receipt', l10n.paymentReceipt),
-                  _chip('expense_voucher', l10n.expenseVoucher),
-                  _chip('custom', l10n.customDocument),
-                  _chip('sales_return', l10n.salesReturn),
-                  _chip('purchase_return', l10n.purchaseReturn),
-                  const SizedBox(width: 8),
-                  FilterChip(
-                    avatar: const Icon(Icons.money_off, size: 16),
-                    label: Text(l10n.unpaidStatus),
-                    selected: _onlyUnpaid,
-                    onSelected: (selected) {
-                      setState(() => _onlyUnpaid = selected);
-                      _saveFilters();
-                      _load();
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  // UX-1 D-03: one status at a time; tap again to clear.
-                  FilterChip(
-                    key: const ValueKey('documents_status_chip'),
-                    avatar: const Icon(Icons.flag_outlined, size: 16),
-                    label: Text(
-                      _status == null
-                          ? l10n.status
-                          : _statusLabel(l10n, _status!),
-                    ),
-                    selected: _status != null,
-                    onSelected: (_) {
-                      if (_status != null) {
-                        setState(() => _status = null);
+        placeholder: AppEmptyState(
+          icon: Icons.description_outlined,
+          title: l10n.selectDocumentToView,
+        ),
+        masterBuilder: (context, twoPane) => ResponsiveCenter(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: AppSearchBar(
+                  hintText: '${l10n.search}...',
+                  onChanged: (v) {
+                    _query = v;
+                    _load();
+                  },
+                  onClear: () {
+                    _query = '';
+                    _load();
+                  },
+                ),
+              ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                child: Row(
+                  children: [
+                    _chip('all', l10n.all),
+                    _chip('invoice', l10n.invoice),
+                    _chip('purchase', l10n.purchase),
+                    _chip('quotation', l10n.quotation),
+                    _chip('payment_receipt', l10n.paymentReceipt),
+                    _chip('expense_voucher', l10n.expenseVoucher),
+                    _chip('custom', l10n.customDocument),
+                    _chip('sales_return', l10n.salesReturn),
+                    _chip('purchase_return', l10n.purchaseReturn),
+                    const SizedBox(width: 8),
+                    FilterChip(
+                      avatar: const Icon(Icons.money_off, size: 16),
+                      label: Text(l10n.unpaidStatus),
+                      selected: _onlyUnpaid,
+                      onSelected: (selected) {
+                        setState(() => _onlyUnpaid = selected);
                         _saveFilters();
                         _load();
-                      } else {
-                        _pickStatus(l10n);
-                      }
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  FilterChip(
-                    avatar: const Icon(Icons.calendar_today_outlined, size: 16),
-                    label: Text(
-                      _dateRange == null
-                          ? l10n.date
-                          : '${_dateFmt.format(_dateRange!.start)} - ${_dateFmt.format(_dateRange!.end)}',
+                      },
                     ),
-                    selected: _dateRange != null,
-                    onSelected: (_) async {
-                      if (_dateRange != null) {
-                        setState(() => _dateRange = null);
-                        _load();
-                      } else {
-                        await _pickDateRange(context);
-                      }
-                    },
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    // UX-1 D-03: one status at a time; tap again to clear.
+                    FilterChip(
+                      key: const ValueKey('documents_status_chip'),
+                      avatar: const Icon(Icons.flag_outlined, size: 16),
+                      label: Text(
+                        _status == null
+                            ? l10n.status
+                            : _statusLabel(l10n, _status!),
+                      ),
+                      selected: _status != null,
+                      onSelected: (_) {
+                        if (_status != null) {
+                          setState(() => _status = null);
+                          _saveFilters();
+                          _load();
+                        } else {
+                          _pickStatus(l10n);
+                        }
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    FilterChip(
+                      avatar: const Icon(
+                        Icons.calendar_today_outlined,
+                        size: 16,
+                      ),
+                      label: Text(
+                        _dateRange == null
+                            ? l10n.date
+                            : '${_dateFmt.format(_dateRange!.start)} - ${_dateFmt.format(_dateRange!.end)}',
+                      ),
+                      selected: _dateRange != null,
+                      onSelected: (_) async {
+                        if (_dateRange != null) {
+                          setState(() => _dateRange = null);
+                          _load();
+                        } else {
+                          await _pickDateRange(context);
+                        }
+                      },
+                    ),
+                  ],
+                ),
               ),
-            ),
-            if (_isLoading && _documents != null)
-              const LinearProgressIndicator(minHeight: 2),
-            const SizedBox(height: 4),
-            Expanded(child: _buildList(l10n, theme)),
-          ],
+              if (_isLoading && _documents != null)
+                const LinearProgressIndicator(minHeight: 2),
+              const SizedBox(height: 4),
+              Expanded(child: _buildList(l10n, theme, twoPane)),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildList(AppLocalizations l10n, ThemeData theme) {
+  Widget _buildList(AppLocalizations l10n, ThemeData theme, bool twoPane) {
     if (_error != null && _documents == null) {
       return AppErrorState(
         message: ErrorUtils.toFriendlyMessage(_error!, l10n),
@@ -407,18 +434,26 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
             doc.status != DocumentStatus.cancelled &&
             doc.remaining > 0;
 
+        final isSelected = twoPane && doc.id == _selectedId;
         return Card(
           margin: const EdgeInsets.only(bottom: 8),
           elevation: 0,
+          color: isSelected ? theme.colorScheme.secondaryContainer : null,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppDesignTokens.cardRadius),
             side: BorderSide(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
+              color: isSelected
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
             ),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(AppDesignTokens.cardRadius),
             onTap: () async {
+              if (twoPane) {
+                setState(() => _selectedId = doc.id);
+                return;
+              }
               await Navigator.push(
                 ctx,
                 MaterialPageRoute(
@@ -513,16 +548,27 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                           fontSize: 12,
                         ),
                       ),
-                      const Spacer(),
-                      if (showRemaining)
-                        Text(
-                          '${l10n.remaining}: ${_numFmt.format(doc.remaining)} ${doc.currencySymbol}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.error,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12,
-                          ),
-                        ),
+                      const SizedBox(width: 8),
+                      // Narrow list pane / large text: scale the amount
+                      // down rather than overflow or cut it (X-02).
+                      Expanded(
+                        child: showRemaining
+                            ? Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    '${l10n.remaining}: ${_numFmt.format(doc.remaining)} ${doc.currencySymbol}',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.error,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
                     ],
                   ),
                 ],

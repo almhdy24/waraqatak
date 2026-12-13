@@ -13,6 +13,11 @@ class Breakpoints {
   /// At or above this width the navigation rail shows its labels.
   static const double extendedRail = 1000;
 
+  /// At or above this body width, lists show the selected item's detail
+  /// beside them (UX-1 D-02). 840 rather than 600: the detail pane needs
+  /// about 460 dp next to a 380 dp list.
+  static const double masterDetail = 840;
+
   /// Maximum width of reading/form content on large screens.
   static const double content = 840;
 
@@ -40,8 +45,7 @@ class ResponsiveCenter extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (!constraints.hasBoundedWidth ||
-            constraints.maxWidth <= maxWidth) {
+        if (!constraints.hasBoundedWidth || constraints.maxWidth <= maxWidth) {
           return child;
         }
         return Align(

@@ -43,7 +43,21 @@ import '../widgets/responsive.dart';
 
 class DocumentDetailScreen extends StatefulWidget {
   final int documentId;
-  const DocumentDetailScreen({super.key, required this.documentId});
+
+  /// UX-1 D-02: set when shown in a master-detail pane instead of a route.
+  /// Called instead of popping (document deleted / not found).
+  final VoidCallback? onClose;
+
+  /// UX-1 D-02: called after every (re)load so the list beside the pane
+  /// can refresh status and amounts.
+  final VoidCallback? onChanged;
+
+  const DocumentDetailScreen({
+    super.key,
+    required this.documentId,
+    this.onClose,
+    this.onChanged,
+  });
 
   @override
   State<DocumentDetailScreen> createState() => _DocumentDetailScreenState();
@@ -79,6 +93,15 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     _load();
   }
 
+  void _close([bool changed = false]) {
+    final onClose = widget.onClose;
+    if (onClose != null) {
+      onClose();
+    } else {
+      Navigator.pop(context, changed ? true : null);
+    }
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -95,7 +118,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
             l10n.documentNotFoundDesc,
             severity: AppSnackBarSeverity.warning,
           );
-          Navigator.pop(context);
+          _close();
         }
         return;
       }
@@ -160,6 +183,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       }
 
       if (!mounted) return;
+      // UX-1 D-02: a reload after an action may change the list row.
+      if (_document != null) widget.onChanged?.call();
       setState(() {
         _document = doc;
         _business = futures[0] as Business?;
@@ -315,7 +340,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           l10n.deletedSuccessfully,
           severity: AppSnackBarSeverity.success,
         );
-        Navigator.pop(context, true);
+        _close(true);
       } catch (e) {
         if (!mounted) return;
         final errorMsg = ErrorUtils.toFriendlyMessage(e, l10n);

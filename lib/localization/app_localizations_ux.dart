@@ -154,4 +154,12 @@ extension UxStrings on AppLocalizations {
   String get saveAndAddAnother => _t('حفظ وإضافة آخر', 'Save & add another');
   String productSavedNamed(String name) =>
       _t('تم حفظ «${AppLocalizations._iso(name)}»', 'Saved "$name"');
+
+  // Batch 2 D-02
+  String get selectDocumentToView =>
+      _t('اختر مستنداً لعرض تفاصيله', 'Select a document to see it here');
+  String get selectContactToView =>
+      _t('اختر جهة اتصال لعرض تفاصيلها', 'Select a contact to see it here');
+  String get selectProductToView =>
+      _t('اختر منتجاً لعرض تفاصيله', 'Select a product to see it here');
 }
