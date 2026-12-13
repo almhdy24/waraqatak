@@ -25,7 +25,7 @@ void main() {
 
   test('update is remembered and restored by a new notifier', () async {
     SharedPreferences.setMockInitialValues({});
-    final a = ReportsDateNotifier();
+    final a = ReportsDateNotifier(null, true);
     a.update(DateRangeFilter.thisYear());
     await Future<void>.delayed(const Duration(milliseconds: 20));
     final b = ReportsDateNotifier();

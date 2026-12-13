@@ -4,11 +4,15 @@ import '../../services/ui_prefs.dart';
 
 /// Holds the active session date range filter shared across reports.
 class ReportsDateNotifier extends ChangeNotifier {
-  static final ReportsDateNotifier instance = ReportsDateNotifier();
+  /// The app-wide range; only this one is remembered (UX-1 RP-03).
+  static final ReportsDateNotifier instance = ReportsDateNotifier(null, true);
+
+  /// Whether [update] saves the range for the current user.
+  final bool persist;
 
   DateRangeFilter _range;
 
-  ReportsDateNotifier([DateRangeFilter? initialRange])
+  ReportsDateNotifier([DateRangeFilter? initialRange, this.persist = false])
     : _range = initialRange ?? DateRangeFilter.thisMonth();
 
   DateRangeFilter get range => _range;
@@ -17,7 +21,7 @@ class ReportsDateNotifier extends ChangeNotifier {
     if (_range != newRange) {
       _range = newRange;
       notifyListeners();
-      _save(newRange);
+      if (persist) _save(newRange);
     }
   }
 
