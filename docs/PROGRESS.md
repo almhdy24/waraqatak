@@ -162,7 +162,15 @@
 | B2.5 AC-04 reconciliation layout | DONE | 5c48dc6 | pinned difference bar; >= 840 dp side by side, phone two tabs; delete tooltip + Undo (re-add). test/screens/ux_reconciliation_layout_test.dart |
 | B2.6 max content width | DONE | c51da13 | journal diff got ResponsiveCenter; guard test/guards/ux_content_width_guard_test.dart |
 
+| B3.3 X-06 accounting effect line | DONE | 75c6160 | DocumentJournalEffect (read-only SQL, reverseDocument ownership rules + reversals); line under header, reports.view_financials only. test/screens/ux_accounting_effect_test.dart. Tap-through to account ledger NOT done |
+| B3.4 X-08 inline validation | DONE (invoice, payment sheet) | 82741cb, ded147e | invoice customer-required on the field + scroll; payment sheet live errorText, Record disabled. POS credit-without-customer still a snackbar (P-05 already reverts to cash) |
+| B3.5 X-07 plain wording | DONE | 617dd3d | statements tabs plain by default, app-bar toggle per user (accountant default = terms); PDFs/exports unchanged. test/screens/ux_accounting_terms_test.dart |
+| B3.6 X-03 home entry points | DONE (home) | 00d6614 | quick sale / other-document sheet filtered by the DocumentService create rule. Documents chips, shell tabs, ScreenAccessGate on 7 screens NOT done |
+| B3.7 P-04 shift on POS entry | DONE | 1b6824c | banner + «فتح وردية» when required and none open. test in ux_pos_cart_sheet_test |
+| B3.8 X-11 shared dialogs | DONE | dd2ff18 | AppConfirmDialog for manual reversal; AppDatePicker everywhere (guard) |
+
 #### UX-1 handoff (2026-12-13)
+- 2026-12-13 (session 2): less-typing leftovers, tablet D-02 (documents, customers), AC-04, width guard, accounting-clarity X-06/X-07/X-08/X-03(home)/P-04/X-11 all on ux/accounting-clarity (see rows above). CI: Analyze & Test green on ded147e; its Build Release APKs job failed on a Maven Central network error (not code). Remaining accounting-clarity: H-01/U-04 cashier home + template, X-03 rest, AC-01, AC-03, X-09, U-01/U-02, products master-detail.
 - Branches (stacked, none merged): ux/home-polish (CI green 56a29a2) -> ux/less-typing (CI green 882a8c2) -> ux/tablet (P-03, N-01) -> ux/accounting-clarity (D-05, AC-02).
 - Next, in order: tablet D-02 master-detail (L), AC-04 reconciliation layout; accounting-clarity X-03 entry-point filtering + ScreenAccessGate on 7 screens, H-01/U-04 cashier home + template, P-04 open-shift check at POS entry, X-06 accounting effect line, X-07 basic wording, AC-01, AC-03, X-08, X-09 backup alert, U-01/U-02; then ux/polish (D-01 Documents FAB, X-10..X-14, P-07..P-09, H-04, D-08, N-03, R-01, R-02, RP-02, RP-03, S-03, ST-01, ST-02) and batch-1 leftovers (C-03, PR-01, PR-02, S-04, D-03 status chips).
 - Local widget tests with SQLite run here (native assets copied from waraqatak-main); wrap DB calls inside testWidgets in tester.runAsync.
