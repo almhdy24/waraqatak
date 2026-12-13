@@ -1882,7 +1882,7 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
         widget.document.remaining,
         maxDecimals: 4,
       ),
-    );
+    )..addListener(() => setState(() {}));
     _selectedMethod =
         widget.initialMethod ??
         PaymentMethodDefaults.pick(widget.enabledMethods);
@@ -1899,6 +1899,25 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final doc = widget.document;
+    // UX-1 X-08: the amount is checked as it is typed and the message sits
+    // under the field; Record stays disabled until it is valid.
+    final typed = _amountController.text.trim();
+    final parsed = NumberInput.parse(typed);
+    String? amountError;
+    if (typed.isNotEmpty) {
+      if (parsed == null || parsed <= 0) {
+        amountError = l10n.invalidAmount;
+      } else if (MoneyUtils.isOverpayment(
+        parsed,
+        doc.remaining,
+        Currency.decimalDigitsForCode(doc.currencyCode),
+      )) {
+        amountError = l10n.voucherAmountExceedsOutstanding(
+          _fmt.format(doc.remaining),
+        );
+      }
+    }
+    final amountOk = parsed != null && parsed > 0 && amountError == null;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1934,8 +1953,10 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
                 ),
               ),
               const SizedBox(height: 6),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              // Wraps on narrow phones / large text instead of overflowing.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
                     '${l10n.remaining}: ${_fmt.format(doc.remaining)} ${doc.currencySymbol}',
@@ -1969,6 +1990,8 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
                 showMultipliers: true,
                 decoration: InputDecoration(
                   labelText: l10n.paymentAmountLabel,
+                  errorText: amountError,
+                  errorMaxLines: 2,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -2024,7 +2047,8 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
               ),
               const SizedBox(height: 20),
               FilledButton(
-                onPressed: _isSubmitting
+                key: const ValueKey('record_payment_submit'),
+                onPressed: _isSubmitting || !amountOk
                     ? null
                     : () async {
                         if (_isSubmitting) return;

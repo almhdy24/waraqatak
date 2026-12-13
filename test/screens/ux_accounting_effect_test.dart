@@ -115,4 +115,62 @@ void main() {
     expect(text, contains('${l10n.debit}: ${l10n.accountName('1130')} 100'));
     expect(text, contains('${l10n.credit}: ${l10n.accountName('4100')} 100'));
   });
+
+  // UX-1 X-08: payment amount checked inline in the record-payment sheet.
+  testWidgets('payment sheet: inline amount errors, Record disabled', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(500, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      LanguageProvider(
+        langCode: 'ar',
+        onChangeLanguage: (_) async {},
+        child: MaterialApp(
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: DocumentDetailScreen(documentId: creditId),
+        ),
+      ),
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 60)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await settle();
+    await tester.tap(find.byType(FloatingActionButton));
+    await settle();
+    final submit = find.byKey(const ValueKey('record_payment_submit'));
+    bool enabled() => tester.widget<FilledButton>(submit).onPressed != null;
+    expect(enabled(), isTrue); // prefilled with the remaining 100
+
+    final amount = find.widgetWithText(TextField, l10n.paymentAmountLabel);
+    await tester.enterText(amount, '250');
+    await tester.pump();
+    String? error() => tester.widget<TextField>(amount).decoration!.errorText;
+    expect(error(), contains('100'));
+    expect(error(), isNot(l10n.invalidAmount));
+    expect(enabled(), isFalse);
+
+    await tester.enterText(amount, '0');
+    await tester.pump();
+    expect(find.text(l10n.invalidAmount), findsOneWidget);
+    expect(enabled(), isFalse);
+
+    await tester.enterText(amount, '40');
+    await tester.pump();
+    expect(find.text(l10n.invalidAmount), findsNothing);
+    expect(enabled(), isTrue);
+  });
 }
