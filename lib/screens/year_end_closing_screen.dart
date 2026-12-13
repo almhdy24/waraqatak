@@ -6,6 +6,7 @@ import '../utils/error_utils.dart';
 import '../utils/format_utils.dart';
 import '../utils/money_utils.dart';
 import '../widgets/access/screen_access_gate.dart';
+import '../widgets/access/sensitive_action_gate.dart';
 import '../widgets/app_error_state.dart';
 import '../widgets/app_loading_view.dart';
 import '../widgets/app_snackbar.dart';
@@ -68,27 +69,15 @@ class _YearEndClosingScreenState extends State<YearEndClosingScreen> {
     );
   }
 
-  Future<bool> _confirm(String title, String body) async {
-    final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(title),
-          ),
-        ],
-      ),
-    );
-    return ok == true;
-  }
+  /// UX-1 AC-02: closing locks the books, so it is confirmed like the
+  /// period lock (re-authentication when multi-user is on).
+  Future<bool> _confirm(String title, String body) =>
+      SensitiveActionGate.confirmOrReauthenticate(
+        context,
+        title: title,
+        message: body,
+        confirmLabel: title,
+      );
 
   Future<void> _run(Future<Object?> Function() action) async {
     final l10n = AppLocalizations.of(context);

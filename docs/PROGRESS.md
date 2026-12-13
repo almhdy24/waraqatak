@@ -149,4 +149,5 @@
 | B2.1 P-03 POS two-pane from 600 dp | DONE | (next commit) | branch ux/tablet off ux/less-typing; cart width 40% clamped 320..420; test in ux_pos_cart_sheet_test (700 dp two-pane, 360 dp sheet) |
 | B2.2 N-01 rail Quick sale | DONE | (next commit) | NavigationRail leading FAB (extended label >= 1000 dp) -> QuickSaleScreen, gated like the home button (sales.create; all in single-user). NOT widget-tested: MainShell needs plugin mocks (analytics/update/notices) only the skipped showcase sets up; analyze clean |
 | B3.1 D-05 cancel gated | DONE | (next commit) | branch ux/accounting-clarity off ux/tablet. Detail screen offers Cancel only with sales.cancel / purchases.cancel (purchase + purchase return), the exact rule DatabaseHelper.cancelDocument enforces. Not separately widget-tested (multi-user session setup); existing detail tests green |
+| B3.2 AC-02 year-end re-auth | DONE | (next commit) | year-end close and its reversal confirm through SensitiveActionGate.confirmOrReauthenticate (PIN when multi-user, plain confirm otherwise), like the period lock. Year-end service untouched. Not widget-tested (no existing year-end screen test) |
 
