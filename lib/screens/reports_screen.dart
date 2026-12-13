@@ -55,6 +55,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
   @override
   void initState() {
     super.initState();
+    // UX-1 RP-03: last report period of this user.
+    ReportsDateNotifier.instance.restore();
     LicenseService.instance
         .checkEntitlement(force: false)
         .then((e) {
