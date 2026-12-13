@@ -1,0 +1,130 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:warqatek/database/database_helper.dart';
+import 'package:warqatek/localization/app_localizations.dart';
+import 'package:warqatek/models/business.dart';
+import 'package:warqatek/models/contact.dart';
+import 'package:warqatek/models/product.dart';
+import 'package:warqatek/screens/customers_screen.dart';
+import 'package:warqatek/screens/document_detail_screen.dart';
+import 'package:warqatek/screens/quick_sale_screen.dart';
+import 'package:warqatek/services/access/session_manager.dart';
+import 'package:warqatek/services/document_service.dart';
+
+/// UX-1 X-14: tappables reach 48 dp (Android tap-target guideline) on the
+/// screens the review listed.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Directory tempDir;
+  late int docId;
+
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    SessionManager.instance.setMultiUserEnabledForTesting(false);
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    tempDir = Directory.systemTemp.createTempSync('ux_tap_targets_');
+    await databaseFactory.setDatabasesPath(tempDir.path);
+    await DatabaseHelper.instance.closeDatabase();
+    final db = DatabaseHelper.instance;
+    await db.database;
+    await db.insertBusiness(
+      const Business(
+        name: 'x',
+        ownerName: 'y',
+        phone: '1',
+        address: 'a',
+        currencyCode: 'SDG',
+      ),
+    );
+    final cid = await db.insertContact(
+      const Contact(name: 'Ali', phone: '0911', type: 'customer'),
+    );
+    await db.insertProduct(
+      const Product(name: 'Tea', salePrice: 10, stockQuantity: 50),
+    );
+    docId = await DocumentService.createDocument(
+      type: 'invoice',
+      business: (await db.getFirstBusiness())!,
+      contact: (await db.getContactById(cid))!,
+      items: const [
+        DocumentItemInput(description: 'S', quantity: 1, price: 100),
+      ],
+      paid: 0,
+    );
+  });
+
+  tearDownAll(() async {
+    await DatabaseHelper.instance.closeDatabase();
+    if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+  });
+
+  Future<void> open(WidgetTester tester, Widget home) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      LanguageProvider(
+        langCode: 'ar',
+        onChangeLanguage: (_) async {},
+        child: MaterialApp(
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: home,
+        ),
+      ),
+    );
+    for (var i = 0; i < 12; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 60)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  testWidgets('POS (with the long-press hint)', (tester) async {
+    final handle = tester.ensureSemantics();
+    await open(tester, const QuickSaleScreen());
+    expect(find.byTooltip(AppLocalizations('ar').close), findsWidgets);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    handle.dispose();
+  });
+
+  testWidgets('customers list', (tester) async {
+    final handle = tester.ensureSemantics();
+    await open(tester, const CustomersScreen());
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    handle.dispose();
+  });
+
+  testWidgets('record-payment sheet', (tester) async {
+    final handle = tester.ensureSemantics();
+    await open(tester, DocumentDetailScreen(documentId: docId));
+    await tester.tap(find.byType(FloatingActionButton));
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 60)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(
+      find.text(AppLocalizations('ar').voucherPayFullBalance),
+      findsOneWidget,
+    );
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    handle.dispose();
+  });
+}

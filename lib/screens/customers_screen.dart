@@ -301,7 +301,8 @@ class _CustomersScreenState extends State<CustomersScreen>
                           setState(() => _activeOnly = v);
                           _load();
                         },
-                        visualDensity: VisualDensity.compact,
+                        // UX-1 X-14: full 48 dp target.
+                        materialTapTargetSize: MaterialTapTargetSize.padded,
                       ),
                     ],
                   ),

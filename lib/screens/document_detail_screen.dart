@@ -1515,7 +1515,6 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                     const SizedBox(width: 4),
                                     IconButton(
                                       tooltip: l10n.cancelDepositApplication,
-                                      visualDensity: VisualDensity.compact,
                                       icon: Icon(
                                         Icons.undo_rounded,
                                         size: 18,
@@ -1612,8 +1611,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
               TextButton(
                 onPressed: _updateRefundStatus,
                 style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
                 child: Text(l10n.changeStatus),
               ),
@@ -1827,7 +1826,9 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: style),
+          // The label wraps; the amount is never cut (X-02).
+          Expanded(child: Text(label, style: style)),
+          const SizedBox(width: 8),
           Text('${_fmt.format(value)} $sym', style: style),
         ],
       ),
@@ -1967,7 +1968,8 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
                   ),
                   TextButton.icon(
                     style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
+                      // UX-1 X-14: 48 dp target.
+                      minimumSize: const Size(48, 48),
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
                     icon: const Icon(Icons.flash_on_rounded, size: 16),
