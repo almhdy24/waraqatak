@@ -4,6 +4,7 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -65,6 +66,9 @@ jobs:
 
   build-apk:
     name: Build Release APKs
+    # Tests only on push/PR. The APK/AAB build runs only when started by hand;
+    # official release builds live in release.yml (tag v*).
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: analyze-and-test
