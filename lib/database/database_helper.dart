@@ -5302,6 +5302,25 @@ class DatabaseHelper {
     return results.map((r) => r['category'] as String).toList();
   }
 
+  /// UX-1 I-04: products offered before typing in the item picker: the
+  /// most sold on non-cancelled invoices, active only. Read-only.
+  Future<List<Product>> getFrequentProducts({int limit = 8}) async {
+    final db = await database;
+    final maps = await db.rawQuery(
+      '''
+      SELECT p.* FROM products p
+      JOIN document_items di ON di.product_id = p.id
+      JOIN documents d ON d.id = di.document_id
+      WHERE d.type = 'invoice' AND d.status != 'cancelled' AND p.is_active = 1
+      GROUP BY p.id
+      ORDER BY SUM(di.quantity) DESC, p.name
+      LIMIT ?
+      ''',
+      [limit],
+    );
+    return maps.map((e) => Product.fromMap(e)).toList();
+  }
+
   Future<List<Product>> searchActiveProducts(
     String query, {
     int limit = 10,

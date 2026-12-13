@@ -38,6 +38,23 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
       _internalController = TextEditingController();
     }
     _effectiveController.addListener(_onControllerTextChanged);
+    _focusNode.addListener(_onFocus);
+  }
+
+  /// UX-1 I-04: Autocomplete asks for options only when the text changes;
+  /// on focus with an empty field, nudge it so the most sold products show
+  /// before typing.
+  void _onFocus() {
+    if (!_focusNode.hasFocus) return;
+    final c = _effectiveController;
+    if (c.text.isNotEmpty) return;
+    c.value = const TextEditingValue(
+      text: ' ',
+      selection: TextSelection.collapsed(offset: 1),
+    );
+    c.value = const TextEditingValue(
+      selection: TextSelection.collapsed(offset: 0),
+    );
   }
 
   void _onControllerTextChanged() {
@@ -68,6 +85,7 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
   @override
   void dispose() {
     _debounceTimer?.cancel();
+    _focusNode.removeListener(_onFocus);
     _focusNode.dispose();
     _effectiveController.removeListener(_onControllerTextChanged);
     _internalController?.dispose();
@@ -83,8 +101,6 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
       displayStringForOption: (product) => product.name,
       optionsBuilder: (textEditingValue) {
         final query = textEditingValue.text.trim();
-        if (query.isEmpty) return const <Product>[];
-
         final currentSeq = ++_requestSequence;
         final completer = Completer<Iterable<Product>>();
         _debounceTimer?.cancel();
@@ -94,8 +110,10 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
             return;
           }
           try {
-            final results =
-                await DatabaseHelper.instance.searchActiveProducts(query);
+            // UX-1 I-04: empty field (on focus) -> most sold products.
+            final results = query.isEmpty
+                ? await DatabaseHelper.instance.getFrequentProducts()
+                : await DatabaseHelper.instance.searchActiveProducts(query);
             if (currentSeq != _requestSequence || !mounted) {
               completer.complete(const <Product>[]);
             } else {
@@ -112,16 +130,16 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
       },
       fieldViewBuilder:
           (context, textEditingController, focusNode, onFieldSubmitted) {
-        return TextFormField(
-          controller: textEditingController,
-          focusNode: focusNode,
-          decoration: InputDecoration(labelText: widget.label),
-          onFieldSubmitted: (value) {
-            // Prevent RawAutocomplete from auto-selecting the top suggestion on submit.
-            // Selection must be explicit by tapping the suggestion.
+            return TextFormField(
+              controller: textEditingController,
+              focusNode: focusNode,
+              decoration: InputDecoration(labelText: widget.label),
+              onFieldSubmitted: (value) {
+                // Prevent RawAutocomplete from auto-selecting the top suggestion on submit.
+                // Selection must be explicit by tapping the suggestion.
+              },
+            );
           },
-        );
-      },
     );
   }
 }
