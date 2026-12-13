@@ -170,4 +170,14 @@ extension UxStrings on AppLocalizations {
   // Batch 3 X-06
   String get accountingEffect => _t('الأثر المحاسبي', 'Accounting effect');
   String get listSeparator => _t('، ', ', ');
+
+  // Batch 3 X-07: plain wording (textbook term still in PDFs/exports)
+  String get incomeStatementPlain =>
+      _t('أرباحك وخسائرك', 'Your profit and loss');
+  String get balanceSheetPlain =>
+      _t('ما تملكه وما عليك', 'What you own and owe');
+  String get trialBalancePlain => _t('مراجعة الأرصدة', 'Balances check');
+  String get showAccountingTerms =>
+      _t('عرض المصطلحات المحاسبية', 'Show accounting terms');
+  String get usePlainWording => _t('استخدام كلمات بسيطة', 'Use plain wording');
 }
