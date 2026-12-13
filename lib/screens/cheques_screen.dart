@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../database/database_helper.dart';
 import '../localization/app_localizations.dart';
 import '../models/cheque.dart';
-import '../models/contact.dart';
 import '../services/access/access_guard.dart';
 import '../services/access/permission_registry.dart';
 import '../services/cheque_service.dart';
@@ -19,6 +18,7 @@ import '../widgets/app_error_state.dart';
 import '../widgets/app_loading_view.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/app_status_colors.dart';
+import '../widgets/contact_autocomplete_field.dart';
 import '../widgets/responsive.dart';
 
 /// S2-14: post-dated cheques register (pending first by due date).
@@ -238,18 +238,11 @@ class _AddChequeDialogState extends State<_AddChequeDialog> {
   final _bank = TextEditingController();
   final _amount = TextEditingController();
   String _direction = ChequeDirection.received;
-  List<Contact> _contacts = const [];
   int? _contactId;
   List<Map<String, Object?>> _docs = const [];
   int? _docId;
   DateTime _due = DateTime.now();
   bool _saving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadContacts();
-  }
 
   @override
   void dispose() {
@@ -259,17 +252,10 @@ class _AddChequeDialogState extends State<_AddChequeDialog> {
     super.dispose();
   }
 
-  Future<void> _loadContacts() async {
-    final list = await DatabaseHelper.instance.getAllContacts(
-      type: _direction == ChequeDirection.issued ? 'supplier' : 'customer',
-    );
-    if (!mounted) return;
-    setState(() {
-      _contacts = list;
-      _contactId = null;
-      _docs = const [];
-      _docId = null;
-    });
+  void _resetParty() {
+    _contactId = null;
+    _docs = const [];
+    _docId = null;
   }
 
   Future<void> _loadDocs() async {
@@ -279,7 +265,7 @@ class _AddChequeDialogState extends State<_AddChequeDialog> {
       id,
       ChequeService.docTypeFor(_direction),
     );
-    if (!mounted) return;
+    if (!mounted || _contactId != id) return;
     setState(() {
       _docs = docs;
       _docId = null;
@@ -332,6 +318,7 @@ class _AddChequeDialogState extends State<_AddChequeDialog> {
           children: [
             DropdownButtonFormField<String>(
               initialValue: _direction,
+              isExpanded: true,
               items: [
                 DropdownMenuItem(
                   value: ChequeDirection.received,
@@ -344,21 +331,26 @@ class _AddChequeDialogState extends State<_AddChequeDialog> {
               ],
               onChanged: (v) {
                 if (v == null || v == _direction) return;
-                setState(() => _direction = v);
-                _loadContacts();
+                setState(() {
+                  _direction = v;
+                  _resetParty();
+                });
               },
             ),
-            DropdownButtonFormField<int>(
+            // UX-1 S-04: searchable party (recent/frequent first) instead
+            // of a dropdown of every contact.
+            ContactAutocompleteField(
               key: ValueKey('contact_$_direction'),
-              initialValue: _contactId,
-              isExpanded: true,
-              decoration: InputDecoration(labelText: l10n.chequeParty),
-              items: [
-                for (final c in _contacts)
-                  DropdownMenuItem(value: c.id, child: Text(c.name)),
-              ],
-              onChanged: (v) {
-                setState(() => _contactId = v);
+              label: l10n.chequeParty,
+              type: _direction == ChequeDirection.issued
+                  ? 'supplier'
+                  : 'customer',
+              onContactChanged: (c) {
+                if (c?.id == _contactId) return;
+                setState(() {
+                  _resetParty();
+                  _contactId = c?.id;
+                });
                 _loadDocs();
               },
             ),
@@ -373,7 +365,10 @@ class _AddChequeDialogState extends State<_AddChequeDialog> {
                 items: [
                   DropdownMenuItem<int?>(
                     value: null,
-                    child: Text(l10n.chequeNoLinkedDocument),
+                    child: Text(
+                      l10n.chequeNoLinkedDocument,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   for (final d in _docs)
                     DropdownMenuItem<int?>(
@@ -381,6 +376,7 @@ class _AddChequeDialogState extends State<_AddChequeDialog> {
                       child: Text(
                         '${d['document_number']} · '
                         '${FormatUtils.formatMoney(d['remaining'] as num?)}',
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                 ],
