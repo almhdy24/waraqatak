@@ -194,3 +194,8 @@
 - CI: ux/tablet green (49044527028). ux/accounting-clarity run 49045140210 failed only on ux_contact_picker_test inline-add (DB insert not finished within the fixed settle on the CI runner; timing, not behaviour): test now waits until the contact is picked (up to 40 settles).
 - CI: ux/accounting-clarity green (49045983172, e4797b9). All four pushed branches green at their heads except ux/polish (not started).
 
+## DBPLAN
+
+- 2026-12-13, branch `plan/db-structure`: `docs/DB_REFACTOR_PLAN.md`, planning only (no lib/ or test/ change, no tests run).
+  It covers an inventory of `database_helper.dart` (12,591 lines, 43 measured groups), guard tests that read it by path and method order, the target architecture (facade + `part` DAOs + migration registry), the SQLite best-practice gaps (no WAL/busy_timeout/pre-migration backup, no fresh-vs-upgrade schema test), and 15 ordered PRs.
+- Next: PR-1 guard hardening (tests only), then PR-2 safety-net tests, then PR-3 migrations to files.
