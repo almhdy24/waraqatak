@@ -199,5 +199,35 @@ void main() {
       await tester.pump();
       expect(find.text(NumberInput.formatForInput(500)), findsOneWidget);
     });
+
+    // UX-1 X-08: credit sale without a customer is flagged on the field.
+    testWidgets('credit invoice without customer: inline error', (
+      tester,
+    ) async {
+      final l10n = AppLocalizations('ar');
+      await tester.pumpWidget(app(const InvoiceScreen()));
+      await settle(tester);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, l10n.productName).first,
+        'Item',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, l10n.itemPrice).first,
+        '100',
+      );
+      await tester.pump();
+      await tester.tap(find.text(l10n.unpaidStatus).first);
+      await tester.pump();
+      await tester.tap(
+        find.widgetWithText(FilledButton, l10n.saveInvoice).first,
+      );
+      await settle(tester);
+      expect(find.text(l10n.customerRequiredForCreditSale), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      // Switching back to paid clears the message.
+      await tester.tap(find.text(l10n.paidStatus).first);
+      await tester.pump();
+      expect(find.text(l10n.customerRequiredForCreditSale), findsNothing);
+    });
   });
 }

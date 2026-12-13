@@ -22,6 +22,9 @@ class ContactAutocompleteField extends StatefulWidget {
   final bool allowInlineAdd;
   final bool autofocus;
 
+  /// UX-1 X-08: inline validation message shown under the field.
+  final String? errorText;
+
   const ContactAutocompleteField({
     super.key,
     this.initialContact,
@@ -33,6 +36,7 @@ class ContactAutocompleteField extends StatefulWidget {
     this.onTextChanged,
     this.allowInlineAdd = true,
     this.autofocus = false,
+    this.errorText,
   });
 
   @override
@@ -234,7 +238,10 @@ class _ContactAutocompleteFieldState extends State<ContactAutocompleteField>
               controller: textEditingController,
               focusNode: focusNode,
               autofocus: widget.autofocus,
-              decoration: InputDecoration(labelText: widget.label),
+              decoration: InputDecoration(
+                labelText: widget.label,
+                errorText: widget.errorText,
+              ),
               onChanged: (text) {
                 if (_selectedContact != null &&
                     text.trim() != _selectedContact!.name.trim()) {

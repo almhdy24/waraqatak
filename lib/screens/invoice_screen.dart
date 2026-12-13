@@ -71,6 +71,8 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
 
   Business? _business;
   Contact? _selectedContact;
+  final _customerFieldKey = GlobalKey();
+  String? _customerError;
   bool _saving = false;
 
   @override
@@ -315,11 +317,16 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
       if ((_paymentOption == InvoicePaymentOption.credit || remaining > 0) &&
           _selectedContact == null &&
           !isDraft) {
-        AppSnackBar.show(
-          context,
-          l10n.customerRequiredForCreditSale,
-          severity: AppSnackBarSeverity.warning,
-        );
+        // UX-1 X-08: say it on the field, and bring the field into view.
+        setState(() => _customerError = l10n.customerRequiredForCreditSale);
+        final fieldContext = _customerFieldKey.currentContext;
+        if (fieldContext != null && fieldContext.mounted) {
+          Scrollable.ensureVisible(
+            fieldContext,
+            duration: const Duration(milliseconds: 250),
+            alignment: 0.2,
+          );
+        }
         return;
       }
 
@@ -513,12 +520,17 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                 ),
                 const SizedBox(height: 12),
                 ContactAutocompleteField(
+                  key: _customerFieldKey,
                   label: l10n.customer,
                   type: 'customer',
                   initialContact: _selectedContact,
                   controller: _customerController,
+                  errorText: _customerError,
                   onContactChanged: (contact) async {
-                    setState(() => _selectedContact = contact);
+                    setState(() {
+                      _selectedContact = contact;
+                      if (contact != null) _customerError = null;
+                    });
                     if (WholesaleFeature.isEnabledForBusiness(_business)) {
                       final newCat =
                           contact?.pricingCategory ?? Contact.categoryRetail;
@@ -703,6 +715,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                     final opt = set.first;
                     setState(() {
                       _paymentOption = opt;
+                      _customerError = null;
                       if (opt == InvoicePaymentOption.fullyPaid) {
                         _paidController.text = NumberInput.formatForInput(
                           _totals.total,
