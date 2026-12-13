@@ -11,6 +11,7 @@ import 'package:warqatek/localization/app_localizations.dart';
 import 'package:warqatek/models/business.dart';
 import 'package:warqatek/models/contact.dart';
 import 'package:warqatek/models/product.dart';
+import 'package:warqatek/screens/create_return_screen.dart';
 import 'package:warqatek/screens/customers_screen.dart';
 import 'package:warqatek/screens/document_detail_screen.dart';
 import 'package:warqatek/screens/documents_screen.dart';
@@ -191,4 +192,40 @@ void main() {
       handle.dispose();
     });
   }
+
+  // UX-1 R-02: −/+ on return quantities, clamped to what can be returned.
+  testWidgets('return quantity steppers', (tester) async {
+    final l10n = AppLocalizations('ar');
+    final inv = (await tester.runAsync(() async {
+      final db = DatabaseHelper.instance;
+      return DocumentService.createDocument(
+        type: 'invoice',
+        business: (await db.getFirstBusiness())!,
+        items: const [
+          DocumentItemInput(description: 'R', quantity: 2, price: 10),
+        ],
+        paid: 20,
+      );
+    }))!;
+    await open(tester, CreateReturnScreen(originalDocumentId: inv));
+    final field = find.widgetWithText(TextField, l10n.quantity);
+    String qty() => tester.widget<TextField>(field).controller!.text;
+    final plus = find.byTooltip(l10n.increaseQuantity);
+    final minus = find.byTooltip(l10n.decreaseQuantity);
+    expect(plus, findsOneWidget);
+    await tester.tap(plus);
+    await tester.pump();
+    await tester.tap(plus);
+    await tester.pump();
+    await tester.tap(plus); // clamped at 2
+    await tester.pump();
+    expect(qty(), '2');
+    await tester.tap(minus);
+    await tester.pump();
+    expect(qty(), '1');
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pump();
+  });
 }

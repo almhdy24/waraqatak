@@ -215,4 +215,8 @@ extension UxStrings on AppLocalizations {
       _t('يرى التقارير المالية', 'Sees financial reports');
   String get roleNoReports =>
       _t('لا يرى التقارير المالية', 'No financial reports');
+
+  // Polish R-02
+  String get increaseQuantity => _t('زيادة الكمية', 'Increase quantity');
+  String get decreaseQuantity => _t('إنقاص الكمية', 'Decrease quantity');
 }
