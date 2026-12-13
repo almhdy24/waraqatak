@@ -7,10 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:warqatek/database/database_helper.dart';
+import 'package:warqatek/models/app_user.dart';
 import 'package:warqatek/models/business.dart';
 import 'package:warqatek/models/contact.dart';
 import 'package:warqatek/models/product.dart';
 import 'package:warqatek/screens/home_screen.dart';
+import 'package:warqatek/services/access/permission_registry.dart';
+import 'package:warqatek/services/access/session_manager.dart';
 import 'package:warqatek/services/document_service.dart';
 import 'package:warqatek/services/license_service.dart';
 import 'package:warqatek/widgets/app_status_colors.dart';
@@ -344,5 +347,44 @@ void main() {
     );
     final p = tester.getRect(find.byKey(const ValueKey('home_payable_card')));
     expect(p.top, closeTo(r.top, 0.5));
+  });
+
+  // UX-1 X-03: only entry points the user may complete.
+  group('entry points follow permissions', () {
+    final user = AppUser(
+      id: 'u-test',
+      workspaceId: 'w',
+      username: 'u',
+      displayName: 'U',
+      roleId: 'role-custom',
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    );
+    tearDown(() => SessionManager.instance.resetForTesting());
+
+    testWidgets('receipt-only user: no quick sale, sheet shows receipts', (
+      tester,
+    ) async {
+      SessionManager.instance.setSessionForTesting(
+        user,
+        permissions: {PermissionRegistry.vouchersCreate},
+      );
+      await _pumpHome(tester, scale: 1.0);
+      expect(find.byKey(const ValueKey('home_quick_sale')), findsNothing);
+      final other = find.byKey(const ValueKey('home_other_document'));
+      expect(other, findsOneWidget);
+      await tester.tap(other);
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.call_received), findsOneWidget);
+      expect(find.byIcon(Icons.shopping_cart_outlined), findsNothing);
+      expect(find.byIcon(Icons.request_quote_outlined), findsNothing);
+    });
+
+    testWidgets('no create permission: neither button', (tester) async {
+      SessionManager.instance.setSessionForTesting(user);
+      await _pumpHome(tester, scale: 1.0);
+      expect(find.byKey(const ValueKey('home_quick_sale')), findsNothing);
+      expect(find.byKey(const ValueKey('home_other_document')), findsNothing);
+    });
   });
 }

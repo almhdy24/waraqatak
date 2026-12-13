@@ -247,54 +247,59 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
               ),
             ),
-            ListTile(
-              leading: const Icon(Icons.shopping_cart_outlined),
-              title: Text(l10n.purchase),
-              trailing: const ProBadge(),
-              onTap: () async {
-                Navigator.pop(ctx);
-                await _openProGated(
-                  Feature.purchases,
-                  () => _openScreen(const PurchaseScreen()),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.request_quote_outlined),
-              title: Text(l10n.quotation),
-              onTap: () {
-                Navigator.pop(ctx);
-                _openScreen(const QuotationScreen());
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.call_received),
-              title: Text(l10n.paymentReceipt),
-              onTap: () {
-                Navigator.pop(ctx);
-                _openScreen(
-                  const VoucherScreen(type: VoucherType.paymentReceipt),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.money_off),
-              title: Text(l10n.expenseVoucher),
-              onTap: () {
-                Navigator.pop(ctx);
-                _openScreen(
-                  const VoucherScreen(type: VoucherType.expenseVoucher),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.description_outlined),
-              title: Text(l10n.customDocument),
-              onTap: () {
-                Navigator.pop(ctx);
-                _openScreen(const CustomDocumentScreen());
-              },
-            ),
+            if (_can(PermissionRegistry.purchasesCreate))
+              ListTile(
+                leading: const Icon(Icons.shopping_cart_outlined),
+                title: Text(l10n.purchase),
+                trailing: const ProBadge(),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await _openProGated(
+                    Feature.purchases,
+                    () => _openScreen(const PurchaseScreen()),
+                  );
+                },
+              ),
+            if (_can(PermissionRegistry.salesCreate))
+              ListTile(
+                leading: const Icon(Icons.request_quote_outlined),
+                title: Text(l10n.quotation),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _openScreen(const QuotationScreen());
+                },
+              ),
+            if (_can(PermissionRegistry.vouchersCreate))
+              ListTile(
+                leading: const Icon(Icons.call_received),
+                title: Text(l10n.paymentReceipt),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _openScreen(
+                    const VoucherScreen(type: VoucherType.paymentReceipt),
+                  );
+                },
+              ),
+            if (_can(PermissionRegistry.vouchersCreate))
+              ListTile(
+                leading: const Icon(Icons.money_off),
+                title: Text(l10n.expenseVoucher),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _openScreen(
+                    const VoucherScreen(type: VoucherType.expenseVoucher),
+                  );
+                },
+              ),
+            if (_can(PermissionRegistry.salesCreate))
+              ListTile(
+                leading: const Icon(Icons.description_outlined),
+                title: Text(l10n.customDocument),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _openScreen(const CustomDocumentScreen());
+                },
+              ),
           ],
         ),
       ),
@@ -452,50 +457,58 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 if (_buildSubscriptionBanner(l10n) case final banner?) banner,
 
                 // Quick actions
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 52),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () => _openScreen(const QuickSaleScreen()),
-                          icon: const Icon(Icons.point_of_sale),
-                          label: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              l10n.posQuickSale,
-                              style: const TextStyle(fontSize: 16),
+                // UX-1 X-03: only actions this user may complete.
+                if (canCreateInvoice || _canAnyOtherDocument)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 52),
+                    child: Row(
+                      children: [
+                        if (canCreateInvoice)
+                          Expanded(
+                            key: const ValueKey('home_quick_sale'),
+                            child: FilledButton.icon(
+                              onPressed: () =>
+                                  _openScreen(const QuickSaleScreen()),
+                              icon: const Icon(Icons.point_of_sale),
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  l10n.posQuickSale,
+                                  style: const TextStyle(fontSize: 16),
+                                ),
+                              ),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: primaryColor,
+                                foregroundColor: Theme.of(
+                                  context,
+                                ).colorScheme.onPrimary,
+                              ),
                             ),
                           ),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: primaryColor,
-                            foregroundColor: Theme.of(
-                              context,
-                            ).colorScheme.onPrimary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _showOtherDocumentsSheet,
-                          icon: const Icon(Icons.add_circle_outline),
-                          label: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              l10n.otherDocument,
-                              style: const TextStyle(fontSize: 16),
+                        if (canCreateInvoice && _canAnyOtherDocument)
+                          const SizedBox(width: 8),
+                        if (_canAnyOtherDocument)
+                          Expanded(
+                            key: const ValueKey('home_other_document'),
+                            child: OutlinedButton.icon(
+                              onPressed: _showOtherDocumentsSheet,
+                              icon: const Icon(Icons.add_circle_outline),
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  l10n.otherDocument,
+                                  style: const TextStyle(fontSize: 16),
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: primaryColor,
+                                side: BorderSide(color: primaryColor),
+                              ),
                             ),
                           ),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: primaryColor,
-                            side: BorderSide(color: primaryColor),
-                          ),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
 
                 const SizedBox(height: _gap),
 
@@ -1049,6 +1062,11 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   /// Same rule as [PermissionGate]: everything is allowed in single-user
   /// mode.
+  static bool get _canAnyOtherDocument =>
+      _can(PermissionRegistry.purchasesCreate) ||
+      _can(PermissionRegistry.vouchersCreate) ||
+      _can(PermissionRegistry.salesCreate);
+
   static bool _can(String permission) =>
       !SessionManager.instance.isMultiUserEnabled ||
       AccessGuard.can(permission);
