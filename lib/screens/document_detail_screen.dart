@@ -14,6 +14,7 @@ import '../models/document_status.dart';
 import '../services/access/access_guard.dart';
 import '../services/payment_method_defaults.dart';
 import '../services/access/permission_registry.dart';
+import '../services/accounting/document_journal_effect.dart';
 import '../services/document_service.dart';
 import '../services/pdf_service.dart';
 import '../services/installment_service.dart';
@@ -65,6 +66,9 @@ class DocumentDetailScreen extends StatefulWidget {
 
 class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   Document? _document;
+
+  /// UX-1 X-06: net journal effect (users who see financials only).
+  DocumentJournalEffect? _effect;
   Business? _business;
   Contact? _contact;
   List<DocumentItem> _items = [];
@@ -182,7 +186,11 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         isAllocatedVoucher = hasAlloc || doc.relatedDocumentId != null;
       }
 
+      final effect = AccessGuard.can(PermissionRegistry.reportsViewFinancials)
+          ? await DocumentJournalEffect.load(doc.id!)
+          : null;
       if (!mounted) return;
+      _effect = effect;
       // UX-1 D-02: a reload after an action may change the list row.
       if (_document != null) widget.onChanged?.call();
       setState(() {
@@ -1102,6 +1110,11 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
               ),
             ),
 
+            if (_effect != null && !_effect!.isEmpty) ...[
+              const SizedBox(height: 6),
+              _effectLine(_effect!, l10n),
+            ],
+
             // ── Relationship cards ───────────────────────────
             if (isReturnDoc && _originalOfReturn != null) ...[
               const SizedBox(height: 10),
@@ -1683,6 +1696,39 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       );
       if (mounted) _load();
     }
+  }
+
+  /// UX-1 X-06: "Debit: Cash 5,000 · Credit: Sales 4,348, VAT 652".
+  Widget _effectLine(DocumentJournalEffect e, AppLocalizations l10n) {
+    String side(List<MapEntry<String, int>> lines) => lines
+        .map(
+          (l) =>
+              '${l10n.accountName(l.key)} '
+              '${FormatUtils.formatMoney(MoneyUtils.fromMinorUnits(l.value, e.decimalDigits), decimals: e.decimalDigits)}',
+        )
+        .join(l10n.listSeparator);
+    final text = [
+      if (e.debits.isNotEmpty) '${l10n.debit}: ${side(e.debits)}',
+      if (e.credits.isNotEmpty) '${l10n.credit}: ${side(e.credits)}',
+    ].join(' · ');
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      key: const ValueKey('doc_accounting_effect'),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.account_balance_outlined, size: 16, color: cs.outline),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              '${l10n.accountingEffect}: $text',
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _card(Widget child) {

@@ -166,4 +166,8 @@ extension UxStrings on AppLocalizations {
   // Batch 2 AC-04
   String get statementLineDeleted =>
       _t('تم حذف سطر الكشف', 'Statement line deleted');
+
+  // Batch 3 X-06
+  String get accountingEffect => _t('الأثر المحاسبي', 'Accounting effect');
+  String get listSeparator => _t('، ', ', ');
 }
