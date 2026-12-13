@@ -13,6 +13,7 @@ import 'package:warqatek/models/contact.dart';
 import 'package:warqatek/models/product.dart';
 import 'package:warqatek/screens/customers_screen.dart';
 import 'package:warqatek/screens/document_detail_screen.dart';
+import 'package:warqatek/screens/documents_screen.dart';
 import 'package:warqatek/screens/manual_journal_screen.dart';
 import 'package:warqatek/widgets/app_empty_state.dart';
 import 'package:warqatek/screens/quick_sale_screen.dart';
@@ -177,4 +178,17 @@ void main() {
       findsOneWidget,
     );
   });
+
+  // UX-1 polish: text meets WCAG AA contrast on the main lists.
+  for (final (name, screen) in [
+    ('documents', const DocumentsScreen()),
+    ('customers', const CustomersScreen()),
+  ]) {
+    testWidgets('$name text contrast', (tester) async {
+      final handle = tester.ensureSemantics();
+      await open(tester, screen);
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      handle.dispose();
+    });
+  }
 }
