@@ -22,6 +22,7 @@ import '../widgets/app_loading_view.dart';
 import '../widgets/app_metric_card.dart';
 import '../widgets/app_section_header.dart';
 import '../widgets/app_status_colors.dart';
+import '../widgets/new_document_sheet.dart';
 import '../widgets/pro_upgrade_sheet.dart';
 import '../widgets/status_badge.dart';
 import 'activation_screen.dart';
@@ -29,16 +30,12 @@ import 'business_alerts_screen.dart';
 import 'cash_shift_screen.dart';
 import 'cheques_screen.dart';
 import 'business_setup_screen.dart';
-import 'custom_document_screen.dart';
 import 'document_detail_screen.dart';
 import 'documents_screen.dart';
 import 'invoice_screen.dart';
 import 'quick_sale_screen.dart';
 import 'inventory_screen.dart';
-import 'purchase_screen.dart';
-import 'quotation_screen.dart';
 import 'reports_screen.dart';
-import 'voucher_screen.dart';
 import 'notifications_inbox_screen.dart';
 import '../services/app_ops_service.dart';
 import '../widgets/responsive.dart';
@@ -226,85 +223,11 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  void _showOtherDocumentsSheet() {
-    final l10n = AppLocalizations.of(context);
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                l10n.createDocument,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            if (_can(PermissionRegistry.purchasesCreate))
-              ListTile(
-                leading: const Icon(Icons.shopping_cart_outlined),
-                title: Text(l10n.purchase),
-                trailing: const ProBadge(),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await _openProGated(
-                    Feature.purchases,
-                    () => _openScreen(const PurchaseScreen()),
-                  );
-                },
-              ),
-            if (_can(PermissionRegistry.salesCreate))
-              ListTile(
-                leading: const Icon(Icons.request_quote_outlined),
-                title: Text(l10n.quotation),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _openScreen(const QuotationScreen());
-                },
-              ),
-            if (_can(PermissionRegistry.vouchersCreate))
-              ListTile(
-                leading: const Icon(Icons.call_received),
-                title: Text(l10n.paymentReceipt),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _openScreen(
-                    const VoucherScreen(type: VoucherType.paymentReceipt),
-                  );
-                },
-              ),
-            if (_can(PermissionRegistry.vouchersCreate))
-              ListTile(
-                leading: const Icon(Icons.money_off),
-                title: Text(l10n.expenseVoucher),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _openScreen(
-                    const VoucherScreen(type: VoucherType.expenseVoucher),
-                  );
-                },
-              ),
-            if (_can(PermissionRegistry.salesCreate))
-              ListTile(
-                leading: const Icon(Icons.description_outlined),
-                title: Text(l10n.customDocument),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _openScreen(const CustomDocumentScreen());
-                },
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+  void _showOtherDocumentsSheet() => NewDocumentSheet.show(
+    context,
+    open: _openScreen,
+    openProGated: _openProGated,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -1062,10 +985,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   /// Same rule as [PermissionGate]: everything is allowed in single-user
   /// mode.
-  static bool get _canAnyOtherDocument =>
-      _can(PermissionRegistry.purchasesCreate) ||
-      _can(PermissionRegistry.vouchersCreate) ||
-      _can(PermissionRegistry.salesCreate);
+  static bool get _canAnyOtherDocument => NewDocumentSheet.canCreateAny;
 
   static bool _can(String permission) =>
       !SessionManager.instance.isMultiUserEnabled ||

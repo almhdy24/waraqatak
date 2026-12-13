@@ -14,6 +14,7 @@ import '../widgets/app_loading_view.dart';
 import '../widgets/app_search_bar.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/master_detail_layout.dart';
+import '../widgets/new_document_sheet.dart';
 import '../widgets/status_badge.dart';
 import 'document_detail_screen.dart';
 import '../widgets/responsive.dart';
@@ -239,6 +240,27 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           ),
         ],
       ),
+      // UX-1 D-01: create from the Documents tab too (same filtered choices
+      // as Home, invoice included).
+      floatingActionButton: NewDocumentSheet.canCreateAny
+          ? FloatingActionButton.extended(
+              key: const ValueKey('documents_new_fab'),
+              heroTag: 'fab_documents_new',
+              onPressed: () => NewDocumentSheet.show(
+                context,
+                includeInvoice: true,
+                open: (screen) async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => screen),
+                  );
+                  if (mounted) _load();
+                },
+              ),
+              icon: const Icon(Icons.add),
+              label: Text(l10n.newDocumentAction),
+            )
+          : null,
       body: MasterDetailLayout(
         detail: _selectedId == null
             ? null
@@ -417,7 +439,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
 
     return ListView.builder(
       itemCount: docs.length + (_hasMore ? 1 : 0),
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
       itemBuilder: (ctx, i) {
         if (i >= docs.length) {
           // S4-01: next page when the end of the list is reached.

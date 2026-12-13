@@ -190,4 +190,7 @@ extension UxStrings on AppLocalizations {
   // Polish X-13
   String doneForDocument(String number) =>
       _t('تمت العملية: ${AppLocalizations._iso(number)}', 'Done: $number');
+
+  // Polish D-01
+  String get newDocumentAction => _t('مستند جديد', 'New document');
 }

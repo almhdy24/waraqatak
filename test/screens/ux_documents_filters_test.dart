@@ -159,4 +159,19 @@ void main() {
     expect(find.textContaining(openNo), findsOneWidget);
     expect(tester.widget<FilterChip>(chip).selected, isFalse);
   });
+
+  // UX-1 D-01: create from the Documents tab.
+  testWidgets('FAB opens the new-document choices, invoice included', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app());
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('documents_new_fab')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('new_doc_invoice')), findsOneWidget);
+    expect(find.byKey(const ValueKey('new_doc_receipt')), findsOneWidget);
+  });
 }
