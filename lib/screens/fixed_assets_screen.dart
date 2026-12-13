@@ -8,6 +8,7 @@ import '../utils/error_utils.dart';
 import '../utils/format_utils.dart';
 import '../utils/money_utils.dart';
 import '../utils/number_input.dart';
+import '../widgets/app_date_picker.dart';
 import '../widgets/access/screen_access_gate.dart';
 import '../widgets/amount_field.dart';
 import '../widgets/app_error_state.dart';
@@ -95,7 +96,7 @@ class _FixedAssetsScreenState extends State<FixedAssetsScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<DateTime?> _pickDate(DateTime initial) => showDatePicker(
+  Future<DateTime?> _pickDate(DateTime initial) => AppDatePicker.show(
     context: context,
     initialDate: initial,
     firstDate: DateTime(2000),
@@ -319,7 +320,7 @@ class _AssetDialogState extends State<_AssetDialog> {
               subtitle: Text(FormatUtils.formatDate(_date)),
               trailing: const Icon(Icons.calendar_today_outlined),
               onTap: () async {
-                final d = await showDatePicker(
+                final d = await AppDatePicker.show(
                   context: context,
                   initialDate: _date,
                   firstDate: DateTime(2000),
@@ -434,7 +435,7 @@ class _DisposalDialogState extends State<_DisposalDialog> {
               subtitle: Text(FormatUtils.formatDate(_date)),
               trailing: const Icon(Icons.calendar_today_outlined),
               onTap: () async {
-                final d = await showDatePicker(
+                final d = await AppDatePicker.show(
                   context: context,
                   initialDate: _date,
                   firstDate: DateTime(2000),

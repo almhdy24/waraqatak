@@ -113,10 +113,16 @@ void main() {
     final del = find.byTooltip(l10n.delete);
     expect(del, findsOneWidget);
     await tester.tap(del);
-    await settle(tester);
+    for (var i = 0; i < 40 && find.text('REF-1').evaluate().isNotEmpty; i++) {
+      await settle(tester, 1);
+    }
     expect(find.text('REF-1'), findsNothing);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
     await tester.tap(find.text(l10n.undo));
-    await settle(tester);
+    // The re-add is a DB write: wait for it (slow runners), up to ~4 s.
+    for (var i = 0; i < 40 && find.text('REF-1').evaluate().isEmpty; i++) {
+      await settle(tester, 1);
+    }
     expect(find.text('REF-1'), findsOneWidget);
     final view = await tester.runAsync(
       () => BankReconciliationService.load(sessionId),

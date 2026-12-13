@@ -10,6 +10,7 @@ import '../utils/error_utils.dart';
 import '../utils/format_utils.dart';
 import '../utils/money_utils.dart';
 import '../utils/number_input.dart';
+import '../widgets/app_date_picker.dart';
 import '../widgets/access/screen_access_gate.dart';
 import '../widgets/amount_field.dart';
 import '../widgets/app_error_state.dart';
@@ -98,7 +99,7 @@ class _BankReconciliationScreenState extends State<BankReconciliationScreen> {
                   subtitle: Text(FormatUtils.formatDate(date)),
                   trailing: const Icon(Icons.calendar_today_outlined),
                   onTap: () async {
-                    final d = await showDatePicker(
+                    final d = await AppDatePicker.show(
                       context: ctx,
                       initialDate: date,
                       firstDate: DateTime(2000),
@@ -348,7 +349,7 @@ class _ReconciliationSessionScreenState
                 title: Text(l10n.date),
                 subtitle: Text(FormatUtils.formatDate(date)),
                 onTap: () async {
-                  final d = await showDatePicker(
+                  final d = await AppDatePicker.show(
                     context: ctx,
                     initialDate: date,
                     firstDate: DateTime(2000),

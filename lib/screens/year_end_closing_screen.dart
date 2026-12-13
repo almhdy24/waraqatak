@@ -10,6 +10,7 @@ import '../widgets/access/sensitive_action_gate.dart';
 import '../widgets/app_error_state.dart';
 import '../widgets/app_loading_view.dart';
 import '../widgets/app_snackbar.dart';
+import '../widgets/app_date_picker.dart';
 import '../widgets/responsive.dart';
 
 /// S3-09: year-end closing (dry-run preview, close, reverse latest). Rules,
@@ -126,7 +127,7 @@ class _YearEndClosingScreenState extends State<YearEndClosingScreen> {
                       subtitle: Text(FormatUtils.formatDate(_yearEnd)),
                       trailing: const Icon(Icons.calendar_today_outlined),
                       onTap: () async {
-                        final d = await showDatePicker(
+                        final d = await AppDatePicker.show(
                           context: context,
                           initialDate: _yearEnd,
                           firstDate: DateTime(2000),

@@ -28,4 +28,22 @@ void main() {
     }
     expect(offenders, isEmpty);
   });
+
+  // UX-1 X-11: one date picker (AppDatePicker clamps the initial date and
+  // keeps the app's look) and one confirm dialog for reversals.
+  test('screens use AppDatePicker, not showDatePicker', () {
+    final offenders = <String>[];
+    for (final dir in ['lib/screens', 'lib/widgets']) {
+      for (final f in Directory(dir).listSync(recursive: true)) {
+        if (f is! File || !f.path.endsWith('.dart')) continue;
+        final path = f.path.replaceAll('\\', '/');
+        if (path.endsWith('app_date_picker.dart')) continue;
+        if (f.readAsStringSync().contains('showDatePicker(')) {
+          offenders.add(path);
+        }
+      }
+    }
+    expect(offenders, isEmpty);
+  });
 }
+

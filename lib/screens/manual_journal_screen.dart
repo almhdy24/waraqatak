@@ -13,6 +13,8 @@ import '../widgets/amount_field.dart';
 import '../widgets/app_error_state.dart';
 import '../widgets/app_loading_view.dart';
 import '../widgets/app_snackbar.dart';
+import '../widgets/app_date_picker.dart';
+import '../widgets/app_confirm_dialog.dart';
 import '../widgets/responsive.dart';
 
 /// S3-06: manual journal entries (post, list, reverse). Enforcement, period
@@ -70,22 +72,13 @@ class _ManualJournalScreenState extends State<ManualJournalScreen> {
 
   Future<void> _reverse(ManualJournalRecord r) async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.reverseEntry),
-        content: Text(l10n.reverseEntryConfirm),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l10n.reverseEntry),
-          ),
-        ],
-      ),
+    // UX-1 X-11: the shared confirm dialog (a reversal cannot be undone).
+    final ok = await AppConfirmDialog.show(
+      context,
+      title: l10n.reverseEntry,
+      message: l10n.reverseEntryConfirm,
+      confirmLabel: l10n.reverseEntry,
+      isDestructive: true,
     );
     if (ok != true || !mounted) return;
     try {
@@ -286,7 +279,7 @@ class _ManualEntryFormScreenState extends State<ManualEntryFormScreen> {
                 subtitle: Text(FormatUtils.formatDate(_date)),
                 trailing: const Icon(Icons.calendar_today_outlined),
                 onTap: () async {
-                  final d = await showDatePicker(
+                  final d = await AppDatePicker.show(
                     context: context,
                     initialDate: _date,
                     firstDate: DateTime(2000),
