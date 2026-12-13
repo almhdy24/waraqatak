@@ -121,4 +121,52 @@ void main() {
     await settle(tester);
     expect(picked?.name, 'Sold');
   });
+
+  // UX-1 PR-02: a typed name that matches nothing can be created in place.
+  testWidgets('no match: add row creates and selects the product', (
+    tester,
+  ) async {
+    Product? picked;
+    String? asked;
+    Widget field({bool canCreate = true}) => wrapWithApp(
+      Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: ProductAutocompleteField(
+            key: ValueKey(canCreate),
+            label: 'product',
+            onProductSelected: (p) => picked = p,
+            onCreateNamed: canCreate
+                ? (name) async {
+                    asked = name;
+                    return Product(id: 99, name: name, salePrice: 5);
+                  }
+                : null,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(field());
+    await tester.enterText(find.byType(TextField), 'Brand new');
+    await settle(tester);
+    final add = find.byKey(const ValueKey('product_inline_add'));
+    expect(add, findsOneWidget);
+    expect(
+      find.text(AppLocalizations('ar').addProductNamed('Brand new')),
+      findsOneWidget,
+    );
+    await tester.tap(add);
+    await settle(tester);
+    expect(asked, 'Brand new');
+    expect(picked?.id, 99);
+
+    // Existing name: no add row. No permission (no callback): no add row.
+    await tester.enterText(find.byType(TextField), 'Sold');
+    await settle(tester);
+    expect(add, findsNothing);
+    await tester.pumpWidget(field(canCreate: false));
+    await tester.enterText(find.byType(TextField), 'Other new');
+    await settle(tester);
+    expect(add, findsNothing);
+  });
 }

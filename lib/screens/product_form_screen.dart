@@ -37,7 +37,15 @@ import 'inventory_screen.dart';
 class ProductFormScreen extends StatefulWidget {
   final Product? product;
   final String? initialBarcode;
-  const ProductFormScreen({super.key, this.product, this.initialBarcode});
+
+  /// UX-1 PR-02: name typed in a search that found nothing.
+  final String? initialName;
+  const ProductFormScreen({
+    super.key,
+    this.product,
+    this.initialBarcode,
+    this.initialName,
+  });
 
   @override
   State<ProductFormScreen> createState() => _ProductFormScreenState();
@@ -114,8 +122,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       if (p.id != null) {
         _loadProductUnits(p.id!);
       }
-    } else if (widget.initialBarcode != null) {
-      _barcodeController.text = widget.initialBarcode!;
+    } else {
+      if (widget.initialBarcode != null) {
+        _barcodeController.text = widget.initialBarcode!;
+      }
+      if (widget.initialName != null) {
+        _nameController.text = widget.initialName!;
+      }
     }
     _loadTaxProfiles();
     _loadCategories();
@@ -320,8 +333,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     final entitlement = await LicenseService.instance.checkEntitlement();
     if (!mounted) return;
     if (!FeatureAccess.canAccess(Feature.inventory, entitlement)) {
-      final activated =
-          await ProUpgradeSheet.show(context, feature: Feature.inventory);
+      final activated = await ProUpgradeSheet.show(
+        context,
+        feature: Feature.inventory,
+      );
       if (activated && mounted) {
         _handleStockAdjustment();
       }
@@ -1113,8 +1128,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         final profit = sale - cost;
         final marginPercent = sale > 0 ? (profit / sale) * 100 : 0.0;
         final formattedProfit = FormatUtils.formatQuantity(profit);
-        final formattedMargin =
-            FormatUtils.formatPercent(marginPercent, signed: true);
+        final formattedMargin = FormatUtils.formatPercent(
+          marginPercent,
+          signed: true,
+        );
 
         final Color bgColor = isBelowCost
             ? cs.errorContainer
@@ -1274,8 +1291,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       onPressed: _saving ? null : _save,
                       style: FilledButton.styleFrom(
                         backgroundColor: primaryColor,
-                        foregroundColor:
-                            Theme.of(context).colorScheme.onPrimary,
+                        foregroundColor: Theme.of(
+                          context,
+                        ).colorScheme.onPrimary,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(
                             AppDesignTokens.buttonRadius,
@@ -1288,15 +1306,14 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                               height: 24,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color:
-                                    Theme.of(context).colorScheme.onPrimary,
+                                color: Theme.of(context).colorScheme.onPrimary,
                               ),
                             )
                           : Text(
                               isNew
                                   ? (isService
-                                      ? l10n.saveService
-                                      : l10n.saveProduct)
+                                        ? l10n.saveService
+                                        : l10n.saveProduct)
                                   : l10n.saveChanges,
                             ),
                     ),
@@ -1308,8 +1325,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             key: _formKey,
             autovalidateMode: AutovalidateMode.onUserInteraction,
             child: ListView(
-              keyboardDismissBehavior:
-                  ScrollViewKeyboardDismissBehavior.onDrag,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsetsDirectional.all(16),
               children: [
                 // Type selector
@@ -1488,14 +1504,14 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                                           Icons.category_outlined,
                                         ),
                                         border: OutlineInputBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(12),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
                                         ),
                                       ),
                                     );
                                   },
-                              optionsViewBuilder:
-                                  (context, onSelected, options) {
+                              optionsViewBuilder: (context, onSelected, options) {
                                 return Align(
                                   alignment: AlignmentDirectional.topStart,
                                   child: Material(
@@ -1947,13 +1963,18 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                                             });
                                             AppSnackBar.showUndo(
                                               context,
-                                              l10n.unitRemoved(removed.unitName),
+                                              l10n.unitRemoved(
+                                                removed.unitName,
+                                              ),
                                               actionLabel: l10n.undo,
                                               onUndo: () {
                                                 if (!mounted) return;
                                                 setState(() {
                                                   _productUnits.insert(
-                                                    at.clamp(0, _productUnits.length),
+                                                    at.clamp(
+                                                      0,
+                                                      _productUnits.length,
+                                                    ),
                                                     removed,
                                                   );
                                                 });

@@ -7,6 +7,8 @@ import '../models/product.dart';
 import '../models/product_unit.dart';
 import '../screens/barcode_scanner_screen.dart';
 import '../screens/product_form_screen.dart';
+import '../services/access/access_guard.dart';
+import '../services/access/permission_registry.dart';
 import '../services/document_service.dart';
 import '../utils/format_utils.dart';
 import '../utils/number_input.dart';
@@ -299,6 +301,16 @@ class _DocumentItemFormState extends State<DocumentItemForm>
     widget.onChanged?.call();
   }
 
+  /// UX-1 PR-02: product form prefilled with the typed name.
+  Future<Product?> _createNamedProduct(String name) async {
+    final newId = await Navigator.push<int>(
+      context,
+      MaterialPageRoute(builder: (_) => ProductFormScreen(initialName: name)),
+    );
+    if (newId == null) return null;
+    return DatabaseHelper.instance.getProductById(newId);
+  }
+
   Future<void> _scanAndLookup(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
     final code = await Navigator.push<String>(
@@ -386,6 +398,10 @@ class _DocumentItemFormState extends State<DocumentItemForm>
                       controller: _effectiveProductNameController,
                       onProductSelected: _onProductSelected,
                       onTextChanged: (_) => widget.onChanged?.call(),
+                      onCreateNamed:
+                          AccessGuard.can(PermissionRegistry.productsManage)
+                          ? _createNamedProduct
+                          : null,
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -418,8 +434,8 @@ class _DocumentItemFormState extends State<DocumentItemForm>
                         _effectiveProductNameController.text.isNotEmpty
                             ? _effectiveProductNameController.text
                             : (widget.descriptionController.text.isNotEmpty
-                                ? widget.descriptionController.text
-                                : l10n.item),
+                                  ? widget.descriptionController.text
+                                  : l10n.item),
                         style: const TextStyle(fontWeight: FontWeight.bold),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -447,8 +463,9 @@ class _DocumentItemFormState extends State<DocumentItemForm>
                 border: const OutlineInputBorder(),
               ),
               validator: (v) {
-                final hasName =
-                    _effectiveProductNameController.text.trim().isNotEmpty;
+                final hasName = _effectiveProductNameController.text
+                    .trim()
+                    .isNotEmpty;
                 final hasDesc = v != null && v.trim().isNotEmpty;
                 if (!hasName && !hasDesc) return l10n.required;
                 return null;

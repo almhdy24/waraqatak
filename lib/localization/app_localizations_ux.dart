@@ -142,4 +142,10 @@ extension UxStrings on AppLocalizations {
   // Batch 1 S-01
   String get shiftShort => _t('عجز', 'short');
   String get shiftOver => _t('زيادة', 'over');
+
+  // Batch 1 PR-02
+  String addProductNamed(String name) => _t(
+    'إضافة «${AppLocalizations._iso(name)}» كمنتج',
+    'Add "$name" as a product',
+  );
 }

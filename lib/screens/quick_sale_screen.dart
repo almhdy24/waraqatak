@@ -50,6 +50,7 @@ import '../widgets/contact_autocomplete_field.dart';
 import '../widgets/discount_input_field.dart';
 import '../widgets/pos_product_tile.dart';
 import 'barcode_scanner_screen.dart';
+import 'product_form_screen.dart';
 import 'cash_shift_screen.dart';
 import 'document_detail_screen.dart';
 
@@ -774,7 +775,44 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
     }
 
     // 6. Show product-not-found message only when no matching result exists
-    _toast(l10n.posProductNotFound);
+    // (UX-1 PR-02: with «add» for users who manage products).
+    if (_canCreateProduct) {
+      AppSnackBar.show(
+        context,
+        l10n.posProductNotFound,
+        actionLabel: l10n.addProduct,
+        onAction: () => _createProduct(raw),
+      );
+    } else {
+      _toast(l10n.posProductNotFound);
+    }
+  }
+
+  bool get _canCreateProduct =>
+      AccessGuard.can(PermissionRegistry.productsManage);
+
+  /// UX-1 PR-02: create the product a search/scan did not find (digits =
+  /// barcode, anything else = name), then add it to the cart.
+  Future<void> _createProduct(String text) async {
+    final raw = text.trim();
+    final isBarcode = RegExp(r'^\d{6,}$').hasMatch(raw);
+    final id = await Navigator.push<Object?>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProductFormScreen(
+          initialBarcode: isBarcode ? raw : null,
+          initialName: isBarcode || raw.isEmpty ? null : raw,
+        ),
+      ),
+    );
+    if (!mounted || id is! int) return;
+    await _load();
+    if (!mounted) return;
+    final created = _products.where((p) => p.id == id).firstOrNull;
+    if (created == null) return;
+    _searchCtrl.clear();
+    setState(() => _query = '');
+    _addProduct(created);
   }
 
   /// UX-1 P-05: credit/partial needs a customer; if the picker is closed
@@ -1595,12 +1633,26 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
-                    child: Text(
-                      _products.isEmpty
-                          ? l10n.noProducts
-                          : l10n.posProductNotFound,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: cs.onSurfaceVariant),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _products.isEmpty
+                              ? l10n.noProducts
+                              : l10n.posProductNotFound,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: cs.onSurfaceVariant),
+                        ),
+                        if (_canCreateProduct && _query.trim().isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          FilledButton.tonalIcon(
+                            key: const ValueKey('pos_create_product'),
+                            onPressed: () => _createProduct(_query),
+                            icon: const Icon(Icons.add),
+                            label: Text(l10n.addProductNamed(_query.trim())),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 )

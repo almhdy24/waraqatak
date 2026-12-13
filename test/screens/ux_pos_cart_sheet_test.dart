@@ -9,6 +9,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:warqatek/database/database_helper.dart';
 import 'package:warqatek/localization/app_localizations.dart';
 import 'package:warqatek/models/business.dart';
+import 'package:warqatek/screens/product_form_screen.dart';
 import 'package:warqatek/screens/quick_sale_screen.dart';
 import 'package:warqatek/services/access/session_manager.dart';
 import 'package:warqatek/services/product_service.dart';
@@ -194,4 +195,44 @@ void main() {
       );
     });
   }
+
+  // UX-1 PR-02: a search with no result offers to create the product,
+  // prefilled with what was typed.
+  testWidgets('no result: create the product from the search', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(buildApp(const QuickSaleScreen(), 1.0));
+    await tester.pump();
+    for (
+      var i = 0;
+      i < 20 && find.byType(PosProductTile).evaluate().isEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+    final create = find.byKey(const ValueKey('pos_create_product'));
+    expect(create, findsNothing);
+    await tester.enterText(
+      find.byKey(const ValueKey('pos_search')),
+      'Brand new item',
+    );
+    await tester.pump();
+    expect(create, findsOneWidget);
+    await tester.tap(create);
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(ProductFormScreen), findsOneWidget);
+    expect(
+      find.widgetWithText(TextFormField, 'Brand new item'),
+      findsOneWidget,
+    );
+  });
 }

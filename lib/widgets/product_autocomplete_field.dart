@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../database/database_helper.dart';
+import '../localization/app_localizations.dart';
 import '../models/product.dart';
 
 class ProductAutocompleteField extends StatefulWidget {
@@ -9,12 +10,18 @@ class ProductAutocompleteField extends StatefulWidget {
   final TextEditingController? controller;
   final ValueChanged<String>? onTextChanged;
 
+  /// UX-1 PR-02: when set and a typed name matches nothing, a «إضافة «name»
+  /// كمنتج» row is offered; it should create the product (or return null
+  /// when cancelled). The created product is then selected.
+  final Future<Product?> Function(String name)? onCreateNamed;
+
   const ProductAutocompleteField({
     super.key,
     required this.label,
     required this.onProductSelected,
     this.controller,
     this.onTextChanged,
+    this.onCreateNamed,
   });
 
   @override
@@ -116,6 +123,11 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
                 : await DatabaseHelper.instance.searchActiveProducts(query);
             if (currentSeq != _requestSequence || !mounted) {
               completer.complete(const <Product>[]);
+            } else if (results.isEmpty &&
+                query.isNotEmpty &&
+                widget.onCreateNamed != null) {
+              // Sentinel (no id): the «add» row.
+              completer.complete([Product(name: query, salePrice: 0)]);
             } else {
               completer.complete(results);
             }
@@ -125,7 +137,42 @@ class _ProductAutocompleteFieldState extends State<ProductAutocompleteField> {
         });
         return completer.future;
       },
-      onSelected: (product) {
+      optionsViewBuilder: (context, onSelected, options) {
+        final l10n = AppLocalizations.of(context);
+        return Align(
+          alignment: AlignmentDirectional.topStart,
+          child: Material(
+            elevation: 4,
+            borderRadius: BorderRadius.circular(12),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 280, maxWidth: 480),
+              child: ListView.builder(
+                padding: EdgeInsets.zero,
+                shrinkWrap: true,
+                itemCount: options.length,
+                itemBuilder: (context, i) {
+                  final p = options.elementAt(i);
+                  final isAdd = p.id == null;
+                  return ListTile(
+                    key: isAdd ? const ValueKey('product_inline_add') : null,
+                    leading: isAdd ? const Icon(Icons.add_box_outlined) : null,
+                    title: Text(isAdd ? l10n.addProductNamed(p.name) : p.name),
+                    onTap: () => onSelected(p),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+      },
+      onSelected: (product) async {
+        if (product.id == null) {
+          final create = widget.onCreateNamed;
+          if (create == null) return;
+          final created = await create(product.name);
+          if (created != null && mounted) widget.onProductSelected(created);
+          return;
+        }
         widget.onProductSelected(product);
       },
       fieldViewBuilder:
