@@ -10,6 +10,7 @@ import '../widgets/access/screen_access_gate.dart';
 import '../widgets/app_amount_text.dart';
 import '../widgets/app_confirm_dialog.dart';
 import '../widgets/app_snackbar.dart';
+import '../widgets/responsive.dart';
 import '../utils/money_utils.dart';
 
 /// Read-only comparison of the figures reports show today (derived ledger)
@@ -96,62 +97,65 @@ class _JournalDiffScreenState extends State<JournalDiffScreen> {
               ),
           ],
         ),
-        body: _error != null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(ErrorUtils.toFriendlyMessage(_error!, l10n)),
-                ),
-              )
-            : r == null
-            ? const Center(child: CircularProgressIndicator())
-            : ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Text(
-                    r.isIdentical
-                        ? l10n.journalDiffIdentical
-                        : l10n.journalDiffDifferent(r.differing.length),
-                    style: theme.textTheme.titleSmall,
+        // UX-1 tablet: reading width capped like the other screens.
+        body: ResponsiveCenter(
+          child: _error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(ErrorUtils.toFriendlyMessage(_error!, l10n)),
                   ),
-                  const SizedBox(height: 12),
-                  for (final row in r.rows)
+                )
+              : r == null
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Text(
+                      r.isIdentical
+                          ? l10n.journalDiffIdentical
+                          : l10n.journalDiffDifferent(r.differing.length),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 12),
+                    for (final row in r.rows)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          '${row.account.code} · ${l10n.accountName(row.account.code)}',
+                        ),
+                        subtitle: Text(
+                          '${l10n.journalDiffCurrent}: ${AppAmountText(amount: MoneyUtils.fromMinorUnits(row.derivedMinor, r.decimalDigits), decimalDigits: r.decimalDigits).fullText}'
+                          '   ${l10n.journalDiffJournal}: ${AppAmountText(amount: MoneyUtils.fromMinorUnits(row.journalMinor, r.decimalDigits), decimalDigits: r.decimalDigits).fullText}',
+                        ),
+                        trailing: row.diffMinor == 0
+                            ? const Icon(Icons.check, size: 18)
+                            : _amount(r, row.diffMinor),
+                      ),
+                    const Divider(),
                     ListTile(
-                      dense: true,
                       contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        '${row.account.code} · ${l10n.accountName(row.account.code)}',
-                      ),
+                      title: Text(l10n.journalDiffNetProfit),
                       subtitle: Text(
-                        '${l10n.journalDiffCurrent}: ${AppAmountText(amount: MoneyUtils.fromMinorUnits(row.derivedMinor, r.decimalDigits), decimalDigits: r.decimalDigits).fullText}'
-                        '   ${l10n.journalDiffJournal}: ${AppAmountText(amount: MoneyUtils.fromMinorUnits(row.journalMinor, r.decimalDigits), decimalDigits: r.decimalDigits).fullText}',
+                        '${l10n.journalDiffCurrent}: ${AppAmountText(amount: MoneyUtils.fromMinorUnits(r.totals.derivedNetProfitMinor, r.decimalDigits), decimalDigits: r.decimalDigits).fullText}'
+                        '   ${l10n.journalDiffJournal}: ${AppAmountText(amount: MoneyUtils.fromMinorUnits(r.totals.journalNetProfitMinor, r.decimalDigits), decimalDigits: r.decimalDigits).fullText}',
                       ),
-                      trailing: row.diffMinor == 0
-                          ? const Icon(Icons.check, size: 18)
-                          : _amount(r, row.diffMinor),
                     ),
-                  const Divider(),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.journalDiffNetProfit),
-                    subtitle: Text(
-                      '${l10n.journalDiffCurrent}: ${AppAmountText(amount: MoneyUtils.fromMinorUnits(r.totals.derivedNetProfitMinor, r.decimalDigits), decimalDigits: r.decimalDigits).fullText}'
-                      '   ${l10n.journalDiffJournal}: ${AppAmountText(amount: MoneyUtils.fromMinorUnits(r.totals.journalNetProfitMinor, r.decimalDigits), decimalDigits: r.decimalDigits).fullText}',
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: (_journalOn || _backfilled)
+                          ? () => _setSource(!_journalOn)
+                          : null,
+                      child: Text(
+                        _journalOn
+                            ? l10n.journalSourceDerived
+                            : l10n.journalSwitchNow,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: (_journalOn || _backfilled)
-                        ? () => _setSource(!_journalOn)
-                        : null,
-                    child: Text(
-                      _journalOn
-                          ? l10n.journalSourceDerived
-                          : l10n.journalSwitchNow,
-                    ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+        ),
       ),
     );
   }
