@@ -186,4 +186,8 @@ extension UxStrings on AppLocalizations {
     'يجب فتح وردية قبل البيع في هذا المتجر.',
     'This shop requires an open shift before selling.',
   );
+
+  // Polish X-13
+  String doneForDocument(String number) =>
+      _t('تمت العملية: ${AppLocalizations._iso(number)}', 'Done: $number');
 }

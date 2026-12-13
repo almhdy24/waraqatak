@@ -645,7 +645,10 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     if (!ok || !mounted) return;
     try {
       await InstallmentService.instance.cancelPlan(plan.plan.id);
-      if (mounted) _load();
+      if (!mounted) return;
+      // UX-1 X-13: say it worked (was a silent reload).
+      _doneSnack(l10n);
+      _load();
     } catch (e) {
       if (!mounted) return;
       AppSnackBar.show(
@@ -703,6 +706,12 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     );
   }
 
+  void _doneSnack(AppLocalizations l10n) => AppSnackBar.show(
+    context,
+    l10n.doneForDocument(_document?.documentNumber ?? ''),
+    severity: AppSnackBarSeverity.success,
+  );
+
   Future<void> _applyDeposit() async {
     if (await ApplyDepositDialog.show(context, _document!)) _load();
   }
@@ -719,6 +728,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     try {
       await DocumentService.cancelDepositApplication(p.id!);
       if (!mounted) return;
+      _doneSnack(l10n);
       _load();
     } catch (e) {
       if (!mounted) return;

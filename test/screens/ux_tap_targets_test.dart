@@ -16,6 +16,7 @@ import 'package:warqatek/screens/document_detail_screen.dart';
 import 'package:warqatek/screens/quick_sale_screen.dart';
 import 'package:warqatek/services/access/session_manager.dart';
 import 'package:warqatek/services/document_service.dart';
+import 'package:warqatek/services/installment_service.dart';
 
 /// UX-1 X-14: tappables reach 48 dp (Android tap-target guideline) on the
 /// screens the review listed.
@@ -126,5 +127,38 @@ void main() {
     );
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     handle.dispose();
+  });
+
+  // UX-1 X-13: committing actions confirm with the document number.
+  testWidgets('cancelling an installment plan says so', (tester) async {
+    final l10n = AppLocalizations('ar');
+    final number = (await tester.runAsync(() async {
+      await InstallmentService.instance.createPlan(
+        documentId: docId,
+        count: 2,
+        firstDueDate: DateTime.now().add(const Duration(days: 30)),
+      );
+      return (await DatabaseHelper.instance.getDocumentById(
+        docId,
+      ))!.documentNumber;
+    }))!;
+    await open(tester, DocumentDetailScreen(documentId: docId));
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.cancelInstallmentPlan).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.delete).last);
+    for (
+      var i = 0;
+      i < 30 && find.text(l10n.doneForDocument(number)).evaluate().isEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 60)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text(l10n.doneForDocument(number)), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
   });
 }
