@@ -148,4 +148,10 @@ extension UxStrings on AppLocalizations {
     'إضافة «${AppLocalizations._iso(name)}» كمنتج',
     'Add "$name" as a product',
   );
+
+  // Batch 1 PR-01
+  String get moreDetails => _t('تفاصيل إضافية', 'More details');
+  String get saveAndAddAnother => _t('حفظ وإضافة آخر', 'Save & add another');
+  String productSavedNamed(String name) =>
+      _t('تم حفظ «${AppLocalizations._iso(name)}»', 'Saved "$name"');
 }

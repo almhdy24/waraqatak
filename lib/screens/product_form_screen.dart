@@ -54,6 +54,9 @@ class ProductFormScreen extends StatefulWidget {
 class _ProductFormScreenState extends State<ProductFormScreen> {
   final _formKey = GlobalKey<FormState>();
 
+  /// UX-1 PR-01: editing shows everything; a new product starts short.
+  late bool _showAllFields = widget.product != null;
+
   final _nameController = TextEditingController();
   final _codeController = TextEditingController();
   final _barcodeController = TextEditingController();
@@ -431,7 +434,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     _clearUnitReferencePrices(l10n);
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool addAnother = false}) async {
     if (!AccessGuard.can(PermissionRegistry.productsManage)) return;
     if (_saving || !_formKey.currentState!.validate()) return;
 
@@ -664,6 +667,22 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         });
       } catch (_) {}
       if (!mounted) return;
+      if (addAnother) {
+        // UX-1 PR-01: confirm, then a fresh empty form in place of this one
+        // (the caller still receives the first product's id).
+        final l10n = AppLocalizations.of(context);
+        AppSnackBar.show(
+          context,
+          l10n.productSavedNamed(product.name),
+          severity: AppSnackBarSeverity.success,
+        );
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const ProductFormScreen()),
+          result: id,
+        );
+        return;
+      }
       Navigator.pop(context, id);
     } catch (e) {
       if (!mounted) return;
@@ -1284,39 +1303,59 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     horizontal: 16,
                     vertical: 10,
                   ),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: FilledButton(
-                      onPressed: _saving ? null : _save,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        foregroundColor: Theme.of(
-                          context,
-                        ).colorScheme.onPrimary,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            AppDesignTokens.buttonRadius,
+                  child: Row(
+                    children: [
+                      if (isNew) ...[
+                        SizedBox(
+                          height: 52,
+                          child: OutlinedButton(
+                            key: const ValueKey('product_save_add_another'),
+                            onPressed: _saving
+                                ? null
+                                : () => _save(addAnother: true),
+                            child: Text(l10n.saveAndAddAnother),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: SizedBox(
+                          height: 52,
+                          child: FilledButton(
+                            onPressed: _saving ? null : _save,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: primaryColor,
+                              foregroundColor: Theme.of(
+                                context,
+                              ).colorScheme.onPrimary,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppDesignTokens.buttonRadius,
+                                ),
+                              ),
+                            ),
+                            child: _saving
+                                ? SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onPrimary,
+                                    ),
+                                  )
+                                : Text(
+                                    isNew
+                                        ? (isService
+                                              ? l10n.saveService
+                                              : l10n.saveProduct)
+                                        : l10n.saveChanges,
+                                  ),
                           ),
                         ),
                       ),
-                      child: _saving
-                          ? SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Theme.of(context).colorScheme.onPrimary,
-                              ),
-                            )
-                          : Text(
-                              isNew
-                                  ? (isService
-                                        ? l10n.saveService
-                                        : l10n.saveProduct)
-                                  : l10n.saveChanges,
-                            ),
-                    ),
+                    ],
                   ),
                 ),
               ),
@@ -1329,66 +1368,68 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               padding: const EdgeInsetsDirectional.all(16),
               children: [
                 // Type selector
-                Card(
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(
-                      AppDesignTokens.cardRadius,
+                if (_showAllFields) ...[
+                  Card(
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        AppDesignTokens.cardRadius,
+                      ),
+                      side: BorderSide(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.outlineVariant.withValues(alpha: 0.7),
+                      ),
                     ),
-                    side: BorderSide(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.outlineVariant.withValues(alpha: 0.7),
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.productType,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.productType,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        SegmentedButton<String>(
-                          segments: [
-                            ButtonSegment(
-                              value: Product.typeProduct,
-                              label: Text(l10n.productItem),
-                              icon: const Icon(Icons.inventory_2_outlined),
-                            ),
-                            ButtonSegment(
-                              value: Product.typeService,
-                              label: Text(l10n.serviceItem),
-                              icon: const Icon(Icons.build_outlined),
-                            ),
-                          ],
-                          selected: {_type},
-                          onSelectionChanged: (s) {
-                            final newType = s.first;
-                            if (!isNew &&
-                                widget.product!.isProduct &&
-                                newType == Product.typeService &&
-                                _currentStock > 0) {
-                              AppSnackBar.show(
-                                context,
-                                l10n.cannotConvertStockedProductToService,
-                                severity: AppSnackBarSeverity.error,
-                              );
-                              return;
-                            }
-                            setState(() => _type = newType);
-                          },
-                        ),
-                      ],
+                          const SizedBox(height: 12),
+                          SegmentedButton<String>(
+                            segments: [
+                              ButtonSegment(
+                                value: Product.typeProduct,
+                                label: Text(l10n.productItem),
+                                icon: const Icon(Icons.inventory_2_outlined),
+                              ),
+                              ButtonSegment(
+                                value: Product.typeService,
+                                label: Text(l10n.serviceItem),
+                                icon: const Icon(Icons.build_outlined),
+                              ),
+                            ],
+                            selected: {_type},
+                            onSelectionChanged: (s) {
+                              final newType = s.first;
+                              if (!isNew &&
+                                  widget.product!.isProduct &&
+                                  newType == Product.typeService &&
+                                  _currentStock > 0) {
+                                AppSnackBar.show(
+                                  context,
+                                  l10n.cannotConvertStockedProductToService,
+                                  severity: AppSnackBarSeverity.error,
+                                );
+                                return;
+                              }
+                              setState(() => _type = newType);
+                            },
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
+                  const SizedBox(height: 16),
+                ],
 
                 // Basic info
                 Card(
@@ -1844,154 +1885,160 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 const SizedBox(height: 16),
 
                 // Additional Sales Units
-                Card(
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(
-                      AppDesignTokens.cardRadius,
+                if (_showAllFields) ...[
+                  Card(
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        AppDesignTokens.cardRadius,
+                      ),
+                      side: BorderSide(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.outlineVariant.withValues(alpha: 0.7),
+                      ),
                     ),
-                    side: BorderSide(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.outlineVariant.withValues(alpha: 0.7),
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              l10n.additionalSalesUnits,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                            if (canManage)
-                              TextButton.icon(
-                                onPressed: () => _showUnitDialog(),
-                                icon: const Icon(Icons.add, size: 18),
-                                label: Text(l10n.addSalesUnit),
-                              ),
-                          ],
-                        ),
-                        if (_productUnits.isEmpty)
-                          Text(
-                            l10n.noUnits,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.outline,
-                              fontSize: 13,
-                            ),
-                          )
-                        else
-                          ..._productUnits.asMap().entries.map((entry) {
-                            final idx = entry.key;
-                            final u = entry.value;
-                            final baseName =
-                                _unitController.text.trim().isNotEmpty
-                                ? _unitController.text.trim()
-                                : l10n.baseUnit;
-                            final desc =
-                                '1 ${u.unitName} = ${FormatUtils.formatQuantity(u.conversionFactor)} $baseName';
-                            return ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              dense: true,
-                              title: Row(
-                                children: [
-                                  Text(
-                                    u.unitName,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  l10n.additionalSalesUnits,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
                                   ),
-                                  if (u.isDefaultSale) ...[
-                                    const SizedBox(width: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
+                                ),
+                              ),
+                              if (canManage)
+                                TextButton.icon(
+                                  onPressed: () => _showUnitDialog(),
+                                  icon: const Icon(Icons.add, size: 18),
+                                  label: Text(l10n.addSalesUnit),
+                                ),
+                            ],
+                          ),
+                          if (_productUnits.isEmpty)
+                            Text(
+                              l10n.noUnits,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.outline,
+                                fontSize: 13,
+                              ),
+                            )
+                          else
+                            ..._productUnits.asMap().entries.map((entry) {
+                              final idx = entry.key;
+                              final u = entry.value;
+                              final baseName =
+                                  _unitController.text.trim().isNotEmpty
+                                  ? _unitController.text.trim()
+                                  : l10n.baseUnit;
+                              final desc =
+                                  '1 ${u.unitName} = ${FormatUtils.formatQuantity(u.conversionFactor)} $baseName';
+                              return ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                dense: true,
+                                title: Row(
+                                  children: [
+                                    Text(
+                                      u.unitName,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
                                       ),
-                                      decoration: BoxDecoration(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.primaryContainer,
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: Text(
-                                        l10n.defaultSaleUnit,
-                                        style: TextStyle(
-                                          fontSize: 10,
+                                    ),
+                                    if (u.isDefaultSale) ...[
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
                                           color: Theme.of(
                                             context,
-                                          ).colorScheme.onPrimaryContainer,
+                                          ).colorScheme.primaryContainer,
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          l10n.defaultSaleUnit,
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.onPrimaryContainer,
+                                          ),
                                         ),
                                       ),
-                                    ),
+                                    ],
                                   ],
-                                ],
-                              ),
-                              subtitle: Text(desc),
-                              trailing: canManage
-                                  ? Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        IconButton(
-                                          icon: const Icon(
-                                            Icons.edit_outlined,
-                                            size: 18,
+                                ),
+                                subtitle: Text(desc),
+                                trailing: canManage
+                                    ? Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.edit_outlined,
+                                              size: 18,
+                                            ),
+                                            tooltip: l10n.edit,
+                                            onPressed: () =>
+                                                _showUnitDialog(u, idx),
                                           ),
-                                          tooltip: l10n.edit,
-                                          onPressed: () =>
-                                              _showUnitDialog(u, idx),
-                                        ),
-                                        IconButton(
-                                          icon: const Icon(
-                                            Icons.delete_outline,
-                                            size: 18,
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.delete_outline,
+                                              size: 18,
+                                            ),
+                                            tooltip: l10n.delete,
+                                            onPressed: () {
+                                              final removed = u;
+                                              final at = idx;
+                                              setState(() {
+                                                _productUnits.removeAt(at);
+                                                _unitsDirty = true;
+                                              });
+                                              AppSnackBar.showUndo(
+                                                context,
+                                                l10n.unitRemoved(
+                                                  removed.unitName,
+                                                ),
+                                                actionLabel: l10n.undo,
+                                                onUndo: () {
+                                                  if (!mounted) return;
+                                                  setState(() {
+                                                    _productUnits.insert(
+                                                      at.clamp(
+                                                        0,
+                                                        _productUnits.length,
+                                                      ),
+                                                      removed,
+                                                    );
+                                                  });
+                                                },
+                                              );
+                                            },
                                           ),
-                                          tooltip: l10n.delete,
-                                          onPressed: () {
-                                            final removed = u;
-                                            final at = idx;
-                                            setState(() {
-                                              _productUnits.removeAt(at);
-                                              _unitsDirty = true;
-                                            });
-                                            AppSnackBar.showUndo(
-                                              context,
-                                              l10n.unitRemoved(
-                                                removed.unitName,
-                                              ),
-                                              actionLabel: l10n.undo,
-                                              onUndo: () {
-                                                if (!mounted) return;
-                                                setState(() {
-                                                  _productUnits.insert(
-                                                    at.clamp(
-                                                      0,
-                                                      _productUnits.length,
-                                                    ),
-                                                    removed,
-                                                  );
-                                                });
-                                              },
-                                            );
-                                          },
-                                        ),
-                                      ],
-                                    )
-                                  : null,
-                            );
-                          }),
-                      ],
+                                        ],
+                                      )
+                                    : null,
+                              );
+                            }),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
+                  const SizedBox(height: 16),
+                ],
 
                 // Stock (products only)
                 if (!isService) ...[
@@ -2071,80 +2118,95 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 ],
 
                 // Tax, active, notes
-                Card(
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(
-                      AppDesignTokens.cardRadius,
+                if (_showAllFields) ...[
+                  Card(
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        AppDesignTokens.cardRadius,
+                      ),
+                      side: BorderSide(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.outlineVariant.withValues(alpha: 0.7),
+                      ),
                     ),
-                    side: BorderSide(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.outlineVariant.withValues(alpha: 0.7),
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        CheckboxListTile(
-                          title: Text(l10n.taxable),
-                          value: _taxable,
-                          onChanged: (v) => setState(() => _taxable = v!),
-                          controlAffinity: ListTileControlAffinity.trailing,
-                        ),
-                        if (_taxProfiles.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          DropdownButtonFormField<int?>(
-                            initialValue:
-                                _taxProfiles.any((p) => p.id == _taxProfileId)
-                                ? _taxProfileId
-                                : null,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          CheckboxListTile(
+                            title: Text(l10n.taxable),
+                            value: _taxable,
+                            onChanged: (v) => setState(() => _taxable = v!),
+                            controlAffinity: ListTileControlAffinity.trailing,
+                          ),
+                          if (_taxProfiles.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            DropdownButtonFormField<int?>(
+                              initialValue:
+                                  _taxProfiles.any((p) => p.id == _taxProfileId)
+                                  ? _taxProfileId
+                                  : null,
+                              decoration: InputDecoration(
+                                labelText: l10n.taxProfile,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              items: [
+                                DropdownMenuItem<int?>(
+                                  value: null,
+                                  child: Text(l10n.noTaxProfile),
+                                ),
+                                ..._taxProfiles.map(
+                                  (p) => DropdownMenuItem<int?>(
+                                    value: p.id,
+                                    child: Text(
+                                      '${p.name} (${NumberInput.formatForInput(p.rate, maxDecimals: 2)}%)',
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              onChanged: (v) =>
+                                  setState(() => _taxProfileId = v),
+                            ),
+                          ],
+                          if (!isNew)
+                            SwitchListTile(
+                              title: Text(l10n.active),
+                              value: _isActive,
+                              onChanged: (v) => setState(() => _isActive = v),
+                            ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _notesController,
+                            maxLines: 2,
                             decoration: InputDecoration(
-                              labelText: l10n.taxProfile,
+                              labelText: l10n.notes,
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-                            items: [
-                              DropdownMenuItem<int?>(
-                                value: null,
-                                child: Text(l10n.noTaxProfile),
-                              ),
-                              ..._taxProfiles.map(
-                                (p) => DropdownMenuItem<int?>(
-                                  value: p.id,
-                                  child: Text(
-                                    '${p.name} (${NumberInput.formatForInput(p.rate, maxDecimals: 2)}%)',
-                                  ),
-                                ),
-                              ),
-                            ],
-                            onChanged: (v) => setState(() => _taxProfileId = v),
                           ),
                         ],
-                        if (!isNew)
-                          SwitchListTile(
-                            title: Text(l10n.active),
-                            value: _isActive,
-                            onChanged: (v) => setState(() => _isActive = v),
-                          ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          controller: _notesController,
-                          maxLines: 2,
-                          decoration: InputDecoration(
-                            labelText: l10n.notes,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
+                ],
+                // UX-1 PR-01: a new product starts with the essentials (name,
+                // codes, prices, opening stock); the rest is one tap away.
+                if (!_showAllFields)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      key: const ValueKey('product_more_details'),
+                      onPressed: () => setState(() => _showAllFields = true),
+                      icon: const Icon(Icons.expand_more),
+                      label: Text(l10n.moreDetails),
+                    ),
+                  ),
                 const SizedBox(height: 24),
               ],
             ),
