@@ -169,7 +169,18 @@
 | B3.7 P-04 shift on POS entry | DONE | 1b6824c | banner + «فتح وردية» when required and none open. test in ux_pos_cart_sheet_test |
 | B3.8 X-11 shared dialogs | DONE | dd2ff18 | AppConfirmDialog for manual reversal; AppDatePicker everywhere (guard) |
 
+| B4.0 ux/polish branch | STARTED | c316db6.. | branch ux/polish off ux/accounting-clarity 5034701 (CI green); accounting-clarity leftovers continue here as commits tagged (accounting-clarity) |
+| B4.1 X-14 48 dp targets | DONE | c316db6 | payment sheet buttons, deposit undo, customers chip; test/screens/ux_tap_targets_test.dart (androidTapTargetGuideline on POS, customers, payment sheet) |
+| B4.2 X-13 success confirmation | DONE | d946cc8 | installment-plan cancel, deposit-application cancel: «تمت العملية: <number>» |
+| B4.3 X-12 empty/error states | DONE | 149797b | AppEmptyState with action (manual journal, fixed assets, attachments), AppErrorState+retry (stocktake x2, audit history, bulk pricing, inventory analytics); guard |
+| B4.4 AA contrast | CHECKED | (test) | textContrastGuideline passes on documents and customers (no change needed) |
+| B4.5 D-01 Documents FAB | DONE | 54a9b96 | shared NewDocumentSheet (Home + Documents), permission-filtered |
+| B3.9 AC-03 manual entry | DONE | 58fce55 | searchable account sheet, «الفرق», «إكمال الفرق», Save only when balanced. test/screens/ux_manual_entry_test.dart |
+| B3.10 X-09 backup alert | DONE | b8473bf | BusinessAlertType.backupOverdue (backup.create, > 7 days or never, only once documents exist) -> Settings. test/services/ux_backup_alert_test.dart |
+| B3.11 U-01 / U-02 users | DONE | 895daa5, 1640543 | override rows: description + «حسب الدور/سماح/منع»; role summary (sells / cash / reports). test/screens/ux_user_overrides_test.dart |
+
 #### UX-1 handoff (2026-12-13)
+- 2026-12-13 (session 3): ux/polish pushed (stack head). Remaining: H-01/U-04 cashier home + Cashier template (U-04 needs a seeded role -> migration, not done), X-03 rest (documents type chips, shell tabs, ScreenAccessGate on 7 screens), AC-01 hub statements group, X-06 tap-through, POS credit inline error, products master-detail; polish: X-10 font floor, P-07..P-09, H-04, D-08, N-03, R-01, R-02, RP-02, RP-03, S-03, ST-01, ST-02, save confirmation on remaining forms.
 - 2026-12-13 (session 2): less-typing leftovers, tablet D-02 (documents, customers), AC-04, width guard, accounting-clarity X-06/X-07/X-08/X-03(home)/P-04/X-11 all on ux/accounting-clarity (see rows above). CI: Analyze & Test green on ded147e; its Build Release APKs job failed on a Maven Central network error (not code). Remaining accounting-clarity: H-01/U-04 cashier home + template, X-03 rest, AC-01, AC-03, X-09, U-01/U-02, products master-detail.
 - Branches (stacked, none merged): ux/home-polish (CI green 56a29a2) -> ux/less-typing (CI green 882a8c2) -> ux/tablet (P-03, N-01) -> ux/accounting-clarity (D-05, AC-02).
 - Next, in order: tablet D-02 master-detail (L), AC-04 reconciliation layout; accounting-clarity X-03 entry-point filtering + ScreenAccessGate on 7 screens, H-01/U-04 cashier home + template, P-04 open-shift check at POS entry, X-06 accounting effect line, X-07 basic wording, AC-01, AC-03, X-08, X-09 backup alert, U-01/U-02; then ux/polish (D-01 Documents FAB, X-10..X-14, P-07..P-09, H-04, D-08, N-03, R-01, R-02, RP-02, RP-03, S-03, ST-01, ST-02) and batch-1 leftovers (C-03, PR-01, PR-02, S-04, D-03 status chips).

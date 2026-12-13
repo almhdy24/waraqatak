@@ -347,4 +347,8 @@ A document never commits without its journal entries. A posting bug blocks the s
 - Batch 3 X-06: the effect line reads the persisted journal with JournalWriter.reverseDocument's ownership rules and includes reversal entries, so it is the document's current net effect (a cancelled document shows no line). Read-only; amounts in base currency.
 - Batch 3 X-07: plain wording is display-only on the statements tabs; PDF/CSV exports keep the textbook titles (they go to accountants). Default: terms shown only for the accountant template role; a per-user toggle on the screen.
 - Batch 3 X-08: inline errors keep the old save-time checks as a safety net; the invoice also scrolls to the customer field.
+- 2026-12-13 ux/polish: branch off the accounting-clarity head; remaining accounting-clarity items land on ux/polish as commits tagged `(accounting-clarity)` to keep one linear stack (same rule as the less-typing leftovers).
+- X-09: the backup alert needs at least one document (a fresh install is not nagged) and uses BackupService.getLastBackupTime (local or Drive backup timestamp); 7 days like the Settings tile.
+- U-02: the role summary reads three permissions only (sales.create; payments.record or vouchers.create; reports.view_financials) — a hint, not the full list (the overrides sheet has that).
+- Files reformatted when touched (dart format): customers_screen, user_form_screen, stocktake_history_screen (formatter churn only).
 
