@@ -109,3 +109,9 @@
 - Baseline: commits cd095cf, 59b67e2 (P0 fixes F-01/F-01b), 4c90309 (docs). 25 related test files green at baseline.
 - Gotcha: shell `find`/`grep` are broken shell functions; run `unset -f find grep rg` first in every Bash call.
 - DB tests run with `flutter test <file>` (sqflite FFI works in Termux).
+
+## DBPLAN
+
+- 2026-12-13, branch `plan/db-structure`: `docs/DB_REFACTOR_PLAN.md`, planning only (no lib/ or test/ change, no tests run).
+  It covers an inventory of `database_helper.dart` (12,591 lines, 43 measured groups), guard tests that read it by path and method order, the target architecture (facade + `part` DAOs + migration registry), the SQLite best-practice gaps (no WAL/busy_timeout/pre-migration backup, no fresh-vs-upgrade schema test), and 15 ordered PRs.
+- Next: PR-1 guard hardening (tests only), then PR-2 safety-net tests, then PR-3 migrations to files.
