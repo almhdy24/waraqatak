@@ -33,6 +33,9 @@ class _UserFormScreenState extends State<UserFormScreen> {
   final _pinCtrl = TextEditingController();
 
   List<Role> _availableRoles = [];
+
+  /// UX-1 U-02: what each role allows, for the summary under the picker.
+  final Map<String, Set<String>> _rolePerms = {};
   String? _selectedRoleId;
   bool _isActive = true;
   bool _obscurePassword = true;
@@ -102,6 +105,55 @@ class _UserFormScreenState extends State<UserFormScreen> {
     super.dispose();
   }
 
+  /// UX-1 U-02: three plain lines (sales, cash, reports) for the role.
+  Widget _roleSummary(AppLocalizations l10n, Set<String> perms) {
+    final cs = Theme.of(context).colorScheme;
+    Widget line(bool on, String yes, String no) => Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        children: [
+          Icon(
+            on ? Icons.check_circle_outline : Icons.remove_circle_outline,
+            size: 16,
+            color: on ? cs.primary : cs.outline,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              on ? yes : no,
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ),
+          ),
+        ],
+      ),
+    );
+    return Padding(
+      key: const ValueKey('role_summary'),
+      padding: const EdgeInsetsDirectional.only(start: 12, top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          line(
+            perms.contains(PermissionRegistry.salesCreate),
+            l10n.roleCanSell,
+            l10n.roleCannotSell,
+          ),
+          line(
+            perms.contains(PermissionRegistry.paymentsRecord) ||
+                perms.contains(PermissionRegistry.vouchersCreate),
+            l10n.roleHandlesCash,
+            l10n.roleNoCash,
+          ),
+          line(
+            perms.contains(PermissionRegistry.reportsViewFinancials),
+            l10n.roleSeesReports,
+            l10n.roleNoReports,
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _loadData() async {
     try {
       final allRoles = await AccessAdminService.instance.getRoles();
@@ -112,13 +164,14 @@ class _UserFormScreenState extends State<UserFormScreen> {
       final assignableRoles = <Role>[];
       for (final r in allRoles) {
         if (r.id == AccessDao.ownerRoleId || r.isSystem) continue;
+        final rolePerms = await AccessAdminService.instance.getRolePermissions(
+          r.id,
+        );
+        _rolePerms[r.id] = rolePerms;
         if (actor == null || actor.isOwner) {
           assignableRoles.add(r);
           continue;
         }
-        final rolePerms = await AccessAdminService.instance.getRolePermissions(
-          r.id,
-        );
         final check = AccessPolicy.canAssignRole(
           actor: actor,
           role: r,
@@ -510,6 +563,8 @@ class _UserFormScreenState extends State<UserFormScreen> {
                                 setState(() => _selectedRoleId = v),
                             validator: (v) => v == null ? l10n.required : null,
                           ),
+                          if (_rolePerms[_selectedRoleId] != null)
+                            _roleSummary(l10n, _rolePerms[_selectedRoleId]!),
                           const SizedBox(height: 16),
                           SwitchListTile(
                             title: Text(l10n.userActive),

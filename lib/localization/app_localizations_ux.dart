@@ -203,4 +203,16 @@ extension UxStrings on AppLocalizations {
   String get overrideRoleDefault => _t('حسب الدور', 'Role default');
   String get overrideAllow => _t('سماح', 'Allow');
   String get overrideDeny => _t('منع', 'Deny');
+
+  // Batch 3 U-02: role summary
+  String get roleCanSell =>
+      _t('يبيع ويُصدر الفواتير', 'Sells and issues invoices');
+  String get roleCannotSell => _t('لا يبيع', 'Cannot sell');
+  String get roleHandlesCash =>
+      _t('يستلم ويدفع المبالغ', 'Receives and pays money');
+  String get roleNoCash => _t('لا يستلم ولا يدفع مبالغ', 'No cash handling');
+  String get roleSeesReports =>
+      _t('يرى التقارير المالية', 'Sees financial reports');
+  String get roleNoReports =>
+      _t('لا يرى التقارير المالية', 'No financial reports');
 }

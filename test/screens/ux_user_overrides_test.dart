@@ -75,4 +75,47 @@ void main() {
     expect(find.text('✓'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  // UX-1 U-02: picking a role shows what it allows.
+  testWidgets('role summary under the role picker', (tester) async {
+    tester.view.physicalSize = const Size(360, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      LanguageProvider(
+        langCode: 'ar',
+        onChangeLanguage: (_) async {},
+        child: const MaterialApp(
+          locale: Locale('ar'),
+          supportedLocales: [Locale('ar'), Locale('en')],
+          localizationsDelegates: [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: UserFormScreen(),
+        ),
+      ),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 60)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    // A new user starts on a default role, already summarised.
+    final summary = find.byKey(const ValueKey('role_summary'));
+    expect(summary, findsOneWidget);
+    final picker = find.byType(DropdownButtonFormField<String>);
+    await tester.ensureVisible(picker);
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownMenuItem<String>).last);
+    await tester.pumpAndSettle();
+    expect(summary, findsOneWidget);
+    expect(
+      find.descendant(of: summary, matching: find.byType(Text)),
+      findsNWidgets(3),
+    );
+  });
 }
