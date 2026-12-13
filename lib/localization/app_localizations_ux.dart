@@ -193,4 +193,9 @@ extension UxStrings on AppLocalizations {
 
   // Polish D-01
   String get newDocumentAction => _t('مستند جديد', 'New document');
+
+  // Batch 3 AC-03
+  String journalDifference(String amount) =>
+      _t('الفرق: ${AppLocalizations._iso(amount)}', 'Difference: $amount');
+  String get fillDifference => _t('إكمال الفرق', 'Fill difference');
 }
