@@ -8,6 +8,7 @@ import 'access/access_context.dart';
 import 'access/access_guard.dart';
 import 'access/audit_service.dart';
 import 'access/permission_registry.dart';
+import 'backup_service.dart';
 import 'cheque_service.dart';
 import 'installment_service.dart';
 
@@ -20,6 +21,7 @@ enum BusinessAlertType {
   booksNotClosed,
   overdueInstallments, // S2-12
   chequesDue, // S2-14
+  backupOverdue, // UX-1 X-09
 }
 
 /// One computed alert with the number of affected records.
@@ -61,7 +63,12 @@ class BusinessAlertsService {
     BusinessAlertType.overdueInstallments =>
       PermissionRegistry.reportsViewReceivables,
     BusinessAlertType.chequesDue => PermissionRegistry.chequesManage,
+    BusinessAlertType.backupOverdue => PermissionRegistry.backupCreate,
   };
+
+  /// UX-1 X-09: a backup older than this (or none, once there is data)
+  /// raises [BusinessAlertType.backupOverdue].
+  static const Duration backupMaxAge = Duration(days: 7);
 
   /// S2-R5: the credit-limit alert is recomputed at most this often per
   /// user (it needs one balance query per candidate customer).
@@ -262,6 +269,18 @@ class BusinessAlertsService {
           t,
           await ChequeService.instance.countDue(now: now),
         );
+      case BusinessAlertType.backupOverdue:
+        // Offline-only phone: losing it loses the data. Nothing to back up
+        // yet -> no alert (no nagging on a fresh install).
+        final hasData =
+            (await db.rawQuery(
+              'SELECT EXISTS(SELECT 1 FROM documents) AS e',
+            )).first['e'] ==
+            1;
+        if (!hasData) return null;
+        final last = await BackupService.getLastBackupTime();
+        if (last != null && now.difference(last) <= backupMaxAge) return null;
+        return BusinessAlert(t, 1, date: last);
     }
   }
 }

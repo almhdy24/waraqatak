@@ -518,6 +518,7 @@ class AppLocalizations {
     'booksNotClosed' => _t('إقفال الفترة', 'Period closing'),
     'overdueInstallments' => _t('أقساط متأخرة', 'Overdue installments'),
     'chequesDue' => _t('شيكات مستحقة', 'Cheques due'),
+    'backupOverdue' => _t('النسخ الاحتياطي', 'Backup'),
     _ => type,
   };
   String alertMessage(String type, String count, String date) => switch (type) {
@@ -549,6 +550,17 @@ class AppLocalizations {
       'شيكات حلّ تاريخ استحقاقها ولم تُحصَّل أو تُصرف: $count',
       'Cheques due and not cleared: $count',
     ),
+    // UX-1 X-09: [date] is the last backup, or the '—' fallback for none.
+    'backupOverdue' =>
+      date.isEmpty || date == '—'
+          ? _t(
+              'لا توجد نسخة احتياطية بعد. احفظ نسخة حتى لا تضيع بياناتك.',
+              'No backup yet. Back up so your data is not lost.',
+            )
+          : _t(
+              'آخر نسخة احتياطية: ${_iso(date)}. احفظ نسخة جديدة.',
+              'Last backup: $date. Make a new one.',
+            ),
     _ => count,
   };
 
