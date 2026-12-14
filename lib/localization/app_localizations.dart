@@ -3871,8 +3871,8 @@ class AppLocalizations {
   String get diagnosticsConsentTitle =>
       _t('المساهمة في تحسين التطبيق', 'Help Improve the App');
   String get diagnosticsConsentDesc => _t(
-    'إرسال بيانات استخدام وتقارير أعطال مجهولة، بدون مبالغ أو أسماء أو فواتير.',
-    'Share anonymous usage data and crash reports. Never includes amounts, names, or invoices.',
+    'إرسال بيانات استخدام وتقارير أعطال مجهولة، بدون مبالغ أو أسماء أو فواتير. عند التعطيل يتوقف الإرسال وتُحذف البيانات غير المرسلة.',
+    'Share anonymous usage data and crash reports. Never includes amounts, names, or invoices. Turning this off stops sending and deletes unsent data.',
   );
   String get consentDialogTitle =>
       _t('ساعدنا في تحسين ورقتك', 'Help us improve');
@@ -5343,7 +5343,7 @@ class AppLocalizations {
       _t('وفّر $amount ج.س', 'Save $amount SDG');
   String planDiscount(int percent) => _t('خصم $percent%', '$percent% off');
   String planMonthlyEquivalent(String amount) => _t(
-    'يعادل $amount ج.س شهريًا، يُدفع سنويًا',
+    'يعادل $amount ج.س شهرياً، يُدفع سنوياً',
     'Equivalent to $amount SDG/month, billed annually',
   );
 

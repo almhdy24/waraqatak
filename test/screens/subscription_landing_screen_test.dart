@@ -194,7 +194,7 @@ void main() {
       expect(find.text('180,000 ج.س'), findsOneWidget); // Crossed out price
       expect(find.text('وفّر 60,000 ج.س'), findsOneWidget);
       expect(find.text('خصم 33%'), findsOneWidget);
-      expect(find.text('يعادل 10,000 ج.س شهريًا، يُدفع سنويًا'), findsOneWidget);
+      expect(find.text('يعادل 10,000 ج.س شهرياً، يُدفع سنوياً'), findsOneWidget);
 
       // Other plans
       expect(find.text('70,000'), findsOneWidget);
