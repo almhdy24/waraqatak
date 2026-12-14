@@ -363,3 +363,16 @@ A document never commits without its journal entries. A posting bug blocks the s
 
 ## D-CI-1 CI runs tests only (2026-12-14)
 Owner decision: push/PR CI (`ci.yml`) runs analyze + tests only. The APK/AAB build job runs only on manual dispatch; official builds stay in `release.yml` (tag `v*`). Merges to main wait for "Analyze & Test" only. Also: DB work split — Codex (cx2) may do guard fixes, safety-net tests, verbatim migration moves, read-only query extraction; Claude does all document/payment/stock/journal write-path work and reviews every Codex diff.
+
+## D-DBPLAN-1 — Freeze the database boundary before moving code (2026-12-14)
+
+Use the corrected sequence in DB_REFACTOR_PLAN_REVIEW.md. The baseline is cd59fa7, schema 66. The guard reader follows resolved parts and also scans independent database files. It tracks issuance and delta context separately for each delegate. Keep exemptions at individual calls for legacy writes and at enclosing method plus source fingerprint for empty catches. The existing average-cost writes in migration, costing and edit code remain visible as exceptions. A future cleanup needs a separate accounting review. The reader is a structural source check and cannot resolve arbitrary dynamic dispatch or generated SQL.
+
+The historical fixtures come from running the creation and seed methods extracted from lib/database/database_helper.dart at 28b4ccb (v24), c60ddc4 (v25) and bcf5142 (v28) in isolated FFI databases. The dumps preserve user_version, sqlite_master DDL in creation order and seed rows. The test adds the same synthetic contact, product and opening movement before upgrade on each path. Only fresh v66 uses the current creator. Keep the older partial migration tests for their original scopes.
+
+The schema golden stores a fresh baseline, exact overrides common to the three upgrades, then exact overrides per starting version. ALTER TABLE appends columns and changes physical column IDs in index metadata. Historical journal and reference table DDL also has different formatting and column placement. Column definitions, key order and constraints are checked. The v57 and v58 grants copied from accounting.period_lock give role-template-manager two additional permissions on all three upgrades, accounts.opening_balances and accounting.year_end. Fresh v66 lacks both. Freeze this discrepancy for refactor detection. Review permission policy separately before changing either path. The post-open settings snapshot includes the receivables migration marker.
+
+Keep SQL and bound values strict. Capture actual reads through sqflite's logging factory and report planner differences with SQLite versions. These small synthetic cases establish query shape only. Device performance requires separate measurement.
+
+## D-DBPLAN-2 — Assert index names, not planner text (2026-12-14)
+EXPLAIN QUERY PLAN wording varies by SQLite release, for example bloom filters, temp b-trees, subquery numbering and COVERING. The query-plan golden still pins SQL, bindings and case coverage exactly. A required index list for the heaviest reads is asserted on every build. Other planner differences are reported for review. Upgrade overrides in the schema golden must also pass a semantic parity check against fresh v66, so a frozen override cannot hide a real divergence.
