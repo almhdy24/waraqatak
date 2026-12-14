@@ -490,18 +490,6 @@ class AnalyticsService {
     }
   }
 
-  /// Anonymous analytics install id for joining install -> trial -> activation server-side.
-  /// Null unless analytics is initialized AND the user consented (privacy: no id without consent).
-  String? get installIdForJoin {
-    try {
-      if (!_isInitialized || !_isDiagnosticsConsentGranted) return null;
-      final id = AlmHdyAnalytics.instance.installationId;
-      return id.isEmpty ? null : id;
-    } catch (_) {
-      return null;
-    }
-  }
-
   /// Sets user consent for both usage statistics and error reports.
   Future<void> setConsent(bool enabled) async {
     try {
