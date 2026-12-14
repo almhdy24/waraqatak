@@ -1,0 +1,365 @@
+{
+  "sqlite": "3.54.1",
+  "schema": 66,
+  "documents": [
+    {
+      "sql": "SELECT * FROM documents ORDER BY date DESC, id DESC LIMIT 50 OFFSET 0",
+      "args": [],
+      "details": [
+        "SCAN documents USING INDEX idx_documents_date"
+      ]
+    }
+  ],
+  "type": [
+    {
+      "sql": "SELECT * FROM documents WHERE type = ? ORDER BY date DESC, id DESC LIMIT 50 OFFSET 0",
+      "args": [
+        "invoice"
+      ],
+      "details": [
+        "SEARCH documents USING INDEX idx_documents_type_docnum_unique (type=?)",
+        "USE TEMP B-TREE FOR ORDER BY"
+      ]
+    }
+  ],
+  "date": [
+    {
+      "sql": "SELECT * FROM documents WHERE substr(date, 1, 10) >= ? AND substr(date, 1, 10) <= ? ORDER BY date DESC, id DESC LIMIT 50 OFFSET 0",
+      "args": [
+        "2026-03-01",
+        "2026-03-31"
+      ],
+      "details": [
+        "SCAN documents USING INDEX idx_documents_date"
+      ]
+    }
+  ],
+  "search": [
+    {
+      "sql": "SELECT * FROM documents WHERE (document_number LIKE ? OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(notes, 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ٱ', 'ا'), 'ة', 'ه'), 'ى', 'ي') LIKE ? OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(recipient_name, 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ٱ', 'ا'), 'ة', 'ه'), 'ى', 'ي') LIKE ? OR recipient_phone LIKE ? OR reference LIKE ? OR id IN (SELECT document_id FROM document_payments WHERE reference LIKE ?) OR contact_id IN (SELECT id FROM contacts WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(name, 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ٱ', 'ا'), 'ة', 'ه'), 'ى', 'ي') LIKE ? OR phone LIKE ?)) ORDER BY date DESC, id DESC LIMIT 50 OFFSET 0",
+      "args": [
+        "%احمد%",
+        "%احمد%",
+        "%احمد%",
+        "%احمد%",
+        "%احمد%",
+        "%احمد%",
+        "%احمد%",
+        "%احمد%"
+      ],
+      "details": [
+        "SCAN documents USING INDEX idx_documents_date",
+        "LIST SUBQUERY 1",
+        "SCAN document_payments",
+        "CREATE BLOOM FILTER",
+        "LIST SUBQUERY 2",
+        "SCAN contacts",
+        "CREATE BLOOM FILTER"
+      ]
+    }
+  ],
+  "filtered": [
+    {
+      "sql": "SELECT * FROM documents WHERE (document_number LIKE ? OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(notes, 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ٱ', 'ا'), 'ة', 'ه'), 'ى', 'ي') LIKE ? OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(recipient_name, 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ٱ', 'ا'), 'ة', 'ه'), 'ى', 'ي') LIKE ? OR recipient_phone LIKE ? OR reference LIKE ? OR id IN (SELECT document_id FROM document_payments WHERE reference LIKE ?) OR contact_id IN (SELECT id FROM contacts WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(name, 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ٱ', 'ا'), 'ة', 'ه'), 'ى', 'ي') LIKE ? OR phone LIKE ?)) AND type = ? AND type IN ('invoice', 'purchase') AND remaining > 0 AND status NOT IN ('paid', 'cancelled') AND substr(date, 1, 10) >= ? AND substr(date, 1, 10) <= ? ORDER BY date DESC, id DESC LIMIT 50 OFFSET 50",
+      "args": [
+        "%احمد%",
+        "%احمد%",
+        "%احمد%",
+        "%احمد%",
+        "%احمد%",
+        "%احمد%",
+        "%احمد%",
+        "%احمد%",
+        "invoice",
+        "2026-03-01",
+        "2026-03-31"
+      ],
+      "details": [
+        "SEARCH documents USING INDEX idx_documents_type_docnum_unique (type=?)",
+        "LIST SUBQUERY 1",
+        "SCAN document_payments",
+        "CREATE BLOOM FILTER",
+        "LIST SUBQUERY 2",
+        "SCAN contacts",
+        "CREATE BLOOM FILTER",
+        "USE TEMP B-TREE FOR ORDER BY"
+      ]
+    }
+  ],
+  "journal": [
+    {
+      "sql": "SELECT * FROM businesses LIMIT 1",
+      "args": null,
+      "details": [
+        "SCAN businesses"
+      ]
+    },
+    {
+      "sql": "SELECT name FROM sqlite_master WHERE type='table' AND name='accounts'",
+      "args": null,
+      "details": [
+        "SCAN sqlite_master"
+      ]
+    },
+    {
+      "sql": "SELECT * FROM accounts ORDER BY code",
+      "args": null,
+      "details": [
+        "SCAN accounts USING INDEX sqlite_autoindex_accounts_1"
+      ]
+    },
+    {
+      "sql": "SELECT DISTINCT currency_code FROM documents",
+      "args": null,
+      "details": [
+        "SCAN documents",
+        "USE TEMP B-TREE FOR DISTINCT"
+      ]
+    },
+    {
+      "sql": "      SELECT \n        e.id as entry_id,\n        e.entry_no,\n        e.effective_date,\n        e.source_type,\n        e.source_id,\n        e.memo,\n        e.settlement_kind,\n        l.id as line_id,\n        l.account_code,\n        l.debit_minor,\n        l.credit_minor,\n        l.contact_id\n      FROM journal_entries e\n      LEFT JOIN journal_lines l ON e.id = l.entry_id\n      ORDER BY e.effective_date ASC, e.id ASC, l.id ASC\n    ",
+      "args": null,
+      "details": [
+        "SCAN e USING INDEX idx_journal_entries_date",
+        "SEARCH l USING INDEX idx_journal_lines_entry (entry_id=?) LEFT-JOIN"
+      ]
+    }
+  ],
+  "derived": [
+    {
+      "sql": "SELECT * FROM documents ORDER BY date ASC, id ASC",
+      "args": null,
+      "details": [
+        "SCAN documents USING INDEX idx_documents_date"
+      ]
+    },
+    {
+      "sql": "SELECT * FROM document_items",
+      "args": null,
+      "details": [
+        "SCAN document_items"
+      ]
+    },
+    {
+      "sql": "SELECT * FROM products",
+      "args": null,
+      "details": [
+        "SCAN products"
+      ]
+    },
+    {
+      "sql": "SELECT * FROM stock_movements ORDER BY date ASC, id ASC",
+      "args": null,
+      "details": [
+        "SCAN stock_movements USING INDEX idx_stock_movements_date"
+      ]
+    },
+    {
+      "sql": "SELECT * FROM document_payments ORDER BY date ASC, id ASC",
+      "args": null,
+      "details": [
+        "SCAN document_payments USING INDEX idx_document_payments_date"
+      ]
+    }
+  ],
+  "balances": [
+    {
+      "sql": "      SELECT\n        c.id AS contact_id,\n        c.name,\n        c.phone,\n        d.currency_code,\n        COALESCE(SUM(d.total), 0)     AS total_amount,\n        COALESCE(SUM(d.paid), 0)      AS total_paid,\n        COALESCE(SUM(d.remaining), 0) AS outstanding,\n        COUNT(d.id)                   AS doc_count\n      FROM contacts c\n      LEFT JOIN documents d ON d.contact_id = c.id\n        AND d.type = ?\n        AND d.status NOT IN ('draft', 'cancelled')\n      WHERE c.type = ?\n      GROUP BY c.id, d.currency_code\n      ORDER BY outstanding DESC, c.name\n    ",
+      "args": [
+        "invoice",
+        "customer"
+      ],
+      "details": [
+        "SCAN c",
+        "SEARCH d USING INDEX idx_documents_contact (contact_id=?) LEFT-JOIN",
+        "USE TEMP B-TREE FOR GROUP BY",
+        "USE TEMP B-TREE FOR ORDER BY"
+      ]
+    }
+  ],
+  "outstanding": [
+    {
+      "sql": "      SELECT COALESCE(SUM(remaining), 0) AS outstanding\n      FROM documents\n      WHERE contact_id = ? AND type = ? AND status NOT IN ('draft', 'cancelled') AND currency_code = ?\n    ",
+      "args": [
+        1,
+        "invoice",
+        "SDG"
+      ],
+      "details": [
+        "SEARCH documents USING INDEX idx_documents_contact (contact_id=?)"
+      ]
+    }
+  ],
+  "stock": [
+    {
+      "sql": "      SELECT sm.*, p.name AS product_name, p.unit AS product_unit,\n             d.document_number AS reference_document_number,\n             d.type AS reference_document_type\n      FROM stock_movements sm\n      LEFT JOIN products p ON sm.product_id = p.id\n      LEFT JOIN documents d ON sm.reference_document_id = d.id\n      WHERE sm.product_id = ?\n      ORDER BY sm.date DESC, sm.id DESC\n    ",
+      "args": [
+        1
+      ],
+      "details": [
+        "SEARCH sm USING INDEX idx_stock_movements_product (product_id=?)",
+        "SEARCH p USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+        "SEARCH d USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+        "USE TEMP B-TREE FOR ORDER BY"
+      ]
+    }
+  ],
+  "stockPage": [
+    {
+      "sql": "      SELECT sm.*, p.name AS product_name, p.unit AS product_unit,\n             d.document_number AS reference_document_number,\n             d.type AS reference_document_type\n      FROM stock_movements sm\n      LEFT JOIN products p ON sm.product_id = p.id\n      LEFT JOIN documents d ON sm.reference_document_id = d.id\n      WHERE sm.product_id = ? AND sm.date >= ? AND sm.date <= ?\n      ORDER BY sm.date DESC, sm.id DESC\n      LIMIT ? OFFSET ?\n    ",
+      "args": [
+        1,
+        "2026-03-01T00:00:00.000",
+        "2026-03-31T00:00:00.000",
+        100,
+        0
+      ],
+      "details": [
+        "SEARCH sm USING INDEX idx_stock_movements_product (product_id=?)",
+        "SEARCH p USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+        "SEARCH d USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+        "USE TEMP B-TREE FOR ORDER BY"
+      ]
+    }
+  ],
+  "period": [
+    {
+      "sql": "SELECT value FROM app_settings WHERE key = ? LIMIT 1",
+      "args": [
+        "returns_in_reports_enabled"
+      ],
+      "details": [
+        "SEARCH app_settings USING INDEX sqlite_autoindex_app_settings_1 (key=?)"
+      ]
+    },
+    {
+      "sql": "      SELECT\n        currency_code,\n        COALESCE(SUM(CASE WHEN type = 'invoice' AND COALESCE(equity_kind, '') != 'opening' THEN total\n           ELSE 0 END), 0) AS sales,\n        COALESCE(SUM(CASE WHEN type = 'purchase' AND COALESCE(equity_kind, '') != 'opening' THEN total\n           ELSE 0 END), 0) AS purchases\n      FROM documents\n      WHERE status NOT IN ('draft', 'cancelled')\n        AND date >= ? AND date <= ?\n      GROUP BY currency_code\n    ",
+      "args": [
+        "2026-03-01T00:00:00.000",
+        "2026-03-31T00:00:00.000"
+      ],
+      "details": [
+        "SEARCH documents USING INDEX idx_documents_date (date>? AND date<?)",
+        "USE TEMP B-TREE FOR GROUP BY"
+      ]
+    },
+    {
+      "sql": "      SELECT\n        d.currency_code,\n        COALESCE(SUM(CASE WHEN d.type = 'invoice'  THEN dp.amount ELSE 0 END), 0) AS paymentsIn,\n        COALESCE(SUM(CASE WHEN d.type = 'purchase' THEN dp.amount ELSE 0 END), 0) AS paymentsOut\n      FROM document_payments dp\n      JOIN documents d ON d.id = dp.document_id\n      WHERE d.status != 'cancelled'\n        AND dp.date >= ? AND dp.date <= ?\n        AND ((dp.receipt_document_id IS NULL OR dp.receipt_document_id NOT IN (SELECT id FROM documents WHERE type IN ('sales_return', 'purchase_return'))) AND (dp.payment_origin IS NULL OR dp.payment_origin NOT IN ('deposit_applied', 'deposit_reversal')))\n      GROUP BY d.currency_code\n    ",
+      "args": [
+        "2026-03-01T00:00:00.000",
+        "2026-03-31T00:00:00.000"
+      ],
+      "details": [
+        "SEARCH dp USING INDEX idx_document_payments_date (date>? AND date<?)",
+        "LIST SUBQUERY 1",
+        "SEARCH documents USING COVERING INDEX idx_documents_type_docnum_unique (type=?)",
+        "CREATE BLOOM FILTER",
+        "SEARCH d USING INTEGER PRIMARY KEY (rowid=?)",
+        "USE TEMP B-TREE FOR GROUP BY"
+      ]
+    },
+    {
+      "sql": "      SELECT\n        currency_code,\n        COALESCE(SUM(CASE WHEN type = 'purchase_return' THEN paid ELSE 0 END), 0) AS standaloneIn,\n        COALESCE(SUM(CASE WHEN type = 'sales_return' THEN paid ELSE 0 END), 0) AS standaloneOut\n      FROM documents\n      WHERE status NOT IN ('draft', 'cancelled')\n        AND type IN ('sales_return', 'purchase_return')\n        AND paid > 0\n        AND date >= ? AND date <= ?\n      GROUP BY currency_code\n    ",
+      "args": [
+        "2026-03-01T00:00:00.000",
+        "2026-03-31T00:00:00.000"
+      ],
+      "details": [
+        "SEARCH documents USING INDEX idx_documents_type_docnum_unique (type=?)",
+        "USE TEMP B-TREE FOR GROUP BY"
+      ]
+    },
+    {
+      "sql": "      SELECT\n        currency_code,\n        COALESCE(SUM(CASE WHEN type = 'payment_receipt' THEN paid ELSE 0 END), 0) AS standaloneIn,\n        COALESCE(SUM(CASE WHEN type = 'expense_voucher' THEN paid ELSE 0 END), 0) AS standaloneOut\n      FROM documents\n      WHERE status NOT IN ('draft', 'cancelled')\n        AND type IN ('payment_receipt', 'expense_voucher')\n        AND id NOT IN (\n          SELECT DISTINCT receipt_document_id\n          FROM document_payments\n          WHERE receipt_document_id IS NOT NULL\n        )\n        AND date >= ? AND date <= ?\n      GROUP BY currency_code\n    ",
+      "args": [
+        "2026-03-01T00:00:00.000",
+        "2026-03-31T00:00:00.000"
+      ],
+      "details": [
+        "SEARCH documents USING INDEX idx_documents_type_docnum_unique (type=?)",
+        "LIST SUBQUERY 1",
+        "SEARCH document_payments USING COVERING INDEX idx_document_payments_receipt (receipt_document_id>?)",
+        "CREATE BLOOM FILTER",
+        "USE TEMP B-TREE FOR GROUP BY"
+      ]
+    },
+    {
+      "sql": "      SELECT\n        currency_code,\n        COALESCE(SUM(CASE WHEN type = 'invoice'  THEN remaining ELSE 0 END), 0) AS customerOutstanding,\n        COALESCE(SUM(CASE WHEN type = 'purchase' THEN remaining ELSE 0 END), 0) AS supplierPayable\n      FROM documents\n      WHERE status NOT IN ('draft', 'cancelled')\n      GROUP BY currency_code\n    ",
+      "args": null,
+      "details": [
+        "SCAN documents",
+        "USE TEMP B-TREE FOR GROUP BY"
+      ]
+    },
+    {
+      "sql": "SELECT * FROM businesses LIMIT 1",
+      "args": null,
+      "details": [
+        "SCAN businesses"
+      ]
+    },
+    {
+      "sql": "      SELECT\n        COUNT(*) AS totalProducts,\n        COALESCE(SUM(CASE WHEN stock_quantity <= 0 THEN 1 ELSE 0 END), 0) AS outOfStock,\n        COALESCE(SUM(CASE WHEN min_stock > 0 AND stock_quantity > 0 AND stock_quantity <= min_stock THEN 1 ELSE 0 END), 0) AS lowStock\n      FROM products\n      WHERE type = 'product' AND is_active = 1\n    ",
+      "args": null,
+      "details": [
+        "SCAN products"
+      ]
+    }
+  ],
+  "refund": [
+    {
+      "sql": "SELECT * FROM audit_log WHERE entity_type = 'document' AND entity_id = ? AND action = 'document_refund_status' ORDER BY id DESC LIMIT 1",
+      "args": [
+        1
+      ],
+      "details": [
+        "SEARCH audit_log USING INDEX idx_audit_log_action (action=?)"
+      ]
+    }
+  ],
+  "audit": [
+    {
+      "sql": "SELECT * FROM audit_log WHERE entity_type = ? AND entity_id = ? ORDER BY timestamp DESC LIMIT 200",
+      "args": [
+        "document",
+        1
+      ],
+      "details": [
+        "SCAN audit_log USING INDEX idx_audit_log_timestamp"
+      ]
+    }
+  ],
+  "defaultWarehouse": [
+    {
+      "sql": "SELECT stock_quantity FROM products WHERE id = ?",
+      "args": [
+        1
+      ],
+      "details": [
+        "SEARCH products USING INTEGER PRIMARY KEY (rowid=?)"
+      ]
+    },
+    {
+      "sql": "SELECT COALESCE(SUM(quantity), 0) AS q FROM stock_movements WHERE product_id = ? AND warehouse_id IS NOT NULL AND warehouse_id != ?",
+      "args": [
+        1,
+        1
+      ],
+      "details": [
+        "SEARCH stock_movements USING INDEX idx_stock_movements_product (product_id=?)"
+      ]
+    }
+  ],
+  "warehouse": [
+    {
+      "sql": "SELECT COALESCE(SUM(quantity), 0) AS q FROM stock_movements WHERE product_id = ? AND warehouse_id = ?",
+      "args": [
+        1,
+        2
+      ],
+      "details": [
+        "SEARCH stock_movements USING INDEX idx_stock_movements_warehouse (warehouse_id=? AND product_id=?)"
+      ]
+    }
+  ]
+}

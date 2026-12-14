@@ -1,4 +1,5 @@
 import 'dart:io';
+import '_db_sources.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -98,48 +99,7 @@ void main() {
     test(
       'Guard (c): No stock availability check (< stock or stock < ...) exists outside authoritative validator',
       () {
-        final violatingLines = <String>[];
-
-        // Allowlist for informational UI warnings and display reads that do NOT validate/gate transactions
-        final allowlist = <String, String>{
-          'lib/screens/invoice_screen.dart':
-              'Informational non-blocking warning snackbar for low stock',
-          'lib/services/pos_cart.dart':
-              'In-memory cart validation against product.stockQuantity before dispatch',
-          'lib/database/database_helper.dart':
-              'Authoritative validator _assertSaleStockAvailable and purchase cancellation reversal checks',
-        };
-
-        for (final file in libDir.listSync(recursive: true).whereType<File>()) {
-          if (!file.path.endsWith('.dart')) continue;
-          final normalized = file.path.replaceAll('\\', '/');
-          if (allowlist.containsKey(normalized)) continue;
-
-          final lines = file.readAsLinesSync();
-          for (int i = 0; i < lines.length; i++) {
-            final line = lines[i];
-            if ((line.contains('stock_quantity') ||
-                    line.contains('stockQuantity')) &&
-                (line.contains('<') ||
-                    line.contains('>') ||
-                    line.contains('<=') ||
-                    line.contains('>='))) {
-              // Check if this is an availability check
-              if (line.contains('effectiveBase') ||
-                  line.contains('effectiveQty') ||
-                  line.contains('required')) {
-                violatingLines.add('$normalized:${i + 1}: $line');
-              }
-            }
-          }
-        }
-
-        expect(
-          violatingLines,
-          isEmpty,
-          reason:
-              'Stock availability checks must strictly reside in authoritative validator _assertSaleStockAvailable:\n${violatingLines.join('\n')}',
-        );
+        guardAvailability(DbSources());
       },
     );
 
