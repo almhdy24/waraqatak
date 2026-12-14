@@ -52,7 +52,7 @@ class MainActivity : FlutterActivity() {
                     } catch (e: Exception) {
                         reply(null)
                     } finally {
-                        try { client.endConnection() } catch (_: Exception) {}
+                        try { client.endConnection() } catch (e: Exception) {}
                     }
                 }
 
