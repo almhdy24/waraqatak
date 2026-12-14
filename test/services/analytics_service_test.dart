@@ -293,6 +293,47 @@ void main() {
       await pumpEventQueue();
       expect(pa.isEnabled, isTrue);
     });
+
+    test('product analytics v2 gets nothing while the session is locked',
+        () async {
+      final pa = ProductAnalytics.instance;
+      late PaUploader up;
+      pa.configureForTesting(
+        uploader: () => up = PaUploader(
+          store: PaMemoryStore(),
+          endpoint: Uri.parse('https://example.invalid/e'),
+          projectKey: 'ak_test_key_1234567890',
+          clientFactory: () =>
+              MockClient((_) async => http.Response('', 503)),
+        ),
+        meta: {
+          'app_version': '1.5.0',
+          'build': '33',
+          'locale': 'en',
+          'device_class': 'phone',
+          'os': 'android',
+          'os_version': '14',
+        },
+        referrer: () => null,
+      );
+      addTearDown(pa.resetForTesting);
+      addTearDown(
+        () => SessionManager.instance.setMultiUserEnabledForTesting(false),
+      );
+      AnalyticsService.instance.setProjectKeyForTesting('ak_live_test_key');
+      await AnalyticsService.instance.initialize();
+      await pumpEventQueue();
+      expect(pa.isEnabled, isTrue);
+      final before = up.length;
+
+      SessionManager.instance.setMultiUserEnabledForTesting(true);
+      SessionManager.instance.lock();
+      AnalyticsService.instance.track(AnalyticsEvent.reportOpened, {
+        'report': 'sales',
+      });
+      AnalyticsService.instance.recordError(Exception('locked'));
+      expect(up.length, before);
+    });
   });
 
   group('AnalyticsService error reporting channel', () {

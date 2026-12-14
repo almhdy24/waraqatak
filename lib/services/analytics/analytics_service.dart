@@ -589,7 +589,8 @@ class AnalyticsService {
   /// Tracks an allowlisted event with strict validation.
   /// Fire-and-forget; never awaited by callers.
   void track(AnalyticsEvent event, [Map<String, dynamic>? properties]) {
-    if (_isDiagnosticsConsentGranted) {
+    // v2 follows the legacy multi-user rule: nothing while the session is locked.
+    if (_isDiagnosticsConsentGranted && !SessionManager.instance.isLocked) {
       PaLegacyBridge.forward(event.eventName, properties);
     }
     if (!_isDiagnosticsConsentGranted || !_isInitialized) return;
@@ -612,7 +613,7 @@ class AnalyticsService {
   /// Records an observed application error/crash with deep sanitization.
   /// Deduplicates repeated errors, caps session reports at 20, and never throws.
   void recordError(dynamic error, [StackTrace? stackTrace, String? context]) {
-    if (_isDiagnosticsConsentGranted) {
+    if (_isDiagnosticsConsentGranted && !SessionManager.instance.isLocked) {
       ProductAnalytics.instance.error('unknown');
     }
     if (!_isDiagnosticsConsentGranted || !_isInitialized) return;
