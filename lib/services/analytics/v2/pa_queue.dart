@@ -358,12 +358,12 @@ class PaUploader {
       if (json is Map) results = json['results'];
     } catch (_) {}
     final statuses = List<String?>.filled(batch.length, null);
-    if (results is List) {
+    if (results is List && results.isNotEmpty) {
       for (var i = 0; i < results.length && i < batch.length; i++) {
         final r = results[i];
         if (r is Map) statuses[i] = r['status'] as String?;
       }
-    } else if (results is Map) {
+    } else if (results is Map && results.isNotEmpty) {
       results.forEach((k, v) {
         final i = int.tryParse('$k');
         if (i != null && i >= 0 && i < batch.length && v is Map) {
@@ -371,7 +371,8 @@ class PaUploader {
         }
       });
     } else {
-      // No per-event results: the whole batch is acknowledged.
+      // No or empty results (older server, or a debug/test batch the server
+      // ignored): the whole batch is acknowledged.
       _queue.removeWhere(batch.contains);
       _batchCap = PaContract.maxBatchEvents;
       return PaUploadStatus.sent;

@@ -314,6 +314,39 @@ void main() {
       },
     );
 
+    test('ignored debug batch (empty results) is acknowledged once', () async {
+      final s = _Server(
+        (events) => http.Response(
+          jsonEncode({
+            'accepted': 0,
+            'duplicates': 0,
+            'results': [],
+            'ignored': events.length,
+          }),
+          200,
+        ),
+      );
+      final up = _uploader(s);
+      up.enqueue(_event('session_start'));
+      up.enqueue(_event('session_start'));
+      expect(await up.flush(), PaUploadStatus.sent);
+      expect(up.length, 0);
+      expect(s.batches, hasLength(1));
+    });
+
+    test('deferred events are dropped after the attempt cap', () async {
+      var now = DateTime.now();
+      final s = _Server((_) => _results(['deferred']));
+      final up = _uploader(s, clock: () => now);
+      up.enqueue(_event('session_start', at: now));
+      for (var i = 0; i < PaUploader.maxAttempts; i++) {
+        await up.flush();
+        now = now.add(const Duration(minutes: 2));
+      }
+      expect(up.length, 0);
+      expect(s.batches, hasLength(PaUploader.maxAttempts));
+    });
+
     test('batches hold at most 50 events', () async {
       final s = _Server(
         (events) => _results(List.filled(events.length, 'accepted')),
@@ -473,6 +506,17 @@ void main() {
       pa.error('network');
       expect(server.batches.length, before);
       expect(pa.isEnabled, isFalse);
+    });
+
+    test('opt-out while starting never ends up enabled', () async {
+      final starting = pa.enable();
+      await pa.disable();
+      await starting;
+      expect(pa.isEnabled, isFalse);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(ProductAnalytics.kInstallId), isNull);
+      await pa.enable();
+      expect(pa.isEnabled, isTrue, reason: 'a later opt-in still starts');
     });
 
     test('a new opt-in is a new install', () async {

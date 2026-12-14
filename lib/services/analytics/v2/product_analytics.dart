@@ -176,6 +176,9 @@ class ProductAnalytics with WidgetsBindingObserver {
     _enabling = true;
     final epoch = ++_epoch;
     try {
+      // Let a running opt-out finish wiping storage before a new install id.
+      await _pendingDisable;
+      if (epoch != _epoch) return;
       final PaUploader up;
       if (_uploaderFactory != null) {
         up = _uploaderFactory!();
@@ -199,6 +202,7 @@ class ProductAnalytics with WidgetsBindingObserver {
         installId = _uuid();
         await prefs.setString(kInstallId, installId);
       }
+      if (epoch != _epoch) return;
       _prefs = prefs;
       _uploader = up;
       _meta = {...meta, 'install_id': installId!};
@@ -225,9 +229,17 @@ class ProductAnalytics with WidgetsBindingObserver {
 
   /// Opt-out: stops everything and deletes unsent events, the pending
   /// session, milestones and the install id (a later opt-in is a new install).
-  Future<void> disable() async {
+  Future<void>? _pendingDisable;
+
+  Future<void> disable() {
     final up = _uploader;
     _resetMemory();
+    final f = _wipe(up);
+    _pendingDisable = f;
+    return f;
+  }
+
+  Future<void> _wipe(PaUploader? up) async {
     try {
       if (up != null) {
         await up.clear();
@@ -253,6 +265,7 @@ class ProductAnalytics with WidgetsBindingObserver {
     _epoch++;
     if (_enabled) WidgetsBinding.instance.removeObserver(this);
     _enabled = false;
+    _enabling = false;
     _flushTimer?.cancel();
     _flushTimer = null;
     _uploader = null;
