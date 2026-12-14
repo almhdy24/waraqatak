@@ -511,6 +511,9 @@ class AnalyticsService {
           await initialize();
         } else {
           await _sink.optIn();
+          // Legacy stayed initialized through the opt-out; v2 was stopped,
+          // so restart it now instead of on the next app start.
+          unawaited(ProductAnalytics.instance.enable());
         }
       }
       await AppDiagnosticsService.instance.onConsentChanged(enabled);

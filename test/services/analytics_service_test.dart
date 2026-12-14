@@ -1,8 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:warqatek/core/analytics/analytics_config.dart';
 import 'package:warqatek/services/access/session_manager.dart';
 import 'package:warqatek/services/analytics/analytics_service.dart';
+import 'package:warqatek/services/analytics/v2/pa_queue.dart';
+import 'package:warqatek/services/analytics/v2/product_analytics.dart';
 
 class FakeAnalyticsSink implements AnalyticsSink {
   bool isInitialized = false;
@@ -253,6 +257,41 @@ void main() {
 
       AnalyticsService.instance.track(AnalyticsEvent.stocktakeFinalized);
       expect(fakeSink.trackedEvents.length, equals(1));
+    });
+
+    test('opting back in restarts product analytics v2 in the same session',
+        () async {
+      final pa = ProductAnalytics.instance;
+      pa.configureForTesting(
+        uploader: () => PaUploader(
+          store: PaMemoryStore(),
+          endpoint: Uri.parse('https://example.invalid/e'),
+          projectKey: 'ak_test_key_1234567890',
+          clientFactory: () =>
+              MockClient((_) async => http.Response('', 503)),
+        ),
+        meta: {
+          'app_version': '1.5.0',
+          'build': '33',
+          'locale': 'en',
+          'device_class': 'phone',
+          'os': 'android',
+          'os_version': '14',
+        },
+        referrer: () => null,
+      );
+      addTearDown(pa.resetForTesting);
+      AnalyticsService.instance.setProjectKeyForTesting('ak_live_test_key');
+      await AnalyticsService.instance.initialize();
+      await pumpEventQueue();
+      expect(pa.isEnabled, isTrue);
+
+      await AnalyticsService.instance.setConsent(false);
+      expect(pa.isEnabled, isFalse);
+
+      await AnalyticsService.instance.setConsent(true);
+      await pumpEventQueue();
+      expect(pa.isEnabled, isTrue);
     });
   });
 
