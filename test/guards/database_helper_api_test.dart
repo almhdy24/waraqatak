@@ -7,7 +7,8 @@ String snapshot(String source) {
       Tokens(source)
           .members()
           .where((m) => m.owner == 'DatabaseHelper' && !m.name.startsWith('_'))
-          .map((m) => m.signature)
+          // dart format adds or drops trailing commas when a line wraps.
+          .map((m) => m.signature.replaceAll(RegExp(r' , (?=[)}\]])'), ' '))
           .toList()
         ..sort();
   return '${api.join('\n')}\n';
@@ -39,6 +40,17 @@ void main() {
         reason: change.key,
       );
     }
+  });
+  test('reformatting a signature keeps the snapshot', () {
+    expect(
+      snapshot(
+        source.replaceFirst(
+          'Future<Contact?> getContactById(int id)',
+          'Future<Contact?> getContactById(\n    int id,\n  )',
+        ),
+      ),
+      expected,
+    );
   });
   test('a body can move behind a delegate', () {
     expect(
