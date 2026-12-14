@@ -256,6 +256,27 @@ void guardEdit(DbSources db) {
         .startsWith('Future < int > deleteDocument ('),
     'Missing delete',
   );
+  // Service members outside the database library that reach the stock
+  // writer. The edit path must not call them, whatever the context.
+  final services = <(String, String)>{};
+  for (final path in db.allPaths) {
+    if (db.library.contains(path)) continue;
+    final source = db.files[path]?.source ?? File(path).readAsStringSync();
+    if (!source.contains('StockLedger')) continue;
+    final f = db.files[path] ?? Tokens(source);
+    for (final m in f.members()) {
+      for (var i = m.body; i < m.end; i++) {
+        if (f.at(i, 'StockLedger . record')) {
+          services.add((m.owner, m.name));
+          break;
+        }
+      }
+    }
+  }
+  check(
+    services.contains(('InventoryCostingService', 'onStockAdjusted')),
+    'Service writer discovery',
+  );
   // A delegate reached on the draft path must be checked again if an
   // issued document can reach it. Only the delta routine sets inDelta.
   final visited = <(String, bool, bool, bool)>{};
@@ -282,6 +303,11 @@ void guardEdit(DbSources db) {
       final call = t[i];
       if (call == 'record' && t[i - 2] == 'StockLedger') {
         throw StateError('$name bypasses stock writer');
+      }
+      if (i + 2 < m.end &&
+          t[i + 1] == '.' &&
+          services.contains((call, t[i + 2]))) {
+        throw StateError('$name bypasses stock writer via $call');
       }
       if (!db.methods.containsKey(call)) continue;
       var next = i + 1;
@@ -481,8 +507,9 @@ void guardWriters(DbSources db) {
   for (final path in db.allPaths) {
     if (path == restore) continue;
     final source = db.files[path]?.source ?? File(path).readAsStringSync();
-    if (path != ledger)
+    if (path != ledger) {
       check(!quantitySql.hasMatch(source), 'Stock quantity SQL $path');
+    }
     if (!db.files.containsKey(path) &&
         !RegExp(
           'stock_movements|stock_quantity|average_cost',

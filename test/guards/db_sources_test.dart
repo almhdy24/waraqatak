@@ -2,6 +2,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import '_db_sources.dart';
 
+// Each negative fixture must fail for its own reason, not any StateError.
+Matcher fails(String reason) => throwsA(
+  isA<StateError>().having((e) => e.message, 'message', contains(reason)),
+);
+
 void main() {
   final db = DbSources();
   final h = db.files[helper]!.source;
@@ -26,18 +31,18 @@ void main() {
     ).allMatches(h).map((m) => Uri.parse(helper).resolve(m[1]!).path);
     expect(db.library, unorderedEquals({helper, ...parts}));
     expect(db.files.keys, unorderedEquals({...paths, ...parts}));
-    expect(() => filesOnly(['lib/database']), throwsStateError);
+    expect(() => filesOnly(['lib/database']), fails('lib/database'));
   });
   test('missing, duplicate and comment-only targets fail', () {
     expect(
       () => guardEdit(
         changed(h.replaceFirst('Future<void> $delta(', 'Future<void> other(')),
       ),
-      throwsStateError,
+      fails('Missing or ambiguous $delta'),
     );
     expect(
       () => guardEdit(changed('$h Future<void> $delta() async {}')),
-      throwsStateError,
+      fails('Missing or ambiguous $delta'),
     );
     expect(
       () => guardEdit(
@@ -45,7 +50,7 @@ void main() {
           h.replaceFirst('await $delta(', '/* await $delta( */ await other('),
         ),
       ),
-      throwsStateError,
+      fails('Missing first issuance or issued edit movement'),
     );
   });
   test('reordering and delegating through a part preserve issuance context', () {
@@ -72,12 +77,24 @@ void main() {
       () => guardEdit(
         fixture(source.replaceFirst(condition, 'delegate(); $condition')),
       ),
-      throwsStateError,
+      fails('Unguarded movement in delegate'),
     );
     expect(
       () =>
           guardEdit(changed(inject('void nested(){ StockLedger.record(); }'))),
-      throwsStateError,
+      fails('updateDocumentWithItems bypasses stock writer'),
+    );
+  });
+  test('the edit path cannot reach the writer through a service', () {
+    expect(
+      () => guardEdit(
+        changed(inject('InventoryCostingService.onStockAdjusted(txn);')),
+      ),
+      fails('bypasses stock writer via InventoryCostingService'),
+    );
+    expect(
+      () => guardEdit(changed(inject('WarehouseService.transfer(txn);'))),
+      fails('bypasses stock writer via WarehouseService'),
     );
   });
   test('new part, unreferenced file and helper cannot introduce writes', () {
@@ -89,7 +106,7 @@ void main() {
           extra: "part of '../database_helper.dart'; $bad",
         }),
       ),
-      throwsStateError,
+      fails('nested/new.dart:bad:'),
     );
     expect(
       () => guardWriters(
@@ -98,11 +115,11 @@ void main() {
               "void bad()=>txn.rawUpdate('UPDATE products SET average_cost=0');",
         }),
       ),
-      throwsStateError,
+      fails('Raw stock SQL $extra'),
     );
     expect(
       () => guardWriters(changed('$h void bad()=>StockLedger.record();')),
-      throwsStateError,
+      fails('$helper record'),
     );
     expect(
       () => guardWriters(
@@ -113,7 +130,7 @@ void main() {
           ),
         ),
       ),
-      throwsStateError,
+      fails('Stock sites'),
     );
   });
   test('legacy insert is exact and stocktake cannot lose its writer', () {
@@ -126,7 +143,7 @@ void main() {
           ),
         ),
       ),
-      throwsStateError,
+      fails('Stock sites'),
     );
     final index = h.lastIndexOf('await StockLedger.record(');
     expect(
@@ -135,7 +152,7 @@ void main() {
           h.replaceFirst('await StockLedger.record(', 'await other(', index),
         ),
       ),
-      throwsStateError,
+      fails('Stock sites'),
     );
     expect(
       () => guardWriters(
@@ -143,7 +160,7 @@ void main() {
           extra: "void bad()=>txn.update('products', {'stock_quantity':0});",
         }),
       ),
-      throwsStateError,
+      fails('nested/new.dart:bad:'),
     );
   });
   test('derived availability cannot be copied', () {
@@ -153,7 +170,7 @@ void main() {
           extra: 'bool bad()=>requiredBaseQty -\navailableStock > 0;',
         }),
       ),
-      throwsStateError,
+      fails('Copied availability: $extra'),
     );
   });
   test('same count with a substituted catch fails', () {
@@ -165,7 +182,7 @@ void main() {
       () => guardCatches(
         changed('$replaced void bad(){try{}catch(e,s){/* empty */}}'),
       ),
-      throwsStateError,
+      fails('Empty catches'),
     );
   });
   test('records, named args, nested comments and interpolation', () {
