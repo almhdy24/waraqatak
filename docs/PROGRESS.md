@@ -221,5 +221,5 @@ Resumable checklist (tick + commit after each step):
 - [x] B3 sessions/first_open/referrer mapping, lifecycle flush (39c810c)
 - [x] B4 milestones/flows/features/friction call sites (39c810c; legacy bridge + print/share/search/empty/invoice validation/business setup)
 - [x] B5 Settings toggle wording (ar/en): existing toggle reused, description now says opt-out deletes unsent data
-- [ ] B6 docs/ANALYTICS.md + Data Safety notes in DECISIONS
+- [x] B6 docs/ANALYTICS.md + Data Safety notes in DECISIONS (D-AN2-1..10)
 - [ ] V analyze, guards, tests, play compliance, CI green
