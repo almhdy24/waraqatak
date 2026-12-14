@@ -128,9 +128,7 @@ void main() {
       expect(msg, contains('أود الاشتراك في باقة ورقتك برو (Waraqatak Pro):'));
       expect(msg, contains('باقة سنة كاملة (1 سنة)'));
       expect(msg, contains('120,000 ج.س'));
-      expect(msg, contains('وفر 60,000 ج.س'));
-      expect(msg, contains('خصم 33%'));
-      expect(msg, contains('10,000 ج.س شهرياً'));
+      expect(msg, contains('60,000 ج.س مقارنةً بالاشتراك الشهري'));
       expect(msg, contains('DEVICE-ABC-999'));
       expect(msg, contains('ورقتك | Waraqatak By Elmahdi Dev'));
       expect(msg, contains('يرجى تزويدي ببيانات الدفع ومفتاح التفعيل'));
@@ -194,16 +192,16 @@ void main() {
       expect(find.text('العرض الأفضل · الأكثر توفيراً'), findsOneWidget);
       expect(find.text('120,000'), findsOneWidget);
       expect(find.text('180,000 ج.س'), findsOneWidget); // Crossed out price
-      expect(find.text('وفر 60,000 ج.س'), findsOneWidget);
+      expect(find.text('وفّر 60,000 ج.س'), findsOneWidget);
       expect(find.text('خصم 33%'), findsOneWidget);
-      expect(find.text('يعادل 10,000 ج.س / شهرياً فقط'), findsOneWidget);
+      expect(find.text('يعادل 10,000 ج.س شهرياً، يُدفع سنوياً'), findsOneWidget);
 
       // Other plans
       expect(find.text('70,000'), findsOneWidget);
-      expect(find.text('وفر 20,000 ج.س'), findsOneWidget);
+      expect(find.text('وفّر 20,000 ج.س'), findsOneWidget);
 
       expect(find.text('40,000'), findsOneWidget);
-      expect(find.text('وفر 5,000 ج.س'), findsOneWidget);
+      expect(find.text('وفّر 5,000 ج.س'), findsOneWidget);
 
       expect(find.text('15,000'), findsOneWidget);
 

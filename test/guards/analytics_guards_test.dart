@@ -92,6 +92,8 @@ void main() {
           'backupCreated',
           'backupRestored',
           'paywallViewed',
+          'featureUsed',
+          'trialStarted',
           'activationStarted',
           'activationResult',
           'multiUserEnabled',
@@ -200,6 +202,31 @@ void main() {
         isEmpty,
         reason:
             'Analytics calls must be fire-and-forget and never awaited:\n${violatingCalls.join('\n')}',
+      );
+    });
+
+    // Guard 6: analytics identifiers never reach the licensing server
+    // (would link "anonymous" analytics to a device/license key).
+    test('Guard 6: No analytics install id in licensing requests', () {
+      final offenders = <String>[];
+      for (final file in libDir.listSync(recursive: true).whereType<File>()) {
+        if (!file.path.endsWith('.dart')) continue;
+        final normalized = file.path.replaceAll('\\', '/');
+        final content = file.readAsStringSync();
+        final buildsLicensingRequest =
+            content.contains('ActivateLicenseRequest') ||
+            content.contains('TrialClaimRequest');
+        if (content.contains('installIdForJoin') ||
+            (buildsLicensingRequest &&
+                RegExp(r'\binstallId\s*:').hasMatch(content))) {
+          offenders.add(normalized);
+        }
+      }
+      expect(
+        offenders,
+        isEmpty,
+        reason:
+            'Licensing requests must not carry analytics ids:\n${offenders.join('\n')}',
       );
     });
   });

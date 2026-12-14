@@ -9,6 +9,7 @@ import '../access/session_manager.dart';
 import '../app_diagnostics_service.dart';
 import '../license_service.dart';
 import 'error_sanitizer.dart';
+import 'v2/product_analytics.dart';
 
 /// Strictly allowlisted analytics events for Waraqatak.
 enum AnalyticsEvent {
@@ -29,6 +30,8 @@ enum AnalyticsEvent {
   paywallViewed('paywall_viewed'),
   activationStarted('activation_started'),
   activationResult('activation_result'),
+  trialStarted('trial_started'),
+  featureUsed('feature_used'),
   multiUserEnabled('multi_user_enabled'),
   migrationResult('migration_result'),
   errorCaught('error_caught'),
@@ -51,6 +54,7 @@ abstract class AnalyticsSink {
     String? storagePath,
     int? maxQueueSize,
     bool debug = false,
+    bool autoFirstOpen = false,
   });
 
   void track(String event, {Map<String, dynamic>? properties});
@@ -76,6 +80,7 @@ class AlmHdyAnalyticsSink implements AnalyticsSink {
     String? storagePath,
     int? maxQueueSize,
     bool debug = false,
+    bool autoFirstOpen = false,
   }) async {
     await AlmHdyAnalytics.instance.initialize(
       projectKey: projectKey,
@@ -88,6 +93,9 @@ class AlmHdyAnalyticsSink implements AnalyticsSink {
       storagePath: storagePath,
       maxQueueSize: maxQueueSize,
       debug: debug,
+      autoFirstOpen: autoFirstOpen,
+      // Legacy endpoint keeps main's (SDK 1.2.0) wire format exactly.
+      envelopeExtras: false,
     );
   }
 
@@ -218,6 +226,16 @@ class AnalyticsService {
     'cloud_backup',
     'advanced_reports',
     'bulk_pricing',
+    'general',
+  };
+  static const Set<String> _allowedFeatureNames = {
+    'multi_user',
+    'cloud_backup',
+    'advanced_reports',
+    'bulk_pricing',
+    'pdf_share',
+    'csv_export',
+    'stocktake',
     'general',
   };
   static const Set<String> _allowedActivationReasons = {
@@ -374,7 +392,8 @@ class AnalyticsService {
       final legacyDiagVal = prefs.getBool(_kLegacyDiagnosticConsentKey);
 
       final bool isUsageTrue = legacyUsageVal == true;
-      final bool isErrorTrue = legacyErrorVal == true ||
+      final bool isErrorTrue =
+          legacyErrorVal == true ||
           (legacyErrorVal == null && legacyDiagVal == true);
 
       final bool newConsent = isUsageTrue && isErrorTrue;
@@ -407,8 +426,13 @@ class AnalyticsService {
       if (!_isDiagnosticsConsentGranted) {
         _isInitialized = false;
         await _sink.optOut();
+        await ProductAnalytics.instance.disable();
         return;
       }
+
+      // Product analytics v2 has its own ingest key; independent of the
+      // legacy key below but behind the same consent.
+      unawaited(ProductAnalytics.instance.enable());
 
       // 2. Read project key from AnalyticsConfig (or testing override)
       final key = _testProjectKey ?? AnalyticsConfig.projectKey;
@@ -452,6 +476,10 @@ class AnalyticsService {
         storagePath: storagePath,
         maxQueueSize: maxQueueSize ?? AnalyticsConfig.defaultMaxQueueSize,
         debug: kDebugMode,
+        // Legacy stream never sends first_open: it would carry the raw Play
+        // install referrer and fire once for every existing install on update.
+        // Product analytics v2 owns first_open (mapped labels only).
+        autoFirstOpen: false,
       );
 
       _isInitialized = true;
@@ -477,11 +505,15 @@ class AnalyticsService {
         await prefs.remove(_kPendingMigrationToKey);
         await prefs.remove(_kPendingMigrationOkKey);
         await _sink.optOut();
+        await ProductAnalytics.instance.disable();
       } else {
         if (!_isInitialized) {
           await initialize();
         } else {
           await _sink.optIn();
+          // Legacy stayed initialized through the opt-out; v2 was stopped,
+          // so restart it now instead of on the next app start.
+          unawaited(ProductAnalytics.instance.enable());
         }
       }
       await AppDiagnosticsService.instance.onConsentChanged(enabled);
@@ -557,6 +589,10 @@ class AnalyticsService {
   /// Tracks an allowlisted event with strict validation.
   /// Fire-and-forget; never awaited by callers.
   void track(AnalyticsEvent event, [Map<String, dynamic>? properties]) {
+    // v2 follows the legacy multi-user rule: nothing while the session is locked.
+    if (_isDiagnosticsConsentGranted && !SessionManager.instance.isLocked) {
+      PaLegacyBridge.forward(event.eventName, properties);
+    }
     if (!_isDiagnosticsConsentGranted || !_isInitialized) return;
 
     // Drop all events if multi-user session is currently locked
@@ -576,11 +612,10 @@ class AnalyticsService {
 
   /// Records an observed application error/crash with deep sanitization.
   /// Deduplicates repeated errors, caps session reports at 20, and never throws.
-  void recordError(
-    dynamic error, [
-    StackTrace? stackTrace,
-    String? context,
-  ]) {
+  void recordError(dynamic error, [StackTrace? stackTrace, String? context]) {
+    if (_isDiagnosticsConsentGranted && !SessionManager.instance.isLocked) {
+      ProductAnalytics.instance.error('unknown');
+    }
     if (!_isDiagnosticsConsentGranted || !_isInitialized) return;
 
     // Drop all error reports if multi-user session is currently locked
@@ -688,6 +723,7 @@ class AnalyticsService {
       case AnalyticsEvent.backupCreated:
       case AnalyticsEvent.backupRestored:
       case AnalyticsEvent.paywallViewed:
+      case AnalyticsEvent.featureUsed:
       case AnalyticsEvent.activationResult:
       case AnalyticsEvent.multiUserEnabled:
       case AnalyticsEvent.migrationResult:
@@ -696,6 +732,7 @@ class AnalyticsService {
         return true;
       case AnalyticsEvent.stocktakeFinalized:
       case AnalyticsEvent.activationStarted:
+      case AnalyticsEvent.trialStarted:
         return false;
     }
   }
@@ -771,6 +808,14 @@ class AnalyticsService {
       case AnalyticsEvent.paywallViewed:
         if (key == 'feature' && _allowedPaywallFeatures.contains(val)) return;
         break;
+
+      case AnalyticsEvent.featureUsed:
+        // Feature NAMES only (allowlisted) — never amounts, customers or products.
+        if (key == 'feature' && _allowedFeatureNames.contains(val)) return;
+        break;
+
+      case AnalyticsEvent.trialStarted:
+        throw ArgumentError('trial_started accepts no properties.');
 
       case AnalyticsEvent.activationStarted:
         throw ArgumentError('activation_started accepts no properties.');

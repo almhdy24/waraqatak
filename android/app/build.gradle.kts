@@ -96,3 +96,9 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Google Play Install Referrer 2.2 (Google Maven, google() repo; not on Maven Central).
+    // Read by product analytics v2 behind try/catch; safe to fail.
+    implementation("com.android.installreferrer:installreferrer:2.2")
+}

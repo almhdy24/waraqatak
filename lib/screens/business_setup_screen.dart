@@ -14,6 +14,7 @@ import '../widgets/app_icons.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/responsive.dart';
 import '../utils/number_input.dart';
+import '../services/analytics/v2/product_analytics.dart';
 
 class BusinessSetupScreen extends StatefulWidget {
   const BusinessSetupScreen({super.key});
@@ -73,8 +74,10 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
           _phoneController.text = business.phone;
           _addressController.text = business.address;
           _emailController.text = business.email ?? '';
-          _taxRateController.text =
-              NumberInput.formatForInput(business.taxRate, maxDecimals: 2);
+          _taxRateController.text = NumberInput.formatForInput(
+            business.taxRate,
+            maxDecimals: 2,
+          );
           _logoPath = business.logoPath;
           _currencyCode = business.currencyCode;
         }
@@ -167,7 +170,8 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
             logoPath: _logoPath,
             currencyCode: _currencyCode,
             taxRate:
-                NumberInput.parse(_taxRateController.text) ?? _existing!.taxRate,
+                NumberInput.parse(_taxRateController.text) ??
+                _existing!.taxRate,
           )
         : Business(
             name: _nameController.text.trim(),
@@ -196,6 +200,8 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
       } else {
         await DatabaseHelper.instance.updateBusiness(business);
       }
+      ProductAnalytics.instance.milestone(PaMilestone.onboardingDone);
+      ProductAnalytics.instance.flowCompleted(const ['onboarding']);
       if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {
@@ -469,8 +475,8 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                           helperText: _hasRates
                               ? l10n.currencyChangeBlockedByRates
                               : (_isCurrencyLocked
-                                  ? l10n.currencyLockedNote
-                                  : l10n.currencyInitialWarningNote),
+                                    ? l10n.currencyLockedNote
+                                    : l10n.currencyInitialWarningNote),
                           helperMaxLines: 2,
                           border: const OutlineInputBorder(),
                         ),
@@ -502,9 +508,7 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                             ).colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        trailing: Icon(
-                          AppIcons.chevronForward(context),
-                        ),
+                        trailing: Icon(AppIcons.chevronForward(context)),
                         onTap: () async {
                           await Navigator.push(
                             context,
@@ -539,9 +543,7 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                             ).colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        trailing: Icon(
-                          AppIcons.chevronForward(context),
-                        ),
+                        trailing: Icon(AppIcons.chevronForward(context)),
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(

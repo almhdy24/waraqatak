@@ -14,12 +14,16 @@ class ActivateLicenseRequest {
   /// Target product slug (optional).
   final String? product;
 
+  /// Anonymous analytics install id (optional; only when the user consented).
+  final String? installId;
+
   const ActivateLicenseRequest({
     required this.licenseKey,
     required this.machineId,
     this.deviceName,
     this.deviceModel,
     this.product,
+    this.installId,
   });
 
   Map<String, dynamic> toJson() => {
@@ -28,6 +32,7 @@ class ActivateLicenseRequest {
         if (deviceName != null) 'device_name': deviceName,
         if (deviceModel != null) 'device_model': deviceModel,
         if (product != null) 'product': product,
+        if (installId != null) 'install_id': installId,
       };
 }
 
@@ -207,11 +212,15 @@ class TrialClaimRequest {
   final String? deviceName;
   final String? deviceModel;
 
+  /// Anonymous analytics install id (optional; only when the user consented).
+  final String? installId;
+
   const TrialClaimRequest({
     required this.product,
     required this.machineId,
     this.deviceName,
     this.deviceModel,
+    this.installId,
   });
 
   Map<String, dynamic> toJson() => {
@@ -219,6 +228,7 @@ class TrialClaimRequest {
         'machine_id': machineId,
         if (deviceName != null) 'device_name': deviceName,
         if (deviceModel != null) 'device_model': deviceModel,
+        if (installId != null) 'install_id': installId,
       };
 }
 

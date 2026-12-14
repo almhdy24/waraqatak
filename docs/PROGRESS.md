@@ -214,3 +214,25 @@
 - Mutation checks on real lib files, all reverted, each made its guard fail for the expected reason: a service map insert, a split raw INSERT literal, a DAO average_cost update, an extra StockLedger.record in H, an empty catch in H, an unguarded movement in the edit path and the same movement through a helper delegate. The new service-bypass fixture fails on the Codex reader.
 - Green, run one file at a time: db_sources, document_edit_guard, single_stock_writer_guard, architecture_guards, swallowed_catch_guard, database_helper_api, both hardcoded-text guards, schema_equivalence, query_plan_snapshot and both invariants suites. `dart analyze` reports no issues.
 - Known limits: the guards are structural only. Table names held in variables or dynamic dispatch are not resolved. Swallowed-catch coverage is limited to database and accounting files, as before. The v24/v25/v28 fixture provenance commits exist at the right dbVersion, but the table-by-table extraction was not re-derived.
+## Analytics SDK phase (feat/analytics-sdk)
+- Phase 0 recon DONE: see docs/RECON_ANALYTICS.md.
+- Phase 5 DONE: vendored SDK 1.3.0, first_open + install referrer (Kotlin channel + gradle dep), install_id on trial/activation (consent-gated), new events; dart analyze clean on changed files; Play guard OK. CI must run flutter tests (guards + fakes updated).
+
+## Analytics SDK phase (feat/analytics-sdk)
+- Phase 0 recon DONE: see docs/RECON_ANALYTICS.md.
+- Phase 5 DONE: vendored SDK 1.3.0, first_open + install referrer (Kotlin channel + gradle dep), install_id on trial/activation (consent-gated), new events; dart analyze clean on changed files; Play guard OK. CI must run flutter tests (guards + fakes updated).
+
+## ANALYTICS-2 (branch feat/analytics-v2, worktree ~/projects/waraqatak-analytics)
+Resumable checklist (tick + commit after each step):
+- [x] 0a Review license_service.dart change in 0c88a01 (kept, see D-AN2-0a)
+- [x] 0b ad796e9 cherry-picked (Play guard OK, subscription test + hardcoded guard green) (D-AN2-0b)
+- [x] A docs/ANALYTICS_AUDIT.md
+- [x] B1 v2 core: event contract/registries, queue, transport, per-event outcomes, opt-out clears queue (lib/services/analytics/v2/) 39c810c; test/services/product_analytics_v2_test.dart 21/21
+- [x] B2 screen tracking: observer+registry (39c810c); guard test/guards/analytics_screen_registry_guard_test.dart, observer widget test test/services/product_analytics_screens_test.dart
+- [x] B3 sessions/first_open/referrer mapping, lifecycle flush (39c810c)
+- [x] B4 milestones/flows/features/friction call sites (39c810c; legacy bridge + print/share/search/empty/invoice validation/business setup)
+- [x] B5 Settings toggle wording (ar/en): existing toggle reused, description now says opt-out deletes unsent data
+- [x] B6 docs/ANALYTICS.md + Data Safety notes in DECISIONS (D-AN2-1..10)
+- [x] V local: dart analyze clean; play compliance OK; one at a time green: product_analytics_v2 (24), product_analytics_screens (7), analytics_screen_registry_guard (4), analytics_service/settings/instrumentation/guards, analytics_notice, swallowed_catch, screen_policy, architecture, hardcoded_text, localization_lint, subscription_landing. Mutation: keeping acked events fails 3 uploader tests. CI: ci.yml was invalid since b7d86b7 (duplicate workflow_dispatch, fixed D-AN2-10); first full CI run on 0a45-era docs commit 49208903258 green; see final row for the head run.
+- Needs real device: Android release number via device channel, install referrer mapping on a Play install, route detection on all screens, lifecycle grace (share/print/camera), battery/data. Needs server: dedicated v2 project + ingest key, PA_INGEST_KEY in release.yml.
+- CI green at head: runs 49212580900 (code) and 49236317243 (0696107). ANALYTICS-2 DONE.

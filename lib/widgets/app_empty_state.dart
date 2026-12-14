@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'app_design_tokens.dart';
+import '../services/analytics/v2/product_analytics.dart';
 
 /// Standard, calm empty state widget presenting clear guidance
 /// and optional primary action.
@@ -25,6 +26,7 @@ class AppEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    ProductAnalytics.instance.emptyStateSeen();
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final color = iconColor ?? cs.primary;
@@ -46,9 +48,7 @@ class AppEmptyState extends StatelessWidget {
                 color: color.withValues(alpha: 0.08),
                 shape: BoxShape.circle,
               ),
-              child: Center(
-                child: Icon(icon, size: 38, color: color),
-              ),
+              child: Center(child: Icon(icon, size: 38, color: color)),
             ),
             const SizedBox(height: AppDesignTokens.space20),
             Text(
@@ -74,11 +74,18 @@ class AppEmptyState extends StatelessWidget {
               const SizedBox(height: AppDesignTokens.space24),
               FilledButton.icon(
                 onPressed: onAction,
-                icon: actionIcon != null ? Icon(actionIcon, size: 18) : const SizedBox.shrink(),
+                icon: actionIcon != null
+                    ? Icon(actionIcon, size: 18)
+                    : const SizedBox.shrink(),
                 label: Text(actionLabel!),
                 style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: AppDesignTokens.br12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppDesignTokens.br12,
+                  ),
                 ),
               ),
             ],

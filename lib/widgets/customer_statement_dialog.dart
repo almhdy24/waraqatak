@@ -18,6 +18,7 @@ import 'app_date_picker.dart';
 import 'app_snackbar.dart';
 import 'app_status_colors.dart';
 import 'pro_upgrade_sheet.dart';
+import '../services/analytics/v2/product_analytics.dart';
 
 enum StatementPeriodPreset { thisMonth, last7Days, allTime, custom }
 
@@ -216,6 +217,7 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
         onLayout: (format) async => bytes,
         name: '${safeFileName(baseName)}.pdf',
       );
+      ProductAnalytics.instance.feature(PaFeature.print);
     } catch (e) {
       if (!mounted) return;
       AppSnackBar.show(
@@ -395,7 +397,9 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: AppStatusColors.bg(context, AppStatus.warning),
-                    border: Border.all(color: AppStatusColors.border(context, AppStatus.warning)),
+                    border: Border.all(
+                      color: AppStatusColors.border(context, AppStatus.warning),
+                    ),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
@@ -412,7 +416,10 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: AppStatusColors.fg(context, AppStatus.warning),
+                            color: AppStatusColors.fg(
+                              context,
+                              AppStatus.warning,
+                            ),
                           ),
                         ),
                       ),
@@ -452,7 +459,10 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
                             label: l10n.totalPaid,
                             value: _numFmt.format(_statement!.totalPaid),
                             symbol: _statement!.currencySymbol,
-                            color: AppStatusColors.fg(context, AppStatus.success),
+                            color: AppStatusColors.fg(
+                              context,
+                              AppStatus.success,
+                            ),
                           ),
                           _statItem(
                             label: l10n.closingBalance,
@@ -460,7 +470,10 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
                             symbol: _statement!.currencySymbol,
                             color: _statement!.closingBalance > 0
                                 ? Theme.of(context).colorScheme.error
-                                : AppStatusColors.fg(context, AppStatus.success),
+                                : AppStatusColors.fg(
+                                    context,
+                                    AppStatus.success,
+                                  ),
                             isBold: true,
                           ),
                         ],
@@ -539,7 +552,13 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
   }) {
     return Column(
       children: [
-        Text(label, style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
         const SizedBox(height: 2),
         Text(
           '$value $symbol',
