@@ -4,10 +4,10 @@ class AppConstants {
   static const String appId = 'com.elmahdi.waraqatak';
 
   /// Semantic version of the application.
-  static const String appVersion = '1.5.0';
+  static const String appVersion = '1.6.0';
 
   /// Monotonically increasing build number.
-  static const int appBuild = 33;
+  static const int appBuild = 34;
 
   /// Short display name of the developer / publisher.
   static const String developerName = 'Elmahdi Abdallh';

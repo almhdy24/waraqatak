@@ -1,5 +1,8 @@
-What's new in 1.5.0:
-• Returns/credit notes, credit limits, expense categories, customer deposits, installments, cheques, cash shifts, stocktake approval, alerts, price history.
-• Accounting: chart of accounts, manual entries, bank reconciliation, equity, opening balances, year-end closing, VAT return, cash flow, fixed assets, budgets, accountant export.
-• Warehouses, batches/expiry, FIFO view, attachments, orders, employees, contact import.
-• Risky new options are off by default.
+What's new in 1.6.0:
+• New home screen: new-invoice button, quick tiles, alerts badge.
+• Less typing: default payment method, customer picker with recents, receive payment from the customer page, remembered filters.
+• Tablet layouts and a two-pane POS.
+• One-line accounting effect on documents; safer cancel and year-end confirmations.
+• Share always produces a PDF.
+• Anonymous usage statistics are optional and off until you agree.
+• Clearer Arabic wording; amounts no longer cut off.

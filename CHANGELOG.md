@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-14
+
+- **Wording:** clearer Arabic wording across the app.
+- **Home screen:** redesigned, with a new-invoice button, quick tiles and an alerts badge.
+- **Less typing:** default/last payment method, customer picker with recents and inline add, receive payment from the customer page, half-amount chip, remembered filters, date on invoices.
+- **Tablets:** master-detail layouts from 840 dp, side-by-side reconciliation, two-pane POS.
+- **Accounting clarity:** one-line accounting effect on documents; safer cancel and year-end confirmations.
+- **Share:** always produces a PDF.
+- **Privacy:** anonymous usage statistics are optional and off until the user agrees.
+- **Fixes:** amounts no longer cut off on cards; cart sheet scrolls on phones.
+
 ## [1.5.0] - 2026-12-12
 
 Database schema v38 → v66 (steps v39–v66, each additive and idempotent). New options that change behaviour are **off by default**: warehouses, FIFO valuation view, blocking at the credit limit (default warns), required cash shift for quick sales, stocktake approval, returns netted in reports.
