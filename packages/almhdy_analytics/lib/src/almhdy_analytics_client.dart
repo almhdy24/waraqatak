@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'event_payload.dart';
@@ -43,6 +45,22 @@ class AlmHdyAnalytics {
   bool _isOptedOut = false;
   int _backoffSeconds = 1;
   File? _bufferFile;
+
+  // v1.3.0 state
+  Duration _maxEventAge = const Duration(days: 7); // matches server late-event window
+  DateTime _nextAttemptAt = DateTime.fromMillisecondsSinceEpoch(0);
+  Timer? _persistTimer;
+  bool _firstOpenSent = false;
+  String? _locale;
+  int? _tzOffsetMin;
+  String? _deviceClass;
+  bool _flagDebugBuilds = true;
+  bool _envelopeExtras = true;
+  final Map<String, dynamic> _superProps = {};
+  final Map<String, Stopwatch> _timings = {};
+  _LifecycleObserver? _observer;
+  static const MethodChannel _referrerChannel =
+      MethodChannel('almhdy_analytics/install_referrer');
 
   static const List<String> _piiKeys = [
     'password',
@@ -99,6 +117,12 @@ class AlmHdyAnalytics {
     Duration? flushInterval,
     String? storagePath,
     bool debug = false,
+    Duration? maxEventAge,
+    String? deviceClass,
+    bool flagDebugBuilds = true,
+    bool autoFirstOpen = false,
+    bool flushOnBackground = true,
+    bool envelopeExtras = true,
   }) async {
     _projectKey = projectKey.trim();
     if (endpoint != null && endpoint.isNotEmpty) _endpoint = endpoint;
@@ -119,10 +143,29 @@ class AlmHdyAnalytics {
     if (maxQueueSize != null && maxQueueSize > 0) _maxQueueSize = maxQueueSize;
     if (flushInterval != null) _flushInterval = flushInterval;
     _debug = debug;
+    if (maxEventAge != null && maxEventAge > Duration.zero) {
+      _maxEventAge = maxEventAge;
+    }
+    _deviceClass = deviceClass;
+    _flagDebugBuilds = flagDebugBuilds;
+    // false = 1.2.0 wire format: no sent_at/locale/tz_offset_min/device_class/debug.
+    _envelopeExtras = envelopeExtras;
+    _tzOffsetMin = DateTime.now().timeZoneOffset.inMinutes;
+    try {
+      final l = WidgetsBinding.instance.platformDispatcher.locale;
+      _locale = l.countryCode != null && l.countryCode!.isNotEmpty
+          ? '${l.languageCode}_${l.countryCode}'
+          : l.languageCode;
+    } catch (_) {}
 
     await _initStorage(storagePath);
+    _dropExpired();
+    if (flushOnBackground) _attachLifecycle();
     if (_queue.isNotEmpty) {
       _startTimer();
+    }
+    if (autoFirstOpen) {
+      unawaited(trackFirstOpen());
     }
     _log('AlmHdyAnalytics initialized for platform: $_platform');
   }
@@ -177,27 +220,30 @@ class AlmHdyAnalytics {
     try {
       final path = await _resolveStoragePath(customPath);
       _bufferFile = File(path);
-      if (await _bufferFile!.exists()) {
-        final content = await _bufferFile!.readAsString();
-        if (content.isNotEmpty) {
-          final decoded = jsonDecode(content) as Map<String, dynamic>;
-          _installationId = decoded['installation_id'] as String? ?? '';
-          _userPseudoId = decoded['user_pseudo_id'] as String?;
-          _isOptedOut = decoded['opted_out'] as bool? ?? false;
+      final decoded = await _readStateFile(_bufferFile!) ??
+          await _readStateFile(File('$path.tmp'));
+      if (decoded != null) {
+        _installationId = decoded['installation_id'] as String? ?? '';
+        _userPseudoId = decoded['user_pseudo_id'] as String?;
+        _isOptedOut = decoded['opted_out'] as bool? ?? false;
+        _firstOpenSent = decoded['first_open_sent'] as bool? ?? false;
 
-          final savedEvents = decoded['queue'] as List<dynamic>?;
-          if (savedEvents != null) {
-            for (final item in savedEvents) {
-              if (item is Map<String, dynamic>) {
-                _queue.add(AlmHdyEvent.fromJson(item));
+        final savedEvents = decoded['queue'] as List<dynamic>?;
+        if (savedEvents != null) {
+          for (final item in savedEvents) {
+            if (item is Map) {
+              try {
+                _queue.add(AlmHdyEvent.fromJson(Map<String, dynamic>.from(item)));
+              } catch (_) {
+                // skip a single bad record instead of losing the whole queue
               }
             }
-            if (_queue.length > _maxQueueSize) {
-              final excess = _queue.length - _maxQueueSize;
-              _queue.removeRange(0, excess);
-              _log(
-                  'Offline buffer exceeded maxQueueSize ($_maxQueueSize). Evicted $excess oldest events on load.');
-            }
+          }
+          if (_queue.length > _maxQueueSize) {
+            final excess = _queue.length - _maxQueueSize;
+            _queue.removeRange(0, excess);
+            _log(
+                'Offline buffer exceeded maxQueueSize ($_maxQueueSize). Evicted $excess oldest events on load.');
           }
         }
       }
@@ -207,22 +253,63 @@ class AlmHdyAnalytics {
 
     if (_installationId.isEmpty) {
       _installationId = _generateUuid('inst_');
-      await _persistState();
+      await _persistNow();
     }
   }
 
+  /// Returns the decoded state or null when the file is missing/corrupt.
+  Future<Map<String, dynamic>?> _readStateFile(File f) async {
+    try {
+      if (!await f.exists()) return null;
+      final content = await f.readAsString();
+      if (content.isEmpty) return null;
+      final d = jsonDecode(content);
+      return d is Map ? Map<String, dynamic>.from(d) : null;
+    } catch (e) {
+      _log('State file unreadable (${f.path}): $e');
+      return null;
+    }
+  }
+
+  /// Debounced persist: coalesces bursts of events into one disk write (battery/IO friendly).
   Future<void> _persistState() async {
-    if (_bufferFile == null) return;
+    _persistTimer ??= Timer(const Duration(milliseconds: 800), () {
+      _persistTimer = null;
+      unawaited(_persistNow());
+    });
+  }
+
+  /// Atomic write: temp file + rename, so a kill mid-write never corrupts the queue.
+  Future<void> _persistNow() async {
+    final f = _bufferFile;
+    if (f == null) return;
+    _persistTimer?.cancel();
+    _persistTimer = null;
     try {
       final map = {
         'installation_id': _installationId,
         'user_pseudo_id': _userPseudoId,
         'opted_out': _isOptedOut,
+        'first_open_sent': _firstOpenSent,
         'queue': _queue.map((e) => e.toJson()).toList(),
       };
-      await _bufferFile!.writeAsString(jsonEncode(map), flush: true);
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(jsonEncode(map), flush: true);
+      await tmp.rename(f.path);
     } catch (e) {
       _log('Failed to persist offline buffer: $e');
+    }
+  }
+
+  void _dropExpired() {
+    final cutoff = DateTime.now().toUtc().subtract(_maxEventAge);
+    final before = _queue.length;
+    _queue.removeWhere((e) {
+      final t = DateTime.tryParse(e.timestamp);
+      return t != null && t.isBefore(cutoff);
+    });
+    if (_queue.length != before) {
+      _log('Dropped ${before - _queue.length} expired event(s)');
     }
   }
 
@@ -292,7 +379,7 @@ class AlmHdyAnalytics {
     _isOptedOut = true;
     _stopTimer();
     _queue.clear();
-    await _persistState();
+    await _persistNow();
     _log('User opted out of telemetry');
 
     try {
@@ -329,7 +416,7 @@ class AlmHdyAnalytics {
   /// Re-enable telemetry after previous opt-out.
   Future<void> optIn() async {
     _isOptedOut = false;
-    await _persistState();
+    await _persistNow();
     _log('User opted back in to telemetry');
   }
 
@@ -360,7 +447,7 @@ class AlmHdyAnalytics {
     final cleanEvent = event.trim();
     if (cleanEvent.isEmpty) return;
 
-    final sanitizedProps = _sanitizeProperties(properties);
+    final sanitizedProps = _sanitizeProperties({..._superProps, ...?properties});
     final ev = AlmHdyEvent(
       eventId: _generateUuid('ev_'),
       event: cleanEvent.length > 64 ? cleanEvent.substring(0, 64) : cleanEvent,
@@ -374,6 +461,10 @@ class AlmHdyAnalytics {
       sessionId: _sessionManager.sessionId,
       userPseudoId: _userPseudoId,
       properties: sanitizedProps,
+      locale: _envelopeExtras ? _locale : null,
+      tzOffsetMin: _envelopeExtras ? _tzOffsetMin : null,
+      deviceClass: _envelopeExtras ? _deviceClass : null,
+      debug: _envelopeExtras && _flagDebugBuilds && kDebugMode,
     );
 
     if (_queue.length >= _maxQueueSize) {
@@ -404,50 +495,61 @@ class AlmHdyAnalytics {
     track('screen_view', properties: props);
   }
 
-  /// Flushes queued events immediately to the ingestion endpoint.
-  Future<void> flush() async {
+  /// Flushes queued events to the ingestion endpoint. [force] ignores the backoff window
+  /// (used when the app goes to background).
+  Future<void> flush({bool force = false}) async {
     if (_isFlushing || _isOptedOut || _queue.isEmpty) {
       if (_queue.isEmpty) _stopTimer();
       return;
     }
+    if (!force && DateTime.now().isBefore(_nextAttemptAt)) return;
     _isFlushing = true;
+    _dropExpired();
+    if (_queue.isEmpty) {
+      _isFlushing = false;
+      _stopTimer();
+      return;
+    }
 
     final batch = _queue.take(_batchSize).toList();
-    final payload = {'events': batch.map((e) => e.toJson()).toList()};
+    final sentAt = DateTime.now().toUtc().toIso8601String();
+    final payload = {
+      'events': batch
+          .map((e) => {...e.toJson(), if (_envelopeExtras) 'sent_at': sentAt})
+          .toList()
+    };
 
     try {
+      final headers = {
+        'Content-Type': 'application/json',
+        'X-Project-Key': _projectKey,
+        'X-Client-Version': _appVersion,
+      };
       final client = httpClient;
-      final res = client != null
-          ? await client.post(
-              Uri.parse(_endpoint),
-              headers: {
-                'Content-Type': 'application/json',
-                'X-Project-Key': _projectKey,
-                'X-Client-Version': _appVersion,
-              },
-              body: jsonEncode(payload),
-            )
-          : await http.post(
-              Uri.parse(_endpoint),
-              headers: {
-                'Content-Type': 'application/json',
-                'X-Project-Key': _projectKey,
-                'X-Client-Version': _appVersion,
-              },
-              body: jsonEncode(payload),
-            );
+      final res = await (client != null
+              ? client.post(Uri.parse(_endpoint),
+                  headers: headers, body: jsonEncode(payload))
+              : http.post(Uri.parse(_endpoint),
+                  headers: headers, body: jsonEncode(payload)))
+          .timeout(const Duration(seconds: 20));
 
       if (res.statusCode >= 200 && res.statusCode < 300) {
         _queue.removeRange(0, batch.length);
         _backoffSeconds = 1;
+        _nextAttemptAt = DateTime.fromMillisecondsSinceEpoch(0);
         _log('Flushed ${batch.length} events successfully');
-        await _persistState();
+        await _persistNow();
 
         if (_queue.length >= _batchSize) {
           _isFlushing = false;
           unawaited(flush());
           return;
         }
+      } else if (const {400, 413, 422}.contains(res.statusCode)) {
+        // Non-retryable: dropping avoids a poison batch blocking the queue forever.
+        _queue.removeRange(0, batch.length);
+        _log('Dropped ${batch.length} events rejected with HTTP ${res.statusCode}');
+        await _persistNow();
       } else {
         _handleFailure(res.statusCode);
       }
@@ -464,9 +566,13 @@ class AlmHdyAnalytics {
     }
   }
 
+  /// Exponential backoff with ±25 % jitter, capped at 15 minutes.
   void _handleFailure(int? statusCode) {
-    _backoffSeconds = min(_backoffSeconds * 2, 60);
-    _log('Backing off flush for $_backoffSeconds seconds');
+    _backoffSeconds = min(_backoffSeconds * 2, 900);
+    final jitter = 0.75 + Random().nextDouble() * 0.5;
+    _nextAttemptAt = DateTime.now()
+        .add(Duration(milliseconds: (_backoffSeconds * 1000 * jitter).round()));
+    _log('Backing off flush for ~$_backoffSeconds seconds');
   }
 
   Map<String, dynamic> _sanitizeProperties(Map<String, dynamic>? props) {
@@ -519,8 +625,117 @@ class AlmHdyAnalytics {
     }
   }
 
+  // ───────────────────────── v1.3.0 additions ─────────────────────────
+
+  /// Properties attached to every subsequent event (still PII-sanitized).
+  void setSuperProperties(Map<String, dynamic> props) {
+    _superProps.addAll(_sanitizeProperties(props));
+  }
+
+  void clearSuperProperties() => _superProps.clear();
+
+  /// Alias of [setSuperProperties] for per-user traits (kept anonymous; no PII keys).
+  void setUserProperties(Map<String, dynamic> props) => setSuperProperties(props);
+
+  /// Starts a named timer; pair with [endTiming].
+  void startTiming(String name) {
+    _timings[name] = Stopwatch()..start();
+  }
+
+  /// Emits a `timing` event with `duration_ms` for [name] (no-op if not started).
+  void endTiming(String name, {Map<String, dynamic>? properties}) {
+    final sw = _timings.remove(name);
+    if (sw == null) return;
+    track('timing', properties: {
+      ...?properties,
+      'name_key': name,
+      'duration_ms': sw.elapsedMilliseconds,
+    });
+  }
+
+  /// Fires `first_open` exactly once per install, carrying the raw Play install-referrer string
+  /// (server parses it). Safe to call on every launch; never throws.
+  Future<void> trackFirstOpen({String? installReferrer}) async {
+    try {
+      if (_firstOpenSent || _isOptedOut) return;
+      String? ref = installReferrer;
+      if (ref == null && _platform == 'android') {
+        ref = await readInstallReferrer();
+      }
+      _firstOpenSent = true;
+      await _persistNow();
+      track('first_open', properties: {
+        if (ref != null && ref.isNotEmpty) 'install_referrer': ref,
+      });
+    } catch (e) {
+      _log('trackFirstOpen failed: $e');
+    }
+  }
+
+  /// Reads the Google Play Install Referrer through the optional native channel.
+  /// Returns null on any failure (no plugin, non-Play install, timeout).
+  Future<String?> readInstallReferrer() async {
+    try {
+      final r = await _referrerChannel
+          .invokeMethod<String>('getInstallReferrer')
+          .timeout(const Duration(seconds: 5));
+      return (r != null && r.length <= 1024) ? r : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _attachLifecycle() {
+    if (_observer != null) return;
+    try {
+      _observer = _LifecycleObserver(this);
+      WidgetsBinding.instance.addObserver(_observer!);
+    } catch (_) {
+      // binding not ready (pure Dart tests): lifecycle flush simply stays off
+    }
+  }
+
+  /// Navigator observer that records `screen_view` for pushed/popped routes.
+  NavigatorObserver get navigatorObserver => _ScreenObserver(this);
+
   /// Disposes timers and resources.
   void dispose() {
     _stopTimer();
+    _persistTimer?.cancel();
+    if (_observer != null) {
+      try {
+        WidgetsBinding.instance.removeObserver(_observer!);
+      } catch (_) {}
+      _observer = null;
+    }
   }
+}
+
+class _LifecycleObserver extends WidgetsBindingObserver {
+  _LifecycleObserver(this._client);
+  final AlmHdyAnalytics _client;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+      unawaited(_client._persistNow());
+      unawaited(_client.flush(force: true));
+    }
+  }
+}
+
+class _ScreenObserver extends NavigatorObserver {
+  _ScreenObserver(this._client);
+  final AlmHdyAnalytics _client;
+
+  void _report(Route<dynamic>? route) {
+    final n = route?.settings.name;
+    if (n != null && n.isNotEmpty) _client.screenView(n);
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => _report(route);
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => _report(previousRoute);
 }

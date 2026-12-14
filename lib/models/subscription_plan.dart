@@ -48,19 +48,15 @@ class SubscriptionPlan {
       priceSdg: 40000,
       savingsSdg: 5000,
     ),
-    SubscriptionPlan(
-      id: '1_month',
-      durationMonths: 1,
-      priceSdg: 15000,
-    ),
+    SubscriptionPlan(id: '1_month', durationMonths: 1, priceSdg: 15000),
   ];
 
   /// Formats an integer amount into thousands-separated string (e.g. 120000 -> "120,000").
   static String formatSdg(int amount) {
     return amount.toString().replaceAllMapped(
-          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-          (Match m) => '${m[1]},',
-        );
+      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      (Match m) => '${m[1]},',
+    );
   }
 
   /// Retrieves the support WhatsApp number from remote config or default constants.
@@ -92,8 +88,10 @@ class SubscriptionPlan {
       buffer.writeln('أود الاشتراك في باقة ورقتك برو (Waraqatak Pro):');
       buffer.writeln('• الباقة: $planTitle ($durationText)');
       buffer.writeln('• السعر: $priceStr ج.س');
-      if (plan.isFeatured) {
-        buffer.writeln('• العرض: وفر 60,000 ج.س (خصم 33% - بمعدل 10,000 ج.س شهرياً)');
+      if (plan.savingsSdg case final savings?) {
+        buffer.writeln(
+          '• التوفير: ${formatSdg(savings)} ج.س مقارنةً بالاشتراك الشهري.',
+        );
       }
       if (cleanDeviceId != null) {
         buffer.writeln('• معرف جهازي: $cleanDeviceId');
@@ -109,8 +107,10 @@ class SubscriptionPlan {
       buffer.writeln('I would like to subscribe to Waraqatak Pro:');
       buffer.writeln('• Plan: $planTitle ($durationText)');
       buffer.writeln('• Price: $priceStr SDG');
-      if (plan.isFeatured) {
-        buffer.writeln('• Offer: Save 60,000 SDG (33% OFF - 10,000 SDG/mo)');
+      if (plan.savingsSdg case final savings?) {
+        buffer.writeln(
+          '• Savings: ${formatSdg(savings)} SDG compared with the monthly plan.',
+        );
       }
       if (cleanDeviceId != null) {
         buffer.writeln('• Device ID: $cleanDeviceId');

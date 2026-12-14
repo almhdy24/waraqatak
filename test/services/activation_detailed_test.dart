@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:elmahdi_pay_flutter/elmahdi_pay.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -123,6 +125,37 @@ void main() {
       final res = await ActivationService.activateDetailed(validKey, 'test_machine_1');
       expect(res.outcome, equals(ActivationOutcome.success));
       expect(res.referenceId, equals('corr_success_101'));
+    });
+
+    test('activation and trial claim send no analytics install id', () async {
+      final bodies = <String, Map<String, dynamic>>{};
+      final mockHttpClient = MockClient((request) async {
+        bodies[request.url.path] =
+            jsonDecode(request.body) as Map<String, dynamic>;
+        return http.Response('{"success":false}', 404,
+            headers: {'content-type': 'application/json'});
+      });
+      ActivationService.debugOverrideClient(ElmahdiPayClient(
+        ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
+        httpClient: mockHttpClient,
+      ));
+
+      const validChars = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
+      var sum = 0;
+      for (var i = 0; i < 11; i++) {
+        sum += ShortLicenseKey.alphabet.indexOf(validChars[i]);
+      }
+      final validKey =
+          '${validChars.substring(0, 11)}${ShortLicenseKey.alphabet[sum % 32]}';
+      await ActivationService.activateDetailed(validKey, 'test_machine_1');
+      await ActivationService.claimTrial(
+          deviceId: 'test_machine_1', deviceModel: 'Pixel');
+
+      expect(bodies.length, 2);
+      for (final body in bodies.values) {
+        expect(body['machine_id'], 'test_machine_1');
+        expect(body.containsKey('install_id'), isFalse);
+      }
     });
   });
 }

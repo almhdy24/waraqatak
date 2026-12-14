@@ -203,3 +203,25 @@
 ## MERGE-1 (2026-12-14)
 - release/merge-all (ux/polish incl. l10n/arabic-unify + ux/*, fix/share-pdf, plan/db-structure) fast-forwarded into main at b7d86b7 after run 49161716960 "Analyze & Test" passed (APK build intentionally not awaited, see D-CI-1).
 - Not merged: feat/analytics-sdk (other session's uncommitted edits), feat/analytics-v2 (app side not started), api-analytics (API repo, unpushed).
+## Analytics SDK phase (feat/analytics-sdk)
+- Phase 0 recon DONE: see docs/RECON_ANALYTICS.md.
+- Phase 5 DONE: vendored SDK 1.3.0, first_open + install referrer (Kotlin channel + gradle dep), install_id on trial/activation (consent-gated), new events; dart analyze clean on changed files; Play guard OK. CI must run flutter tests (guards + fakes updated).
+
+## Analytics SDK phase (feat/analytics-sdk)
+- Phase 0 recon DONE: see docs/RECON_ANALYTICS.md.
+- Phase 5 DONE: vendored SDK 1.3.0, first_open + install referrer (Kotlin channel + gradle dep), install_id on trial/activation (consent-gated), new events; dart analyze clean on changed files; Play guard OK. CI must run flutter tests (guards + fakes updated).
+
+## ANALYTICS-2 (branch feat/analytics-v2, worktree ~/projects/waraqatak-analytics)
+Resumable checklist (tick + commit after each step):
+- [x] 0a Review license_service.dart change in 0c88a01 (kept, see D-AN2-0a)
+- [x] 0b ad796e9 cherry-picked (Play guard OK, subscription test + hardcoded guard green) (D-AN2-0b)
+- [x] A docs/ANALYTICS_AUDIT.md
+- [x] B1 v2 core: event contract/registries, queue, transport, per-event outcomes, opt-out clears queue (lib/services/analytics/v2/) 39c810c; test/services/product_analytics_v2_test.dart 21/21
+- [x] B2 screen tracking: observer+registry (39c810c); guard test/guards/analytics_screen_registry_guard_test.dart, observer widget test test/services/product_analytics_screens_test.dart
+- [x] B3 sessions/first_open/referrer mapping, lifecycle flush (39c810c)
+- [x] B4 milestones/flows/features/friction call sites (39c810c; legacy bridge + print/share/search/empty/invoice validation/business setup)
+- [x] B5 Settings toggle wording (ar/en): existing toggle reused, description now says opt-out deletes unsent data
+- [x] B6 docs/ANALYTICS.md + Data Safety notes in DECISIONS (D-AN2-1..10)
+- [x] V local: dart analyze clean; play compliance OK; one at a time green: product_analytics_v2 (24), product_analytics_screens (7), analytics_screen_registry_guard (4), analytics_service/settings/instrumentation/guards, analytics_notice, swallowed_catch, screen_policy, architecture, hardcoded_text, localization_lint, subscription_landing. Mutation: keeping acked events fails 3 uploader tests. CI: ci.yml was invalid since b7d86b7 (duplicate workflow_dispatch, fixed D-AN2-10); first full CI run on 0a45-era docs commit 49208903258 green; see final row for the head run.
+- Needs real device: Android release number via device channel, install referrer mapping on a Play install, route detection on all screens, lifecycle grace (share/print/camera), battery/data. Needs server: dedicated v2 project + ingest key, PA_INGEST_KEY in release.yml.
+- CI green at head: runs 49212580900 (code) and 49236317243 (0696107). ANALYTICS-2 DONE.

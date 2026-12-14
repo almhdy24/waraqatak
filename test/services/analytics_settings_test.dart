@@ -25,6 +25,7 @@ class MockAnalyticsSink implements AnalyticsSink {
     String? storagePath,
     int? maxQueueSize,
     bool debug = false,
+    bool autoFirstOpen = false,
   }) async {
     isInitialized = true;
   }
