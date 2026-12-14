@@ -50,6 +50,28 @@ void main() {
     expect(c.queueLength, 0);
   });
 
+  test('envelopeExtras false keeps the 1.2.0 wire format', () async {
+    Map<String, dynamic>? sent;
+    AlmHdyAnalytics.httpClient = MockClient((req) async {
+      sent = jsonDecode(req.body) as Map<String, dynamic>;
+      return http.Response('{}', 202);
+    });
+    final c = AlmHdyAnalytics.instance;
+    await c.initialize(
+        projectKey: 'k',
+        storagePath: '${tempDir.path}/b6.json',
+        batchSize: 50,
+        deviceClass: 'phone',
+        envelopeExtras: false);
+    c.track('app_open');
+    await c.flush(force: true);
+    final ev = (sent!['events'] as List).first as Map<String, dynamic>;
+    for (final k in ['sent_at', 'locale', 'tz_offset_min', 'device_class', 'debug']) {
+      expect(ev.containsKey(k), isFalse, reason: k);
+    }
+    expect(ev['event'], 'app_open');
+  });
+
   test('non-retryable 422 drops the batch, 500 keeps it', () async {
     var code = 422;
     AlmHdyAnalytics.httpClient =

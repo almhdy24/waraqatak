@@ -92,7 +92,6 @@ void main() {
           'backupCreated',
           'backupRestored',
           'paywallViewed',
-          'featureGateShown',
           'featureUsed',
           'trialStarted',
           'activationStarted',

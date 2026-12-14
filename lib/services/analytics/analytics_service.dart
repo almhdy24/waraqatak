@@ -32,7 +32,6 @@ enum AnalyticsEvent {
   activationResult('activation_result'),
   trialStarted('trial_started'),
   featureUsed('feature_used'),
-  featureGateShown('feature_gate_shown'),
   multiUserEnabled('multi_user_enabled'),
   migrationResult('migration_result'),
   errorCaught('error_caught'),
@@ -95,6 +94,8 @@ class AlmHdyAnalyticsSink implements AnalyticsSink {
       maxQueueSize: maxQueueSize,
       debug: debug,
       autoFirstOpen: autoFirstOpen,
+      // Legacy endpoint keeps main's (SDK 1.2.0) wire format exactly.
+      envelopeExtras: false,
     );
   }
 
@@ -718,7 +719,6 @@ class AnalyticsService {
       case AnalyticsEvent.backupCreated:
       case AnalyticsEvent.backupRestored:
       case AnalyticsEvent.paywallViewed:
-      case AnalyticsEvent.featureGateShown:
       case AnalyticsEvent.featureUsed:
       case AnalyticsEvent.activationResult:
       case AnalyticsEvent.multiUserEnabled:
@@ -802,7 +802,6 @@ class AnalyticsService {
         break;
 
       case AnalyticsEvent.paywallViewed:
-      case AnalyticsEvent.featureGateShown:
         if (key == 'feature' && _allowedPaywallFeatures.contains(val)) return;
         break;
 

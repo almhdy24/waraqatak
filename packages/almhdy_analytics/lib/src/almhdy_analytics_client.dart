@@ -55,6 +55,7 @@ class AlmHdyAnalytics {
   int? _tzOffsetMin;
   String? _deviceClass;
   bool _flagDebugBuilds = true;
+  bool _envelopeExtras = true;
   final Map<String, dynamic> _superProps = {};
   final Map<String, Stopwatch> _timings = {};
   _LifecycleObserver? _observer;
@@ -121,6 +122,7 @@ class AlmHdyAnalytics {
     bool flagDebugBuilds = true,
     bool autoFirstOpen = false,
     bool flushOnBackground = true,
+    bool envelopeExtras = true,
   }) async {
     _projectKey = projectKey.trim();
     if (endpoint != null && endpoint.isNotEmpty) _endpoint = endpoint;
@@ -146,6 +148,8 @@ class AlmHdyAnalytics {
     }
     _deviceClass = deviceClass;
     _flagDebugBuilds = flagDebugBuilds;
+    // false = 1.2.0 wire format: no sent_at/locale/tz_offset_min/device_class/debug.
+    _envelopeExtras = envelopeExtras;
     _tzOffsetMin = DateTime.now().timeZoneOffset.inMinutes;
     try {
       final l = WidgetsBinding.instance.platformDispatcher.locale;
@@ -457,10 +461,10 @@ class AlmHdyAnalytics {
       sessionId: _sessionManager.sessionId,
       userPseudoId: _userPseudoId,
       properties: sanitizedProps,
-      locale: _locale,
-      tzOffsetMin: _tzOffsetMin,
-      deviceClass: _deviceClass,
-      debug: _flagDebugBuilds && kDebugMode,
+      locale: _envelopeExtras ? _locale : null,
+      tzOffsetMin: _envelopeExtras ? _tzOffsetMin : null,
+      deviceClass: _envelopeExtras ? _deviceClass : null,
+      debug: _envelopeExtras && _flagDebugBuilds && kDebugMode,
     );
 
     if (_queue.length >= _maxQueueSize) {
@@ -510,7 +514,9 @@ class AlmHdyAnalytics {
     final batch = _queue.take(_batchSize).toList();
     final sentAt = DateTime.now().toUtc().toIso8601String();
     final payload = {
-      'events': batch.map((e) => {...e.toJson(), 'sent_at': sentAt}).toList()
+      'events': batch
+          .map((e) => {...e.toJson(), if (_envelopeExtras) 'sent_at': sentAt})
+          .toList()
     };
 
     try {

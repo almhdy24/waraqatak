@@ -37,7 +37,7 @@ class ProUpgradeSheet extends StatelessWidget {
 
   static Future<bool> show(BuildContext context, {required Feature feature}) async {
     try {
-      AnalyticsService.instance.track(AnalyticsEvent.featureGateShown, {
+      AnalyticsService.instance.track(AnalyticsEvent.paywallViewed, {
         'feature': _mapFeature(feature),
       });
     } catch (_) {}
