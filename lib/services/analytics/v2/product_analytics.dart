@@ -164,6 +164,8 @@ class ProductAnalytics with WidgetsBindingObserver {
     _testReferrer = null;
     _now = DateTime.now;
     _shellTab = PaScreens.shellTabs.first;
+    _shellRoute = null;
+    _observer = null;
   }
 
   // --- lifecycle ------------------------------------------------------------
