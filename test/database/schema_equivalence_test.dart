@@ -152,6 +152,54 @@ void compare(Snapshot actual, Snapshot expected, String phase) {
   }
 }
 
+/// Reviewed upgrade-only grants (see D-DBPLAN-1). Nothing else may differ.
+const upgradeOnlyGrants = {
+  'role-template-manager|accounts.opening_balances',
+  'role-template-manager|accounting.year_end',
+};
+
+/// Overrides freeze exact upgraded values, so they would also hide a real
+/// divergence from fresh v66. Check each overridden value against fresh by
+/// meaning: same column definitions and index columns regardless of the
+/// physical column id, and no grants beyond the two reviewed ones.
+void semanticParity(Snapshot upgraded, Snapshot fresh, Iterable<String> keys) {
+  String cols(Object? v) =>
+      ((v as List).map((c) => jsonEncode((c as List).sublist(1))).toList()
+            ..sort())
+          .join('\n');
+  String index(Object? v) {
+    final k = v as List;
+    return jsonEncode([
+      ...k.take(3),
+      for (final c in k[3] as List) [(c as List).first, ...c.skip(2)],
+    ]);
+  }
+
+  for (final key in keys) {
+    expect(fresh.containsKey(key), isTrue, reason: 'upgrade-only $key');
+    final (a, b) = (upgraded[key], fresh[key]);
+    if (key.startsWith('columns/')) {
+      expect(cols(a), cols(b), reason: key);
+    } else if (key.startsWith('keys/')) {
+      expect(index(a), index(b), reason: key);
+    } else if (key.startsWith('seed/')) {
+      Set<String> rows(Object? v) => {
+        for (final r in v as List) (r as List).join('|'),
+      };
+      expect(rows(b).difference(rows(a)), isEmpty, reason: key);
+      expect(
+        rows(a).difference(rows(b)),
+        key == 'seed/role_permissions' ? upgradeOnlyGrants : isEmpty,
+        reason: key,
+      );
+    } else {
+      // DDL text: ALTER TABLE appends columns. columns/ covers meaning.
+      expect(key, startsWith('table/'), reason: 'unreviewed override $key');
+      expect(fresh.containsKey('columns/${key.substring(6)}'), isTrue);
+    }
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
@@ -185,6 +233,62 @@ void main() {
       );
     },
   );
+  test('overrides cannot hide a semantic divergence from fresh', () {
+    final golden =
+        jsonDecode(
+              File('test/database/goldens/schema_v66.json').readAsStringSync(),
+            )
+            as Snapshot;
+    final fresh = golden['fresh'] as Snapshot;
+    for (final version in ['24', '25', '28']) {
+      final overrides = {
+        ...golden['upgrades'] as Snapshot,
+        ...golden[version] as Snapshot,
+      };
+      semanticParity(overrides, fresh, overrides.keys);
+    }
+    final upgraded =
+        jsonDecode(
+              jsonEncode({
+                ...golden['upgrades'] as Snapshot,
+                ...golden['24'] as Snapshot,
+              }),
+            )
+            as Snapshot;
+    // A changed default on an appended column.
+    final products = jsonDecode(jsonEncode(upgraded)) as Snapshot;
+    ((products['columns/products'] as List).last as List)[4] = "'x'";
+    expect(
+      () => semanticParity(products, fresh, products.keys),
+      throwsA(isA<TestFailure>()),
+    );
+    // An index over a different column.
+    final index = jsonDecode(jsonEncode(upgraded)) as Snapshot;
+    ((index['keys/idx_documents_related'] as List)[3] as List)[0][2] = 'type';
+    expect(
+      () => semanticParity(index, fresh, index.keys),
+      throwsA(isA<TestFailure>()),
+    );
+    // A third upgrade-only grant.
+    final grants = jsonDecode(jsonEncode(upgraded)) as Snapshot;
+    (grants['seed/role_permissions'] as List).add([
+      'role-template-manager',
+      'documents.delete',
+    ]);
+    expect(
+      () => semanticParity(grants, fresh, grants.keys),
+      throwsA(isA<TestFailure>()),
+    );
+    // An object that exists only on the upgrade path.
+    expect(
+      () => semanticParity(
+        {...upgraded, 'index/idx_only_upgrade': 'CREATE INDEX x'},
+        fresh,
+        ['index/idx_only_upgrade'],
+      ),
+      throwsA(isA<TestFailure>()),
+    );
+  });
   test(
     'historical installs and fresh creation through v66 and reopen',
     () async {
@@ -258,6 +362,7 @@ void main() {
         };
         compare(before, expected, 'v$version before open');
         compare(before, {...fresh, ...overrides}, 'v$version vs fresh');
+        semanticParity(before, fresh, overrides.keys);
         expected['seed/app_settings'] = golden['afterOpenSettings'];
         compare(after, expected, 'v$version post-open');
         compare(again, expected, 'v$version reopen');
