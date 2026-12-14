@@ -216,10 +216,10 @@ Resumable checklist (tick + commit after each step):
 - [x] 0a Review license_service.dart change in 0c88a01 (kept, see D-AN2-0a)
 - [x] 0b ad796e9 cherry-picked (Play guard OK, subscription test + hardcoded guard green) (D-AN2-0b)
 - [ ] A docs/ANALYTICS_AUDIT.md
-- [ ] B1 v2 core: event contract/registries, queue, transport, per-event outcomes, opt-out clears queue (lib/services/analytics/v2/)
-- [ ] B2 screen tracking: RouteObserver + ScreenAccessPolicy registry, guard test
-- [ ] B3 sessions/first_open/referrer mapping, lifecycle flush
-- [ ] B4 milestones/flows/features/friction call sites
+- [x] B1 v2 core: event contract/registries, queue, transport, per-event outcomes, opt-out clears queue (lib/services/analytics/v2/) 39c810c; test/services/product_analytics_v2_test.dart 21/21
+- [~] B2 screen tracking: observer+registry in 39c810c; guard test + observer widget test pending
+- [x] B3 sessions/first_open/referrer mapping, lifecycle flush (39c810c)
+- [x] B4 milestones/flows/features/friction call sites (39c810c; legacy bridge + print/share/search/empty/invoice validation/business setup)
 - [ ] B5 Settings toggle wording (ar/en)
 - [ ] B6 docs/ANALYTICS.md + Data Safety notes in DECISIONS
 - [ ] V analyze, guards, tests, play compliance, CI green
