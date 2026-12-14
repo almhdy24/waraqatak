@@ -105,7 +105,9 @@ class MainActivity : FlutterActivity() {
         return mapOf(
             "manufacturer" to (Build.MANUFACTURER ?: ""),
             "model" to (Build.MODEL ?: ""),
-            "formattedName" to getDeviceModel()
+            "formattedName" to getDeviceModel(),
+            // Android release number only (e.g. "14"), for anonymous analytics.
+            "release" to (Build.VERSION.RELEASE ?: "")
         )
     }
 

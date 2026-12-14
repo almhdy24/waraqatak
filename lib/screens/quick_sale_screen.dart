@@ -53,6 +53,7 @@ import 'barcode_scanner_screen.dart';
 import 'product_form_screen.dart';
 import 'cash_shift_screen.dart';
 import 'document_detail_screen.dart';
+import '../services/analytics/v2/product_analytics.dart';
 
 /// Point-of-sale style screen: tap products (or scan) into a cart, take
 /// payment and print a receipt in a few taps. Each sale is a regular invoice
@@ -1320,6 +1321,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         onLayout: (_) async => bytes,
         name: '${data.doc.documentNumber}.pdf',
       );
+      ProductAnalytics.instance.feature(PaFeature.print);
     } catch (e) {
       if (mounted) _toast(ErrorUtils.toFriendlyMessage(e, l10n));
     }

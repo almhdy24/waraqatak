@@ -9,6 +9,7 @@ import '../access/session_manager.dart';
 import '../app_diagnostics_service.dart';
 import '../license_service.dart';
 import 'error_sanitizer.dart';
+import 'v2/product_analytics.dart';
 
 /// Strictly allowlisted analytics events for Waraqatak.
 enum AnalyticsEvent {
@@ -390,7 +391,8 @@ class AnalyticsService {
       final legacyDiagVal = prefs.getBool(_kLegacyDiagnosticConsentKey);
 
       final bool isUsageTrue = legacyUsageVal == true;
-      final bool isErrorTrue = legacyErrorVal == true ||
+      final bool isErrorTrue =
+          legacyErrorVal == true ||
           (legacyErrorVal == null && legacyDiagVal == true);
 
       final bool newConsent = isUsageTrue && isErrorTrue;
@@ -423,8 +425,13 @@ class AnalyticsService {
       if (!_isDiagnosticsConsentGranted) {
         _isInitialized = false;
         await _sink.optOut();
+        await ProductAnalytics.instance.disable();
         return;
       }
+
+      // Product analytics v2 has its own ingest key; independent of the
+      // legacy key below but behind the same consent.
+      unawaited(ProductAnalytics.instance.enable());
 
       // 2. Read project key from AnalyticsConfig (or testing override)
       final key = _testProjectKey ?? AnalyticsConfig.projectKey;
@@ -468,7 +475,8 @@ class AnalyticsService {
         storagePath: storagePath,
         maxQueueSize: maxQueueSize ?? AnalyticsConfig.defaultMaxQueueSize,
         debug: kDebugMode,
-        autoFirstOpen: true, // exactly once per install; carries the Play install referrer
+        autoFirstOpen:
+            true, // exactly once per install; carries the Play install referrer
       );
 
       _isInitialized = true;
@@ -506,6 +514,7 @@ class AnalyticsService {
         await prefs.remove(_kPendingMigrationToKey);
         await prefs.remove(_kPendingMigrationOkKey);
         await _sink.optOut();
+        await ProductAnalytics.instance.disable();
       } else {
         if (!_isInitialized) {
           await initialize();
@@ -586,6 +595,9 @@ class AnalyticsService {
   /// Tracks an allowlisted event with strict validation.
   /// Fire-and-forget; never awaited by callers.
   void track(AnalyticsEvent event, [Map<String, dynamic>? properties]) {
+    if (_isDiagnosticsConsentGranted) {
+      PaLegacyBridge.forward(event.eventName, properties);
+    }
     if (!_isDiagnosticsConsentGranted || !_isInitialized) return;
 
     // Drop all events if multi-user session is currently locked
@@ -605,11 +617,10 @@ class AnalyticsService {
 
   /// Records an observed application error/crash with deep sanitization.
   /// Deduplicates repeated errors, caps session reports at 20, and never throws.
-  void recordError(
-    dynamic error, [
-    StackTrace? stackTrace,
-    String? context,
-  ]) {
+  void recordError(dynamic error, [StackTrace? stackTrace, String? context]) {
+    if (_isDiagnosticsConsentGranted) {
+      ProductAnalytics.instance.error('unknown');
+    }
     if (!_isDiagnosticsConsentGranted || !_isInitialized) return;
 
     // Drop all error reports if multi-user session is currently locked
