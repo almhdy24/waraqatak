@@ -602,6 +602,36 @@ void main() {
       expect(pa.isEnabled, isTrue, reason: 'a later opt-in still starts');
     });
 
+    test('opt-out and opt-in while reading the referrer send one first_open',
+        () async {
+      final slow = Completer<String?>();
+      var calls = 0;
+      pa.configureForTesting(
+        uploader: () => up,
+        meta: {
+          'app_version': '1.5.0',
+          'build': '33',
+          'locale': 'en',
+          'device_class': 'phone',
+          'os': 'android',
+          'os_version': '14',
+        },
+        referrer: () => ++calls == 1 ? slow.future : 'utm_source=google-play',
+      );
+      server.reply = (_) => http.Response('', 503); // keep events queued
+      final first = pa.enable();
+      await pumpEventQueue();
+      expect(calls, 1, reason: 'first enable is waiting for the referrer');
+      await pa.disable();
+      up = _uploader(server);
+      await pa.enable();
+      slow.complete('utm_source=stale');
+      await first;
+      expect(pa.isEnabled, isTrue);
+      final opens = up.pending.where((e) => e['event'] == 'first_open').toList();
+      expect(opens.length, 1);
+    });
+
     test('a new opt-in is a new install', () async {
       await pa.enable();
       final prefs = await SharedPreferences.getInstance();

@@ -132,14 +132,14 @@ class ProductAnalytics with WidgetsBindingObserver {
   // --- test hooks ---------------------------------------------------------
   PaUploader Function()? _uploaderFactory;
   Map<String, String>? _testMeta;
-  String? Function()? _testReferrer;
+  FutureOr<String?> Function()? _testReferrer;
   DateTime Function() _now = DateTime.now;
 
   @visibleForTesting
   void configureForTesting({
     required PaUploader Function() uploader,
     Map<String, String>? meta,
-    String? Function()? referrer,
+    FutureOr<String?> Function()? referrer,
     DateTime Function()? now,
   }) {
     _uploaderFactory = uploader;
@@ -212,7 +212,10 @@ class ProductAnalytics with WidgetsBindingObserver {
       _finalizePendingSession();
       _startSession();
       if (prefs.getBool(kFirstOpenSent) != true) {
-        await _sendFirstOpen(prefs);
+        await _sendFirstOpen(prefs, epoch);
+        // Opt-out (and maybe a new opt-in) while the referrer was read: that
+        // newer enable owns the timers now.
+        if (epoch != _epoch) return;
       }
       _flushTimer?.cancel();
       _flushTimer = Timer.periodic(const Duration(seconds: 90), (_) {
@@ -658,18 +661,18 @@ class ProductAnalytics with WidgetsBindingObserver {
     }());
   }
 
-  Future<void> _sendFirstOpen(SharedPreferences prefs) async {
+  Future<void> _sendFirstOpen(SharedPreferences prefs, int epoch) async {
     String? raw;
     try {
       raw = _testReferrer != null
-          ? _testReferrer!()
+          ? await _testReferrer!()
           : await _referrerChannel
                 .invokeMethod<String>('getInstallReferrer')
                 .timeout(const Duration(seconds: 5));
     } catch (_) {
       raw = null;
     }
-    if (!_enabled) return;
+    if (!_enabled || epoch != _epoch) return;
     _emit('first_open', PaReferrer.map(raw));
     await prefs.setBool(kFirstOpenSent, true);
   }
