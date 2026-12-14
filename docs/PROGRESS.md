@@ -222,4 +222,5 @@ Resumable checklist (tick + commit after each step):
 - [x] B4 milestones/flows/features/friction call sites (39c810c; legacy bridge + print/share/search/empty/invoice validation/business setup)
 - [x] B5 Settings toggle wording (ar/en): existing toggle reused, description now says opt-out deletes unsent data
 - [x] B6 docs/ANALYTICS.md + Data Safety notes in DECISIONS (D-AN2-1..10)
-- [ ] V analyze, guards, tests, play compliance, CI green
+- [x] V local: dart analyze clean; play compliance OK; one at a time green: product_analytics_v2 (24), product_analytics_screens (7), analytics_screen_registry_guard (4), analytics_service/settings/instrumentation/guards, analytics_notice, swallowed_catch, screen_policy, architecture, hardcoded_text, localization_lint, subscription_landing. Mutation: keeping acked events fails 3 uploader tests. CI: ci.yml was invalid since b7d86b7 (duplicate workflow_dispatch, fixed D-AN2-10); first full CI run on 0a45-era docs commit 49208903258 green; see final row for the head run.
+- Needs real device: Android release number via device channel, install referrer mapping on a Play install, route detection on all screens, lifecycle grace (share/print/camera), battery/data. Needs server: dedicated v2 project + ingest key, PA_INGEST_KEY in release.yml.
