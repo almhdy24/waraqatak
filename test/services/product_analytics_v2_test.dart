@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,6 +77,42 @@ http.Response _results(List<String> statuses, {Map<String, String>? h}) =>
       200,
       headers: h ?? const {},
     );
+
+/// Store whose writes block until [release] (models a slow disk).
+class _SlowStore implements PaQueueStore {
+  String? data;
+  int writesStarted = 0;
+  int _active = 0;
+  int maxConcurrent = 0;
+  final List<Completer<void>> _gates = [];
+
+  void release() {
+    for (final g in _gates) {
+      if (!g.isCompleted) {
+        g.complete();
+        return;
+      }
+    }
+  }
+
+  @override
+  Future<String?> read() async => data;
+
+  @override
+  Future<void> write(String d) async {
+    writesStarted++;
+    _active++;
+    maxConcurrent = _active > maxConcurrent ? _active : maxConcurrent;
+    final gate = Completer<void>();
+    _gates.add(gate);
+    await gate.future;
+    data = d; // the rename lands after the wait
+    _active--;
+  }
+
+  @override
+  Future<void> clear() async => data = null;
+}
 
 PaUploader _uploader(
   _Server s, {
@@ -404,6 +442,51 @@ void main() {
         expect(store.data, isNull);
       },
     );
+
+    test('opt-out racing a slow save never resurrects the queue', () async {
+      final store = _SlowStore();
+      final up = _uploader(_Server((e) => _results([])), store: store);
+      up.enqueue(_event('session_start'));
+      final saving = up.save();
+      await pumpEventQueue();
+      expect(store.writesStarted, 1, reason: 'write is in progress');
+      final clearing = up.clear();
+      store.release();
+      await saving;
+      await clearing;
+      expect(store.data, isNull);
+    });
+
+    test('concurrent saves never write at the same time', () async {
+      final store = _SlowStore();
+      final up = _uploader(_Server((e) => _results([])), store: store);
+      up.enqueue(_event('session_start'));
+      final a = up.save();
+      final b = up.save();
+      await pumpEventQueue();
+      store.release();
+      await pumpEventQueue();
+      store.release();
+      await a;
+      await b;
+      expect(store.maxConcurrent, 1);
+      expect(store.data, isNotNull);
+    });
+
+    test('file store creates its folder only on the first write', () async {
+      final tmp = Directory.systemTemp.createTempSync('pa_store_');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final store = PaFileStore(() async => tmp);
+      final folder = Directory('${tmp.path}/product_analytics');
+      expect(await store.read(), isNull);
+      await store.clear();
+      expect(folder.existsSync(), isFalse);
+      await store.write('{}');
+      expect(folder.existsSync(), isTrue);
+      expect(await store.read(), '{}');
+      await store.clear();
+      expect(await store.read(), isNull);
+    });
   });
 
   group('facade', () {

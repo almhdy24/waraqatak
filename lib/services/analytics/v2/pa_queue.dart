@@ -25,14 +25,16 @@ class PaMemoryStore implements PaQueueStore {
   Future<void> clear() async => data = null;
 }
 
-/// Atomic JSON file (write to .tmp, then rename).
+/// Atomic JSON file (write to .tmp, then rename). The folder is created
+/// only on the first write, so reading or clearing (e.g. at startup without
+/// consent) never creates it.
 class PaFileStore implements PaQueueStore {
   final Future<Directory> Function() dir;
   PaFileStore(this.dir);
 
-  Future<File> _file() async {
+  Future<File> _file({bool create = false}) async {
     final d = Directory('${(await dir()).path}/product_analytics');
-    if (!d.existsSync()) d.createSync(recursive: true);
+    if (create && !d.existsSync()) d.createSync(recursive: true);
     return File('${d.path}/queue.json');
   }
 
@@ -44,7 +46,7 @@ class PaFileStore implements PaQueueStore {
 
   @override
   Future<void> write(String data) async {
-    final f = await _file();
+    final f = await _file(create: true);
     final tmp = File('${f.path}.tmp');
     await tmp.writeAsString(data, flush: true);
     await tmp.rename(f.path);
@@ -126,6 +128,9 @@ class PaUploader {
   DateTime? _notBefore;
   Timer? _saveTimer;
   int _generation = 0;
+  // Serializes store writes/clears: two saves never share the .tmp file and
+  // a clear always runs after (and wins over) a write already in progress.
+  Future<void> _io = Future.value();
   final Random _rnd = Random();
 
   int get length => _queue.length;
@@ -215,21 +220,31 @@ class PaUploader {
     _saveTimer = Timer(const Duration(seconds: 2), () => unawaited(save()));
   }
 
-  Future<void> save() async {
+  Future<void> _serial(Future<void> Function() op) {
+    final next = _io.then((_) => op());
+    _io = next.catchError((Object _) {});
+    return _io;
+  }
+
+  Future<void> save() {
     _saveTimer?.cancel();
     _saveTimer = null;
     final gen = _generation;
-    try {
-      final data = jsonEncode({
-        'v': 1,
-        'not_before': _notBefore?.toUtc().toIso8601String(),
-        'events': _queue.map((e) => e.toJson()).toList(),
-      });
+    return _serial(() async {
       if (gen != _generation) return; // cleared meanwhile
-      await store.write(data);
-    } catch (e) {
-      debugPrint('product analytics: queue not saved ($e)');
-    }
+      try {
+        final data = jsonEncode({
+          'v': 1,
+          'not_before': _notBefore?.toUtc().toIso8601String(),
+          'events': _queue.map((e) => e.toJson()).toList(),
+        });
+        await store.write(data);
+        // Opt-out raced the write: the rename may have recreated the file.
+        if (gen != _generation) await store.clear();
+      } catch (e) {
+        debugPrint('product analytics: queue not saved ($e)');
+      }
+    });
   }
 
   /// Opt-out: forget everything, including an upload in flight.
@@ -241,11 +256,13 @@ class PaUploader {
     _notBefore = null;
     _failures = 0;
     _batchCap = PaContract.maxBatchEvents;
-    try {
-      await store.clear();
-    } catch (e) {
-      debugPrint('product analytics: queue not cleared ($e)');
-    }
+    await _serial(() async {
+      try {
+        await store.clear();
+      } catch (e) {
+        debugPrint('product analytics: queue not cleared ($e)');
+      }
+    });
   }
 
   List<_Entry> _nextBatch() {
