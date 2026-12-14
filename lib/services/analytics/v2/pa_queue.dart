@@ -128,8 +128,7 @@ class PaUploader {
   DateTime? _notBefore;
   Timer? _saveTimer;
   int _generation = 0;
-  // Serializes store writes/clears: two saves never share the .tmp file and
-  // a clear always runs after (and wins over) a write already in progress.
+  // Serializes store writes: two saves never share the .tmp file.
   Future<void> _io = Future.value();
   final Random _rnd = Random();
 
@@ -256,13 +255,14 @@ class PaUploader {
     _notBefore = null;
     _failures = 0;
     _batchCap = PaContract.maxBatchEvents;
-    await _serial(() async {
-      try {
-        await store.clear();
-      } catch (e) {
-        debugPrint('product analytics: queue not cleared ($e)');
-      }
-    });
+    // Not queued behind a write in progress (that could wait on a stalled
+    // disk): such a write re-checks the generation and deletes the file
+    // again itself, and queued saves see the new generation and skip.
+    try {
+      await store.clear();
+    } catch (e) {
+      debugPrint('product analytics: queue not cleared ($e)');
+    }
   }
 
   List<_Entry> _nextBatch() {
