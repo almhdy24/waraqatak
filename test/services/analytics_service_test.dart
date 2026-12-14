@@ -6,6 +6,7 @@ import 'package:warqatek/services/analytics/analytics_service.dart';
 
 class FakeAnalyticsSink implements AnalyticsSink {
   bool isInitialized = false;
+  bool? autoFirstOpen;
   String? projectKey;
   String? appVersion;
   String? platform;
@@ -48,6 +49,7 @@ class FakeAnalyticsSink implements AnalyticsSink {
     this.region = region;
     this.storagePath = storagePath;
     this.maxQueueSize = maxQueueSize;
+    this.autoFirstOpen = autoFirstOpen;
   }
 
   @override
@@ -126,6 +128,18 @@ void main() {
       expect(fakeSink.isInitialized, isTrue);
       expect(fakeSink.maxQueueSize, equals(500));
       expect(fakeSink.storagePath, isNull);
+    });
+
+    test('legacy stream never auto-sends first_open (v2 owns it)', () async {
+      AnalyticsService.instance.setProjectKeyForTesting('ak_live_test_key');
+      await AnalyticsService.instance.initialize();
+
+      expect(fakeSink.isInitialized, isTrue);
+      expect(fakeSink.autoFirstOpen, isFalse);
+      expect(
+        fakeSink.trackedEvents.map((e) => e['event']),
+        isNot(contains('first_open')),
+      );
     });
 
     test('init disabled when project key is empty', () async {

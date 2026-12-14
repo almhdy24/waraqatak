@@ -475,8 +475,10 @@ class AnalyticsService {
         storagePath: storagePath,
         maxQueueSize: maxQueueSize ?? AnalyticsConfig.defaultMaxQueueSize,
         debug: kDebugMode,
-        autoFirstOpen:
-            true, // exactly once per install; carries the Play install referrer
+        // Legacy stream never sends first_open: it would carry the raw Play
+        // install referrer and fire once for every existing install on update.
+        // Product analytics v2 owns first_open (mapped labels only).
+        autoFirstOpen: false,
       );
 
       _isInitialized = true;

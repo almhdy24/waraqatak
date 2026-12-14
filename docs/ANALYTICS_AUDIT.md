@@ -50,7 +50,7 @@ Scope: the Waraqatak Flutter app on branch `feat/analytics-v2`. The server is co
 |---|---|---|
 | Legacy `error_report` sends a sanitized message and stack trace (could carry user text the sanitizer misses) | P1 | unchanged (legacy, consent-gated); v2 sends only an error **code** |
 | Legacy envelope sends `device_model` and `platform_version` (kernel string) | P2 | unchanged; v2 sends only device class and the Android release number |
-| Legacy first_open sends the **raw** Play install referrer (can contain gclid or other campaign parameters) | P1 | unchanged in legacy; v2 maps it locally to source/medium/campaign |
+| Legacy first_open sends the **raw** Play install referrer (can contain gclid or other campaign parameters) | P1 | fixed (D-AN2-12): legacy no longer sends first_open; v2 maps the referrer locally to source/medium/campaign |
 | Legacy installation id sent to the licensing server (joins analytics with a license key) | P1 | kept (licensing off-limits); v2 install_id is separate and never leaves the v2 stream |
 | Legacy `optOut()` is called on every start for users who never consented; it POSTs to `/analytics/opt-out` | P2 [assumption: not checked at runtime whether the empty key short-circuits] | reported, not changed (SDK) |
 | Legacy flush timer every 5 s | battery (P2) | unchanged; v2 checks every 90 s and only sends when something is queued |
