@@ -9,3 +9,5 @@
 4. Language and Settings help. Website seed pushed from committed ae58a63. Its uncommitted generator and content edits are excluded along with the two modified outputs.
 
 5. Glossary scanner passed on app and rejected four bad lines. Next guide revision, CI and second verification.
+
+6. App CI 49687539771 passed on b76b1b3 including analysis, Play, guards and tests. Final UI follow-up adds setup Back protection, currency clarity and responsive product filters. Check latest SHA with gh run list --branch feat/market-ux. Website help branch 6f6d2e8 has 48 revised guides and four new ones. Follow website verification instructions in its docs/help-center. Remaining real-device work is in PHONE_CHECKLIST.

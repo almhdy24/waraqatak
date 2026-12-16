@@ -43,3 +43,5 @@
 - Quick sale, customer balances and document lists inherited locale-specific numbers. Pin Western digit formatting without changing precision.
 
 - Re-selecting an active type or category triggered a database read. Return immediately for the active filter.
+
+- Online guide previously absent from website main. The help branch brings over the committed guide sources, replaces outdated examples and adds customer statement, WhatsApp, stock lookup and switch-user pages. See website history for checks.
