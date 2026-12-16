@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -9,6 +10,7 @@ import '../services/accounting/ledger_service.dart';
 import '../localization/app_localizations.dart';
 import '../models/business.dart';
 import '../models/currency.dart';
+import '../services/business_logo_draft.dart';
 import '../services/reference_pricing_service.dart';
 import 'financial_settings_screen.dart';
 import 'payment_methods_screen.dart';
@@ -40,6 +42,8 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
 
   String _currencyCode = 'SDG';
   String? _logoPath;
+  final _logoDraft = BusinessLogoDraft();
+  bool _pickingLogo = false;
   Business? _existing;
   bool _isCurrencyLocked = false;
   bool _hasRates = false;
@@ -66,6 +70,7 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
 
   @override
   void dispose() {
+    if (!_saving) unawaited(_logoDraft.discard());
     _nameController.dispose();
     _ownerController.dispose();
     _phoneController.dispose();
@@ -110,20 +115,21 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
   }
 
   Future<void> _pickLogo() async {
+    if (_saving || _pickingLogo) return;
+    setState(() => _pickingLogo = true);
     try {
       final file = await FilePicker.pickFile(type: FileType.image);
       if (file == null) return;
       final bytes = await file.readAsBytes();
       if (bytes.isEmpty) throw Exception('No data');
       final directory = await getApplicationDocumentsDirectory();
-      final fileName = 'logo_${DateTime.now().millisecondsSinceEpoch}.png';
-      final savedFile = File('${directory.path}/$fileName');
-      await savedFile.writeAsBytes(bytes);
-      if (_logoPath != null && File(_logoPath!).existsSync()) {
-        await File(_logoPath!).delete();
-      }
       if (!mounted) return;
-      setState(() => _logoPath = savedFile.path);
+      final path = await _logoDraft.replace(directory, bytes);
+      if (!mounted) {
+        await _logoDraft.discard();
+        return;
+      }
+      setState(() => _logoPath = path);
     } catch (_) {
       if (!mounted) return;
       AppSnackBar.show(
@@ -131,18 +137,19 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
         AppLocalizations.of(context).logoLoadFailed,
         severity: AppSnackBarSeverity.error,
       );
+    } finally {
+      if (mounted) setState(() => _pickingLogo = false);
     }
   }
 
   void _removeLogo() {
-    if (_logoPath != null && File(_logoPath!).existsSync()) {
-      File(_logoPath!).deleteSync();
-    }
+    if (_saving || _pickingLogo) return;
+    unawaited(_logoDraft.discard());
     setState(() => _logoPath = null);
   }
 
   Future<void> _save() async {
-    if (_saving || !_formKey.currentState!.validate()) return;
+    if (_saving || _pickingLogo || !_formKey.currentState!.validate()) return;
 
     if (!_isCurrencyLocked) {
       final currencyChanged =
@@ -167,7 +174,7 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
             ],
           ),
         );
-        if (confirmed != true) return;
+        if (!mounted || confirmed != true) return;
       }
     }
 
@@ -183,6 +190,7 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                 ? null
                 : _emailController.text.trim(),
             logoPath: _logoPath,
+            clearLogoPath: _logoPath == null,
             currencyCode: _currencyCode,
             taxRate:
                 NumberInput.parse(_taxRateController.text) ??
@@ -213,8 +221,14 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
           // advisory default only; reports stay on the derived ledger
         }
       } else {
-        await DatabaseHelper.instance.updateBusiness(business);
+        final updated = await DatabaseHelper.instance.updateBusiness(business);
+        if (updated != 1) throw StateError('Business was not updated');
       }
+      await _logoDraft.committed(
+        _existing?.logoPath,
+        business.logoPath,
+        getApplicationDocumentsDirectory,
+      );
       ProductAnalytics.instance.milestone(PaMilestone.onboardingDone);
       ProductAnalytics.instance.flowCompleted(const ['onboarding']);
       if (!mounted) return;
@@ -227,7 +241,11 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
         severity: AppSnackBarSeverity.error,
       );
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() => _saving = false);
+      } else {
+        await _logoDraft.discard();
+      }
     }
   }
 
@@ -454,7 +472,7 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                               runSpacing: 8,
                               children: [
                                 OutlinedButton.icon(
-                                  onPressed: _pickLogo,
+                                  onPressed: _saving || _pickingLogo ? null : _pickLogo,
                                   icon: const Icon(Icons.upload_file, size: 18),
                                   label: Text(l10n.changeLogo),
                                   style: OutlinedButton.styleFrom(
@@ -463,7 +481,7 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                                 ),
                                 if (_logoPath != null)
                                   TextButton(
-                                    onPressed: _removeLogo,
+                                    onPressed: _saving || _pickingLogo ? null : _removeLogo,
                                     style: TextButton.styleFrom(
                                       visualDensity: VisualDensity.compact,
                                       foregroundColor: Theme.of(context)
@@ -617,7 +635,7 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                 width: double.infinity,
                 height: 52,
                 child: FilledButton(
-                  onPressed: _saving ? null : _save,
+                  onPressed: _saving || _pickingLogo ? null : _save,
                   style: FilledButton.styleFrom(
                     backgroundColor: primaryColor,
                     foregroundColor: Theme.of(context).colorScheme.onPrimary,

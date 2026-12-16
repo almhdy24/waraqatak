@@ -15,3 +15,5 @@
 7. Added an offline first-launch CI regression and documented permission-sensitive cash reconciliation. Use the latest branch SHA for CI, including the new regression. Website checks at 403d508 passed markup, links, language and deliberately bad samples. No website workflow on its main base.
 
 8. All Dart source directories scanned. System backup picker title and eight diagnostic labels updated. Repeat python3 tool/check_market_ar.py and the Play guard and read the newest GitHub run after this batch.
+
+9. Business logo replacement and removal now wait for a confirmed save. See the branch CI for file lifecycle tests.
