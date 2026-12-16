@@ -41,3 +41,5 @@
 - Long amounts crowded the stock bar. Bound price width, allow wrapping and increase contrast on the reference price and label.
 
 - Quick sale, customer balances and document lists inherited locale-specific numbers. Pin Western digit formatting without changing precision.
+
+- Re-selecting an active type or category triggered a database read. Return immediately for the active filter.

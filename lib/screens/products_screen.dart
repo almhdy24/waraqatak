@@ -410,8 +410,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     separatorBuilder: (context, index) =>
                         const SizedBox(width: 6),
                     itemBuilder: (context, index) {
-                      if (index == 0)
+                      if (index == 0) {
                         return _categoryChip(l10n.allCategories, null);
+                      }
                       final category = _categories[index - 1];
                       return _categoryChip(category, category);
                     },
@@ -444,6 +445,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       visualDensity: VisualDensity.standard,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       onSelected: (_) {
+        if (selected) return;
         setState(() => _typeFilter = type);
         _load();
       },
@@ -459,6 +461,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       visualDensity: VisualDensity.standard,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       onSelected: (_) {
+        if (selected) return;
         setState(() => _categoryFilter = category);
         _load();
       },
