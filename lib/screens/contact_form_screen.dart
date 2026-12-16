@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../database/database_helper.dart';
 import '../features/wholesale/wholesale_feature.dart';
 import '../localization/app_localizations.dart';
@@ -226,6 +227,7 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
                       children: [
                         TextFormField(
                           controller: _nameController,
+                          textInputAction: TextInputAction.next,
                           decoration: InputDecoration(
                             labelText: isSupplier
                                 ? l10n.supplier
@@ -241,6 +243,8 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: _phoneController,
+                          textInputAction: TextInputAction.next,
+                          textDirection: TextDirection.ltr,
                           decoration: InputDecoration(
                             labelText: l10n.phone,
                             border: OutlineInputBorder(
@@ -252,6 +256,8 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: _emailController,
+                          textInputAction: TextInputAction.next,
+                          textDirection: TextDirection.ltr,
                           decoration: InputDecoration(
                             labelText: l10n.email,
                             border: OutlineInputBorder(
