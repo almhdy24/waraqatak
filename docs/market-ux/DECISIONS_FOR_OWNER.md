@@ -6,3 +6,5 @@
 - Website main lacks the existing guide. Compare the separate catalog branch and reconcile its pending glossary and search edits before any release.
 
 - Existing logo file deletion predates Save. Schedule a separate file lifecycle fix with a disposable test profile. See BUGS.md.
+
+- For accounts without financial-report access, hide cash reconciliation or explicitly show a receipts-only subtotal. Recommend hiding the variance in all outputs until a separate accounting review. See BUGS.md.
