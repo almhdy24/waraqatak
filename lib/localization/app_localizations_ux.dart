@@ -222,11 +222,11 @@ extension UxStrings on AppLocalizations {
 
   String get tourTitle => _t('جولة سريعة دون إنترنت', 'Quick offline tour');
   String get tourCatalog => _t(
-    'من «المنتجات»، أضف منتجًا وحدّد سعر البيع.',
+    'من «المنتجات»، أضف منتجاً وحدّد سعر البيع.',
     'In Products, add a product and set its selling price.',
   );
   String get tourCash => _t(
-    'للبيع نقدًا، افتح «بيع سريع» واختر المنتج وراجع المبلغ قبل إتمام البيع.',
+    'للبيع نقداً، افتح «بيع سريع» واختر المنتج وراجع المبلغ قبل إتمام البيع.',
     'For cash sales, open Quick Sale, choose a product and check the amount before completing the sale.',
   );
   String get tourCredit => _t(

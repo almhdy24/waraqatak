@@ -27,3 +27,5 @@
 - Existing Settings help now states its connection requirement. Failed URL handoffs give a next step even when launch returns false.
 
 - Contact entry required tapping each field. Next keys move through name, phone and email with LTR contact details.
+
+- Generic messages now explain next steps for backup, payment, credit, stock, forms and errors. Language picker uses the existing localized names.

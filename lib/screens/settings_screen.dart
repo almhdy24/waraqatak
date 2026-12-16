@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../core/constants/app_constants.dart';
 import '../core/feature_gate.dart';
 import '../core/theme_mode_scope.dart';
@@ -151,10 +152,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 4),
             Text(
               l10n.backupReminder7Days,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: cs.onErrorContainer,
-                fontSize: 11,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: cs.onErrorContainer, fontSize: 11),
             ),
           ],
         ],
@@ -714,9 +713,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       trailing: DropdownButton<String>(
                         value: provider?.langCode ?? 'ar',
                         underline: const SizedBox.shrink(),
-                        items: const [
-                          DropdownMenuItem(value: 'ar', child: Text('العربية')),
-                          DropdownMenuItem(value: 'en', child: Text('English')),
+                        items: [
+                          DropdownMenuItem(
+                            value: 'ar',
+                            child: Text(AppLocalizations('ar').arabic),
+                          ),
+                          DropdownMenuItem(
+                            value: 'en',
+                            child: Text(AppLocalizations('en').english),
+                          ),
                         ],
                         onChanged: (v) {
                           if (v != null) provider?.onChangeLanguage(v);
@@ -810,9 +815,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     Expanded(
                                       child: Text(
                                         l10n.posLayoutSettingTitle,
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.bodyLarge,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyLarge,
                                       ),
                                     ),
                                   ],

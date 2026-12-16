@@ -3,3 +3,5 @@
 - App base 831b7fa3bb0194fc457ed8c04759e663409efb85 is the current release version on origin/main, includes release/merge-all plus CI repair. Website main 8bb65816d5daf17d11514888acd49577a19fd24f has no help tree. Source the committed guide only from ae58a63, exclude unrelated working edits. No publishing.
 - User instructions supersede the older style guide on repetitive question headings. Keep fixed example data. Reuse the existing approved Settings URL.
 - Remote CI is the verification gate for these branches per session instructions. No Flutter or SQLite locally. No financial or permission changes.
+
+Retain the established terminology in docs/GLOSSARY_AR.md and test/localization/localization_lint_test.dart, including إيصال دفع and سند مصروف. Use مخزن as in Stage 4. Keep language picker names in their native language. Browser handoff cannot confirm a page loaded and no network probe runs.

@@ -186,7 +186,7 @@ class AppLocalizations {
       'The account is in use (payment method or sub-accounts)',
     ),
     _ => _t(
-      'تعذر تعديل دليل الحسابات',
+      'تعذّر تعديل دليل الحسابات. راجع بيانات الحساب وحاول مرة أخرى.',
       'Could not change the chart of accounts',
     ),
   };
@@ -256,7 +256,7 @@ class AppLocalizations {
     ),
     'invalid_amount' => _t('مبلغ غير صالح', 'Invalid amount'),
     'not_found' => _t('غير موجود', 'Not found'),
-    _ => _t('تعذرت عملية المطابقة', 'Reconciliation failed'),
+    _ => _t('تعذّرت المطابقة. راجع المبالغ والتواريخ وحاول مرة أخرى.', 'Reconciliation failed'),
   };
   // S3-06: manual journal entries
   String get entryManual => _t('قيد يدوي', 'Manual entry');
@@ -292,7 +292,7 @@ class AppLocalizations {
       'قيود الأصول الثابتة تُصحَّح من سجل الأصول فقط',
       'Fixed-asset entries are corrected from the asset register only',
     ),
-    _ => _t('تعذر ترحيل القيد', 'Could not post the entry'),
+    _ => _t('تعذّر تسجيل القيد. راجع تفاصيله وحاول مرة أخرى.', 'Could not post the entry'),
   };
   // S3-07: owner equity
   String get ownerDrawingVoucher =>
@@ -334,7 +334,7 @@ class AppLocalizations {
       'يمكن تنفيذ هذا الإجراء على الشيكات قيد الانتظار فقط',
       'Only pending cheques can be changed',
     ),
-    'invalid_amount' => _t('مبلغ الشيك غير صالح', 'Invalid cheque amount'),
+    'invalid_amount' => _t('راجع مبلغ الشيك وأدخله مرة أخرى.', 'Invalid cheque amount'),
     'invalid_data' => _t(
       'أكمل رقم الشيك والطرف',
       'Enter the cheque number and the party',
@@ -420,7 +420,7 @@ class AppLocalizations {
       'This invoice already has an installment plan',
     ),
     'invalid_count' => _t(
-      'عدد الأقساط غير صالح لهذا المبلغ',
+      'اختر عدداً من الأقساط يناسب المبلغ.',
       'Invalid number of installments for this amount',
     ),
     'invalid_date' => _t(
@@ -495,7 +495,7 @@ class AppLocalizations {
       'افتح وردية أولاً قبل البيع',
       'Open a shift before selling',
     ),
-    _ => _t('تعذر تنفيذ العملية على الوردية', 'Shift operation failed'),
+    _ => _t('تعذّر إكمال العملية. راجع حالة الوردية وحاول مرة أخرى.', 'Shift operation failed'),
   };
 
   // ========== BUSINESS ALERTS (S2-10) ==========
@@ -707,7 +707,7 @@ class AppLocalizations {
       'هذه العملية غير متاحة للمرتجعات حالياً',
       'This action is not available for returns yet',
     ),
-    _ => _t('بيانات المرتجع غير صالحة', 'Invalid return data'),
+    _ => _t('راجع بيانات المرتجع والكميات ثم حاول مرة أخرى.', 'Invalid return data'),
   };
 
   // ========== DASHBOARD ==========
@@ -729,7 +729,7 @@ class AppLocalizations {
   );
   String get noProducts => _t('لا توجد منتجات حتى الآن', 'No products yet');
   String get noProductsDescription => _t(
-    'أضف منتجًا وحدّد سعر البيع ليظهر في «بيع سريع».',
+    'أضف منتجاً وحدّد سعر البيع ليظهر في «بيع سريع».',
     'Add a product and set its selling price for Quick Sale.',
   );
 
@@ -868,7 +868,7 @@ class AppLocalizations {
     'Invalid amount or quantity. Enter a valid number within the allowed limits.',
   );
   String get errorJournalPostingFailed => _t(
-    'تعذّر تسجيل القيد المحاسبي لهذه العملية، لم يتم حفظ أي تغيير. حاول مرة أخرى أو تواصل مع الدعم.',
+    'تعذّر تسجيل العملية في الحسابات. لم نحفظ أي تغيير. حاول مرة أخرى أو تواصل مع الدعم.',
     'The accounting entry for this operation could not be recorded, so nothing was saved. Try again or contact support.',
   );
   String get deleteDocumentMessage =>
@@ -903,7 +903,7 @@ class AppLocalizations {
   String get changeLogo => _t('تغيير الشعار', 'Change Logo');
   String get removeLogo => _t('إزالة الشعار', 'Remove Logo');
   String get logoLoadFailed =>
-      _t('تعذر تحميل الشعار', 'Could not load the logo');
+      _t('تعذّر فتح الشعار. اختر صورة أخرى.', 'Could not load the logo');
 
   // ========== DOCUMENT FIELDS ==========
   String get type => _t('النوع', 'Type');
@@ -922,7 +922,7 @@ class AppLocalizations {
   String get content => _t('المحتوى', 'Content');
 
   // ========== VALIDATION ==========
-  String get required => _t('هذا الحقل مطلوب', 'This field is required');
+  String get required => _t('أكمل هذا الحقل.', 'This field is required');
   String get invalidQuantity => _t(
     'يجب أن تكون الكمية أكبر من صفر',
     'Quantity must be greater than zero',
@@ -939,7 +939,7 @@ class AppLocalizations {
       _t('إنشاء نسخة احتياطية من بياناتك', 'Create a backup of your data');
   String get saveBackupTo => _t('حفظ نسخة إلى…', 'Save Backup to…');
   String get backupSavedTo => _t(
-    'تم حفظ النسخة في الموقع المحدد',
+    'حُفظت النسخة. تأكّد من وجود الملف في المكان الذي اخترته.',
     'Backup saved to the selected location',
   );
   String get backupSaveFailed => _t(
@@ -949,7 +949,7 @@ class AppLocalizations {
   String get confirmRestore =>
       _t('استعادة النسخة الاحتياطية؟', 'Restore backup?');
   String get restoreWarning => _t(
-    'ستُستبدل بياناتك الحالية بما في النسخة الاحتياطية، ولا يمكن التراجع عن ذلك.',
+    'ستحلّ النسخة الاحتياطية محل بياناتك الحالية. لا يمكن التراجع. احفظ نسخة من بيانات اليوم أولاً.',
     'Your current data will be replaced with the data in the backup. This action cannot be undone.',
   );
   String get backupRestore =>
@@ -1063,7 +1063,7 @@ class AppLocalizations {
     'Password must be at least 8 characters',
   );
   String get backupPasswordsDoNotMatch =>
-      _t('كلمتا المرور غير متطابقتين', 'Passwords do not match');
+      _t('كلمتا المرور مختلفتان. أعد كتابة الكلمة نفسها.', 'Passwords do not match');
   String get backupPasswordWarning => _t(
     'تحذير: إذا نسيت كلمة المرور فلن يستطيع أحد فتح هذه النسخة، لا أنت ولا نحن.',
     'Warning: if you forget the password, no one, including us, can open this backup.',
@@ -1079,13 +1079,13 @@ class AppLocalizations {
     'This backup is password-protected. Enter the password to restore it:',
   );
   String get backupIncorrectPassword => _t(
-    'كلمة المرور غير صحيحة أو الملف تالف',
+    'تعذّر فتح النسخة. راجع كلمة المرور أو اختر نسخة أخرى.',
     'Incorrect password or corrupted backup file',
   );
   String get backupUpdateRequired =>
       _t('حدّث التطبيق لفتح هذه النسخة', 'Update the app to open this backup');
   String get backupCorrupted => _t(
-    'ملف النسخة الاحتياطية تالف أو غير صالح',
+    'ملف النسخة الاحتياطية تالف أو غير صالح. اختر نسخة أخرى.',
     'Backup file is corrupted or invalid',
   );
   String get backupDecrypting => _t(
@@ -1101,9 +1101,9 @@ class AppLocalizations {
     'This operation may take up to a minute on older phones',
   );
   String get backupInvalidFormat =>
-      _t('صيغة ملف النسخة الاحتياطية غير صالحة', 'Invalid backup file format');
+      _t('صيغة الملف غير صالحة. اختر نسخة احتياطية من ورقتك.', 'Invalid backup file format');
   String get backupIntegrityFailed => _t(
-    'تعذّر التحقق من سلامة البيانات بعد الاستعادة، لذلك أُعيدت بياناتك السابقة كما كانت',
+    'تعذّر التحقق من النسخة. أعدنا بياناتك السابقة. اختر نسخة أخرى.',
     'The data could not be verified after the restore, so your previous data was put back',
   );
   String get backupUnencryptedCloudConfirm => _t(
@@ -1111,13 +1111,13 @@ class AppLocalizations {
     'Uploading an unencrypted backup to the cloud will store your business data on Google Drive without password protection. Do you wish to continue without encryption?',
   );
   String get backupReminder7Days => _t(
-    'تذكير: مرّت 7 أيام أو أكثر على آخر نسخة احتياطية. يُنصح بإنشاء نسخة جديدة لحماية بياناتك.',
+    'مرّت 7 أيام أو أكثر على آخر نسخة احتياطية. احفظ نسخة جديدة.',
     'Reminder: It has been 7 days or more since your last backup. Create a new one to protect your data.',
   );
   String lastBackupDate(String date) =>
       _t('آخر نسخة احتياطية: $date', 'Last backup: $date');
   String get noBackupYet =>
-      _t('لم يتم إنشاء أي نسخة احتياطية بعد', 'No backup created yet');
+      _t('لا توجد نسخة احتياطية بعد. احفظ نسخة من بياناتك.', 'No backup created yet');
   String get continueAction => _t('متابعة', 'Continue');
 
   String get fromYourPhone => _t('من هاتفك', 'From your phone');
@@ -1133,7 +1133,7 @@ class AppLocalizations {
   // ========== PAYMENT RECORDING ==========
   String get recordPayment => _t('تسجيل دفعة', 'Record Payment');
   String get paymentRecorded =>
-      _t('تم تسجيل الدفعة بنجاح', 'Payment recorded successfully');
+      _t('سُجّلت الدفعة. راجع المتبقي على الفاتورة.', 'Payment recorded successfully');
   String get paymentHistory => _t('سجل الدفعات', 'Payment History');
   String get paymentAmountLabel => _t('مبلغ الدفعة', 'Payment Amount');
   String get noPaymentsYet => _t('لا توجد دفعات بعد', 'No payments yet');
@@ -1270,7 +1270,7 @@ class AppLocalizations {
     'Convert this quotation to an invoice?',
   );
   String get convertConfirmBody => _t(
-    'سيتم إنشاء فاتورة مسودة بناءً على بيانات عرض السعر. يمكنك مراجعتها قبل الإصدار.',
+    'سننشئ مسودة فاتورة من عرض السعر. راجع البنود قبل الإصدار.',
     'A draft invoice will be created from this quotation. Review it before issuing.',
   );
   String get convertedToInvoice =>
@@ -1331,9 +1331,9 @@ class AppLocalizations {
   String get chooseFromGallery =>
       _t('اختيار من معرض الصور', 'Choose from Gallery');
   String get imageLoadError =>
-      _t('تعذر تحميل الصورة', 'Could not load the image');
+      _t('تعذّر فتح الصورة. اختر صورة أخرى.', 'Could not load the image');
   String get imagePickFailed =>
-      _t('تعذر اختيار الصورة أو حفظها', 'Could not select or save the image');
+      _t('تعذّر حفظ الصورة. راجع المساحة المتاحة وحاول مرة أخرى.', 'Could not select or save the image');
   String get deactivateProduct => _t('تعطيل المنتج', 'Deactivate Product');
   String get activateProduct => _t('تفعيل المنتج', 'Activate Product');
   String get deactivateProductMessage => _t(
@@ -1443,7 +1443,7 @@ class AppLocalizations {
   String get adjustmentReasonRequired =>
       _t('سبب التعديل مطلوب لتأكيد الحركة', 'Adjustment reason is required');
   String get stockCannotBeNegative => _t(
-    'لا يمكن أن يصبح المخزون أقل من صفر',
+    'الكمية لا تكفي. راجع الرصيد والكمية المطلوب خصمها.',
     'Resulting stock cannot be negative',
   );
   String get allMovementsHistory =>
@@ -1943,7 +1943,7 @@ class AppLocalizations {
   );
   String get documentNotFound => _t('المستند غير موجود', 'Document not found');
   String get documentNotFoundDesc => _t(
-    'تعذّر العثور على هذا المستند. ربما حُذف.',
+    'لم نجد المستند. راجع رقمه في قائمة المستندات.',
     'We couldn\'t find this document. It may have been deleted.',
   );
   String get viewDocument => _t('عرض المستند', 'View Document');
@@ -2322,9 +2322,9 @@ class AppLocalizations {
     'Invalid or unsupported image file',
   );
   String get pdfSealSaveFailed =>
-      _t('تعذر حفظ الختم', 'Could not save the stamp');
+      _t('تعذّر حفظ الختم. اختر الصورة وحاول مرة أخرى.', 'Could not save the stamp');
   String get pdfSealUploadFailed =>
-      _t('تعذر رفع الصورة', 'Could not upload the image');
+      _t('تعذّر رفع الصورة. اختر صورة أخرى وحاول مرة أخرى.', 'Could not upload the image');
   String get pdfSealActive => _t('مفعل', 'Enabled');
   String get pdfSealInactive => _t('معطل', 'Disabled');
   String get pdfShowPageNumbers => _t('أرقام الصفحات', 'Page Numbers');
@@ -2477,7 +2477,7 @@ class AppLocalizations {
   String get shareWhatsApp => _t('مشاركة عبر واتساب', 'Share via WhatsApp');
   String get previewPdf => _t('معاينة PDF', 'Preview PDF');
   String get noTransactionsInPeriod =>
-      _t('لا توجد حركات في هذه الفترة', 'No transactions in this period');
+      _t('لا توجد حركات في هذه الفترة. راجع تاريخ البداية والنهاية.', 'No transactions in this period');
   String whatsAppStatementCaption(
     String customer,
     String business,
@@ -3852,7 +3852,7 @@ class AppLocalizations {
   String get logout => _t('تسجيل الخروج', 'Log Out');
   String get logoutConfirmTitle => _t('تسجيل الخروج', 'Log Out');
   String get logoutConfirmMessage => _t(
-    'هل تريد تسجيل الخروج؟ ستُقفل الجلسة وتُفقد أي تعديلات غير محفوظة في النماذج المفتوحة، ثم تعود إلى شاشة الدخول.',
+    'هل تريد تسجيل الخروج؟ ستفقد التعديلات غير المحفوظة وتعود إلى شاشة الدخول.',
     'Log out? Any unsaved changes in open forms will be lost, and you will return to the lock screen.',
   );
   String get reauthenticateRequired =>
@@ -5136,11 +5136,11 @@ class AppLocalizations {
     'A product used in documents can\'t be deleted. You can deactivate it instead.',
   );
   String get customerRequiredForCreditSale => _t(
-    'يجب اختيار عميل للمبيعات الآجلة.',
+    'اختر العميل لتسجيل المبلغ الآجل على حسابه.',
     'Customer selection is required for credit sales.',
   );
   String get supplierRequiredForCreditPurchase => _t(
-    'يجب اختيار مورد للمشتريات الآجلة.',
+    'اختر المورد لتسجيل المبلغ المتبقي له.',
     'Supplier selection is required for credit purchases.',
   );
 
@@ -5156,7 +5156,7 @@ class AppLocalizations {
   String get posHoldCart => _t('تعليق الفاتورة', 'Hold Cart');
   String get posHeldCarts => _t('الفواتير المعلقة', 'Held Carts');
   String get posCartHeldSuccess =>
-      _t('تم تعليق الفاتورة بنجاح', 'Cart held successfully');
+      _t('عُلّقت الفاتورة. افتح «الفواتير المعلقة» لمتابعة البيع.', 'Cart held successfully');
   String get posRecallCart => _t('استرجاع الفاتورة', 'Recall Cart');
   String get posNoHeldCarts => _t('لا توجد فواتير معلقة', 'No held carts');
   String get posFrequentlySold => _t('الأكثر مبيعاً', 'Frequently Sold');
@@ -5175,9 +5175,9 @@ class AppLocalizations {
   String get voucherLoadingBalance =>
       _t('جارٍ تحميل الرصيد المستحق…', 'Loading outstanding balance…');
   String get voucherBalanceLoadFailed =>
-      _t('تعذر جلب الرصيد المستحق', 'Could not load the outstanding balance');
+      _t('تعذّر عرض الرصيد. أعد فتح الحساب قبل تسجيل الدفعة.', 'Could not load the outstanding balance');
   String get voucherSelectCustomerHint => _t(
-    'اختر العميل من القائمة لتسجيل إيصال دفع',
+    'اختر العميل لتسجيل إيصال دفع على حسابه.',
     'Pick the customer from the list to record a payment receipt',
   );
   String get roleOwner => _t('المالك', 'Owner');
