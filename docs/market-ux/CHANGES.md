@@ -31,3 +31,5 @@
 - Generic messages now explain next steps for backup, payment, credit, stock, forms and errors. Language picker uses the existing localized names.
 
 - VAT return labels used a second term for returns. Use مرتجعات throughout, with no calculation changes. Added glossary and Python guard.
+
+- Setup showed Arabic currencies even in English and clipped the lock warning. Use the selected language, isolate symbols and allow more room.

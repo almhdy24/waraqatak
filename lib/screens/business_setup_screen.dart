@@ -476,11 +476,12 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                       DropdownButtonFormField<String>(
                         key: ValueKey('currency_dropdown_$_currencyCode'),
                         initialValue: _currencyCode,
+                        isExpanded: true,
                         items: Currency.supportedCurrencies.map((currency) {
                           return DropdownMenuItem<String>(
                             value: currency.code,
                             child: Text(
-                              '${currency.nameAr} (${currency.symbol})',
+                              '${l10n.isArabic ? currency.nameAr : currency.nameEn} (\u2068${currency.symbol}\u2069)',
                             ),
                           );
                         }).toList(),
@@ -505,7 +506,7 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                               : (_isCurrencyLocked
                                     ? l10n.currencyLockedNote
                                     : l10n.currencyInitialWarningNote),
-                          helperMaxLines: 2,
+                          helperMaxLines: 5,
                           border: const OutlineInputBorder(),
                         ),
                       ),
