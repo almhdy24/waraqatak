@@ -1,12 +1,20 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:warqatek/database/database_helper.dart';
+import 'package:warqatek/localization/app_localizations.dart';
+import 'package:warqatek/models/app_user.dart';
 import 'package:warqatek/models/business.dart';
+import 'package:warqatek/models/date_range_filter.dart';
 import 'package:warqatek/models/document_status.dart';
+import 'package:warqatek/screens/reports/daily_closing_report_screen.dart';
+import 'package:warqatek/screens/reports/reports_date_scope.dart';
+import 'package:warqatek/services/access/access_seeder.dart';
+import 'package:warqatek/services/access/session_manager.dart';
 import 'package:warqatek/services/business_reporting_service.dart';
 
 void main() {
@@ -230,6 +238,105 @@ void main() {
 
       // Legacy foreign currency is flagged
       expect(summary.hasLegacyForeignCurrency, isTrue);
+    },
+  );
+
+  testWidgets(
+    'closing omits partial cash figures for a salesperson and balances for the owner',
+    (tester) async {
+      final date = DateTime(2027, 5, 14, 12);
+      final ranges = ReportsDateNotifier.instance;
+      final previous = ranges.range;
+      addTearDown(() {
+        SessionManager.instance.resetForTesting();
+        ranges.update(previous);
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(900, 1500);
+      ranges.update(DateRangeFilter.custom(date, date));
+      await tester.runAsync(() async {
+        final raw = await DatabaseHelper.instance.database;
+        for (final (type, amount) in [
+          ('invoice', 50.0),
+          ('expense_voucher', 20.0),
+        ]) {
+          final id = await raw.insert('documents', {
+            'type': type,
+            'document_number': 'CLOSING-$type',
+            'date': date.toIso8601String(),
+            'subtotal': amount,
+            'discount': 0.0,
+            'tax_rate': 0.0,
+            'tax_amount': 0.0,
+            'total': amount,
+            'paid': amount,
+            'remaining': 0.0,
+            'payment_method': 'cash',
+            'status': DocumentStatus.issued,
+            'currency_code': 'SDG',
+          });
+          if (type == 'invoice') {
+            await raw.insert('document_payments', {
+              'document_id': id,
+              'amount': amount,
+              'payment_method': 'cash',
+              'date': date.toIso8601String(),
+            });
+          }
+        }
+      });
+      final l10n = AppLocalizations('ar');
+      Future<void> openClosing() async {
+        await tester.pumpWidget(
+          const MaterialApp(home: DailyClosingReportScreen()),
+        );
+        for (
+          var i = 0;
+          i < 60 && find.text(l10n.receivedPayments).evaluate().isEmpty;
+          i++
+        ) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.text(l10n.receivedPayments), findsWidgets);
+      }
+
+      const role = AccessSeeder.roleTemplateSalesperson;
+      SessionManager.instance.setSessionForTesting(
+        AppUser(
+          id: 'usr-cashier',
+          workspaceId: 'ws-default',
+          roleId: role,
+          username: 'cashier',
+          displayName: 'Cashier',
+          isOwner: false,
+          isActive: true,
+          createdAt: date,
+          updatedAt: date,
+        ),
+        permissions: AccessSeeder.getPermissionsForTemplate(role),
+      );
+      await openClosing();
+      expect(find.text(l10n.cashReconciliationUnavailable), findsOneWidget);
+      expect(find.text(l10n.expectedCash), findsNothing);
+      expect(find.text(l10n.cashDrawerReconciliation), findsNothing);
+      expect(find.text(l10n.totalOutflows), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      SessionManager.instance.resetForTesting();
+      await openClosing();
+      expect(find.text(l10n.cashReconciliationUnavailable), findsNothing);
+      expect(find.text(l10n.cashDrawerReconciliation), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, '100');
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).last, '130');
+      await tester.pump();
+      expect(find.text('130 SDG'), findsWidgets);
+      expect(find.text(l10n.cashVarianceBalanced), findsOneWidget);
+      expect(find.text(l10n.cashVarianceDeficit), findsNothing);
     },
   );
 }

@@ -17,3 +17,5 @@
 8. All Dart source directories scanned. System backup picker title and eight diagnostic labels updated. Repeat python3 tool/check_market_ar.py and the Play guard and read the newest GitHub run after this batch.
 
 9. Business logo replacement and removal now wait for a confirmed save. See the branch CI for file lifecycle tests.
+
+10. Daily closing no longer substitutes zero for hidden cash outflows. Check the latest CI run for the two-role regression and the logo tests.

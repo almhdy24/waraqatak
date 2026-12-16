@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+
 import '../../database/database_helper.dart';
 import '../../localization/app_localizations.dart';
 import '../../models/business.dart';
@@ -112,6 +113,34 @@ class _DailyClosingReportScreenState extends State<DailyClosingReportScreen> {
     return double.tryParse(text) ?? 0.0;
   }
 
+  // Missing outflows make the entire reconciliation unavailable.
+  ({
+    double opening,
+    double actual,
+    double cashIn,
+    double cashOut,
+    double expected,
+    double variance,
+    bool hasActual,
+  })?
+  _drawer(DailyClosingSummary s, bool hasFinancials) {
+    if (!hasFinancials) return null;
+    final opening = _parseCashInput(_openingCashController);
+    final actual = _parseCashInput(_actualCashController);
+    final cashIn = s.collectionsByMethod['cash'] ?? 0.0;
+    final cashOut = s.disbursementsByMethod['cash'] ?? 0.0;
+    final expected = opening + cashIn - cashOut;
+    return (
+      opening: opening,
+      actual: actual,
+      cashIn: cashIn,
+      cashOut: cashOut,
+      expected: expected,
+      variance: actual - expected,
+      hasActual: _actualCashController.text.trim().isNotEmpty,
+    );
+  }
+
   Business _effectiveBusiness(String baseCurrency) {
     return _business ??
         Business(
@@ -129,14 +158,7 @@ class _DailyClosingReportScreenState extends State<DailyClosingReportScreen> {
     DailyClosingSummary s,
     bool hasFinancials,
   ) {
-    final opening = _parseCashInput(_openingCashController);
-    final actual = _parseCashInput(_actualCashController);
-    final cashIn = s.collectionsByMethod['cash'] ?? 0.0;
-    final cashOut = hasFinancials
-        ? (s.disbursementsByMethod['cash'] ?? 0.0)
-        : 0.0;
-    final expected = opening + cashIn - cashOut;
-    final variance = actual - expected;
+    final drawer = _drawer(s, hasFinancials);
 
     final summaryCards = [
       PdfReportSummaryCard(
@@ -152,10 +174,11 @@ class _DailyClosingReportScreenState extends State<DailyClosingReportScreen> {
           label: l10n.totalOutflows,
           value: '${_numFmt.format(s.totalDisbursed)} $baseCurrency',
         ),
-      PdfReportSummaryCard(
-        label: l10n.expectedCash,
-        value: '${_numFmt.format(expected)} $baseCurrency',
-      ),
+      if (drawer != null)
+        PdfReportSummaryCard(
+          label: l10n.expectedCash,
+          value: '${_numFmt.format(drawer.expected)} $baseCurrency',
+        ),
     ];
 
     final rows = <List<String>>[
@@ -207,17 +230,23 @@ class _DailyClosingReportScreenState extends State<DailyClosingReportScreen> {
             '${_numFmt.format(entry.value)} $baseCurrency',
           ],
       ],
-      [l10n.openingCash, '${_numFmt.format(opening)} $baseCurrency'],
-      [l10n.expectedCash, '${_numFmt.format(expected)} $baseCurrency'],
-      if (_actualCashController.text.trim().isNotEmpty) ...[
-        [l10n.actualCash, '${_numFmt.format(actual)} $baseCurrency'],
-        [l10n.cashVariance, '${_numFmt.format(variance)} $baseCurrency'],
+      if (drawer != null) ...[
+        [l10n.openingCash, '${_numFmt.format(drawer.opening)} $baseCurrency'],
+        [l10n.expectedCash, '${_numFmt.format(drawer.expected)} $baseCurrency'],
+        if (drawer.hasActual) ...[
+          [l10n.actualCash, '${_numFmt.format(drawer.actual)} $baseCurrency'],
+          [
+            l10n.cashVariance,
+            '${_numFmt.format(drawer.variance)} $baseCurrency',
+          ],
+        ],
       ],
     ];
 
     return PdfReportData(
       title: l10n.dailyClosingReport,
       dateRange: _range.label(l10n),
+      subtitle: drawer == null ? l10n.cashReconciliationUnavailable : null,
       summaryCards: summaryCards,
       columns: [
         PdfReportColumn(title: l10n.item, flex: 3),
@@ -273,13 +302,7 @@ class _DailyClosingReportScreenState extends State<DailyClosingReportScreen> {
     DailyClosingSummary s,
     bool hasFinancials,
   ) async {
-    final opening = _parseCashInput(_openingCashController);
-    final actual = _parseCashInput(_actualCashController);
-    final cashIn = s.collectionsByMethod['cash'] ?? 0.0;
-    final cashOut = hasFinancials
-        ? (s.disbursementsByMethod['cash'] ?? 0.0)
-        : 0.0;
-    final expected = opening + cashIn - cashOut;
+    final drawer = _drawer(s, hasFinancials);
 
     final buffer = StringBuffer();
     buffer.writeln('📋 *${l10n.dailyClosingReport}*');
@@ -306,17 +329,20 @@ class _DailyClosingReportScreenState extends State<DailyClosingReportScreen> {
       );
     }
     buffer.writeln('───────────────');
-    buffer.writeln(
-      '💵 ${l10n.expectedCash}: ${_numFmt.format(expected)} $baseCurrency',
-    );
-    if (_actualCashController.text.trim().isNotEmpty) {
-      final variance = actual - expected;
+    if (drawer == null) {
+      buffer.writeln(l10n.cashReconciliationUnavailable);
+    } else {
       buffer.writeln(
-        '💵 ${l10n.actualCash}: ${_numFmt.format(actual)} $baseCurrency',
+        '💵 ${l10n.expectedCash}: ${_numFmt.format(drawer.expected)} $baseCurrency',
       );
-      buffer.writeln(
-        '⚖️ ${l10n.cashVariance}: ${_numFmt.format(variance)} $baseCurrency',
-      );
+      if (drawer.hasActual) {
+        buffer.writeln(
+          '💵 ${l10n.actualCash}: ${_numFmt.format(drawer.actual)} $baseCurrency',
+        );
+        buffer.writeln(
+          '⚖️ ${l10n.cashVariance}: ${_numFmt.format(drawer.variance)} $baseCurrency',
+        );
+      }
     }
     await PdfService.shareText(text: buffer.toString());
   }
@@ -327,14 +353,7 @@ class _DailyClosingReportScreenState extends State<DailyClosingReportScreen> {
     DailyClosingSummary s,
     bool hasFinancials,
   ) async {
-    final opening = _parseCashInput(_openingCashController);
-    final actual = _parseCashInput(_actualCashController);
-    final cashIn = s.collectionsByMethod['cash'] ?? 0.0;
-    final cashOut = hasFinancials
-        ? (s.disbursementsByMethod['cash'] ?? 0.0)
-        : 0.0;
-    final expected = opening + cashIn - cashOut;
-    final variance = actual - expected;
+    final drawer = _drawer(s, hasFinancials);
 
     final headers = [l10n.item, l10n.amount, l10n.currency];
     final rows = <List<String>>[
@@ -373,12 +392,15 @@ class _DailyClosingReportScreenState extends State<DailyClosingReportScreen> {
             baseCurrency,
           ],
       ],
-      [l10n.openingCash, _numFmt.format(opening), baseCurrency],
-      [l10n.expectedCash, _numFmt.format(expected), baseCurrency],
-      if (_actualCashController.text.trim().isNotEmpty) ...[
-        [l10n.actualCash, _numFmt.format(actual), baseCurrency],
-        [l10n.cashVariance, _numFmt.format(variance), baseCurrency],
-      ],
+      if (drawer != null) ...[
+        [l10n.openingCash, _numFmt.format(drawer.opening), baseCurrency],
+        [l10n.expectedCash, _numFmt.format(drawer.expected), baseCurrency],
+        if (drawer.hasActual) ...[
+          [l10n.actualCash, _numFmt.format(drawer.actual), baseCurrency],
+          [l10n.cashVariance, _numFmt.format(drawer.variance), baseCurrency],
+        ],
+      ] else
+        [l10n.cashReconciliationUnavailable, '', ''],
     ];
 
     try {
@@ -536,15 +558,7 @@ class _DailyClosingReportScreenState extends State<DailyClosingReportScreen> {
       );
     }
 
-    final opening = _parseCashInput(_openingCashController);
-    final actual = _parseCashInput(_actualCashController);
-    final cashIn = s.collectionsByMethod['cash'] ?? 0.0;
-    final cashOut = hasFinancials
-        ? (s.disbursementsByMethod['cash'] ?? 0.0)
-        : 0.0;
-    final expected = opening + cashIn - cashOut;
-    final hasActual = _actualCashController.text.trim().isNotEmpty;
-    final variance = actual - expected;
+    final drawer = _drawer(s, hasFinancials);
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -598,18 +612,20 @@ class _DailyClosingReportScreenState extends State<DailyClosingReportScreen> {
                         compact: true,
                       ),
                     ),
-                  SizedBox(
-                    width: isNarrow
-                        ? constraints.maxWidth
-                        : (constraints.maxWidth - 8) / 2,
-                    child: AppMetricCard(
-                      title: l10n.expectedCash,
-                      value: '${_numFmt.format(expected)} $baseCurrency',
-                      icon: Icons.account_balance_wallet_outlined,
-                      color: theme.colorScheme.primary,
-                      compact: true,
+                  if (drawer != null)
+                    SizedBox(
+                      width: isNarrow
+                          ? constraints.maxWidth
+                          : (constraints.maxWidth - 8) / 2,
+                      child: AppMetricCard(
+                        title: l10n.expectedCash,
+                        value:
+                            '${_numFmt.format(drawer.expected)} $baseCurrency',
+                        icon: Icons.account_balance_wallet_outlined,
+                        color: theme.colorScheme.primary,
+                        compact: true,
+                      ),
                     ),
-                  ),
                 ],
               );
             },
@@ -618,155 +634,187 @@ class _DailyClosingReportScreenState extends State<DailyClosingReportScreen> {
           const SizedBox(height: 16),
 
           // Cash Drawer Reconciliation Card
-          Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppDesignTokens.cardRadius),
-              side: BorderSide(color: theme.colorScheme.outlineVariant),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.calculate_outlined,
-                        color: theme.colorScheme.primary,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        l10n.cashDrawerReconciliation,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
+          if (drawer == null)
+            Text(l10n.cashReconciliationUnavailable)
+          else
+            Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppDesignTokens.cardRadius),
+                side: BorderSide(color: theme.colorScheme.outlineVariant),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.calculate_outlined,
+                          color: theme.colorScheme.primary,
+                          size: 20,
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _openingCashController,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
+                        const SizedBox(width: 8),
+                        Text(
+                          l10n.cashDrawerReconciliation,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
                           ),
-                          decoration: InputDecoration(
-                            labelText: l10n.openingCash,
-                            hintText: '0',
-                            suffixText: baseCurrency,
-                            border: const OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                          onChanged: (_) => setState(() {}),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextField(
-                          controller: _actualCashController,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _openingCashController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: InputDecoration(
+                              labelText: l10n.openingCash,
+                              hintText: '0',
+                              suffixText: baseCurrency,
+                              border: const OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            onChanged: (_) => setState(() {}),
                           ),
-                          decoration: InputDecoration(
-                            labelText: l10n.actualCash,
-                            hintText: '0',
-                            suffixText: baseCurrency,
-                            border: const OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                          onChanged: (_) => setState(() {}),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  _buildSummaryRow(
-                    l10n.openingCash,
-                    '${_numFmt.format(opening)} $baseCurrency',
-                    theme,
-                  ),
-                  _buildSummaryRow(
-                    '+ ${l10n.cash} (${l10n.receivedPayments})',
-                    '${_numFmt.format(cashIn)} $baseCurrency',
-                    theme,
-                    color: AppStatusColors.fg(context, AppStatus.success),
-                  ),
-                  if (hasFinancials)
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            controller: _actualCashController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: InputDecoration(
+                              labelText: l10n.actualCash,
+                              hintText: '0',
+                              suffixText: baseCurrency,
+                              border: const OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    _buildSummaryRow(
+                      l10n.openingCash,
+                      '${_numFmt.format(drawer.opening)} $baseCurrency',
+                      theme,
+                    ),
+                    _buildSummaryRow(
+                      '+ ${l10n.cash} (${l10n.receivedPayments})',
+                      '${_numFmt.format(drawer.cashIn)} $baseCurrency',
+                      theme,
+                      color: AppStatusColors.fg(context, AppStatus.success),
+                    ),
                     _buildSummaryRow(
                       '- ${l10n.cash} (${l10n.totalOutflows})',
-                      '${_numFmt.format(cashOut)} $baseCurrency',
+                      '${_numFmt.format(drawer.cashOut)} $baseCurrency',
                       theme,
                       color: AppStatusColors.fg(context, AppStatus.danger),
                     ),
-                  const Divider(height: 16),
-                  _buildSummaryRow(
-                    '= ${l10n.expectedCash}',
-                    '${_numFmt.format(expected)} $baseCurrency',
-                    theme,
-                    isBold: true,
-                  ),
-                  if (hasActual) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color:
-                            (variance == 0
-                                    ? AppStatusColors.fg(
-                                        context,
-                                        AppStatus.success,
-                                      )
-                                    : variance > 0
-                                    ? AppStatusColors.fg(
-                                        context,
-                                        AppStatus.info,
-                                      )
-                                    : AppStatusColors.fg(
-                                        context,
-                                        AppStatus.danger,
-                                      ))
-                                .withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            variance == 0
-                                ? Icons.check_circle_outline
-                                : variance > 0
-                                ? Icons.add_circle_outline
-                                : Icons.warning_amber_rounded,
-                            size: 18,
-                            color: variance == 0
-                                ? AppStatusColors.fg(context, AppStatus.success)
-                                : variance > 0
-                                ? AppStatusColors.fg(context, AppStatus.info)
-                                : AppStatusColors.fg(context, AppStatus.danger),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              variance == 0
-                                  ? l10n.cashVarianceBalanced
-                                  : variance > 0
-                                  ? l10n.cashVarianceSurplus
-                                  : l10n.cashVarianceDeficit,
+                    const Divider(height: 16),
+                    _buildSummaryRow(
+                      '= ${l10n.expectedCash}',
+                      '${_numFmt.format(drawer.expected)} $baseCurrency',
+                      theme,
+                      isBold: true,
+                    ),
+                    if (drawer.hasActual) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color:
+                              (drawer.variance == 0
+                                      ? AppStatusColors.fg(
+                                          context,
+                                          AppStatus.success,
+                                        )
+                                      : drawer.variance > 0
+                                      ? AppStatusColors.fg(
+                                          context,
+                                          AppStatus.info,
+                                        )
+                                      : AppStatusColors.fg(
+                                          context,
+                                          AppStatus.danger,
+                                        ))
+                                  .withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              drawer.variance == 0
+                                  ? Icons.check_circle_outline
+                                  : drawer.variance > 0
+                                  ? Icons.add_circle_outline
+                                  : Icons.warning_amber_rounded,
+                              size: 18,
+                              color: drawer.variance == 0
+                                  ? AppStatusColors.fg(
+                                      context,
+                                      AppStatus.success,
+                                    )
+                                  : drawer.variance > 0
+                                  ? AppStatusColors.fg(context, AppStatus.info)
+                                  : AppStatusColors.fg(
+                                      context,
+                                      AppStatus.danger,
+                                    ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                drawer.variance == 0
+                                    ? l10n.cashVarianceBalanced
+                                    : drawer.variance > 0
+                                    ? l10n.cashVarianceSurplus
+                                    : l10n.cashVarianceDeficit,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: drawer.variance == 0
+                                      ? AppStatusColors.fg(
+                                          context,
+                                          AppStatus.success,
+                                        )
+                                      : drawer.variance > 0
+                                      ? AppStatusColors.fg(
+                                          context,
+                                          AppStatus.info,
+                                        )
+                                      : AppStatusColors.fg(
+                                          context,
+                                          AppStatus.danger,
+                                        ),
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${drawer.variance >= 0 ? '+' : ''}${_numFmt.format(drawer.variance)} $baseCurrency',
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: variance == 0
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                color: drawer.variance == 0
                                     ? AppStatusColors.fg(
                                         context,
                                         AppStatus.success,
                                       )
-                                    : variance > 0
+                                    : drawer.variance > 0
                                     ? AppStatusColors.fg(
                                         context,
                                         AppStatus.info,
@@ -777,35 +825,14 @@ class _DailyClosingReportScreenState extends State<DailyClosingReportScreen> {
                                       ),
                               ),
                             ),
-                          ),
-                          Text(
-                            '${variance >= 0 ? '+' : ''}${_numFmt.format(variance)} $baseCurrency',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                              color: variance == 0
-                                  ? AppStatusColors.fg(
-                                      context,
-                                      AppStatus.success,
-                                    )
-                                  : variance > 0
-                                  ? AppStatusColors.fg(context, AppStatus.info)
-                                  : AppStatusColors.fg(
-                                      context,
-                                      AppStatus.danger,
-                                    ),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
 
           const SizedBox(height: 16),
 

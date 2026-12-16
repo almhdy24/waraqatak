@@ -8,8 +8,8 @@ Static evidence at 831b7fa, lib/screens/business_setup_screen.dart. _load assign
 
 A failed _load used to dismiss the spinner and leave the default setup form editable even if an existing business could not be read. The catch now offers Retry and Back. No write occurs from that state.
 
-## Daily closing can show a false shortage for a salesperson
+## Fixed on this branch — daily closing could show a false shortage for a salesperson
 
 Static evidence at 831b7fa in lib/services/access/access_seeder.dart:15–33 and screen_access_policy.dart:285–287. The salesperson template grants reportsViewSales and lacks reportsViewFinancials. Sales access opens DailyClosingReportScreen. In lib/screens/reports/daily_closing_report_screen.dart:439–441,539–547 the latter permission controls whether cash out is read or treated as zero. Lines 606–607,699–714 and 757–782 still display expected cash and variance. PDF, text and CSV have corresponding calculations at 135,279,333.
 
-Example to reproduce on disposable data only. With opening 100, cash in 50, cash out 20 and actual 130, financial access sees expected 130. A sales-only account can see 150 and a shortage of 20. Compare both accounts on the same date. Not reproduced on hardware. Use a financial reviewer for final reconciliation. No report, permission or accounting changes in this branch.
+Example to reproduce on disposable data only. With opening 100, cash in 50, cash out 20 and actual 130, financial access sees expected 130. A sales-only account can see 150 and a shortage of 20. Compare both accounts on the same date. Not reproduced on hardware. Daily closing now omits reconciliation from the screen, PDF, shared text and CSV when outflows are unavailable. The existing sales report and separate shift data remain accessible as before. Permissions and accounting are unchanged. See test/services/daily_closing_report_test.dart.

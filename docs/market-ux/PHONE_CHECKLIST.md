@@ -9,3 +9,5 @@ Use a spare test profile with no live data. Keep an independent backup. Never cl
 5. Preview an invoice and a statement. Open the WhatsApp chooser, cancel, then share only test data to your own chat. Check the file and recipient. Try Settings → Help with and without connectivity after the website is available.
 6. Check stock, a purchase and its supplier balance where enabled. Compare daily cash with the drawer and separate transfers. Save work, log out, tap the user name on the lock screen and check the next account.
 7. Save an encrypted local backup. Keep its password separately. Copy off-device and restore only on a disposable profile. Verify documents, balance and stock. Keep attachments separately.
+
+On test data, replace or remove a logo, go Back and reopen. Confirm the old logo remains. Then save each change and reopen. Compare daily closing and its PDF, CSV and shared text as salesperson and owner with opening 100, cash in 50 and cash out 20. Only the owner in this pair should see expected cash 130 and a balanced drawer for actual 130.

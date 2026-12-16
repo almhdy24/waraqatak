@@ -2903,6 +2903,10 @@ class AppLocalizations {
       _t('المتحصلات حسب طريقة الدفع', 'Collections by Payment Method');
   String get disbursementsByMethodTitle =>
       _t('المدفوعات حسب طريقة الدفع', 'Disbursements by Payment Method');
+  String get cashReconciliationUnavailable => _t(
+    'مطابقة الصندوق غير متاحة لهذا الحساب. اطلب من صاحب العمل مراجعة الصندوق.',
+    'Cash reconciliation is unavailable for this account. Ask the business owner to review the drawer.',
+  );
   String get cashDrawerReconciliation =>
       _t('مطابقة الصندوق والدرج', 'Cash Drawer Reconciliation');
   String get invoicesCount =>

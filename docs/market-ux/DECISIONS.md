@@ -11,3 +11,5 @@ The optional tour appears only before a business exists. Existing users keep Set
 Full lib scan includes model and service literals. Leave digit conversion tables and the subscription message asserted in test/screens/subscription_landing_screen_test.dart intact. Preserve diagnostic IDs used by tests. Existing activation support buttons in activation_key_input_widget.dart at the base are outside this task. No links added to protected screens.
 
 Logo cleanup is limited to generated logo files in the app documents directory. Preserve other paths even after a successful edit.
+
+Keep the sales report available to sales staff. Omit the drawer comparison when financial data is unavailable, since the correct expected cash could reveal restricted outflows.

@@ -53,3 +53,5 @@
 - Eight existing Arabic diagnostic strings used mixed terms for documents, receipts, products and warehouses. Standardize wording only, retaining the existing Arabic and English branches.
 
 Business setup previously deleted the saved logo on selection or removal. Back now discards only the draft. Save commits the selected path or explicitly clears it before cleanup.
+
+Daily closing used to report a possible false shortage. The screen, PDF, CSV and shared text now explain when reconciliation is unavailable. Users with financial access retain the existing formula.
