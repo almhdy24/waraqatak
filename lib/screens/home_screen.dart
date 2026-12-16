@@ -743,6 +743,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   AppEmptyState(
                     icon: Icons.receipt_long_outlined,
                     title: l10n.noDocuments,
+                    description: canCreateInvoice
+                        ? l10n.noDocumentsDescription
+                        : null,
                     actionLabel: canCreateInvoice ? l10n.createInvoice : null,
                     onAction: canCreateInvoice
                         ? () => _openScreen(const InvoiceScreen())

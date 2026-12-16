@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
 import '../core/catalog_events.dart';
 import '../core/feature_gate.dart';
 import '../database/database_helper.dart';
@@ -151,10 +153,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           },
         );
       } else {
-        AppSnackBar.show(
-          context,
-          '${l10n.barcodeNotFound}: $query',
-        );
+        AppSnackBar.show(context, '${l10n.barcodeNotFound}: $query');
       }
     }
   }
@@ -254,14 +253,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
     );
     if (!mounted) return;
     if (!FeatureAccess.canAccess(feature, entitlement)) {
-      final result = await ProUpgradeSheet.show(
-        context,
-        feature: feature,
-      );
+      final result = await ProUpgradeSheet.show(context, feature: feature);
       if (result == true && mounted) {
         _load();
-        final updated =
-            await LicenseService.instance.checkEntitlement(force: true);
+        final updated = await LicenseService.instance.checkEntitlement(
+          force: true,
+        );
         if (mounted && FeatureAccess.canAccess(feature, updated)) {
           await Navigator.push(
             context,
@@ -273,10 +270,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       return;
     }
     if (!mounted) return;
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => build()),
-    );
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => build()));
     if (mounted) _load();
   }
 
@@ -286,8 +280,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Future<void> _openBulkPricing() =>
       _openProGated(Feature.bulkPriceUpdate, () => const BulkPricingScreen());
 
-  Future<void> _openCsv() =>
-      _openProGated(Feature.csvImportExport, () => const CsvImportExportScreen());
+  Future<void> _openCsv() => _openProGated(
+    Feature.csvImportExport,
+    () => const CsvImportExportScreen(),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -503,6 +499,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       return AppEmptyState(
         icon: Icons.inventory_2_outlined,
         title: l10n.noProducts,
+        description: canManage ? l10n.noProductsDescription : null,
         actionLabel: canManage ? l10n.addProduct : null,
         onAction: canManage
             ? () => Navigator.push(
@@ -566,8 +563,8 @@ class _ProductCard extends StatelessWidget {
     final stockColor = stockOut
         ? cs.error
         : stockLow
-            ? AppStatusColors.fg(context, AppStatus.warning)
-            : AppStatusColors.fg(context, AppStatus.success);
+        ? AppStatusColors.fg(context, AppStatus.warning)
+        : AppStatusColors.fg(context, AppStatus.success);
 
     return Opacity(
       opacity: product.isActive ? 1.0 : 0.6,
@@ -634,7 +631,9 @@ class _ProductCard extends StatelessWidget {
                                 _badge(
                                   l10n.lowStock,
                                   AppStatusColors.fg(
-                                      context, AppStatus.warning),
+                                    context,
+                                    AppStatus.warning,
+                                  ),
                                 ),
                             ],
                           ),
@@ -667,8 +666,8 @@ class _ProductCard extends StatelessWidget {
 
                     // Action menu
                     PopupMenuButton<String>(
-                      tooltip:
-                          MaterialLocalizations.of(context).showMenuTooltip,
+                      tooltip: MaterialLocalizations.of(context)
+                          .showMenuTooltip,
                       icon: Icon(
                         Icons.more_vert,
                         size: 20,
@@ -755,10 +754,7 @@ class _ProductCard extends StatelessWidget {
                             product.referenceSalePrice != null)
                           Text(
                             '${priceFmt.format(product.referenceSalePrice)} ${product.priceCurrency}',
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: cs.outline,
-                            ),
+                            style: TextStyle(fontSize: 10, color: cs.outline),
                           ),
                         Text(
                           l10n.unitPrice,
@@ -835,7 +831,9 @@ class _ProductCard extends StatelessWidget {
                               Icons.build_circle_outlined,
                               size: 13,
                               color: AppStatusColors.fg(
-                                  context, AppStatus.info),
+                                context,
+                                AppStatus.info,
+                              ),
                             ),
                             const SizedBox(width: 4),
                             Text(
@@ -843,7 +841,9 @@ class _ProductCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 12,
                                 color: AppStatusColors.fg(
-                                    context, AppStatus.info),
+                                  context,
+                                  AppStatus.info,
+                                ),
                               ),
                             ),
                           ],

@@ -719,18 +719,18 @@ class AppLocalizations {
   // ========== EMPTY STATES ==========
   String get noDocuments => _t('لا توجد مستندات حتى الآن', 'No documents yet');
   String get noDocumentsDescription => _t(
-    'أنشئ أول فاتورة أو عرض سعر وابدأ بتنظيم عملك.',
-    'Create your first invoice or quotation and start organizing your work.',
+    'أنشئ فاتورة لأول عملية بيع. احفظها مسودة إن لم تكتمل.',
+    'Create an invoice for your first sale. Save a draft if it is incomplete.',
   );
   String get noCustomers => _t('لا يوجد عملاء حتى الآن', 'No customers yet');
   String get noCustomersDescription => _t(
-    'أضف عملاءك لتبدأ في إنشاء الفواتير والمستندات.',
-    'Add your customers to start creating invoices and documents.',
+    'أضف العميل باسمه لتتابع مبيعاته الآجلة ودفعاته.',
+    'Add a customer by name to track credit sales and payments.',
   );
   String get noProducts => _t('لا توجد منتجات حتى الآن', 'No products yet');
   String get noProductsDescription => _t(
-    'أضف منتجاتك لتسهيل إنشاء الفواتير ومتابعة المخزون.',
-    'Add your products to make invoices easier and track inventory.',
+    'أضف منتجًا وحدّد سعر البيع ليظهر في «بيع سريع».',
+    'Add a product and set its selling price for Quick Sale.',
   );
 
   // ========== COMMON ACTIONS ==========

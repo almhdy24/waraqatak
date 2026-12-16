@@ -7,3 +7,5 @@
 - Only the row had a minimum height. Both shortcuts now request 52dp with more room for labels.
 
 - POS required typing before product creation. Empty catalogs now offer Add Product using the existing permission check and add-to-cart path. The prompt scrolls above a keyboard.
+
+- Empty lists showed a title and button. Show task-specific hints, retaining search states and exact credit label.

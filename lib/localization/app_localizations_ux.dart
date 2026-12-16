@@ -230,11 +230,16 @@ extension UxStrings on AppLocalizations {
     'For cash sales, open Quick Sale, choose a product and check the amount before completing the sale.',
   );
   String get tourCredit => _t(
-    'للبيع الآجل، اختر «آجل» وحدّد العميل. افتح اسمه في «العملاء» عند استلام دفعة.',
-    'For a credit sale, choose Credit and select the customer. Open their name in Customers to receive a payment.',
+    'للبيع الآجل، اختر «آجل بالكامل» وحدّد العميل. افتح اسمه في «العملاء» عند استلام دفعة.',
+    'For a credit sale, choose Full Credit and select the customer. Open their name in Customers to receive a payment.',
   );
   String get tourBackup => _t(
     'من الإعدادات، احفظ نسخة احتياطية واحتفظ بها خارج الهاتف.',
     'In Settings, save a backup and keep a copy off your phone.',
+  );
+
+  String get supplierStartHint => _t(
+    'أضف المورد لتتابع ما دفعته له وما تبقّى عليك.',
+    'Add a supplier to track what you paid and what you still owe.',
   );
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../database/database_helper.dart';
 import '../localization/app_localizations.dart';
 import '../models/contact.dart';
@@ -356,6 +357,9 @@ class _CustomersScreenState extends State<CustomersScreen>
             ? Icons.store_outlined
             : Icons.people_alt_outlined,
         title: _filterType == 'supplier' ? l10n.noSuppliers : l10n.noCustomers,
+        description: _filterType == 'supplier'
+            ? l10n.supplierStartHint
+            : l10n.noCustomersDescription,
         actionLabel: _filterType == 'supplier'
             ? l10n.addSupplierNew
             : l10n.addCustomerNew,
