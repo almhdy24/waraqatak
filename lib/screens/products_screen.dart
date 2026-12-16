@@ -49,7 +49,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Timer? _debounceTimer;
   int _searchSession = 0;
 
-  static final _priceFmt = NumberFormat('#,##0.##');
+  static final _priceFmt = NumberFormat('#,##0.##', 'en_US');
 
   @override
   void initState() {

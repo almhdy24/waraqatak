@@ -15,3 +15,5 @@
 - A failed statement exposed an exception. Retry in place, label Close, explain PDF failures.
 
 - Generic customer deletion now names the customer or supplier and explains what disappears.
+
+- Home, product list and statement used ambient locales. Pin Western digits and keep statement dates together in RTL.

@@ -82,11 +82,11 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
   bool _generatingPdf = false;
   bool _error = false;
 
-  static final _numFmt = NumberFormat('#,##0.##');
+  static final _numFmt = NumberFormat('#,##0.##', 'en_US');
 
   bool get _isSupplier =>
       CustomerStatementService.isSupplierContact(widget.contact);
-  static final _dateFmt = DateFormat('dd/MM/yyyy');
+  static final _dateFmt = DateFormat('dd/MM/yyyy', 'en_US');
 
   @override
   void initState() {
@@ -354,7 +354,7 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
                     const SizedBox(width: 6),
                     _presetChip(
                       label: _preset == StatementPeriodPreset.custom
-                          ? '${_dateFmt.format(_from)} – ${_dateFmt.format(_to)}'
+                          ? '\u2066${_dateFmt.format(_from)} – ${_dateFmt.format(_to)}\u2069'
                           : l10n.customRange,
                       selected: _preset == StatementPeriodPreset.custom,
                       onTap: () =>

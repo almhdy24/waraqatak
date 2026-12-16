@@ -63,8 +63,8 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _freeModeBannerDismissed = false;
   List<BusinessAlert> _alerts = const []; // S2-10
 
-  static final _numFmt = NumberFormat('#,##0');
-  static final _dateFmt = DateFormat('dd/MM/yyyy');
+  static final _numFmt = NumberFormat('#,##0', 'en_US');
+  static final _dateFmt = DateFormat('dd/MM/yyyy', 'en_US');
 
   @override
   void initState() {
