@@ -416,6 +416,10 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 ),
                               ),
                               style: FilledButton.styleFrom(
+                                minimumSize: const Size(48, 52),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
                                 backgroundColor: primaryColor,
                                 foregroundColor: Theme.of(context)
                                     .colorScheme
@@ -439,6 +443,10 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 ),
                               ),
                               style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(48, 52),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
                                 foregroundColor: primaryColor,
                                 side: BorderSide(color: primaryColor),
                               ),
