@@ -775,6 +775,7 @@ class BackupService {
   // ============================================================
 
   static Future<bool> createBackupUserChosen({
+    String? dialogTitle,
     String? password,
     bool Function()? isCancelled,
   }) async {
@@ -796,7 +797,7 @@ class BackupService {
     }
 
     final uri = await FilePicker.saveFile(
-      dialogTitle: 'Save Backup',
+      dialogTitle: dialogTitle,
       fileName: fileName,
       bytes: bytes,
       type: FileType.any,

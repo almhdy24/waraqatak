@@ -202,6 +202,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         title: l10n.saveBackupTo,
         message: l10n.backupEncrypting,
         operation: (isCancelled) => BackupService.createBackupUserChosen(
+            dialogTitle: l10n.saveBackupTo,
           password: password,
           isCancelled: isCancelled,
         ),
@@ -218,7 +219,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
     } else {
       try {
-        final saved = await BackupService.createBackupUserChosen();
+        final saved = await BackupService.createBackupUserChosen(
+          dialogTitle: l10n.saveBackupTo,
+        );
         if (mounted && saved) {
           await _loadBackupInfo();
           if (mounted) {
