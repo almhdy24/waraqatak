@@ -17,3 +17,5 @@
 - Generic customer deletion now names the customer or supplier and explains what disappears.
 
 - Home, product list and statement used ambient locales. Pin Western digits and keep statement dates together in RTL.
+
+- First launch fetched an unused summary, documents and alerts. Return the setup screen as soon as the business lookup is empty.

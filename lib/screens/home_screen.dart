@@ -110,12 +110,19 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       final db = DatabaseHelper.instance;
       final business = await db.getFirstBusiness();
+      if (business == null) {
+        if (!mounted) return;
+        setState(() {
+          _business = null;
+          _loading = false;
+        });
+        return;
+      }
       final results = await Future.wait([
-        Future.value(business),
         db.getPeriodSummary(
           from: _dateRange.from,
           to: _dateRange.to,
-          currencyCode: business?.currencyCode,
+          currencyCode: business.currencyCode,
         ),
         db.getRecentDocuments(limit: 5),
       ]);
@@ -141,9 +148,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
       if (!mounted) return;
       setState(() {
-        _business = results[0] as Business?;
-        _dashboardData = results[1] as Map<String, dynamic>;
-        _recentDocuments = results[2] as List<Document>;
+        _business = business;
+        _dashboardData = results[0] as Map<String, dynamic>;
+        _recentDocuments = results[1] as List<Document>;
         _loading = false;
       });
     } catch (e) {
