@@ -69,6 +69,65 @@ void main() {
   });
 
   group('ReferencePricingMath M3: parseRate and parseReferencePrice', () {
+    test('rate input is ungrouped and preserves up to six decimals', () {
+      const examples = {
+        2450.75: '2450.75',
+        2450.50: '2450.50',
+        2450.05: '2450.05',
+        2450.00: '2450.00',
+        0.75: '0.75',
+        1.005: '1.005',
+        1234567.89: '1234567.89',
+        0.000001: '0.000001',
+        999999999.999999: '999999999.999999',
+        1000000000.0: '1000000000.00',
+      };
+      for (final entry in examples.entries) {
+        final input = ReferencePricingMath.formatRateForInput(entry.key);
+        expect(input, entry.value);
+        expect(ReferencePricingMath.parseRate(input), entry.key);
+      }
+    });
+
+    test('rates accept decimal commas and unambiguous grouped paste', () {
+      for (final text in [
+        '2450,75',
+        '2,450.75',
+        '2.450,75',
+        '٢٤٥٠،٧٥',
+        '٢٬٤٥٠٫٧٥',
+        '۲۴۵۰٫۷۵',
+        '٢,٤٥٠.٧٥',
+        '٢،٤٥٠٫٧٥',
+      ]) {
+        expect(ReferencePricingMath.parseRate(text), 2450.75, reason: text);
+      }
+      expect(ReferencePricingMath.parseRate('1,005'), 1.005);
+      expect(ReferencePricingMath.parseRate('٢٬٤٥٠'), 2450);
+      expect(ReferencePricingMath.parseRate('1,234,567.89'), 1234567.89);
+      expect(ReferencePricingMath.parseRate('1,234,567'), 1234567);
+      expect(
+        ReferencePricingMath.parseRate('1,5', allowCommaDecimal: false),
+        isNull,
+      );
+      expect(
+        ReferencePricingMath.parseRate('2,450.75', allowCommaDecimal: false),
+        isNull,
+      );
+      for (final text in [
+        '2,45.75',
+        '2,450.7.5',
+        '2..450',
+        '1,234,56',
+        '1.234.56',
+        '٢٬٤٥٫٧٥',
+        '2,450.1234567',
+        '1,000,000,001.00',
+      ]) {
+        expect(ReferencePricingMath.parseRate(text), isNull, reason: text);
+      }
+    });
+
     test('parseRate accepts valid bounds and at most 6 decimal places', () {
       expect(ReferencePricingMath.parseRate('0.000001'), 0.000001);
       expect(ReferencePricingMath.parseRate('1'), 1.0);

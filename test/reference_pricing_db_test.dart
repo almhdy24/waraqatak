@@ -142,6 +142,69 @@ void main() {
       );
     });
 
+    test(
+      'rates round-trip through SQLite, no-op saves and partial edits',
+      () async {
+        final raw = await db.database;
+        const cases = [
+          ('2,450.75', 2450.75, 42.75),
+          ('2450.50', 2450.50, 42.50),
+          ('2450.05', 2450.05, 42.05),
+          ('2450.00', 2450.00, 42.00),
+          ('0,75', 0.75, 42.75),
+          ('1.005', 1.005, 42.005),
+          ('1234567.89', 1234567.89, 42.89),
+          ('٢٬٤٥٠٫٧٥', 2450.75, 42.75),
+          ('۲۴۵۰٫۱۲۳۴۵۶', 2450.123456, 42.123456),
+        ];
+        final currencies = ReferenceCurrencyCatalog.builtIn.iterator;
+        for (final (typed, expected, edited) in cases) {
+          expect(currencies.moveNext(), isTrue);
+          final currency = currencies.current;
+          final code = currency.code;
+          final parsed = ReferencePricingMath.parseRate(typed);
+          expect(parsed, expected, reason: typed);
+          await ReferencePricingService.addCurrencyWithRate(
+            ExchangeRate(
+              code: code,
+              nameAr: currency.nameAr,
+              symbol: currency.symbol,
+              rate: parsed!,
+              updatedAt: DateTime.now(),
+            ),
+          );
+          Future<ExchangeRate> reload() async =>
+              (await ReferencePricingDao.getRate(raw, code))!;
+          final saved = await reload();
+          expect(saved.rate, expected);
+          final input = ReferencePricingMath.formatRateForInput(saved.rate);
+          final unchanged = ReferencePricingMath.parseRate(input)!;
+          await ReferencePricingService.updateRateAndReprice(code, unchanged);
+          expect((await reload()).toMap(), saved.toMap());
+
+          final integerEdit = input.replaceFirst(RegExp(r'^\d+'), '42');
+          await ReferencePricingService.updateRateAndReprice(
+            code,
+            ReferencePricingMath.parseRate(integerEdit)!,
+          );
+          expect((await reload()).rate, edited);
+
+          final reopened = ReferencePricingMath.formatRateForInput(
+            (await reload()).rate,
+          );
+          final fractionEdit = reopened.replaceFirst(
+            RegExp(r'\.\d+$'),
+            '.06789',
+          );
+          await ReferencePricingService.updateRateAndReprice(
+            code,
+            ReferencePricingMath.parseRate(fractionEdit)!,
+          );
+          expect((await reload()).rate, 42.06789);
+        }
+      },
+    );
+
     for (final value in [2450.75, 2450.00]) {
       testWidgets('reopening rate $value keeps an unchanged Save safe', (
         tester,
@@ -166,6 +229,8 @@ void main() {
           await tester.pump(const Duration(milliseconds: 100));
         }
         expect(tile, findsOneWidget);
+        final display = value == 2450.75 ? '2,450.75' : '2,450.00';
+        expect(find.textContaining('1 AED = $display '), findsOneWidget);
         await tester.ensureVisible(tile);
         await tester.tap(tile);
         await tester.pumpAndSettle();
@@ -175,7 +240,10 @@ void main() {
         );
         final text = tester.widget<EditableText>(input).controller.text;
         expect(ReferencePricingMath.parseRate(text), value, reason: text);
-        await tester.tap(find.widgetWithText(FilledButton, AppLocalizations('ar').save));
+        expect(text, value.toStringAsFixed(2));
+        await tester.tap(
+          find.widgetWithText(FilledButton, AppLocalizations('ar').save),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(AlertDialog), findsNothing);
         await tester.runAsync(() async {

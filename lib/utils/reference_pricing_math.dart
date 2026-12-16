@@ -140,9 +140,42 @@ abstract final class ReferencePricingMath {
     }
   }
 
-  /// Parses and validates an exchange rate string.
+  /// Keep grouping out of editable rates: a lone comma is a decimal mark.
+  /// A REAL column stores the value, not the number of zeros originally typed.
+  static String formatRateForInput(double rate) {
+    if (!isValidRate(rate)) return rate.toString();
+    return rate.toStringAsFixed(math.max(2, decimalPlaces(rate)));
+  }
+
+  // Only strip grouping from complete, well-formed groups. parseDecimal
+  // still handles digit conversion, sign restrictions and decimal marks.
+  static final _groupedRate = RegExp(
+    r'^\p{Nd}{1,3}([,،٬.])\p{Nd}{3}(?:\1\p{Nd}{3})*([.٫,،]\p{Nd}+)?$',
+    unicode: true,
+  );
+
+  /// Accept grouped paste (2,450.75, 2.450,75 or ٢٬٤٥٠٫٧٥) in addition
+  /// to the existing ungrouped formats. A single comma still means decimal.
   static double? parseRate(String? input, {bool allowCommaDecimal = true}) {
-    final v = parseDecimal(input, allowCommaDecimal: allowCommaDecimal);
+    if (input == null) return null;
+    var text = input.trim();
+    if (!allowCommaDecimal && (text.contains(',') || text.contains('،'))) {
+      return null;
+    }
+    final match = _groupedRate.firstMatch(text);
+    if (match != null) {
+      final separator = match[1]!;
+      final fraction = match[2];
+      if (fraction != null) {
+        if (fraction.startsWith(separator)) return null;
+        text = text.replaceAll(separator, '');
+      } else if (separator == '٬' ||
+          (separator != '.' &&
+              text.lastIndexOf(separator) != text.indexOf(separator))) {
+        text = text.replaceAll(separator, '');
+      }
+    }
+    final v = parseDecimal(text, allowCommaDecimal: allowCommaDecimal);
     if (v == null || !isValidRate(v)) return null;
     return v;
   }

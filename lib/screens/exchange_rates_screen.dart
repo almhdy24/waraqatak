@@ -179,11 +179,9 @@ class _ExchangeRatesScreenState extends State<ExchangeRatesScreen> {
 
   Future<void> _editRate(ExchangeRate entry) async {
     final l10n = AppLocalizations.of(context);
-    final rateCtrl = TextEditingController(
-      text: NumberInput.formatForInput(entry.rate, maxDecimals: 6),
-    );
+    var rateText = ReferencePricingMath.formatRateForInput(entry.rate);
 
-    final newRateStr = await showDialog<String>(
+    final parsedRate = await showDialog<double>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('${entry.nameAr} (${entry.code})'),
@@ -192,7 +190,9 @@ class _ExchangeRatesScreenState extends State<ExchangeRatesScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             TextFormField(
-              controller: rateCtrl,
+              initialValue: rateText,
+              onChanged: (text) => rateText = text,
+              textDirection: TextDirection.ltr,
               autofocus: true,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
@@ -213,7 +213,7 @@ class _ExchangeRatesScreenState extends State<ExchangeRatesScreen> {
           ),
           FilledButton(
             onPressed: () {
-              final parsed = ReferencePricingMath.parseRate(rateCtrl.text);
+              final parsed = ReferencePricingMath.parseRate(rateText);
               if (parsed == null) {
                 AppSnackBar.show(
                   ctx,
@@ -222,19 +222,15 @@ class _ExchangeRatesScreenState extends State<ExchangeRatesScreen> {
                 );
                 return;
               }
-              Navigator.pop(ctx, rateCtrl.text);
+              Navigator.pop(ctx, parsed);
             },
             child: Text(l10n.save),
           ),
         ],
       ),
     );
-    rateCtrl.dispose();
 
-    if (newRateStr == null) return;
-    final parsedRate = ReferencePricingMath.parseRate(newRateStr);
-    if (parsedRate == null) return;
-    if (parsedRate == entry.rate) return;
+    if (parsedRate == null || parsedRate == entry.rate) return;
 
     if (!mounted) return;
     try {
@@ -575,6 +571,9 @@ class _ExchangeRatesScreenState extends State<ExchangeRatesScreen> {
   ) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final displayedRate = NumberInput.group(
+      ReferencePricingMath.formatRateForInput(rate.rate),
+    );
 
     return Card(
       elevation: 0,
@@ -624,7 +623,8 @@ class _ExchangeRatesScreenState extends State<ExchangeRatesScreen> {
           children: [
             const SizedBox(height: 4),
             Text(
-              '1 ${rate.code} = ${rate.rate} $_baseSymbol',
+              '1 ${rate.code} = $displayedRate $_baseSymbol',
+              textDirection: TextDirection.ltr,
               style: TextStyle(fontWeight: FontWeight.w600, color: cs.primary),
             ),
             const SizedBox(height: 2),
@@ -870,6 +870,7 @@ class _AddCurrencySheetState extends State<_AddCurrencySheet> {
             const SizedBox(height: 16),
             TextFormField(
               controller: _rateCtrl,
+              textDirection: TextDirection.ltr,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
