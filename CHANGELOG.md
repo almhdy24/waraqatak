@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-16
+
+- Get started with clearer setup steps and an optional offline tour.
+- Exchange rates keep their decimal values when reopened for editing.
+- Leaving setup without saving preserves the original business logo.
+- Daily closing omits the cash comparison when outflows are unavailable.
+- Large amounts fit better on small screens, and product searches avoid duplicate requests.
+
 ## [1.6.0] - 2026-12-14
 
 - **Wording:** clearer Arabic wording across the app.

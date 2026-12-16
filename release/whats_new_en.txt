@@ -1,8 +1,6 @@
-What's new in 1.6.0:
-• New home screen: new-invoice button, quick tiles, alerts badge.
-• Less typing: default payment method, customer picker with recents, receive payment from the customer page, remembered filters.
-• Tablet layouts and a two-pane POS.
-• One-line accounting effect on documents; safer cancel and year-end confirmations.
-• Share always produces a PDF.
-• Anonymous usage statistics are optional and off until you agree.
-• Clearer Arabic wording; amounts no longer cut off.
+What's new in 1.6.1
+• Get started with clearer setup steps and an optional offline tour.
+• Exchange rates keep their decimal values when reopened for editing.
+• Leaving setup without saving preserves the original business logo.
+• Daily closing omits the cash comparison when outflows are unavailable.
+• Large amounts fit better on small screens, and product searches avoid duplicate requests.
