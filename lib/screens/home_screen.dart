@@ -110,6 +110,14 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       final db = DatabaseHelper.instance;
       final business = await db.getFirstBusiness();
+      // Load entitlement from cache (no I/O if already checked this session).
+      LicenseService.instance
+          .checkEntitlement(force: false)
+          .then((e) {
+            if (mounted) setState(() => _entitlement = e);
+          })
+          .catchError((_) {});
+
       if (business == null) {
         if (!mounted) return;
         setState(() {
@@ -126,14 +134,6 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
         db.getRecentDocuments(limit: 5),
       ]);
-
-      // Load entitlement from cache (no I/O if already checked this session).
-      LicenseService.instance
-          .checkEntitlement(force: false)
-          .then((e) {
-            if (mounted) setState(() => _entitlement = e);
-          })
-          .catchError((_) {});
 
       // S2-10: local alerts, loaded after the dashboard; a failure here must
       // not break it.

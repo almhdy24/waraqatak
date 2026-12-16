@@ -21,3 +21,5 @@
 - First launch fetched an unused summary, documents and alerts. Return the setup screen as soon as the business lookup is empty.
 
 - Use the class static isolation helper inside the localization extension.
+
+- Keep the original entitlement check even when dashboard queries are skipped.
