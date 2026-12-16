@@ -19,3 +19,5 @@
 - Home, product list and statement used ambient locales. Pin Western digits and keep statement dates together in RTL.
 
 - First launch fetched an unused summary, documents and alerts. Return the setup screen as soon as the business lookup is empty.
+
+- Use the class static isolation helper inside the localization extension.

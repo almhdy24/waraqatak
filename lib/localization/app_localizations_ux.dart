@@ -264,7 +264,7 @@ extension UxStrings on AppLocalizations {
   );
 
   String removeContactPrompt(String name) => _t(
-    'هل تريد حذف «${_iso(name)}»؟ سيُحذف الاسم وبيانات الاتصال من القائمة.',
+    'هل تريد حذف «${AppLocalizations._iso(name)}»؟ سيُحذف الاسم وبيانات الاتصال من القائمة.',
     'Delete “$name”? This removes the name and contact details from the list.',
   );
 }
