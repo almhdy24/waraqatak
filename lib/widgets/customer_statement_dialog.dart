@@ -80,7 +80,7 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
   CustomerStatement? _statement;
   bool _loading = true;
   bool _generatingPdf = false;
-  String? _error;
+  bool _error = false;
 
   static final _numFmt = NumberFormat('#,##0.##');
 
@@ -104,7 +104,7 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
   Future<void> _loadData() async {
     setState(() {
       _loading = true;
-      _error = null;
+      _error = false;
     });
     try {
       final db = DatabaseHelper.instance;
@@ -131,8 +131,8 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
       _selectedCurrency = fallback;
 
       _computeStatement();
-    } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+    } catch (_) {
+      if (mounted) setState(() => _error = true);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -218,11 +218,11 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
         name: '${safeFileName(baseName)}.pdf',
       );
       ProductAnalytics.instance.feature(PaFeature.print);
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       AppSnackBar.show(
         context,
-        '${l10n.operationFailed}: $e',
+        l10n.statementPdfError,
         severity: AppSnackBarSeverity.error,
       );
     } finally {
@@ -240,11 +240,11 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
         business: _business!,
         l10n: l10n,
       );
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       AppSnackBar.show(
         context,
-        '${l10n.operationFailed}: $e',
+        l10n.statementPdfError,
         severity: AppSnackBarSeverity.error,
       );
     } finally {
@@ -301,6 +301,7 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
                   ),
                 ),
                 IconButton(
+                  tooltip: l10n.close,
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -313,10 +314,16 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
                 padding: EdgeInsets.all(32),
                 child: Center(child: CircularProgressIndicator()),
               )
-            else if (_error != null)
+            else if (_error)
               Padding(
                 padding: const EdgeInsets.all(24),
-                child: Center(child: Text('${l10n.operationFailed}: $_error')),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(l10n.statementLoadError),
+                    FilledButton(onPressed: _loadData, child: Text(l10n.retry)),
+                  ],
+                ),
               )
             else ...[
               // Period Preset Chips

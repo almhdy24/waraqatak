@@ -253,4 +253,13 @@ extension UxStrings on AppLocalizations {
     'تعذّر حفظ بيانات النشاط. راجع البيانات وحاول مرة أخرى.',
     'Could not save business details. Check your entries and try again.',
   );
+
+  String get statementLoadError => _t(
+    'تعذّر فتح كشف الحساب. أعد المحاولة.',
+    'Could not open the statement. Try again.',
+  );
+  String get statementPdfError => _t(
+    'تعذّر تجهيز كشف الحساب. راجع الفترة وحاول مرة أخرى.',
+    'Could not prepare the statement. Check the period and try again.',
+  );
 }
