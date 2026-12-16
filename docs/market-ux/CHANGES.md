@@ -33,3 +33,5 @@
 - VAT return labels used a second term for returns. Use مرتجعات throughout, with no calculation changes. Added glossary and Python guard.
 
 - Setup showed Arabic currencies even in English and clipped the lock warning. Use the selected language, isolate symbols and allow more room.
+
+- Back discarded a new business form without warning. Reuse the existing discard dialog after input and block Back while saving.

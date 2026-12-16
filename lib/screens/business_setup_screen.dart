@@ -14,6 +14,7 @@ import 'financial_settings_screen.dart';
 import 'payment_methods_screen.dart';
 import '../widgets/app_icons.dart';
 import '../widgets/app_error_state.dart';
+import '../widgets/app_confirm_dialog.dart';
 import '../widgets/app_loading_view.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/responsive.dart';
@@ -45,6 +46,17 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
   bool _loading = true;
   bool _loadFailed = false;
   bool _saving = false;
+  bool _setupEdited = false;
+
+  bool get _hasSetupInput =>
+      _existing == null &&
+      (_nameController.text.isNotEmpty ||
+          _ownerController.text.isNotEmpty ||
+          _phoneController.text.isNotEmpty ||
+          _addressController.text.isNotEmpty ||
+          _emailController.text.isNotEmpty ||
+          _logoPath != null ||
+          _currencyCode != 'SDG');
 
   @override
   void initState() {
@@ -252,6 +264,22 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
       body: ResponsiveCenter(
         child: Form(
           key: _formKey,
+          canPop: !_saving && !_hasSetupInput,
+          onChanged: () {
+            final edited = _hasSetupInput;
+            if (_setupEdited != edited) setState(() => _setupEdited = edited);
+          },
+          onPopInvokedWithResult: (didPop, result) async {
+            if (didPop || _saving) return;
+            final discard = await AppConfirmDialog.show(
+              context,
+              title: l10n.unsavedChangesTitle,
+              message: l10n.unsavedChangesMessage,
+              confirmLabel: l10n.discardChanges,
+              isDestructive: true,
+            );
+            if (discard && context.mounted) Navigator.pop(context);
+          },
           autovalidateMode: AutovalidateMode.onUserInteraction,
           child: ListView(
             padding: const EdgeInsets.all(16),
