@@ -23,12 +23,13 @@ class UrlLauncherUtils {
         if (context.mounted) _showError(context);
         return;
       }
-      await launchUrl(
+      final opened = await launchUrl(
         uri,
         mode: external
             ? LaunchMode.externalApplication
             : LaunchMode.platformDefault,
       );
+      if (!opened && context.mounted) _showError(context);
     } catch (_) {
       if (context.mounted) _showError(context);
     }
@@ -37,7 +38,7 @@ class UrlLauncherUtils {
   static void _showError(BuildContext context) {
     AppSnackBar.show(
       context,
-      AppLocalizations.of(context).operationFailed,
+      AppLocalizations.of(context).linkOpenFailed,
       severity: AppSnackBarSeverity.error,
     );
   }

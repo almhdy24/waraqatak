@@ -1947,10 +1947,10 @@ class AppLocalizations {
     'We couldn\'t find this document. It may have been deleted.',
   );
   String get viewDocument => _t('عرض المستند', 'View Document');
-  String get helpCenter => _t('مركز المساعدة', 'Help Center');
+  String get helpCenter => _t('المساعدة', 'Help');
   String get helpCenterSubtitle => _t(
-    'دليل الاستخدام والأسئلة الشائعة عبر الإنترنت',
-    'Online user guides & FAQs',
+    'دليل الاستخدام والأسئلة الشائعة. يحتاج إلى الإنترنت.',
+    'Guides and FAQs. Internet required.',
   );
   String get openDestination => _t('فتح', 'Open');
   String get entityLabel => _t('العنصر', 'Entity');

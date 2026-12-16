@@ -23,3 +23,5 @@
 - Use the class static isolation helper inside the localization extension.
 
 - Keep the original entitlement check even when dashboard queries are skipped.
+
+- Existing Settings help now states its connection requirement. Failed URL handoffs give a next step even when launch returns false.

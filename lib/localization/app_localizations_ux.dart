@@ -267,4 +267,9 @@ extension UxStrings on AppLocalizations {
     'هل تريد حذف «${AppLocalizations._iso(name)}»؟ سيُحذف الاسم وبيانات الاتصال من القائمة.',
     'Delete “$name”? This removes the name and contact details from the list.',
   );
+
+  String get linkOpenFailed => _t(
+    'تعذّر فتح الرابط. تحقّق من التطبيق المناسب والاتصال بالإنترنت ثم حاول مرة أخرى.',
+    'Could not open the link. Check the app and your connection, then try again.',
+  );
 }
