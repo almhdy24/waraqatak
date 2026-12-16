@@ -35,3 +35,5 @@
 - Setup showed Arabic currencies even in English and clipped the lock warning. Use the selected language, isolate symbols and allow more room.
 
 - Back discarded a new business form without warning. Reuse the existing discard dialog after input and block Back while saving.
+
+- Compact 36dp category list built every chip eagerly. Use padded targets, wrap types, build visible categories and avoid reloading unchanged filters.

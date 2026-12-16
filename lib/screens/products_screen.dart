@@ -388,12 +388,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-              child: Row(
+              child: Wrap(
+                spacing: 6,
                 children: [
                   _filterChip(l10n.allTypes, null),
-                  const SizedBox(width: 6),
+
                   _filterChip(l10n.productsOnly, Product.typeProduct),
-                  const SizedBox(width: 6),
+
                   _filterChip(l10n.servicesOnly, Product.typeService),
                 ],
               ),
@@ -402,18 +403,18 @@ class _ProductsScreenState extends State<ProductsScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
                 child: SizedBox(
-                  height: 36,
-                  child: ListView(
+                  height: 52,
+                  child: ListView.separated(
                     scrollDirection: Axis.horizontal,
-                    children: [
-                      _categoryChip(l10n.allCategories, null),
-                      ..._categories.map(
-                        (cat) => Padding(
-                          padding: const EdgeInsetsDirectional.only(start: 6),
-                          child: _categoryChip(cat, cat),
-                        ),
-                      ),
-                    ],
+                    itemCount: _categories.length + 1,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(width: 6),
+                    itemBuilder: (context, index) {
+                      if (index == 0)
+                        return _categoryChip(l10n.allCategories, null);
+                      final category = _categories[index - 1];
+                      return _categoryChip(category, category);
+                    },
                   ),
                 ),
               ),
@@ -440,7 +441,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
     return FilterChip(
       label: Text(label, style: const TextStyle(fontSize: 12)),
       selected: selected,
-      visualDensity: VisualDensity.compact,
+      visualDensity: VisualDensity.standard,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       onSelected: (_) {
         setState(() => _typeFilter = type);
         _load();
@@ -454,7 +456,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
       avatar: selected ? null : const Icon(Icons.label_outline, size: 14),
       label: Text(label, style: const TextStyle(fontSize: 12)),
       selected: selected,
-      visualDensity: VisualDensity.compact,
+      visualDensity: VisualDensity.standard,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       onSelected: (_) {
         setState(() => _categoryFilter = category);
         _load();
