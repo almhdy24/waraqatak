@@ -1,0 +1,6 @@
+# Owner decisions
+
+- Keep all four required business fields or defer address and owner details? Keep existing validation pending confirmation of document requirements.
+- Keep explicit price review or automate changes after exchange-rate moves? Keep explicit review until rounding, margin and timing rules are confirmed.
+- Keep the full guide online or bundle selected pages? Start with the offline tour and measure demand before adding storage and translation costs.
+- Website main lacks the existing guide. Compare the separate catalog branch and reconcile its pending glossary and search edits before any release.

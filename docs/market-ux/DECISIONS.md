@@ -1,0 +1,5 @@
+# Decisions
+
+- App base 831b7fa3bb0194fc457ed8c04759e663409efb85 is the current release version on origin/main, includes release/merge-all plus CI repair. Website main 8bb65816d5daf17d11514888acd49577a19fd24f has no help tree. Source the committed guide only from ae58a63, exclude unrelated working edits. No publishing.
+- User instructions supersede the older style guide on repetitive question headings. Keep fixed example data. Reuse the existing approved Settings URL.
+- Remote CI is the verification gate for these branches per session instructions. No Flutter or SQLite locally. No financial or permission changes.
