@@ -24,4 +24,4 @@
 
 اتبع أسماء الأزرار كما تظهر. اكتب الأرقام من 0 إلى 9. استخدم «أعد المحاولة» بعد توضيح السبب. إذا انقطع الحفظ، اطلب مراجعة السجل قبل تكرار العملية.
 
-Run `python3 tool/check_market_ar.py` for localization parts and screen/widget literals. A file argument checks a sample. The guard checks known forms, not meaning in context.
+Run `python3 tool/check_market_ar.py` for quoted lines across lib, excluding digit input tables and one subscription template pinned by an existing test. A file argument checks a sample. The guard checks known forms, not meaning in context.

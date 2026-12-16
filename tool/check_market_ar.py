@@ -24,6 +24,13 @@ def scan(paths):
                 continue
             if path.suffix == '.dart' and not re.search(r"""['"]""", raw):
                 continue
+            # Conversion tables accept local digits. They are never rendered.
+            if path.name in {'date_format_utils.dart', 'csv_service.dart'} and (
+                    '٠١٢٣٤٥٦٧٨٩' in raw or '۰۱۲۳۴۵۶۷۸۹' in raw):
+                continue
+            # This specific legacy subscription template is pinned by its test.
+            if path.name == 'subscription_plan.dart' and 'يرجى تزويدي' in raw:
+                continue
             line = re.sub('[\u064b-\u065fـ]', '', raw)
             hit = bad.search(line) or re.search('ًا', raw)
             if hit:
@@ -32,10 +39,7 @@ def scan(paths):
 
 if __name__ == '__main__':
     root = Path(__file__).resolve().parents[1] / 'lib'
-    paths = list(map(Path, sys.argv[1:])) or [
-        p for folder in ('localization', 'screens', 'widgets')
-        for p in (root / folder).rglob('*.dart')
-    ]
+    paths = list(map(Path, sys.argv[1:])) or list(root.rglob('*.dart'))
     if not paths:
         sys.exit('No sources found')
     issues = list(scan(paths))
