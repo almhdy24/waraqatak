@@ -13,3 +13,5 @@
 - Failed setup reads exposed a blank editable form and raw exception. Show progress, Back and Retry before editing. Explain save failures.
 
 - A failed statement exposed an exception. Retry in place, label Close, explain PDF failures.
+
+- Generic customer deletion now names the customer or supplier and explains what disappears.

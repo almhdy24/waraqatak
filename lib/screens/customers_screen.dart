@@ -162,7 +162,7 @@ class _CustomersScreenState extends State<CustomersScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.confirmDelete),
-        content: Text(l10n.deleteCustomerMessage),
+        content: Text(l10n.removeContactPrompt(contact.name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
