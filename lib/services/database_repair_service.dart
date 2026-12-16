@@ -378,7 +378,7 @@ class DatabaseRepairService {
           affectedCount: count,
           affectedIds: f.affectedIds,
           plannedChange: isAr
-              ? 'لا يوجد تعديل تلقائي. التعديل التلقائي قد يغير وثائق رسمية أو ضريبية صادرة.'
+              ? 'راجع المستندات الرسمية أو الضريبية الصادرة يدوياً. لا يتوفر تعديل تلقائي.'
               : 'No automatic modification. Modifying totals automatically could alter official documents.',
           recommendedAction: isAr
               ? 'افتح الفاتورة المعنية وراجع بنودها وأسعارها وخصوماتها يدوياً.'
@@ -472,7 +472,7 @@ class DatabaseRepairService {
               ? 'لا يتم تعديل رصيد المخزون الفعلي تلقائياً بالاعتماد على سجل الحركات فقط.'
               : 'Physical stock will not be automatically overwritten based solely on movement history.',
           recommendedAction: isAr
-              ? 'قم بإجراء جلسة جرد فعلي (Stocktake) للتحقق من الكميات الموجودة في المستودع وتحديث الرصيد.'
+              ? 'ابدأ جلسة جرد. طابق الكميات في المخزن مع الرصيد قبل التسوية.'
               : 'Perform a physical stocktake in Inventory to establish the actual counted stock before adjusting balances.',
           isSafeAutoRepair: false,
         );
@@ -739,10 +739,10 @@ class DatabaseRepairService {
       'orphaned_document_items' => 'بنود فواتير يتيمة بدون مستند أصلي',
       'broken_product_reference_in_items' => 'بنود مستندات مرتبطة بمنتجات غير موجودة',
       'orphaned_document_payments' => 'سجلات مدفوعات يتيمة بدون مستند أصلي',
-      'broken_receipt_reference_in_payments' => 'سجلات مدفوعات مرتبطة بسندات قبض غير موجودة',
-      'orphaned_stock_movements' => 'حركات مخزون يتيمة بدون صنف مسجل',
+      'broken_receipt_reference_in_payments' => 'دفعات مرتبطة بإيصالات دفع غير موجودة',
+      'orphaned_stock_movements' => 'حركات مخزون بلا منتج مسجّل',
       'broken_document_reference_in_movements' => 'حركات مخزون مرتبطة بمستندات غير موجودة',
-      'broken_related_document_in_documents' => 'مستندات مرتبطة بوثائق مرجعية غير موجودة',
+      'broken_related_document_in_documents' => 'مستندات مرتبطة بمستندات أصلية غير موجودة',
       'orphaned_stocktake_items' => 'بنود جرد مخزني يتيمة بدون جلسة جرد',
       'document_total_calculation_mismatch' => 'عدم تطابق حساب إجمالي الفاتورة مع المجموع والضريبة',
       'document_items_sum_mismatch' => 'عدم تطابق مجموع بنود الفاتورة مع الإجمالي',
@@ -768,7 +768,7 @@ class DatabaseRepairService {
       'movement_known_status_missing_cost' => 'حركة مخزون محددة بتكلفة معروفة دون تسجيل تكلفة الوحدة',
       'movement_total_cost_mismatch' => 'عدم تطابق إجمالي تكلفة حركة المخزون مع حاصل (الكمية × تكلفة الوحدة)',
       'movement_negative_unit_cost' => 'حركة مخزون بتكلفة وحدة سالبة',
-      'issued_sale_item_missing_cost' => 'بند فاتورة مبيعات صادرة بدون تكلفة مسجلة للوحدة',
+      'issued_sale_item_missing_cost' => 'بند في فاتورة بيع صادرة بلا تكلفة مسجّلة للوحدة',
       'duplicate_document_number' => 'تكرار في أرقام المستندات من نفس النوع',
       _ => f.title,
     };
@@ -790,13 +790,13 @@ class DatabaseRepairService {
       'orphaned_document_payments' =>
         'تم العثور على $count من سجلات المدفوعات تشير إلى مستندات غير موجودة في قاعدة البيانات.',
       'broken_receipt_reference_in_payments' =>
-        'تم العثور على $count من سجلات المدفوعات تشير إلى سندات قبض محذوفة مع بقاء حركة الدفع سليمة.',
+        'عدد الدفعات المرتبطة بإيصالات دفع محذوفة: $count. حركات الدفع سليمة.',
       'orphaned_stock_movements' =>
         'تم العثور على $count من حركات المخزون تشير إلى منتجات محذوفة أو غير موجودة.',
       'broken_document_reference_in_movements' =>
         'تم العثور على $count من حركات المخزون تشير إلى مستندات محذوفة مع بقاء الكميات والتكلفة سليمة.',
       'broken_related_document_in_documents' =>
-        'تم العثور على $count من المستندات تشير إلى وثائق أصلية تم حذفها من النظام.',
+        'عدد المستندات المرتبطة بمستندات أصلية محذوفة: $count. راجع المراجع المتاحة.',
       'orphaned_stocktake_items' =>
         'تم العثور على $count من بنود الجرد تشير إلى جلسات جرد محذوفة أو غير موجودة.',
       'document_total_calculation_mismatch' =>

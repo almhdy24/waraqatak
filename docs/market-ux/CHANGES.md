@@ -49,3 +49,5 @@
 - The offline Home fixture now checks setup remains accessible before and after expanding all four tour hints. Two unresolved pre-existing findings are in BUGS.md.
 
 - The system file picker had a fixed English title. Forward the localized Settings label for either backup choice. No file contents or encryption changes.
+
+- Eight existing Arabic diagnostic strings used mixed terms for documents, receipts, products and warehouses. Standardize wording only, retaining the existing Arabic and English branches.
