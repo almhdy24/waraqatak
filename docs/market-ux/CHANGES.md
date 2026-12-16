@@ -29,3 +29,5 @@
 - Contact entry required tapping each field. Next keys move through name, phone and email with LTR contact details.
 
 - Generic messages now explain next steps for backup, payment, credit, stock, forms and errors. Language picker uses the existing localized names.
+
+- VAT return labels used a second term for returns. Use مرتجعات throughout, with no calculation changes. Added glossary and Python guard.

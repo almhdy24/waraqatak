@@ -201,16 +201,16 @@ extension AccountingStrings on AppLocalizations {
   String get vatInputTax =>
       _t('ضريبة المدخلات (المشتريات)', 'Input tax (purchases)');
   String get vatSalesReturnsTax =>
-      _t('ضريبة مردودات المبيعات', 'Tax on sales returns');
+      _t('ضريبة مرتجعات المبيعات', 'Tax on sales returns');
   String get vatPurchaseReturnsTax =>
-      _t('ضريبة مردودات المشتريات', 'Tax on purchase returns');
+      _t('ضريبة مرتجعات المشتريات', 'Tax on purchase returns');
   String get vatOtherAdjustments =>
       _t('تسويات أخرى (قيود)', 'Other adjustments (entries)');
   String get vatNetPayable => _t('صافي الضريبة المستحقة', 'Net VAT payable');
   String get vatBookNetChange =>
       _t('حركة الدفاتر (2120 - 1150)', 'Book movement (2120 - 1150)');
   String get vatReturnsNotNetted => _t(
-    'المردودات معروضة ولا تُخصم من الصافي (إعداد إظهار المردودات في التقارير متوقف).',
+    'المرتجعات معروضة ولا تُخصم من الصافي (إعداد إظهار المرتجعات في التقارير متوقف).',
     'Returns are shown but not netted (returns-in-reports setting is off).',
   );
   // S3-09: year-end closing
