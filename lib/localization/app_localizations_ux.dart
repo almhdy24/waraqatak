@@ -219,4 +219,22 @@ extension UxStrings on AppLocalizations {
   // Polish R-02
   String get increaseQuantity => _t('زيادة الكمية', 'Increase quantity');
   String get decreaseQuantity => _t('إنقاص الكمية', 'Decrease quantity');
+
+  String get tourTitle => _t('جولة سريعة دون إنترنت', 'Quick offline tour');
+  String get tourCatalog => _t(
+    'من «المنتجات»، أضف منتجًا وحدّد سعر البيع.',
+    'In Products, add a product and set its selling price.',
+  );
+  String get tourCash => _t(
+    'للبيع نقدًا، افتح «بيع سريع» واختر المنتج وراجع المبلغ قبل إتمام البيع.',
+    'For cash sales, open Quick Sale, choose a product and check the amount before completing the sale.',
+  );
+  String get tourCredit => _t(
+    'للبيع الآجل، اختر «آجل» وحدّد العميل. افتح اسمه في «العملاء» عند استلام دفعة.',
+    'For a credit sale, choose Credit and select the customer. Open their name in Customers to receive a payment.',
+  );
+  String get tourBackup => _t(
+    'من الإعدادات، احفظ نسخة احتياطية واحتفظ بها خارج الهاتف.',
+    'In Settings, save a backup and keep a copy off your phone.',
+  );
 }

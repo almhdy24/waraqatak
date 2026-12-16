@@ -299,6 +299,20 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         label: Text(l10n.setupBusiness),
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    ExpansionTile(
+                      leading: const Icon(Icons.explore_outlined),
+                      title: Text(l10n.tourTitle),
+                      children: [
+                        for (final hint in [
+                          l10n.tourCatalog,
+                          l10n.tourCash,
+                          l10n.tourCredit,
+                          l10n.tourBackup,
+                        ])
+                          ListTile(title: Text(hint)),
+                      ],
+                    ),
                   ],
                 ),
               ),
