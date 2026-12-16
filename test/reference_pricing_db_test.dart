@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,17 +12,20 @@ import 'package:warqatek/core/catalog_events.dart';
 import 'package:warqatek/core/feature_gate.dart';
 import 'package:warqatek/database/database_helper.dart';
 import 'package:warqatek/database/reference_pricing_dao.dart';
+import 'package:warqatek/localization/app_localizations.dart';
 import 'package:warqatek/models/business.dart';
 import 'package:warqatek/models/exchange_rate.dart';
 import 'package:warqatek/models/product.dart';
 import 'package:warqatek/models/product_unit.dart';
 import 'package:warqatek/models/reference_pricing_types.dart';
+import 'package:warqatek/screens/exchange_rates_screen.dart';
 import 'package:warqatek/services/backup_encryption_service.dart';
 import 'package:warqatek/services/backup_service.dart';
 import 'package:warqatek/services/bulk_pricing_service.dart';
 import 'package:warqatek/services/csv_service.dart';
 import 'package:warqatek/services/google_drive_backup_service.dart';
 import 'package:warqatek/services/reference_pricing_service.dart';
+import 'package:warqatek/utils/reference_pricing_math.dart';
 
 class _FakeGoogleDriveClient implements GoogleDriveClient {
   final Map<String, Uint8List> storage;
@@ -137,6 +141,48 @@ void main() {
         ),
       );
     });
+
+    for (final value in [2450.75, 2450.00]) {
+      testWidgets('reopening rate $value keeps an unchanged Save safe', (
+        tester,
+      ) async {
+        await tester.runAsync(() async {
+          await ReferencePricingService.addCurrencyWithRate(
+            ExchangeRate(
+              code: 'AED',
+              nameAr: 'Dirham',
+              symbol: 'AED',
+              rate: value,
+              updatedAt: DateTime.now(),
+            ),
+          );
+        });
+        await tester.pumpWidget(const MaterialApp(home: ExchangeRatesScreen()));
+        final tile = find.text('Dirham (AED)');
+        for (var i = 0; i < 60 && tile.evaluate().isEmpty; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(tile, findsOneWidget);
+        await tester.ensureVisible(tile);
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        final input = find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(EditableText),
+        );
+        final text = tester.widget<EditableText>(input).controller.text;
+        expect(ReferencePricingMath.parseRate(text), value, reason: text);
+        await tester.tap(find.widgetWithText(FilledButton, AppLocalizations('ar').save));
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing);
+        await tester.runAsync(() async {
+          expect((await ReferencePricingService.getRates()).single.rate, value);
+        });
+      });
+    }
 
     // =========================================================================
     // D1: Migration v25 -> v26
