@@ -893,8 +893,8 @@ class AppLocalizations {
   String get setupBusiness =>
       _t('إعداد النشاط التجاري', 'Set Up Your Business');
   String get welcomeFirstTime => _t(
-    'مرحباً بك في ورقتك. ابدأ بإعداد بيانات نشاطك التجاري.',
-    'Welcome to Waraqatak. Start by setting up your business information.',
+    'جهّز اسم النشاط واسم المالك ورقم الهاتف والعنوان. راجع العملة قبل الحفظ.',
+    'Have your business name, owner name, phone and address ready. Check the currency before saving.',
   );
   String get startNow => _t('ابدأ الآن', 'Get Started');
   String get businessName => _t('اسم النشاط التجاري', 'Business Name');

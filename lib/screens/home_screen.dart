@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
 import '../database/database_helper.dart';
 import '../localization/app_localizations.dart';
 import '../models/business.dart';
@@ -252,7 +253,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         appBar: AppBar(title: Text(l10n.appTitle), centerTitle: true),
         body: ResponsiveCenter(
           child: Center(
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
@@ -402,9 +403,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               ),
                               style: FilledButton.styleFrom(
                                 backgroundColor: primaryColor,
-                                foregroundColor: Theme.of(
-                                  context,
-                                ).colorScheme.onPrimary,
+                                foregroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .onPrimary,
                               ),
                             ),
                           ),
@@ -1074,9 +1075,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  static TextStyle? _cardTitleStyle(BuildContext context) => Theme.of(
-    context,
-  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600);
+  static TextStyle? _cardTitleStyle(BuildContext context) =>
+      Theme.of(context).textTheme.titleSmall
+          ?.copyWith(fontWeight: FontWeight.w600);
 
   Widget _badge(String text, Color color) {
     return Container(

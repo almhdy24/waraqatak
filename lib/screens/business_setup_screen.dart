@@ -1,7 +1,9 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+
 import '../database/database_helper.dart';
 import '../services/accounting/ledger_service.dart';
 import '../localization/app_localizations.dart';
@@ -251,6 +253,7 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                     children: [
                       TextFormField(
                         controller: _nameController,
+                        textInputAction: TextInputAction.next,
                         decoration: InputDecoration(
                           labelText: l10n.businessName,
                           prefixIcon: const Icon(
@@ -266,6 +269,7 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _ownerController,
+                        textInputAction: TextInputAction.next,
                         decoration: InputDecoration(
                           labelText: l10n.ownerName,
                           prefixIcon: const Icon(
@@ -281,6 +285,8 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _phoneController,
+                        textDirection: TextDirection.ltr,
+                        textInputAction: TextInputAction.next,
                         decoration: InputDecoration(
                           labelText: l10n.phone,
                           prefixIcon: const Icon(
@@ -297,6 +303,7 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _addressController,
+                        textInputAction: TextInputAction.next,
                         decoration: InputDecoration(
                           labelText: l10n.address,
                           prefixIcon: const Icon(
@@ -312,6 +319,7 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _emailController,
+                        textDirection: TextDirection.ltr,
                         decoration: InputDecoration(
                           labelText: l10n.email,
                           prefixIcon: const Icon(
@@ -375,9 +383,9 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                           child: Icon(
                             Icons.business_outlined,
                             size: 36,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                       const SizedBox(width: 16),
@@ -410,9 +418,9 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                                     onPressed: _removeLogo,
                                     style: TextButton.styleFrom(
                                       visualDensity: VisualDensity.compact,
-                                      foregroundColor: Theme.of(
-                                        context,
-                                      ).colorScheme.error,
+                                      foregroundColor: Theme.of(context)
+                                          .colorScheme
+                                          .error,
                                     ),
                                     child: Text(l10n.removeLogo),
                                   ),
@@ -503,9 +511,9 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                               : '${l10n.taxesDisabledInactive} • ${l10n.taxSettingsManagedInFinancial}',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                         trailing: Icon(AppIcons.chevronForward(context)),
@@ -538,9 +546,9 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
                           l10n.configurePaymentMethods,
                           style: TextStyle(
                             fontSize: 12,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                         trailing: Icon(AppIcons.chevronForward(context)),
