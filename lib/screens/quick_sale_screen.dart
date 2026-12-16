@@ -858,9 +858,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
             children: [
               Text(
                 l10n.customer,
-                style: Theme.of(
-                  ctx,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(ctx).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
               ContactAutocompleteField(
@@ -1236,9 +1235,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
           : 0.0;
       HapticFeedback.mediumImpact();
       if (MediaQuery.sizeOf(context).width < twoPaneMinWidth) {
-        Navigator.of(
-          context,
-        ).popUntil((r) => r is! PopupRoute); // close cart sheet
+        Navigator.of(context)
+            .popUntil((r) => r is! PopupRoute); // close cart sheet
       }
       final isCredit = received != null && received < total;
       final paidAmount = isCredit ? math.max(0.0, received) : total;
@@ -1665,7 +1663,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         Expanded(
           child: products.isEmpty
               ? Center(
-                  child: Padding(
+                  child: SingleChildScrollView(
                     padding: const EdgeInsets.all(24),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -1677,13 +1675,19 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                           textAlign: TextAlign.center,
                           style: TextStyle(color: cs.onSurfaceVariant),
                         ),
-                        if (_canCreateProduct && _query.trim().isNotEmpty) ...[
+                        if (_canCreateProduct &&
+                            (_products.isEmpty ||
+                                _query.trim().isNotEmpty)) ...[
                           const SizedBox(height: 12),
                           FilledButton.tonalIcon(
                             key: const ValueKey('pos_create_product'),
                             onPressed: () => _createProduct(_query),
                             icon: const Icon(Icons.add),
-                            label: Text(l10n.addProductNamed(_query.trim())),
+                            label: Text(
+                              _query.trim().isEmpty
+                                  ? l10n.addProduct
+                                  : l10n.addProductNamed(_query.trim()),
+                            ),
                           ),
                         ],
                       ],
@@ -1696,9 +1700,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                     final showImages =
                         QuickSaleSettings.instance.showProductImages;
                     final isGrid = QuickSaleSettings.instance.isGridLayout;
-                    final textScale = MediaQuery.textScalerOf(
-                      context,
-                    ).scale(1.0);
+                    final textScale = MediaQuery.textScalerOf(context)
+                        .scale(1.0);
                     final tileHeight = posTileExtent(
                       showImage: showImages,
                       textScale: textScale,

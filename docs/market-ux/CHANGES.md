@@ -5,3 +5,5 @@
 - First launch had no tour. Four optional hints sit below setup and collapse without saving state or fetching data.
 
 - Only the row had a minimum height. Both shortcuts now request 52dp with more room for labels.
+
+- POS required typing before product creation. Empty catalogs now offer Add Product using the existing permission check and add-to-cart path. The prompt scrolls above a keyboard.
