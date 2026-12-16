@@ -70,22 +70,22 @@ void main() {
 
   group('ReferencePricingMath M3: parseRate and parseReferencePrice', () {
     test('rate input is ungrouped and preserves up to six decimals', () {
-      const examples = {
-        2450.75: '2450.75',
-        2450.50: '2450.50',
-        2450.05: '2450.05',
-        2450.00: '2450.00',
-        0.75: '0.75',
-        1.005: '1.005',
-        1234567.89: '1234567.89',
-        0.000001: '0.000001',
-        999999999.999999: '999999999.999999',
-        1000000000.0: '1000000000.00',
-      };
-      for (final entry in examples.entries) {
-        final input = ReferencePricingMath.formatRateForInput(entry.key);
-        expect(input, entry.value);
-        expect(ReferencePricingMath.parseRate(input), entry.key);
+      const examples = [
+        (2450.75, '2450.75'),
+        (2450.50, '2450.50'),
+        (2450.05, '2450.05'),
+        (2450.00, '2450.00'),
+        (0.75, '0.75'),
+        (1.005, '1.005'),
+        (1234567.89, '1234567.89'),
+        (0.000001, '0.000001'),
+        (999999999.999999, '999999999.999999'),
+        (1000000000.0, '1000000000.00'),
+      ];
+      for (final (rate, expected) in examples) {
+        final input = ReferencePricingMath.formatRateForInput(rate);
+        expect(input, expected);
+        expect(ReferencePricingMath.parseRate(input), rate);
       }
     });
 
