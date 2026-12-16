@@ -242,4 +242,15 @@ extension UxStrings on AppLocalizations {
     'أضف المورد لتتابع ما دفعته له وما تبقّى عليك.',
     'Add a supplier to track what you paid and what you still owe.',
   );
+
+  String get loadingBusiness =>
+      _t('جارٍ فتح بيانات النشاط…', 'Opening business details…');
+  String get businessLoadError => _t(
+    'تعذّر فتح بيانات النشاط. أعد المحاولة قبل إدخال البيانات.',
+    'Could not load business details. Retry before entering any data.',
+  );
+  String get businessSaveError => _t(
+    'تعذّر حفظ بيانات النشاط. راجع البيانات وحاول مرة أخرى.',
+    'Could not save business details. Check your entries and try again.',
+  );
 }

@@ -13,6 +13,8 @@ import '../services/reference_pricing_service.dart';
 import 'financial_settings_screen.dart';
 import 'payment_methods_screen.dart';
 import '../widgets/app_icons.dart';
+import '../widgets/app_error_state.dart';
+import '../widgets/app_loading_view.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/responsive.dart';
 import '../utils/number_input.dart';
@@ -41,6 +43,7 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
   bool _isCurrencyLocked = false;
   bool _hasRates = false;
   bool _loading = true;
+  bool _loadFailed = false;
   bool _saving = false;
 
   @override
@@ -85,14 +88,12 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
         }
         _loading = false;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      setState(() => _loading = false);
-      AppSnackBar.show(
-        context,
-        '${AppLocalizations.of(context).operationFailed}: $e',
-        severity: AppSnackBarSeverity.error,
-      );
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
     }
   }
 
@@ -206,11 +207,11 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
       ProductAnalytics.instance.flowCompleted(const ['onboarding']);
       if (!mounted) return;
       Navigator.pop(context, true);
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       AppSnackBar.show(
         context,
-        '${AppLocalizations.of(context).operationFailed}: $e',
+        AppLocalizations.of(context).businessSaveError,
         severity: AppSnackBarSeverity.error,
       );
     } finally {
@@ -224,7 +225,26 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
     final primaryColor = Theme.of(context).colorScheme.primary;
 
     if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(body: AppLoadingView(message: l10n.loadingBusiness));
+    }
+    if (_loadFailed) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.businessData)),
+        body: Center(
+          child: SingleChildScrollView(
+            child: AppErrorState(
+              message: l10n.businessLoadError,
+              onRetry: () {
+                setState(() {
+                  _loading = true;
+                  _loadFailed = false;
+                });
+                _load();
+              },
+            ),
+          ),
+        ),
+      );
     }
 
     return Scaffold(
