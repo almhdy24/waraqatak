@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:warqatek/database/database_helper.dart';
+import 'package:warqatek/localization/app_localizations.dart';
 import 'package:warqatek/models/app_user.dart';
 import 'package:warqatek/models/business.dart';
 import 'package:warqatek/models/contact.dart';
@@ -128,6 +129,38 @@ void main() {
       );
     }
   }
+
+  testWidgets('first launch offers an optional offline tour before setup', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await DatabaseHelper.instance.closeDatabase();
+      final fresh = Directory.systemTemp.createTempSync('market_first_launch_');
+      await databaseFactory.setDatabasesPath(fresh.path);
+      expect(await DatabaseHelper.instance.getFirstBusiness(), isNull);
+    });
+    await _pumpHome(tester);
+    final strings = AppLocalizations.of(
+      tester.element(find.byType(HomeScreen)),
+    );
+    expect(find.text(strings.setupBusiness), findsOneWidget);
+    expect(find.text(strings.tourCash), findsNothing);
+    await tester.tap(find.text(strings.tourTitle));
+    await tester.pumpAndSettle();
+    for (final text in [
+      strings.tourCatalog,
+      strings.tourCash,
+      strings.tourCredit,
+      strings.tourBackup,
+    ]) {
+      expect(find.text(text), findsOneWidget);
+    }
+    await tester.tap(find.text(strings.tourTitle));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.tourCash), findsNothing);
+    expect(find.text(strings.setupBusiness), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('inventory card: icon and title do not overlap, Arabic plural', (
     tester,
