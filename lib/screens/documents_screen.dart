@@ -42,8 +42,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   /// UX-1 D-02: document shown in the detail pane (two-pane widths only).
   int? _selectedId;
 
-  static final _numFmt = NumberFormat('#,##0.##');
-  static final _dateFmt = DateFormat('dd/MM/yyyy');
+  static final _numFmt = NumberFormat('#,##0.##', 'en_US');
+  static final _dateFmt = DateFormat('dd/MM/yyyy', 'en_US');
 
   @override
   void initState() {

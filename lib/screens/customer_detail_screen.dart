@@ -56,8 +56,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   String? _error;
   bool _loadedOnce = false;
 
-  static final _fmt = NumberFormat('#,##0');
-  static final _dateFmt = DateFormat('dd/MM/yyyy');
+  static final _fmt = NumberFormat('#,##0', 'en_US');
+  static final _dateFmt = DateFormat('dd/MM/yyyy', 'en_US');
 
   bool get _isSupplier => _contact.type == 'supplier';
 

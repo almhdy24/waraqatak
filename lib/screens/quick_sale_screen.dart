@@ -334,7 +334,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
   int _loadGeneration = 0;
   double? _customerDebt;
 
-  static final _money = NumberFormat('#,##0.##');
+  static final _money = NumberFormat('#,##0.##', 'en_US');
 
   @override
   void initState() {

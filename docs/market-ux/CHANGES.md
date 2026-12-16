@@ -39,3 +39,5 @@
 - Compact 36dp category list built every chip eagerly. Use padded targets, wrap types, build visible categories and avoid reloading unchanged filters.
 
 - Long amounts crowded the stock bar. Bound price width, allow wrapping and increase contrast on the reference price and label.
+
+- Quick sale, customer balances and document lists inherited locale-specific numbers. Pin Western digit formatting without changing precision.
