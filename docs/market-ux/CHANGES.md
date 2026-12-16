@@ -37,3 +37,5 @@
 - Back discarded a new business form without warning. Reuse the existing discard dialog after input and block Back while saving.
 
 - Compact 36dp category list built every chip eagerly. Use padded targets, wrap types, build visible categories and avoid reloading unchanged filters.
+
+- Long amounts crowded the stock bar. Bound price width, allow wrapping and increase contrast on the reference price and label.

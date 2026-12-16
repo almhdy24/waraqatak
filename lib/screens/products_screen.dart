@@ -742,31 +742,36 @@ class _ProductCard extends StatelessWidget {
                 Row(
                   children: [
                     // Price
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          priceFmt.format(product.salePrice),
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                            color: cs.primary,
-                          ),
-                        ),
-                        if (product.priceCurrency != null &&
-                            product.referenceSalePrice != null)
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            '${priceFmt.format(product.referenceSalePrice)} ${product.priceCurrency}',
-                            style: TextStyle(fontSize: 10, color: cs.outline),
+                            priceFmt.format(product.salePrice),
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              color: cs.primary,
+                            ),
                           ),
-                        Text(
-                          l10n.unitPrice,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: cs.onSurfaceVariant,
+                          if (product.priceCurrency != null &&
+                              product.referenceSalePrice != null)
+                            Text(
+                              '\u2066${priceFmt.format(product.referenceSalePrice)} ${product.priceCurrency}\u2069',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          Text(
+                            l10n.unitPrice,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: cs.onSurfaceVariant,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     if (!isService) ...[
                       const SizedBox(width: 16),
@@ -774,7 +779,8 @@ class _ProductCard extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 Icon(
                                   Icons.inventory_2_outlined,
@@ -828,7 +834,8 @@ class _ProductCard extends StatelessWidget {
                       ),
                     ] else
                       Expanded(
-                        child: Row(
+                        child: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Icon(
                               Icons.build_circle_outlined,
