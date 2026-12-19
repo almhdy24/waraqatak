@@ -480,29 +480,6 @@ void main() {
     );
   });
 
-  // ── Item 2: classifyVerifyError table-driven tests ────────────────────────
-
-  group('ActivationService.classifyVerifyError', () {
-    final cases = <(String?, LicenseVerifyOutcome)>[
-      ('license_expired', LicenseVerifyOutcome.expired),
-      ('Revoked', LicenseVerifyOutcome.rejected),
-      ('device_mismatch', LicenseVerifyOutcome.rejected),
-      ('license_not_found', LicenseVerifyOutcome.rejected),
-      ('rate_limited', LicenseVerifyOutcome.unreachable),
-      ('invalid_request', LicenseVerifyOutcome.unreachable),
-      ('', LicenseVerifyOutcome.unreachable),
-      (null, LicenseVerifyOutcome.unreachable),
-    ];
-    for (final (input, expected) in cases) {
-      test('classifyVerifyError("$input") → $expected', () {
-        expect(
-          ActivationService.classifyVerifyError(input),
-          expected,
-        );
-      });
-    }
-  });
-
   // ── Item 3: storeLicense returns false when write fails ───────────────────
 
   group('Item 3: storeLicense detects write failures', () {

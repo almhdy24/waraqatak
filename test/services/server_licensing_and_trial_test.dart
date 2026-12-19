@@ -1,11 +1,14 @@
 import 'dart:convert';
+import 'dart:io';
 
-import 'package:elmahdi_pay_flutter/elmahdi_pay.dart';
+import 'package:elmahdi_cloud/elmahdi_cloud.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:warqatek/models/entitlement.dart';
+import 'package:warqatek/core/constants/cloud_config.dart';
 import 'package:warqatek/services/activation_service.dart';
+import 'package:warqatek/services/cloud/cloud_clients.dart';
 import 'package:warqatek/services/license_service.dart';
 
 import 'test_keys.dart';
@@ -17,15 +20,65 @@ void main() {
   late DateTime now;
   late LicenseService service;
 
+  final publicKey = 'ecp_${'a' * 64}';
+  final installation = 'b' * 64;
+  const deviceId = 'test-lic-uuid';
+  late List<http.Request> requests;
+
   setUp(() {
     storage = FakeLicenseStorage();
     now = DateTime.utc(2026, 10, 25, 12, 0, 0);
     service = LicenseService.forTesting(storage: storage, clock: () => now);
+    ActivationService.debugOverrideLicenseService(service);
+    requests = [];
   });
 
   tearDown(() {
-    ActivationService.debugResetClient();
+    ActivationService.debugReset();
+    CloudClients.debugReset();
   });
+
+  /// Serves [handler] as the licence API through a fake HTTP client.
+  void serve(http.Response Function(http.Request) handler) {
+    CloudClients.debugUse(
+      publicKey: publicKey,
+      client: MockClient((request) async {
+        requests.add(request);
+        return handler(request);
+      }),
+    );
+  }
+
+  http.Response access(List<Map<String, dynamic>> grants) {
+    final features = {for (final g in grants) ...(g['features'] as List)};
+    return http.Response(
+      jsonEncode({
+        'ok': true,
+        'active': grants.isNotEmpty,
+        'features': features.toList(),
+        'grants': grants,
+        'server_time': now.millisecondsSinceEpoch ~/ 1000,
+      }),
+      200,
+      headers: {'content-type': 'application/json'},
+    );
+  }
+
+  Map<String, dynamic> grant({int? expires}) => {
+    'id': 'g1',
+    'mode': 'device',
+    'features': ['pro'],
+    'expires': expires,
+  };
+
+  void storeCloudLicense({String? expiry, String type = 'perpetual'}) {
+    storage.data['wq_device_id'] = deviceId;
+    storage.data['wq_cloud_installation'] = installation;
+    storage.data['wq_license_key'] = 'lic_••••abcd';
+    storage.data['wq_license_type'] = type;
+    storage.data['wq_license_status'] = 'active';
+    if (expiry != null) storage.data['wq_license_expiry'] = expiry;
+  }
 
   group('Server-authoritative Trial Enforcement', () {
     test('Server-reported active trial governs entitlement', () async {
@@ -62,35 +115,17 @@ void main() {
       expect(storage.data['wq_trial_server_status'], 'expired');
     });
 
-    test('syncTrialWithServer claims trial and records server timestamps',
+    test('syncTrialWithServer records the snapshot of a trial authority',
         () async {
       storage.data['wq_device_id'] = 'test-claim-uuid';
-
-      final mock = MockClient((request) async {
-        if (request.url.path.contains('/trial/claim')) {
-          return http.Response(
-            jsonEncode({
-              'success': true,
-              'eligible': true,
-              'trial': {
-                'status': 'active',
-                'started_at': '2026-10-25T12:00:00Z',
-                'expires_at': '2026-11-08T12:00:00Z',
-                'days_remaining': 14,
-                'server_time': '2026-10-25T12:00:00Z',
-              }
-            }),
-            200,
-            headers: {'content-type': 'application/json'},
-          );
-        }
-        return http.Response('{}', 404);
-      });
-
-      ActivationService.debugOverrideClient(
-        ElmahdiPayClient(
-          ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-          httpClient: mock,
+      ActivationService.trialAuthority = _FakeTrialAuthority(
+        TrialSnapshot(
+          success: true,
+          eligible: true,
+          status: 'active',
+          daysRemaining: 14,
+          startedAt: DateTime.utc(2026, 10, 25, 12),
+          expiresAt: DateTime.utc(2026, 11, 8, 12),
         ),
       );
 
@@ -103,100 +138,48 @@ void main() {
       final s = await service.checkEntitlement(force: true);
       expect(s.status, EntitlementStatus.trialActive);
     });
+
+    test('without a trial authority the local 14-day trial still applies',
+        () async {
+      storage.data['wq_device_id'] = 'test-claim-uuid';
+      await service.syncTrialWithServer(force: true);
+      expect(storage.data.containsKey('wq_trial_server_status'), isFalse);
+      final s = await service.checkEntitlement(force: true);
+      expect(s.status, EntitlementStatus.trialActive);
+    });
   });
 
-  group('Server-authoritative Online License Verification', () {
-    test('Server revocation immediately marks license revoked (fail-closed)',
+  group('Online licence verification with Elmahdi Cloud', () {
+    test('sends the public key, installation key and hardware fingerprint',
         () async {
-      storage.data['wq_device_id'] = 'test-lic-uuid';
-      storage.data['wq_license_key'] = 'ABCD-EFGH-JKM5';
-      storage.data['wq_license_type'] = 'perpetual';
-      storage.data['wq_license_status'] = 'active';
-
-      final mock = MockClient((request) async {
-        if (request.url.path.contains('/licenses/verify')) {
-          return http.Response(
-            jsonEncode({
-              'success': false,
-              'valid': false,
-              'error': 'device_revoked',
-              'message': 'Device revoked by administrator',
-            }),
-            401,
-            headers: {'content-type': 'application/json'},
-          );
-        }
-        return http.Response('{}', 404);
-      });
-
-      ActivationService.debugOverrideClient(
-        ElmahdiPayClient(
-          ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-          httpClient: mock,
-        ),
-      );
+      storeCloudLicense();
+      serve((_) => access([grant()]));
 
       await service.verifyLicenseOnline();
 
-      expect(storage.data['wq_license_status'], 'revoked');
-      final s = await service.checkEntitlement(force: true);
-      expect(s.status, EntitlementStatus.licenseRevoked);
-    });
-
-    test('Temporary server network error preserves legitimate offline license',
-        () async {
-      storage.data['wq_device_id'] = 'test-lic-uuid';
-      storage.data['wq_license_key'] = 'ABCD-EFGH-JKM5';
-      storage.data['wq_license_type'] = 'perpetual';
-      storage.data['wq_license_status'] = 'active';
-
-      final mock = MockClient((request) async {
-        // Server 503 outage
-        return http.Response('Server Unavailable', 503);
-      });
-
-      ActivationService.debugOverrideClient(
-        ElmahdiPayClient(
-          ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-          httpClient: mock,
+      final r = requests.single;
+      expect(r.method, 'POST');
+      expect(
+        r.url.toString(),
+        'https://api.almhdy24.com/api/v1/projects/waraqatak/envs/prod/apps/waraqatak/licenses/check',
+      );
+      expect(r.headers['X-Project-Key'], publicKey);
+      expect(r.headers['X-Installation-Key'], installation);
+      expect(
+        r.headers['X-Hardware-Fingerprint'],
+        CloudLicenses.fingerprint(
+          CloudConfig.project,
+          CloudConfig.environment,
+          deviceId,
         ),
       );
-
-      await service.verifyLicenseOnline();
-
-      // Crucial: Legitimate paying customer is NOT locked out when network fails
+      expect(r.headers.containsKey('Authorization'), isFalse);
       expect(storage.data['wq_license_status'], 'active');
-      final s = await service.checkEntitlement(force: true);
-      expect(s.status, EntitlementStatus.licensed);
     });
 
-    test(
-        'Server rejection with device_not_registered marks license revoked (fail closed)',
-        () async {
-      storage.data['wq_device_id'] = 'test-lic-unregistered-uuid';
-      storage.data['wq_license_key'] = 'ABCD-EFGH-JKM5';
-      storage.data['wq_license_type'] = 'perpetual';
-      storage.data['wq_license_status'] = 'active';
-
-      final mock = MockClient((request) async {
-        return http.Response(
-          jsonEncode({
-            'success': false,
-            'valid': false,
-            'error': 'device_not_registered',
-            'message': 'Device not associated with this license',
-          }),
-          401,
-          headers: {'content-type': 'application/json'},
-        );
-      });
-
-      ActivationService.debugOverrideClient(
-        ElmahdiPayClient(
-          ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-          httpClient: mock,
-        ),
-      );
+    test('a check without Pro marks the licence revoked', () async {
+      storeCloudLicense();
+      serve((_) => access([]));
 
       await service.verifyLicenseOnline();
 
@@ -205,124 +188,115 @@ void main() {
       expect(s.status, EntitlementStatus.licenseRevoked);
     });
 
-    test('Server rejection with license_expired marks license expired',
+    test('a check without Pro after the stored end date marks it expired',
         () async {
-      storage.data['wq_device_id'] = 'test-lic-exp-uuid';
-      storage.data['wq_license_key'] = 'ABCD-EFGH-JKM5';
-      storage.data['wq_license_type'] = 'timed';
-      storage.data['wq_license_status'] = 'active';
-
-      final mock = MockClient((request) async {
-        return http.Response(
-          jsonEncode({
-            'success': false,
-            'valid': false,
-            'error': 'license_expired',
-            'message': 'License period has elapsed',
-          }),
-          401,
-          headers: {'content-type': 'application/json'},
-        );
-      });
-
-      ActivationService.debugOverrideClient(
-        ElmahdiPayClient(
-          ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-          httpClient: mock,
-        ),
+      storeCloudLicense(
+        expiry: DateTime.utc(2026, 10, 1).toIso8601String(),
+        type: 'timed',
       );
+      serve((_) => access([]));
 
       await service.verifyLicenseOnline();
 
       expect(storage.data['wq_license_status'], 'expired');
-      final s = await service.checkEntitlement(force: true);
-      expect(s.status, EntitlementStatus.licenseExpired);
     });
 
-    test(
-        'App restart online verification with valid token preserves active status and sends canonical appSlug',
-        () async {
-      storage.data['wq_device_id'] = 'test-lic-valid-uuid';
-      storage.data['wq_license_key'] = 'ABCD-EFGH-JKM5';
-      storage.data['wq_activation_token'] = 'signed.token.valid';
-      storage.data['wq_license_type'] = 'perpetual';
-      storage.data['wq_license_status'] = 'active';
-
-      http.Request? captured;
-      final mock = MockClient((request) async {
-        if (request.url.path.contains('/pay/licenses/verify')) {
-          captured = request;
-          return http.Response(
-            jsonEncode({
-              'success': true,
-              'valid': true,
-              'data': {
-                'license_id': 1,
-                'product': 'com.elmahdi.waraqatak',
-                'status': 'active',
-              },
-            }),
-            200,
-            headers: {'content-type': 'application/json'},
-          );
-        }
-        return http.Response('{}', 404);
-      });
-
-      ActivationService.debugOverrideClient(
-        ElmahdiPayClient(
-          ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-          httpClient: mock,
-        ),
+    test('a renewed grant moves the stored end date', () async {
+      storeCloudLicense(
+        expiry: DateTime.utc(2026, 11, 1).toIso8601String(),
+        type: 'timed',
       );
+      final newEnd = DateTime.utc(2027, 1, 1);
+      serve((_) => access([grant(expires: newEnd.millisecondsSinceEpoch ~/ 1000)]));
 
-      // Simulates app restart startup verification
       await service.verifyLicenseOnline();
 
-      expect(captured, isNotNull);
-      final reqBody = jsonDecode(captured!.body) as Map<String, dynamic>;
-      expect(reqBody['product'], 'com.elmahdi.waraqatak');
-      expect(reqBody['token'], 'signed.token.valid');
-      expect(reqBody['machine_id'], 'test-lic-valid-uuid');
+      expect(storage.data['wq_license_status'], 'active');
+      expect(storage.data['wq_license_expiry'], newEnd.toIso8601String());
+      expect(storage.data['wq_license_type'], 'timed');
+    });
 
-      // Crucial: Valid license MUST remain active across app restarts
+    test('a grant that never ends clears the end date', () async {
+      storeCloudLicense(
+        expiry: DateTime.utc(2026, 11, 1).toIso8601String(),
+        type: 'timed',
+      );
+      serve((_) => access([grant()]));
+
+      await service.verifyLicenseOnline();
+
+      expect(storage.data['wq_license_expiry'], '');
+      expect(storage.data['wq_license_type'], 'perpetual');
+      final s = await service.checkEntitlement(force: true);
+      expect(s.status, EntitlementStatus.licensed);
+    });
+
+    test('network failure preserves the licence', () async {
+      storeCloudLicense();
+      CloudClients.debugUse(
+        publicKey: publicKey,
+        client: MockClient((_) async => throw const SocketException('offline')),
+      );
+
+      await service.verifyLicenseOnline();
+
+      expect(storage.data['wq_license_status'], 'active');
+    });
+
+    test('server errors and rate limits preserve the licence', () async {
+      storeCloudLicense();
+      for (final status in [401, 403, 429, 500, 503]) {
+        serve((_) => http.Response(
+              jsonEncode({'ok': false, 'code': 'unavailable'}),
+              status,
+              headers: {'content-type': 'application/json'},
+            ));
+        await service.verifyLicenseOnline();
+        expect(storage.data['wq_license_status'], 'active', reason: '$status');
+      }
+    });
+
+    test('a garbled answer preserves the licence', () async {
+      storeCloudLicense();
+      serve((_) => http.Response('<html>captive portal</html>', 200));
+      await service.verifyLicenseOnline();
+      expect(storage.data['wq_license_status'], 'active');
+    });
+
+    test('a licence from the retired server is never checked or revoked',
+        () async {
+      storage.data['wq_device_id'] = deviceId;
+      storage.data['wq_cloud_installation'] = installation;
+      storage.data['wq_license_key'] = 'ABCD-EFGH-JKM5';
+      storage.data['wq_license_type'] = 'perpetual';
+      storage.data['wq_license_status'] = 'active';
+      serve((_) => access([]));
+
+      await service.verifyLicenseOnline();
+
+      expect(requests, isEmpty);
       expect(storage.data['wq_license_status'], 'active');
       final s = await service.checkEntitlement(force: true);
       expect(s.status, EntitlementStatus.licensed);
     });
 
-    test('Device mismatch on verification revokes entitlement (fail closed)',
-        () async {
-      storage.data['wq_device_id'] = 'cloned-device-uuid';
-      storage.data['wq_license_key'] = 'ABCD-EFGH-JKM5';
-      storage.data['wq_activation_token'] = 'signed.token.valid';
-      storage.data['wq_license_status'] = 'active';
-
-      final mock = MockClient((request) async {
-        return http.Response(
-          jsonEncode({
-            'success': false,
-            'valid': false,
-            'error': 'device_mismatch',
-            'message': 'Token bound to different device',
-          }),
-          401,
-          headers: {'content-type': 'application/json'},
-        );
-      });
-
-      ActivationService.debugOverrideClient(
-        ElmahdiPayClient(
-          ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-          httpClient: mock,
-        ),
-      );
+    test('without an installation key nothing is sent', () async {
+      storeCloudLicense();
+      storage.data.remove('wq_cloud_installation');
+      serve((_) => access([grant()]));
 
       await service.verifyLicenseOnline();
 
-      expect(storage.data['wq_license_status'], 'revoked');
-      final s = await service.checkEntitlement(force: true);
-      expect(s.status, EntitlementStatus.licenseRevoked);
+      expect(requests, isEmpty);
+      expect(storage.data['wq_license_status'], 'active');
+    });
+
+    test('without a public key in the build nothing is sent', () async {
+      storeCloudLicense();
+      CloudClients.debugUse(publicKey: CloudConfig.placeholderKey);
+      await service.verifyLicenseOnline();
+      expect(requests, isEmpty);
+      expect(storage.data['wq_license_status'], 'active');
     });
   });
 
@@ -334,4 +308,15 @@ void main() {
       expect(model, 'Samsung Galaxy A16');
     });
   });
+}
+
+class _FakeTrialAuthority implements TrialAuthority {
+  _FakeTrialAuthority(this.snapshot);
+  final TrialSnapshot snapshot;
+
+  @override
+  Future<TrialSnapshot?> claim({
+    required String deviceId,
+    String? deviceModel,
+  }) async => snapshot;
 }

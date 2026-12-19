@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:elmahdi_cloud/elmahdi_cloud.dart' show newInstallationKey;
 import 'analytics/analytics_service.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting, debugPrint;
 import 'package:flutter/services.dart';
@@ -108,6 +111,7 @@ class LicenseService {
   static const _kTrialServerExpiry = 'wq_trial_server_expiry';
   static const _kTrialServerStatus = 'wq_trial_server_status';
   static const _kDeviceModelCache = 'wq_device_model_cache';
+  static const _kInstallationKey = 'wq_cloud_installation';
 
   static const int _trialDays = 14;
 
@@ -193,6 +197,38 @@ class LicenseService {
     b[6] = (b[6] & 0x0f) | 0x80; // version 8
     b[8] = (b[8] & 0x3f) | 0x80; // variant 10
     return _formatUuid(b);
+  }
+
+  // ── Cloud installation key ─────────────────────────────────────────────────
+
+  Future<String?> _installationLock = Future.value(null);
+
+  /// The per-install secret the licence API binds a seat to.
+  ///
+  /// Created once, persisted and read back BEFORE it is used, never
+  /// regenerated (not on startup, not when a licence is removed). Returns null
+  /// when it cannot be stored, in which case nothing may be redeemed.
+  /// Calls are serialised so two taps cannot create two keys.
+  Future<String?> getOrCreateInstallationKey() {
+    final next = _installationLock.then((_) => _createInstallationKey());
+    _installationLock = next.catchError((_) => null);
+    return next;
+  }
+
+  Future<String?> _createInstallationKey() async {
+    final existing = await _read(_kInstallationKey);
+    if (existing != null && existing.isNotEmpty) return existing;
+    final key = newInstallationKey();
+    final ok = await _store.write(key: _kInstallationKey, value: key);
+    if (!ok) return null;
+    final back = await _read(_kInstallationKey);
+    return back == key ? key : null;
+  }
+
+  /// The stored installation key, or null when none was ever created.
+  Future<String?> readInstallationKey() async {
+    final v = await _read(_kInstallationKey);
+    return (v == null || v.isEmpty) ? null : v;
   }
 
   // ── Entitlement ────────────────────────────────────────────────────────────
@@ -520,12 +556,13 @@ class LicenseService {
       final key = await _read(_kLicenseKey);
       if (key == null || key.isEmpty) return;
 
-      final token = await _read(_kActivationToken);
-      final tokenOrKey = (token != null && token.isNotEmpty) ? token : key;
-      final deviceId = await getOrCreateDeviceId();
+      // A licence stored by the retired server has no cloud seat. It is
+      // honoured offline until its own expiry and never revoked by a cloud
+      // check, which could not know it. The owner re-issues a cloud code.
+      if (!ActivationService.isCloudStoredKey(key)) return;
 
+      final deviceId = await getOrCreateDeviceId();
       final decision = await ActivationService.verifyLicenseDecision(
-        tokenOrKey: tokenOrKey,
         deviceId: deviceId,
       );
 
@@ -538,24 +575,42 @@ class LicenseService {
           invalidateCache();
           await LicenseNotificationService.instance.onLicenseExpired();
         case LicenseVerifyOutcome.rejected:
-          await _store.write(key: _kLicenseStatus, value: 'revoked');
-          invalidateCache();
-          await LicenseNotificationService.instance
-              .onLicenseRevoked(reason: decision.reason ?? '');
+          // The API reports a lapsed licence the same way as a revoked one
+          // (no Pro grant). The stored end date tells them apart.
+          final expiryStr = await _read(_kLicenseExpiry);
+          final expiry = (expiryStr == null || expiryStr.isEmpty)
+              ? null
+              : DateTime.tryParse(expiryStr);
+          if (expiry != null && !expiry.isAfter(_clock())) {
+            await _store.write(key: _kLicenseStatus, value: 'expired');
+            invalidateCache();
+            await LicenseNotificationService.instance.onLicenseExpired();
+          } else {
+            await _store.write(key: _kLicenseStatus, value: 'revoked');
+            invalidateCache();
+            await LicenseNotificationService.instance
+                .onLicenseRevoked(reason: decision.reason ?? '');
+          }
         case LicenseVerifyOutcome.valid:
-          // Confirmed valid by server
+          // Confirmed valid by server; follow its end date (a renewal or a
+          // shortened grant), empty means no end.
           await _store.write(key: _kLicenseStatus, value: 'active');
-          final data = decision.result?.data;
-          if (data != null && data['expires_at'] != null) {
-            final expStr = data['expires_at'].toString();
-            await _store.write(key: _kLicenseExpiry, value: expStr);
-            final expDate = DateTime.tryParse(expStr);
-            if (expDate != null) {
-              final days = expDate.difference(_clock()).inDays;
-              if (days > 0 && days <= 7) {
-                await LicenseNotificationService.instance
-                    .onLicenseExpiring(daysRemaining: days);
-              }
+          final expDate = decision.expiresAt;
+          await _store.write(
+            key: _kLicenseExpiry,
+            value: expDate?.toIso8601String() ?? '',
+          );
+          await _store.write(
+            key: _kLicenseType,
+            value: expDate == null
+                ? LicenseKeyClaims.perpetualType
+                : ActivationService.timedType,
+          );
+          if (expDate != null) {
+            final days = expDate.difference(_clock()).inDays;
+            if (days > 0 && days <= 7) {
+              await LicenseNotificationService.instance
+                  .onLicenseExpiring(daysRemaining: days);
             }
           }
           invalidateCache();
