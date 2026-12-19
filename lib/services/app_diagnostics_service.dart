@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -12,6 +11,8 @@ import '../database/database_helper.dart';
 import '../models/diagnostic_report.dart';
 import 'analytics/analytics_service.dart';
 import 'app_ops_service.dart';
+import 'cloud/cloud_clients.dart';
+import 'package:elmahdi_cloud/elmahdi_cloud.dart' show CloudError;
 
 /// Self-hosted, privacy-first diagnostic error reporting service.
 ///
@@ -359,63 +360,55 @@ class AppDiagnosticsService {
     }
     _lastSyncTime = DateTime.now();
 
-    HttpClient? client;
+    final app = CloudClients.app;
+    if (app == null) return;
     try {
       final pending = await DatabaseHelper.instance.getPendingDiagnosticReports(
         limit: maxBatchReports,
       );
       if (pending.isEmpty) return;
 
-      // Double check consent and generation before preparing network payload
-      if (!await isConsentGranted() || syncGen != _syncGeneration) return;
-
-      final payload = {
-        'product': AppConstants.appId,
-        'reports': pending.map((r) => r.toApiPayload()).toList(),
-      };
-
-      final uri = Uri.parse(
-        '${AppOpsService.apiBaseUrl}/api/v1/ops/diagnostics/report',
-      );
-      client = HttpClient()..connectionTimeout = AppOpsService.requestTimeout;
-
-      // Final pre-flight check right before establishing connection
-      if (!await isConsentGranted() || syncGen != _syncGeneration) return;
-
-      final req = await client
-          .postUrl(uri)
-          .timeout(AppOpsService.requestTimeout);
-      req.headers.set('Content-Type', 'application/json');
-      req.headers.set('Accept', 'application/json');
-      req.write(jsonEncode(payload));
-
-      final res = await req.close().timeout(AppOpsService.requestTimeout);
-
-      // Post-response check: do not process or touch DB if consent was revoked while request in-flight
-      if (!await isConsentGranted() || syncGen != _syncGeneration) return;
-
-      if (res.statusCode == 200) {
-        final bodyStr = await res.transform(utf8.decoder).join();
-        final json = jsonDecode(bodyStr);
-        if (json is Map<String, dynamic> && json['success'] == true) {
-          final data = json['data'];
-          if (data is Map<String, dynamic> &&
-              data['acknowledged_uuids'] is List) {
-            final acked = (data['acknowledged_uuids'] as List)
-                .map((u) => u.toString())
-                .toList();
-
-            // Final check before deleting local reports
-            if (await isConsentGranted() && syncGen == _syncGeneration) {
-              await DatabaseHelper.instance.deleteDiagnosticReports(acked);
-            }
-          }
+      // Reports are sent one by one through the cloud crash route. A report
+      // is removed only after the server accepted it.
+      final acked = <String>[];
+      for (final r in pending) {
+        // Re-check consent before every request: revocation aborts the rest.
+        if (!await isConsentGranted() || syncGen != _syncGeneration) return;
+        try {
+          await app
+              .reportCrash(
+                crashMessage(r),
+                StackTrace.fromString(r.sanitizedStackTrace ?? ''),
+              )
+              .timeout(requestTimeout);
+          acked.add(r.reportUuid);
+        } on CloudError catch (e) {
+          // 429 and 5xx: stop and retry on the next sync. Other answers will
+          // not succeed on retry, so the report is dropped.
+          if (e.retryable) break;
+          acked.add(r.reportUuid);
         }
+      }
+
+      // Final check before deleting local reports
+      if (acked.isNotEmpty &&
+          await isConsentGranted() &&
+          syncGen == _syncGeneration) {
+        await DatabaseHelper.instance.deleteDiagnosticReports(acked);
       }
     } catch (_) {
       // Offline fallback: keep pending queue intact
-    } finally {
-      client?.close();
     }
+  }
+
+  static const Duration requestTimeout = Duration(seconds: 10);
+
+  /// One-line crash text: `ExceptionType: message [operation]`. Cloud keeps
+  /// 300 characters. Both parts were sanitised when the report was recorded.
+  @visibleForTesting
+  static String crashMessage(DiagnosticReport r) {
+    final msg = (r.sanitizedMessage ?? '').trim();
+    final head = msg.isEmpty ? r.exceptionType : '${r.exceptionType}: $msg';
+    return '$head [${r.operation}]';
   }
 }

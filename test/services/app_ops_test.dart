@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:warqatek/core/constants/cloud_config.dart';
 import 'package:warqatek/models/app_notification.dart';
 import 'package:warqatek/services/app_ops_service.dart';
 
@@ -102,8 +103,10 @@ void main() {
 
   group('AppOpsService Contract & Allowlist Tests', () {
     test('service constants match production architecture specifications', () {
-      expect(AppOpsService.appSlug, equals('com.elmahdi.waraqatak'));
-      expect(AppOpsService.apiBaseUrl, equals('https://api.almhdy24.com'));
+      expect(CloudConfig.appId, equals('waraqatak'));
+      expect(CloudConfig.project, equals('waraqatak'));
+      expect(CloudConfig.environment, equals('prod'));
+      expect(CloudConfig.apiBaseUrl, equals('https://api.almhdy24.com'));
       expect(AppOpsService.requestTimeout, equals(const Duration(seconds: 10)));
       expect(
         AppOpsService.minInboxSyncInterval,
@@ -120,8 +123,9 @@ void main() {
       () {
         final allowed = AppOpsService.allowedConfigKeys;
 
-        expect(allowed.contains('min_supported_version'), isTrue);
-        expect(allowed.contains('maintenance_mode'), isTrue);
+        expect(allowed.contains('min_version'), isTrue);
+        expect(allowed.contains('maintenance'), isTrue);
+        expect(allowed.contains('maintenance_message'), isTrue);
         expect(allowed.contains('announcements_poll_interval_hours'), isTrue);
         expect(allowed.contains('support_whatsapp'), isTrue);
         expect(allowed.contains('enable_diagnostics'), isTrue);
