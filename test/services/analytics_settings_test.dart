@@ -16,15 +16,6 @@ class MockAnalyticsSink implements AnalyticsSink {
   @override
   Future<void> initialize({
     required String projectKey,
-    String? appVersion,
-    String? platform,
-    String? platformVersion,
-    String? deviceModel,
-    String? country,
-    String? region,
-    String? storagePath,
-    int? maxQueueSize,
-    bool debug = false,
     bool autoFirstOpen = false,
   }) async {
     isInitialized = true;
@@ -34,6 +25,13 @@ class MockAnalyticsSink implements AnalyticsSink {
   void track(String event, {Map<String, dynamic>? properties}) {
     if (isOptedOut) return;
     dispatched.add(event);
+  }
+
+  final List<String> crashes = [];
+
+  @override
+  Future<void> reportCrash(String message, String stack) async {
+    crashes.add(message);
   }
 
   @override
@@ -63,7 +61,6 @@ void main() {
     AnalyticsService.instance.setSinkForTesting(mockSink);
     AnalyticsService.instance.setProjectKeyForTesting('ak_live_test_key');
     await AnalyticsService.instance.initialize(
-      storagePath: 'test_buffer.json',
       forceEnable: true,
     );
   });

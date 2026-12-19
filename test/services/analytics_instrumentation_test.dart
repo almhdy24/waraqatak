@@ -11,15 +11,6 @@ class FakeAnalyticsSink implements AnalyticsSink {
   @override
   Future<void> initialize({
     required String projectKey,
-    String? appVersion,
-    String? platform,
-    String? platformVersion,
-    String? deviceModel,
-    String? country,
-    String? region,
-    String? storagePath,
-    int? maxQueueSize,
-    bool debug = false,
     bool autoFirstOpen = false,
   }) async {
     isInitialized = true;
@@ -34,6 +25,13 @@ class FakeAnalyticsSink implements AnalyticsSink {
           ? Map<String, dynamic>.from(properties)
           : null,
     });
+  }
+
+  final List<String> crashes = [];
+
+  @override
+  Future<void> reportCrash(String message, String stack) async {
+    crashes.add(message);
   }
 
   @override
@@ -63,7 +61,6 @@ void main() {
     AnalyticsService.instance.setSinkForTesting(fakeSink);
     AnalyticsService.instance.setProjectKeyForTesting('ak_live_test_key');
     await AnalyticsService.instance.initialize(
-      storagePath: 'test_buffer.json',
       forceEnable: true,
     );
   });
@@ -117,7 +114,7 @@ void main() {
       });
 
       expect(fakeSink.events.length, equals(1));
-      expect(fakeSink.events.first['event'], equals('document_created'));
+      expect(fakeSink.events.first['event'], equals('document_created_invoice'));
       expect(
         fakeSink.events.first['properties'],
         equals({
@@ -255,7 +252,7 @@ void main() {
       expect(fakeSink.events.length, equals(3));
       expect(fakeSink.events[0]['event'], equals('paywall_viewed'));
       expect(fakeSink.events[1]['event'], equals('activation_started'));
-      expect(fakeSink.events[2]['event'], equals('activation_result'));
+      expect(fakeSink.events[2]['event'], equals('activation_result_ok'));
       expect(
         fakeSink.events[2]['properties'],
         equals({'ok': true, 'reason': 'success'}),
