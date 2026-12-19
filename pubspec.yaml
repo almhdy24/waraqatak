@@ -65,6 +65,10 @@ dependencies:
   almhdy_analytics:
     path: packages/almhdy_analytics
 
+  # Elmahdi Cloud — licenses, remote config, notices, events, crash reports
+  elmahdi_cloud:
+    path: packages/elmahdi_cloud
+
   google_sign_in: ^7.2.0
   googleapis: ^17.0.0
   http: ^1.2.0
