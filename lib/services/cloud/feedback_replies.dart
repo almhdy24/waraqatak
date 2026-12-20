@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:elmahdi_cloud/elmahdi_cloud.dart';
 import 'package:elmahdi_cloud/elmahdi_cloud_feedback.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/app_notification.dart';
@@ -134,7 +133,7 @@ class FeedbackReplies {
   /// throws. Does nothing (and makes no request) until a feedback was sent.
   static Future<FeedbackRepliesResult> fetch({
     DateTime? now,
-    @visibleForTesting String? installationKey,
+    String? installationKey,
   }) async {
     if (!CloudClients.isConfigured) return const FeedbackRepliesResult(FeedbackRepliesStatus.skipped);
     if ((await knownTickets()).isEmpty) {
