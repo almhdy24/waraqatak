@@ -15,6 +15,9 @@ extension CloudStrings on AppLocalizations {
   String get feedbackMessageHint => _c('صف ما حدث أو ما تقترحه. لا تكتب كلمات مرور أو بيانات عملاء.', 'Describe what happened or what you suggest. Do not include passwords or customer data.');
   String get feedbackContactLabel => _c('بريدك (اختياري، للرد عليك)', 'Your email (optional, so we can reply)');
   String get feedbackPrivacyNote => _c('نرسل نص الرسالة وإصدار التطبيق ولغته فقط.', 'We send only your message, the app version and its language.');
+  String get feedbackRepliesHint => _c('ستصلك ردودنا داخل التطبيق، في شاشة «الإعلانات والتنبيهات». لا حاجة لكتابة بريدك.', 'Our replies appear inside the app, in the Announcements and notifications screen. You do not need to leave an email.');
+  String get feedbackReplyTitle => _c('رد على ملاحظتك', 'Reply to your feedback');
+  String get feedbackYourMessage => _c('ملاحظتك', 'Your message');
   String get feedbackSend => _c('إرسال', 'Send');
   String get feedbackSending => _c('جارٍ الإرسال…', 'Sending…');
   String get feedbackSent => _c('وصلت ملاحظتك. شكراً لك.', 'Your message was received. Thank you.');

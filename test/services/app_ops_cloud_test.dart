@@ -137,6 +137,24 @@ void main() {
   });
 
   group('notices', () {
+    test('a complete sync never removes local rows (licence alerts, feedback replies)', () async {
+      SharedPreferences.setMockInitialValues({'ops_cloud_notices_migrated': true});
+      for (final id in [-105, AppNotification.feedbackReplyBase - 7]) {
+        await inbox.upsert(
+          AppNotification(
+            serverId: id,
+            title: 'local',
+            body: 'kept',
+            publishedAt: DateTime.now(),
+            syncedAt: DateTime.now(),
+          ),
+        );
+      }
+      routes['notices'] = (_) => json({'ok': true, 'notifications': [notice(1)]});
+      await AppOpsService.instance.syncInbox(force: true);
+      expect(inbox.ids, {1, -105, AppNotification.feedbackReplyBase - 7});
+    });
+
     test('first sync clears legacy rows once, stores notices, drops withdrawn ones',
         () async {
       // A row cached from the retired server, id 1 would collide with a new id.

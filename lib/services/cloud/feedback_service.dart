@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import '../../core/constants/app_constants.dart';
 import '../license_service.dart';
 import 'cloud_clients.dart';
+import 'feedback_replies.dart';
 
 /// What the person is reporting (mapped to the SDK's kinds here, so screens never import the SDK).
 enum FeedbackCategory { bug, idea, question, other }
@@ -51,6 +52,8 @@ class FeedbackService {
         platform: _platform,
         locale: locale,
       );
+      // Remember the ticket so replies can be looked up later.
+      await FeedbackReplies.remember(receipt.id);
       return FeedbackResult(
         receipt.duplicate ? FeedbackOutcome.duplicate : FeedbackOutcome.sent,
         ticketId: receipt.id,

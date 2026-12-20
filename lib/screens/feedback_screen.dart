@@ -134,6 +134,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             ),
             const SizedBox(height: 8),
             Text(l.feedbackPrivacyNote, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 4),
+            Text(l.feedbackRepliesHint, style: Theme.of(context).textTheme.bodySmall),
             if (_error != null) ...[
               const SizedBox(height: 12),
               Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error), semanticsLabel: _error),

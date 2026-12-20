@@ -38,6 +38,29 @@ class AppNotification {
   /// the app never reads it.
   static const String legacyCategoryValue = '';
 
+  /// Replies from support to the user's own feedback are stored in the same
+  /// table under ids at or below this base, so they cannot collide with server
+  /// notices (positive) or the local licence alerts (-101 to -108).
+  static const int feedbackReplyBase = -(1 << 40);
+
+  static bool isFeedbackReplyId(int serverId) => serverId <= feedbackReplyBase;
+
+  /// A support reply to the user's feedback. Shown as a normal item; its title
+  /// is worded by the screen in the current language.
+  bool get isFeedbackReply => isFeedbackReplyId(serverId);
+
+  /// Prefix of [targetAudience] on a reply row; the rest is the ticket id.
+  static const String feedbackTicketPrefix = 'feedback:';
+
+  /// The feedback ticket a reply belongs to, or null for any other item.
+  String? get feedbackTicketId {
+    final t = targetAudience;
+    if (!isFeedbackReply || t == null || !t.startsWith(feedbackTicketPrefix)) {
+      return null;
+    }
+    return t.substring(feedbackTicketPrefix.length);
+  }
+
   bool get isExpired {
     if (expiresAt == null) return false;
     return expiresAt!.isBefore(DateTime.now());
