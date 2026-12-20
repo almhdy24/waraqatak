@@ -67,10 +67,7 @@ class LicenseVerifyDecision {
   const LicenseVerifyDecision(this.outcome, {this.expiresAt, this.reason});
 }
 
-/// Server-side free trial state.
-///
-/// GAP: Elmahdi Cloud has no trial endpoint. This type and [TrialAuthority]
-/// are the adapter seam kept for one; see docs/CLOUD-SDK-MIGRATION.md.
+/// Server-side free trial state (the answer of [CloudTrialAuthority]).
 class TrialSnapshot {
   final bool success;
   final bool eligible;
@@ -90,14 +87,14 @@ class TrialSnapshot {
   });
 }
 
-/// Adapter for a server-enforced one-time trial. The only implementation
-/// today is [LocalOnlyTrialAuthority]: the 14-day trial is computed on the
-/// device by `LicenseService` and a reinstall starts it again.
+/// Adapter for a server-enforced one-time trial. [CloudTrialAuthority] asks
+/// Elmahdi Cloud; [LocalOnlyTrialAuthority] keeps the local rules computed by
+/// `LicenseService` (a reinstall starts the local trial again).
 abstract class TrialAuthority {
   Future<TrialSnapshot?> claim({required String deviceId, String? deviceModel});
 }
 
-/// Default: no server involved, the local trial rules apply.
+/// No server involved, the local trial rules apply. Used by tests.
 class LocalOnlyTrialAuthority implements TrialAuthority {
   const LocalOnlyTrialAuthority();
 
@@ -141,7 +138,7 @@ class ActivationService {
       stored.startsWith(storedKeyPrefix);
 
   /// Adapter for a server-enforced trial. Tests only may replace it.
-  static TrialAuthority trialAuthority = const LocalOnlyTrialAuthority();
+  static TrialAuthority trialAuthority = const CloudTrialAuthority();
 
   static LicenseService? _licenseOverride;
   static LicenseService get _license =>
@@ -157,7 +154,7 @@ class ActivationService {
   @visibleForTesting
   static void debugReset() {
     _licenseOverride = null;
-    trialAuthority = const LocalOnlyTrialAuthority();
+    trialAuthority = const CloudTrialAuthority();
   }
 
   /// Normalize a pasted code.
@@ -413,5 +410,50 @@ class ActivationService {
     } catch (_) {
       return null;
     }
+  }
+}
+
+
+/// Server-enforced trial through Elmahdi Cloud (`CloudLicenses.startTrial`).
+///
+/// The server keeps the clock and allows one trial per installation key, per
+/// hardware fingerprint and per account, so a reinstall gets the same trial
+/// back. Returns null (the local rules apply) when the app has no cloud key,
+/// the device is offline, the owner has not enabled trials for this app, or
+/// the licence already replaced the trial.
+class CloudTrialAuthority implements TrialAuthority {
+  const CloudTrialAuthority();
+
+  @override
+  Future<TrialSnapshot?> claim({
+    required String deviceId,
+    String? deviceModel,
+  }) async {
+    if (!CloudClients.isConfigured) return null;
+    final installation =
+        await ActivationService._license.getOrCreateInstallationKey();
+    if (installation == null) return null;
+    final trial = await ActivationService._withLicenses(
+      installation,
+      deviceId,
+      (licenses) => licenses.startTrial(),
+    );
+    return snapshotOf(trial);
+  }
+
+  /// Maps the server answer. `disabled` and `converted` leave the decision
+  /// to the local rules and the licence.
+  @visibleForTesting
+  static TrialSnapshot? snapshotOf(CloudTrial trial) {
+    if (trial.state != 'active' && trial.state != 'expired') return null;
+    final expired = trial.state == 'expired';
+    return TrialSnapshot(
+      success: true,
+      eligible: trial.created,
+      status: trial.state,
+      daysRemaining: expired ? 0 : (trial.remainingSeconds / 86400).ceil(),
+      startedAt: trial.started,
+      expiresAt: trial.expires,
+    );
   }
 }

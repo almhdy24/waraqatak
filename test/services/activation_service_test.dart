@@ -365,11 +365,62 @@ void main() {
       expect(await ActivationService.deactivate('x', deviceId), isFalse);
     });
 
-    test('the default trial authority is local only', () async {
+    test('without a cloud key the trial falls back to the local rules', () async {
+      CloudClients.debugUse(publicKey: null);
       expect(
         await ActivationService.claimTrial(deviceId: deviceId),
         isNull,
       );
+    });
+
+    test('the server trial is claimed once and mapped to a snapshot', () async {
+      serve((request) {
+        expect(request.url.path, endsWith('/licenses/trial/start'));
+        expect(request.headers['x-installation-key'], isNotEmpty);
+        return http.Response(
+          jsonEncode({
+            'ok': true,
+            'state': 'active',
+            'started': 1800000000,
+            'expires': 1800000000 + 14 * 86400,
+            'features': ['pro'],
+            'remaining_seconds': 13 * 86400 + 100,
+            'days': 14,
+            'server_time': 1800000100,
+            'created': true,
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final snapshot = await ActivationService.claimTrial(deviceId: deviceId);
+      expect(snapshot, isNotNull);
+      expect(snapshot!.success, isTrue);
+      expect(snapshot.eligible, isTrue);
+      expect(snapshot.status, 'active');
+      expect(snapshot.daysRemaining, 14);
+      expect(requests, hasLength(1));
+    });
+
+    test('a disabled, converted or failing trial leaves the local rules', () async {
+      for (final state in ['disabled', 'converted']) {
+        serve((request) => http.Response(
+              jsonEncode({
+                'ok': true,
+                'state': state,
+                'features': <String>[],
+                'remaining_seconds': 0,
+                'days': 0,
+                'server_time': 1800000000,
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            ));
+        expect(await ActivationService.claimTrial(deviceId: deviceId), isNull);
+      }
+      serve((request) => http.Response('{"ok":false,"code":"unavailable"}', 503,
+          headers: {'content-type': 'application/json'}));
+      expect(await ActivationService.claimTrial(deviceId: deviceId), isNull);
     });
   });
 }
