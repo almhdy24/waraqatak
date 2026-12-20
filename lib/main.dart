@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'services/cloud/config_file.dart';
+import 'services/cloud/firebase_push.dart';
 import 'core/theme_mode_scope.dart';
 import 'database/database_helper.dart';
 import 'localization/app_localizations.dart';
@@ -80,6 +81,9 @@ Future<void> main() async {
       final lang = prefs.getString('language') ?? 'ar';
       final themeMode = ThemeModeScope.decode(prefs.getString('theme_mode'));
       runApp(WarqatekApp(initialLanguage: lang, initialThemeMode: themeMode));
+
+      // Push registration runs after the first frame and never blocks or breaks startup.
+      unawaited(FirebasePush.start());
 
       // Asynchronously trigger journal backfill in background after UI renders
       unawaited(
