@@ -1,16 +1,15 @@
 import 'dart:io';
 
-/// Configuration constants and injection points for AlmHdy Analytics telemetry.
+import '../constants/cloud_config.dart';
+
+/// Configuration constants and injection points for Elmahdi Cloud telemetry.
 class AnalyticsConfig {
   AnalyticsConfig._();
 
-  /// Hard-coded project key for AlmHdy Analytics telemetry ingestion.
-  ///
-  /// This is a WRITE-ONLY ingestion key that can be revoked, paused, or
-  /// rotated from the server dashboard at any time. It is NOT a secret and grants
-  /// no administrative access, read capabilities, or access to sensitive user data.
-  static const String defaultProjectKey =
-      'ak_live_ad67e998e5cbed8e9ec242fe0792f291';
+  /// Public Elmahdi Cloud key from the build (`--dart-define=ELMAHDI_PUBLIC_KEY`).
+  /// Empty when no valid key was compiled in, which keeps telemetry off.
+  static String get defaultProjectKey =>
+      CloudConfig.isConfigured ? CloudConfig.publicKey : '';
 
   /// Maximum number of offline events retained on disk (FIFO eviction).
   static const int defaultMaxQueueSize = 500;

@@ -1,609 +1,386 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
-import 'package:elmahdi_pay_flutter/elmahdi_pay.dart';
-import 'package:flutter/services.dart';
+import 'package:elmahdi_cloud/elmahdi_cloud.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:warqatek/core/constants/cloud_config.dart';
 import 'package:warqatek/services/activation_service.dart';
+import 'package:warqatek/services/cloud/cloud_clients.dart';
+import 'package:warqatek/services/license_service.dart';
 
 import 'test_keys.dart';
 
-/// MockClient-backed unit tests for [ActivationService].
-///
-/// These tests assert the on-the-wire contract (URL, method, headers, exact
-/// body shape) and the deterministic [ActivationOutcome] mapping for every
-/// HTTP branch. They never persist a real license: the
-/// `flutter_secure_storage` method channel is intercepted so writes are
-/// no-ops.
+/// Activation through the Elmahdi Cloud SDK with a fake HTTP client (no
+/// network). The fake asserts the on-the-wire contract: URL, headers, body.
 void main() {
-  const expectedUrl =
-      'https://api.almhdy24.com/api/v1/pay/licenses/activate';
-  const deviceId = '00000000-0000-4000-8000-000000000000';
-  final validKey = legacyLifetimeKey();
-
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  // ── flutter_secure_storage channel stub ────────────────────────────────────
-  // The secure-storage plugin is reached when activate() stores the key on
-  // success. We simulate a simple in-memory store so that the write→read-back
-  // verification added in Item 3 (storeLicense) works correctly on the host VM.
-  const storageChannel =
-      MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
-  final fakeStorage = <String, String>{};
-  setUpAll(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(storageChannel, (call) async {
-      switch (call.method) {
-        case 'write':
-          final key = call.arguments['key']?.toString();
-          final value = call.arguments['value']?.toString();
-          if (key != null && value != null) fakeStorage[key] = value;
-          return null;
-        case 'read':
-          final key = call.arguments['key']?.toString();
-          return key != null ? fakeStorage[key] : null;
-        case 'delete':
-          final key = call.arguments['key']?.toString();
-          if (key != null) fakeStorage.remove(key);
-          return null;
-        default:
-          return null;
-      }
-    });
-  });
-  tearDownAll(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(storageChannel, null);
-  });
+  final publicKey = 'ecp_${'c' * 64}';
+  final code = 'lic_${'0123456789abcdef' * 3}';
+  const deviceId = '00000000-0000-4000-8000-000000000000';
 
-  // Clear fake storage between tests so they remain independent.
-  setUp(() => fakeStorage.clear());
+  late FakeLicenseStorage storage;
+  late LicenseService service;
+  late List<http.Request> requests;
+  late List<Map<String, String>> storageAtRequest;
 
-  tearDown(ActivationService.debugResetClient);
+  http.Response json(Object body, [int status = 200]) => http.Response(
+    jsonEncode(body),
+    status,
+    headers: {'content-type': 'application/json'},
+  );
 
-  // ── on-the-wire contract ──────────────────────────────────────────────────
-
-  test('request targets HTTPS /api/v1/pay/licenses/activate with JSON body',
-      () async {
-    http.Request? captured;
-    final mock = MockClient((req) async {
-      captured = req;
-      return http.Response(
-        jsonEncode({'activation_token': 'tok_123'}),
-        200,
-        headers: {'content-type': 'application/json'},
-      );
-    });
-    ActivationService.debugOverrideClient(
-      ElmahdiPayClient(
-        ElmahdiPayConfig(
-          baseUrl: 'https://api.almhdy24.com',
-          timeout: const Duration(seconds: 15),
-        ),
-        httpClient: mock,
-      ),
-    );
-
-    final outcome = await ActivationService.activate(validKey, deviceId);
-    expect(outcome, ActivationOutcome.success);
-    expect(captured, isNotNull);
-    expect(captured!.method, 'POST');
-    expect(captured!.url.toString(), expectedUrl);
-    expect(captured!.url.scheme, 'https');
-    expect(captured!.headers['content-type'],
-        contains('application/json'));
-    expect(captured!.headers['accept'], contains('application/json'));
-
-    final body = jsonDecode(captured!.body) as Map<String, dynamic>;
-    expect(body['license_key'], validKey);
-    expect(body['machine_id'], deviceId);
-    expect(body['product'], ActivationService.appSlug);
-  });
-
-  // ── outcome mapping ───────────────────────────────────────────────────────
-
-  test('200 → success', () async {
-    final mock = MockClient((_) async => http.Response(
-          jsonEncode({'activation_token': 'tok'}),
-          200,
-          headers: {'content-type': 'application/json'},
-        ));
-    ActivationService.debugOverrideClient(
-      ElmahdiPayClient(
-        ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-        httpClient: mock,
-      ),
-    );
-    expect(await ActivationService.activate(validKey, deviceId),
-        ActivationOutcome.success);
-  });
-
-  test('200 with malformed JSON → serverUnreachable (fix: unreadable body is not a confirmed activation)',
-      () async {
-    final mock = MockClient((_) async => http.Response(
-          'not-json-at-all',
-          200,
-          headers: {'content-type': 'text/plain'},
-        ));
-    ActivationService.debugOverrideClient(
-      ElmahdiPayClient(
-        ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-        httpClient: mock,
-      ),
-    );
-    // Previously asserted success (incorrect — a 2xx with unreadable body
-    // must never count as a confirmed activation). Fixed in Item 1.
-    expect(await ActivationService.activate(validKey, deviceId),
-        ActivationOutcome.serverUnreachable);
-  });
-
-  test('200 with empty body → serverUnreachable (fix: unreadable body is not a confirmed activation)',
-      () async {
-    final mock = MockClient((_) async => http.Response(
-          '',
-          200,
-          headers: {'content-type': 'application/json'},
-        ));
-    ActivationService.debugOverrideClient(
-      ElmahdiPayClient(
-        ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-        httpClient: mock,
-      ),
-    );
-    // Previously asserted success (incorrect — a 2xx with unreadable body
-    // must never count as a confirmed activation). Fixed in Item 1.
-    expect(await ActivationService.activate(validKey, deviceId),
-        ActivationOutcome.serverUnreachable);
-  });
-
-  for (final code in [401, 403, 404, 409, 422, 400, 418]) {
-    test('$code → invalid', () async {
-      final mock = MockClient((_) async => http.Response(
-            jsonEncode({'message': 'nope'}),
-            code,
-            headers: {'content-type': 'application/json'},
-          ));
-      ActivationService.debugOverrideClient(
-        ElmahdiPayClient(
-          ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-          httpClient: mock,
-        ),
-      );
-      expect(await ActivationService.activate(validKey, deviceId),
-          ActivationOutcome.invalid);
-    });
-  }
-
-  test('429 → tooManyAttempts', () async {
-    final mock = MockClient((_) async => http.Response(
-          jsonEncode({'message': 'slow down'}),
-          429,
-          headers: {'content-type': 'application/json'},
-        ));
-    ActivationService.debugOverrideClient(
-      ElmahdiPayClient(
-        ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-        httpClient: mock,
-      ),
-    );
-    expect(await ActivationService.activate(validKey, deviceId),
-        ActivationOutcome.tooManyAttempts);
-  });
-
-  for (final code in [500, 502, 503, 504]) {
-    test('$code → serverUnreachable (never shown as invalid key)', () async {
-      final mock = MockClient((_) async => http.Response(
-            jsonEncode({'message': 'oops'}),
-            code,
-            headers: {'content-type': 'application/json'},
-          ));
-      ActivationService.debugOverrideClient(
-        ElmahdiPayClient(
-          ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-          httpClient: mock,
-        ),
-      );
-      expect(await ActivationService.activate(validKey, deviceId),
-          ActivationOutcome.serverUnreachable);
-    });
-  }
-
-  test('network failure → serverUnreachable', () async {
-    final mock = MockClient((_) async => throw const SocketExceptionLike());
-    ActivationService.debugOverrideClient(
-      ElmahdiPayClient(
-        ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-        httpClient: mock,
-      ),
-    );
-    expect(await ActivationService.activate(validKey, deviceId),
-        ActivationOutcome.serverUnreachable);
-  });
-
-  test('timeout → serverUnreachable', () async {
-    final mock = MockClient((_) async {
-      // Never completes within the 1-second configured timeout.
-      await Future<void>.delayed(const Duration(seconds: 5));
-      return http.Response('', 200);
-    });
-    ActivationService.debugOverrideClient(
-      ElmahdiPayClient(
-        ElmahdiPayConfig(
-          baseUrl: 'https://api.almhdy24.com',
-          timeout: const Duration(milliseconds: 200),
-        ),
-        httpClient: mock,
-      ),
-    );
-    expect(await ActivationService.activate(validKey, deviceId),
-        ActivationOutcome.serverUnreachable);
-  });
-
-  // ── no automatic retries ──────────────────────────────────────────────────
-
-  test('a single activate() issues exactly one HTTP request', () async {
-    var count = 0;
-    final mock = MockClient((_) async {
-      count++;
-      return http.Response(
-        jsonEncode({'message': 'bad'}),
-        422,
-        headers: {'content-type': 'application/json'},
-      );
-    });
-    ActivationService.debugOverrideClient(
-      ElmahdiPayClient(
-        ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-        httpClient: mock,
-      ),
-    );
-    await ActivationService.activate(validKey, deviceId);
-    expect(count, 1);
-  });
-
-  // ── key normalization ────────────────────────────────────────────────────
-
-  test('empty key short-circuits without hitting the network', () async {
-    var hits = 0;
-    final mock = MockClient((_) async {
-      hits++;
-      return http.Response('{}', 200);
-    });
-    ActivationService.debugOverrideClient(
-      ElmahdiPayClient(
-        ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-        httpClient: mock,
-      ),
-    );
-    expect(await ActivationService.activate('', deviceId),
-        ActivationOutcome.invalid);
-    expect(await ActivationService.activate('   \n\t  ', deviceId),
-        ActivationOutcome.invalid);
-    expect(await ActivationService.activate('\u200B\u200C\uFEFF', deviceId),
-        ActivationOutcome.invalid);
-    expect(hits, 0);
-  });
-
-  for (final bad in ['ABCD-1234', 'not.base64!', 'e30.sig', 'W10.sig']) {
-    test('unparseable key "$bad" is invalid without hitting the network',
-        () async {
-      var hits = 0;
-      ActivationService.debugOverrideClient(
-        ElmahdiPayClient(
-          ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-          httpClient: MockClient((_) async {
-            hits++;
-            return http.Response('{}', 200);
-          }),
-        ),
-      );
-      expect(await ActivationService.activate(bad, deviceId),
-          ActivationOutcome.invalid);
-      expect(hits, 0);
-    });
-  }
-
-  test('whitespace and zero-width chars are stripped before send', () async {
-    http.Request? captured;
-    final mock = MockClient((req) async {
-      captured = req;
-      return http.Response(
-        jsonEncode({'activation_token': 'tok'}),
-        200,
-        headers: {'content-type': 'application/json'},
-      );
-    });
-    ActivationService.debugOverrideClient(
-      ElmahdiPayClient(
-        ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-        httpClient: mock,
-      ),
-    );
-    final noisy = '  ${validKey.substring(0, 5)}\u200B'
-        '${validKey.substring(5, 10)}\n'
-        '${validKey.substring(10)}\uFEFF  ';
-    await ActivationService.activate(noisy, deviceId);
-    final body = jsonDecode(captured!.body) as Map<String, dynamic>;
-    expect(body['license_key'], validKey);
-  });
-
-  // ── direct unit tests on the normalizer ─────────────────────────────────
-
-  group('keyCharacter', () {
-    test('accepts every character of a server-issued key', () {
-      // Shape of a real key: base64url(payload) '.' base64url(signature).
-      const key = 'eyJsaWNlbnNlX2lkIjo0Mn0.Ab-_cD09xYz_-Q';
-      final filtered = key
-          .split('')
-          .where(ActivationService.keyCharacter.hasMatch)
-          .join();
-      expect(filtered, key);
-    });
-
-    test('rejects whitespace and other characters', () {
-      for (final c in [' ', '\n', '+', '/', '=', '@']) {
-        expect(ActivationService.keyCharacter.hasMatch(c), isFalse,
-            reason: 'character "$c"');
-      }
-    });
-  });
-
-  group('normalizeKey', () {
-    test('preserves dashes and casing', () {
-      expect(ActivationService.normalizeKey('abc-DEF-123'), 'abc-DEF-123');
-    });
-    test('strips all whitespace variants anywhere in the string', () {
-      expect(
-          ActivationService.normalizeKey(' A B\tC\nD\rE  '), 'ABCDE');
-    });
-    test('strips zero-width characters', () {
-      expect(
-        ActivationService.normalizeKey(
-            'A\u200BB\u200CC\u200DD\u2060E\uFEFFF'),
-        'ABCDEF',
-      );
-    });
-  });
-
-  // ── Short-key activation & deactivation ───────────────────────────────────
-
-  group('Short-key activation', () {
-    test('valid short key activates successfully and sends normalized code',
-        () async {
-      http.Request? captured;
-      final mock = MockClient((req) async {
-        captured = req;
-        return http.Response(
-          jsonEncode({
-            'success': true,
-            'token': 'tok_short_rsa',
-            'license': {
-              'product': 'waraqatak',
-              'type': 'perpetual',
-              'issued_at': '2026-01-01 00:00:00',
-              'expires_at': null,
-              'max_devices': 1,
-            },
-          }),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
+  http.Response access({int? expires, List<String> features = const ['pro']}) =>
+      json({
+        'ok': true,
+        'active': features.isNotEmpty,
+        'features': features,
+        'grants': features.isEmpty
+            ? []
+            : [
+                {
+                  'id': 'g1',
+                  'mode': 'device',
+                  'features': features,
+                  'expires': expires,
+                },
+              ],
+        'server_time': 1800000000,
       });
-      ActivationService.debugOverrideClient(
-        ElmahdiPayClient(
-          ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-          httpClient: mock,
+
+  void serve(FutureOr<http.Response> Function(http.Request) handler) {
+    CloudClients.debugUse(
+      publicKey: publicKey,
+      client: MockClient((request) async {
+        requests.add(request);
+        storageAtRequest.add(Map.of(storage.data));
+        return handler(request);
+      }),
+    );
+  }
+
+  setUp(() {
+    storage = FakeLicenseStorage();
+    service = LicenseService.forTesting(
+      storage: storage,
+      clock: () => DateTime.utc(2026, 10, 25, 12),
+    );
+    ActivationService.debugOverrideLicenseService(service);
+    requests = [];
+    storageAtRequest = [];
+  });
+
+  tearDown(() {
+    ActivationService.debugReset();
+    CloudClients.debugReset();
+  });
+
+  group('wire contract', () {
+    test('redeem posts the code with public key, installation key and fingerprint',
+        () async {
+      serve((r) => access());
+
+      final result = await ActivationService.activateDetailed(code, deviceId);
+
+      expect(result.outcome, ActivationOutcome.success);
+      final r = requests.single;
+      expect(r.method, 'POST');
+      expect(
+        r.url.toString(),
+        'https://api.almhdy24.com/api/v1/projects/waraqatak/envs/prod/apps/waraqatak/licenses/redeem',
+      );
+      expect(r.headers['Content-Type'], startsWith('application/json'));
+      expect(r.headers['X-Project-Key'], publicKey);
+      final installation = storage.data['wq_cloud_installation']!;
+      expect(installation, matches(RegExp(r'^[a-f0-9]{64}$')));
+      expect(r.headers['X-Installation-Key'], installation);
+      expect(
+        r.headers['X-Hardware-Fingerprint'],
+        CloudLicenses.fingerprint(
+          CloudConfig.project,
+          CloudConfig.environment,
+          deviceId,
         ),
       );
+      expect(r.headers.containsKey('Authorization'), isFalse);
+      final body = jsonDecode(r.body) as Map<String, dynamic>;
+      expect(body['code'], code);
+      expect(body['name'], isNotEmpty);
+    });
 
-      final outcome =
-          await ActivationService.activate(validFormattedShortKey(), deviceId);
+    test('the installation key is persisted BEFORE the request and reused',
+        () async {
+      serve((r) => access());
+
+      await ActivationService.activateDetailed(code, deviceId);
+      expect(storageAtRequest.single['wq_cloud_installation'], isNotNull);
+      final first = storage.data['wq_cloud_installation'];
+
+      await ActivationService.activateDetailed(code, deviceId);
+      expect(storage.data['wq_cloud_installation'], first);
+      expect(requests.last.headers['X-Installation-Key'], first);
+    });
+
+    test('two simultaneous activations create one installation key', () async {
+      serve((r) => access());
+      await Future.wait([
+        ActivationService.activateDetailed(code, deviceId),
+        ActivationService.activateDetailed(code, deviceId),
+      ]);
+      expect(
+        requests.map((r) => r.headers['X-Installation-Key']).toSet().length,
+        1,
+      );
+    });
+
+    test('upper case pasted by a keyboard is lowered before sending', () async {
+      serve((r) => access());
+      await ActivationService.activateDetailed(
+        '  ${code.toUpperCase()}\n',
+        deviceId,
+      );
+      expect((jsonDecode(requests.single.body) as Map)['code'], code);
+    });
+  });
+
+  group('success', () {
+    test('a grant without end stores a perpetual licence and not the code',
+        () async {
+      serve((r) => access());
+
+      final outcome = await ActivationService.activate(code, deviceId);
+
       expect(outcome, ActivationOutcome.success);
-      expect(captured, isNotNull);
-      final body = jsonDecode(captured!.body) as Map<String, dynamic>;
-      expect(body['license_key'], validShortKey());
-      expect(body['machine_id'], deviceId);
+      expect(storage.data['wq_license_status'], 'active');
+      expect(storage.data['wq_license_type'], 'perpetual');
+      expect(storage.data['wq_license_expiry'], '');
+      expect(storage.data['wq_license_key'], startsWith('lic_'));
+      expect(storage.data['wq_license_key'], isNot(contains(code)));
+      expect(storage.data.values.any((v) => v.contains(code)), isFalse);
+      expect(
+        ActivationService.isCloudStoredKey(storage.data['wq_license_key']!),
+        isTrue,
+      );
     });
 
-    test('short key with bad checksum is rejected locally without hitting network',
-        () async {
-      var hits = 0;
-      ActivationService.debugOverrideClient(
-        ElmahdiPayClient(
-          ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-          httpClient: MockClient((_) async {
-            hits++;
-            return http.Response('{}', 200);
-          }),
-        ),
-      );
+    test('a timed grant stores its end date and a timed type', () async {
+      final end = DateTime.utc(2027, 3, 1);
+      serve((r) => access(expires: end.millisecondsSinceEpoch ~/ 1000));
 
-      // 'ABCDEFGHJKM0' has incorrect checksum ('5' is expected)
-      final outcome =
-          await ActivationService.activate('ABCD-EFGH-JKM0', deviceId);
-      expect(outcome, ActivationOutcome.invalid);
-      expect(hits, 0);
+      await ActivationService.activate(code, deviceId);
+
+      expect(storage.data['wq_license_type'], 'timed');
+      expect(storage.data['wq_license_expiry'], end.toIso8601String());
     });
 
-    test('short key with 200 OK but unparseable body does not activate',
+    test('a lost reply after the server accepted the redeem is recovered by check',
         () async {
-      final mock = MockClient((_) async => http.Response('not-json', 200));
-      ActivationService.debugOverrideClient(
-        ElmahdiPayClient(
-          ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-          httpClient: mock,
-        ),
-      );
+      var calls = 0;
+      serve((r) {
+        calls++;
+        if (r.url.path.endsWith('/redeem')) throw const SocketException('lost');
+        return access();
+      });
 
-      final outcome =
-          await ActivationService.activate(validFormattedShortKey(), deviceId);
+      final outcome = await ActivationService.activate(code, deviceId);
+
+      expect(calls, 2);
+      expect(requests.last.url.path, endsWith('/licenses/check'));
+      expect(outcome, ActivationOutcome.success);
+      expect(storage.data['wq_license_status'], 'active');
+    });
+  });
+
+  group('failures store nothing', () {
+    void expectNothingStored() {
+      expect(storage.data.containsKey('wq_license_key'), isFalse);
+      expect(storage.data.containsKey('wq_license_status'), isFalse);
+    }
+
+    final badFormats = {
+      'empty': '',
+      'retired short key': 'ABCD-EFGH-JKM5',
+      'retired signed long key': legacyLifetimeKey(),
+      'too short': 'lic_abcd',
+      'not hex': 'lic_${'z' * 48}',
+      'too long': '${code}0',
+    };
+    badFormats.forEach((name, value) {
+      test('$name is rejected locally without a request', () async {
+        serve((r) => access());
+        final result = await ActivationService.activateDetailed(value, deviceId);
+        expect(result.outcome, ActivationOutcome.invalid);
+        expect(requests, isEmpty);
+        expect(storage.data.containsKey('wq_cloud_installation'), isFalse);
+        expectNothingStored();
+      });
+    });
+
+    final byStatus = <int, ActivationOutcome>{
+      400: ActivationOutcome.invalid,
+      401: ActivationOutcome.invalid,
+      403: ActivationOutcome.invalid,
+      404: ActivationOutcome.invalid,
+      409: ActivationOutcome.invalid,
+      429: ActivationOutcome.tooManyAttempts,
+      500: ActivationOutcome.serverUnreachable,
+      503: ActivationOutcome.serverUnreachable,
+    };
+    byStatus.forEach((status, expected) {
+      test('HTTP $status maps to $expected', () async {
+        serve((r) => json({
+              'ok': false,
+              'code': 'invalid_invite',
+              'message_key': 'invalid_invite',
+            }, status));
+        final result = await ActivationService.activateDetailed(code, deviceId);
+        expect(result.outcome, expected);
+        expect(result.referenceId, 'invalid_invite');
+        expectNothingStored();
+      });
+    });
+
+    test('a network error is serverUnreachable, never invalid', () async {
+      serve((r) => throw const SocketException('offline'));
+      final outcome = await ActivationService.activate(code, deviceId);
       expect(outcome, ActivationOutcome.serverUnreachable);
+      expectNothingStored();
     });
 
-    test('deactivate sends request and returns true on success', () async {
-      http.Request? captured;
-      final mock = MockClient((req) async {
-        captured = req;
-        return http.Response(
-          jsonEncode({
-            'success': true,
-            'code': 'deactivated',
-            'active_devices': 0,
-            'max_devices': 1,
-          }),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      });
-      ActivationService.debugOverrideClient(
-        ElmahdiPayClient(
-          ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-          httpClient: mock,
-        ),
-      );
-
-      final ok = await ActivationService.deactivate(
-          validFormattedShortKey(), deviceId);
-      expect(ok, isTrue);
-      expect(captured, isNotNull);
-      expect(captured!.url.path, '/api/v1/pay/licenses/deactivate');
-      final body = jsonDecode(captured!.body) as Map<String, dynamic>;
-      expect(body['license_key'], validShortKey());
-      expect(body['machine_id'], deviceId);
+    test('a 200 that is not the API envelope is serverUnreachable', () async {
+      serve((r) => http.Response('<html>captive portal</html>', 200));
+      final outcome = await ActivationService.activate(code, deviceId);
+      expect(outcome, ActivationOutcome.serverUnreachable);
+      expectNothingStored();
     });
 
-    test('deactivate catches network failures and returns false', () async {
-      final mock = MockClient((_) async => throw const SocketExceptionLike());
-      ActivationService.debugOverrideClient(
-        ElmahdiPayClient(
-          ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-          httpClient: mock,
-        ),
-      );
-
-      final ok = await ActivationService.deactivate(validKey, deviceId);
-      expect(ok, isFalse);
-    });
-  });
-
-  // ── Item 1: long key + captive portal HTML body → serverUnreachable ───────
-
-  group('Item 1 fix: long key with HTML 200 body must not store a license',
-      () {
-    // Track whether the storage channel write was invoked.
-    final writeCalls = <String>[];
-
-    setUp(() {
-      writeCalls.clear();
-      // Override storage handler to record writes.
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(storageChannel, (call) async {
-        if (call.method == 'write') {
-          writeCalls.add(call.arguments['key']?.toString() ?? '');
-        }
-        return null;
-      });
+    test('a grant without the Pro feature is invalid', () async {
+      serve((r) => access(features: ['other']));
+      final outcome = await ActivationService.activate(code, deviceId);
+      expect(outcome, ActivationOutcome.invalid);
+      expectNothingStored();
     });
 
-    tearDown(() {
-      // Restore the original no-op stub.
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(storageChannel, (call) async => null);
+    test('an empty grant list is invalid', () async {
+      serve((r) => access(features: const []));
+      final outcome = await ActivationService.activate(code, deviceId);
+      expect(outcome, ActivationOutcome.invalid);
+      expectNothingStored();
     });
 
-    test(
-        'long key + HTTP 200 with HTML body → serverUnreachable, nothing stored',
+    test('no public key in the build means no request and serverUnreachable',
         () async {
-      // Build a syntactically valid long key: payload with app_slug and
-      // a future expires_at, base64url-encoded, then a dot, then a signature.
-      final longKey = makeKey({
-        'app_slug': ActivationService.appSlug,
-        'expires_at': '2099-01-01T00:00:00Z',
-      });
+      CloudClients.debugUse(publicKey: CloudConfig.placeholderKey);
+      final outcome = await ActivationService.activate(code, deviceId);
+      expect(outcome, ActivationOutcome.serverUnreachable);
+      expect(requests, isEmpty);
+      expect(storage.data.containsKey('wq_cloud_installation'), isFalse);
+    });
 
-      final mock = MockClient((_) async => http.Response(
-            '<html>captive portal</html>',
-            200,
-            headers: {'content-type': 'text/html'},
-          ));
-      ActivationService.debugOverrideClient(
-        ElmahdiPayClient(
-          ElmahdiPayConfig(baseUrl: 'https://api.almhdy24.com'),
-          httpClient: mock,
-        ),
+    test('an empty device id is deviceUnavailable', () async {
+      serve((r) => access());
+      final outcome = await ActivationService.activate(code, '');
+      expect(outcome, ActivationOutcome.deviceUnavailable);
+      expect(requests, isEmpty);
+    });
+
+    test('an installation key that cannot be stored blocks the redeem',
+        () async {
+      final failing = _FailingStorage('wq_cloud_installation');
+      ActivationService.debugOverrideLicenseService(
+        LicenseService.forTesting(storage: failing, clock: DateTime.now),
       );
+      serve((r) => access());
+      final outcome = await ActivationService.activate(code, deviceId);
+      expect(outcome, ActivationOutcome.storageFailed);
+      expect(requests, isEmpty);
+    });
 
-      final result =
-          await ActivationService.activateDetailed(longKey, deviceId);
-      expect(result.outcome, ActivationOutcome.serverUnreachable,
-          reason:
-              'HTML captive-portal body is not a confirmed server activation');
-      expect(
-          writeCalls.any((k) => k == 'wq_license_key'), isFalse,
-          reason: 'wq_license_key must not be written without confirmed server answer');
+    test('a licence that cannot be stored is storageFailed', () async {
+      final failing = _FailingStorage('wq_license_key');
+      ActivationService.debugOverrideLicenseService(
+        LicenseService.forTesting(storage: failing, clock: DateTime.now),
+      );
+      serve((r) => access());
+      final outcome = await ActivationService.activate(code, deviceId);
+      expect(outcome, ActivationOutcome.storageFailed);
+      expect(failing.data.containsKey('wq_license_key'), isFalse);
     });
   });
 
-  // ── B2-2: classifyApiException ───────────────────────────────────────────
+  group('helpers', () {
+    test('normalizeKey strips whitespace and zero-width characters', () {
+      expect(
+        ActivationService.normalizeKey('​ lic_ab\ncd‍‌⁠﻿ '),
+        'lic_abcd',
+      );
+    });
 
-  group('classifyApiException', () {
-    test('403 revoked → rejected', () {
+    test('isCodeFormat accepts only lic_ plus 48 hex characters', () {
+      expect(ActivationService.isCodeFormat(code), isTrue);
+      expect(ActivationService.isCodeFormat(code.toUpperCase()), isTrue);
+      expect(ActivationService.isCodeFormat('ABCD-EFGH-JKM5'), isFalse);
+      expect(ActivationService.isCodeFormat(''), isFalse);
+    });
+
+    test('keyCharacter allows only the characters of a code', () {
+      for (final c in code.split('')) {
+        expect(ActivationService.keyCharacter.hasMatch(c), isTrue);
+      }
+      expect(ActivationService.keyCharacter.hasMatch('-'), isFalse);
+      expect(ActivationService.keyCharacter.hasMatch(' '), isFalse);
+    });
+
+    test('maskedLabel keeps only the prefix and the last four characters', () {
+      final label = ActivationService.maskedLabel(code);
+      expect(label, 'lic_••••cdef');
+      expect(label.contains(code.substring(4, 20)), isFalse);
+    });
+
+    test('proExpiry is the latest end, and null when any Pro grant never ends',
+        () async {
+      serve((r) => json({
+            'ok': true,
+            'active': true,
+            'features': ['pro'],
+            'grants': [
+              {'features': ['pro'], 'expires': 1800000000},
+              {'features': ['pro'], 'expires': 1900000000},
+              {'features': ['other'], 'expires': null},
+            ],
+            'server_time': 1,
+          }));
+      await ActivationService.activate(code, deviceId);
       expect(
-        ActivationService.classifyApiException(403, 'License revoked'),
-        LicenseVerifyOutcome.rejected,
+        storage.data['wq_license_expiry'],
+        DateTime.fromMillisecondsSinceEpoch(1900000000 * 1000, isUtc: true)
+            .toIso8601String(),
       );
     });
-    test('404 license_not_found → rejected', () {
-      expect(
-        ActivationService.classifyApiException(404, 'license_not_found'),
-        LicenseVerifyOutcome.rejected,
-      );
+
+    test('deactivate cannot release the seat from the app and says so', () async {
+      expect(await ActivationService.deactivate('x', deviceId), isFalse);
     });
-    test('403 device_mismatch → rejected', () {
+
+    test('the default trial authority is local only', () async {
       expect(
-        ActivationService.classifyApiException(403, 'device_mismatch'),
-        LicenseVerifyOutcome.rejected,
-      );
-    });
-    test('410 license expired → expired', () {
-      expect(
-        ActivationService.classifyApiException(410, 'license expired'),
-        LicenseVerifyOutcome.expired,
-      );
-    });
-    test('404 Route not found → unreachable', () {
-      expect(
-        ActivationService.classifyApiException(404, 'Route not found'),
-        LicenseVerifyOutcome.unreachable,
-      );
-    });
-    test('500 revoked → unreachable (5xx ignored)', () {
-      expect(
-        ActivationService.classifyApiException(500, 'revoked'),
-        LicenseVerifyOutcome.unreachable,
-      );
-    });
-    test('403 empty → unreachable', () {
-      expect(
-        ActivationService.classifyApiException(403, ''),
-        LicenseVerifyOutcome.unreachable,
-      );
-    });
-    test('401 revoked → unreachable (401 not in allowed codes)', () {
-      expect(
-        ActivationService.classifyApiException(401, 'revoked'),
-        LicenseVerifyOutcome.unreachable,
+        await ActivationService.claimTrial(deviceId: deviceId),
+        isNull,
       );
     });
   });
 }
 
-/// A plain Dart exception that stands in for `dart:io`'s `SocketException`.
-/// Using the real class would force this test file to import `dart:io`,
-/// which is not available in all test runners.
-class SocketExceptionLike implements Exception {
-  const SocketExceptionLike();
+class _FailingStorage extends FakeLicenseStorage {
+  _FailingStorage(this.failKey);
+  final String failKey;
+
   @override
-  String toString() => 'SocketExceptionLike';
+  Future<bool> write({required String key, required String value}) async {
+    if (key == failKey) return false;
+    return super.write(key: key, value: value);
+  }
 }

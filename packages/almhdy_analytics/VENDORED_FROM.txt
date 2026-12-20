@@ -1,4 +1,0 @@
-Source: ~/projects/api.almhdy24.com/sdk/flutter
-Version: 1.3.0
-Date: 2026-12-05
-Notes: v1.3.0 — atomic queue, backoff+jitter, first_open with Play install referrer, sent_at, lifecycle flush.

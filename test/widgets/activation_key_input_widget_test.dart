@@ -7,7 +7,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:warqatek/localization/app_localizations.dart';
 import 'package:warqatek/screens/activation_screen.dart';
 import 'package:warqatek/services/activation_service.dart';
-import 'package:warqatek/services/license_key.dart';
 import 'package:warqatek/widgets/activation_key_input_widget.dart';
 
 Widget _buildTestHost({
@@ -30,14 +29,7 @@ Widget _buildTestHost({
   );
 }
 
-String _createValidKey() {
-  const payload = 'ABCDEFGHJKM';
-  var sum = 0;
-  for (var i = 0; i < payload.length; i++) {
-    sum += ShortLicenseKey.alphabet.indexOf(payload[i]);
-  }
-  return '$payload${ShortLicenseKey.alphabet[sum % 32]}';
-}
+String _createValidKey() => 'lic_${'0123456789abcdef' * 3}';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -59,20 +51,22 @@ void main() {
   });
 
   tearDown(() {
-    ActivationService.debugResetClient();
+    ActivationService.debugReset();
   });
 
   group('ActivationKeyInputWidget Unit & Format Validation', () {
     test(
-      'Format validation accepts valid Crockford checksum keys and rejects invalid',
+      'Format validation accepts cloud activation codes and rejects other shapes',
       () {
-        final validCrockford = _createValidKey();
-        expect(ActivationKeyInputWidget.isFormatValid(validCrockford), isTrue);
+        expect(ActivationKeyInputWidget.isFormatValid(_createValidKey()), isTrue);
+        expect(ActivationKeyInputWidget.isFormatValid('ABCD-EFGH-JKM5'), isFalse);
 
         // Empty and invalid keys
         expect(ActivationKeyInputWidget.isFormatValid(''), isFalse);
         expect(ActivationKeyInputWidget.isFormatValid('INVALID'), isFalse);
         expect(ActivationKeyInputWidget.isFormatValid('123456789012'), isFalse);
+        // The retired 12-character key shape is no longer accepted.
+        expect(ActivationKeyInputWidget.isFormatValid('ABCD-EFGH-JKM5'), isFalse);
         expect(
           ActivationKeyInputWidget.isFormatValid('WQ-ABCD-EFGH-ZZZZ'),
           isFalse,

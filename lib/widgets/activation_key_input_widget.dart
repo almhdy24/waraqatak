@@ -6,7 +6,6 @@ import '../localization/app_localizations.dart';
 import '../screens/about_screen.dart';
 import '../services/activation_service.dart';
 import '../services/analytics/analytics_service.dart';
-import '../services/license_key.dart';
 import '../services/license_service.dart';
 import 'app_snackbar.dart';
 
@@ -32,16 +31,10 @@ class ActivationKeyInputWidget extends StatefulWidget {
   State<ActivationKeyInputWidget> createState() =>
       _ActivationKeyInputWidgetState();
 
-  /// Cheap local format check for short Crockford keys and long signed payload keys.
-  static bool isFormatValid(String rawKey) {
-    final key = ActivationService.normalizeKey(rawKey);
-    if (key.isEmpty) return false;
-    if (ShortLicenseKey.isShortKey(key)) {
-      final norm = ShortLicenseKey.normalize(key);
-      return ShortLicenseKey.verifyChecksum(norm);
-    }
-    return LicenseKeyClaims.tryParse(key) != null;
-  }
+  /// Cheap local format check for an Elmahdi Cloud activation code
+  /// (`lic_` followed by 48 hex characters).
+  static bool isFormatValid(String rawKey) =>
+      ActivationService.isCodeFormat(rawKey);
 }
 
 class _ActivationKeyInputWidgetState extends State<ActivationKeyInputWidget> {

@@ -1,9 +1,14 @@
-import 'package:elmahdi_pay_flutter/elmahdi_pay.dart';
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+import 'dart:io';
 
-import '../core/constants/app_constants.dart';
+import 'package:elmahdi_cloud/elmahdi_cloud.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+import '../core/constants/cloud_config.dart';
 import 'access/access_guard.dart';
 import 'access/permission_registry.dart';
+import 'cloud/cloud_clients.dart';
 import 'license_key.dart';
 import 'license_notification_service.dart';
 import 'license_service.dart';
@@ -14,110 +19,153 @@ import 'license_service.dart';
 /// `AppLocalizations`). The result never leaks server internals (status
 /// codes, validation errors) and never varies with locale.
 enum ActivationOutcome {
-  /// Server accepted the key; the license has been stored locally.
+  /// Server accepted the code; the license has been stored locally.
   success,
 
-  /// Key is unknown, expired, revoked, already in use on another device,
-  /// or otherwise refused by the server. All 4xx client failures that are
+  /// Code is malformed, unknown, expired, already used, revoked, bound to
+  /// another device, or does not grant Pro. All 4xx client failures that are
   /// not rate-limiting collapse into this one outcome so that no path can
-  /// enumerate which specific check rejected the key.
+  /// enumerate which specific check rejected the code.
   invalid,
 
   /// Server returned HTTP 429. Caller should ask the user to wait.
   tooManyAttempts,
 
-  /// Network error, timeout, 5xx, or a response that could not be parsed.
-  /// This is never shown as "invalid key" — the key may well be valid; we
-  /// just couldn't talk to the server reliably.
+  /// Network error, timeout, 5xx, a response that could not be parsed, or no
+  /// cloud key compiled into this build. Never shown as "invalid key": the
+  /// code may well be valid.
   serverUnreachable,
 
   /// Device identity could not be verified securely by the operating system.
   deviceUnavailable,
 
-  /// The server accepted the key but it could not be saved on this device.
+  /// The server accepted the code but it could not be saved on this device.
   storageFailed,
 }
 
 /// Detailed result of an activation attempt containing the user-safe outcome
-/// and an optional server reference ID (correlation ID) for support tracking.
+/// and an optional reference (the API's public error code) for support.
 class DetailedActivationResult {
   final ActivationOutcome outcome;
 
-  /// Opaque correlation / reference ID returned by the server (e.g. `req_abc123`).
-  /// Safe to show to user for customer support lookup without disclosing internal checks.
+  /// Public error code returned by the API (for example `invalid_invite`).
+  /// Safe to show to the user for support lookup. Null on success.
   final String? referenceId;
 
-  const DetailedActivationResult({
-    required this.outcome,
-    this.referenceId,
-  });
+  const DetailedActivationResult({required this.outcome, this.referenceId});
 }
 
 enum LicenseVerifyOutcome { valid, expired, rejected, unreachable }
 
 class LicenseVerifyDecision {
   final LicenseVerifyOutcome outcome;
-  final VerifyLicenseResult? result;
+
+  /// Server-side end of the Pro grant, or null for a grant that never ends.
+  /// Only meaningful when [outcome] is [LicenseVerifyOutcome.valid].
+  final DateTime? expiresAt;
   final String? reason;
-  const LicenseVerifyDecision(this.outcome, {this.result, this.reason});
+  const LicenseVerifyDecision(this.outcome, {this.expiresAt, this.reason});
 }
 
-/// Thin wrapper around the Elmahdi Pay SDK used only for key activation.
+/// Server-side free trial state.
+///
+/// GAP: Elmahdi Cloud has no trial endpoint. This type and [TrialAuthority]
+/// are the adapter seam kept for one; see docs/CLOUD-SDK-MIGRATION.md.
+class TrialSnapshot {
+  final bool success;
+  final bool eligible;
+  final DateTime? startedAt;
+  final DateTime? expiresAt;
+
+  /// `active` or `expired`.
+  final String status;
+  final int daysRemaining;
+  const TrialSnapshot({
+    required this.success,
+    required this.eligible,
+    required this.status,
+    required this.daysRemaining,
+    this.startedAt,
+    this.expiresAt,
+  });
+}
+
+/// Adapter for a server-enforced one-time trial. The only implementation
+/// today is [LocalOnlyTrialAuthority]: the 14-day trial is computed on the
+/// device by `LicenseService` and a reinstall starts it again.
+abstract class TrialAuthority {
+  Future<TrialSnapshot?> claim({required String deviceId, String? deviceModel});
+}
+
+/// Default: no server involved, the local trial rules apply.
+class LocalOnlyTrialAuthority implements TrialAuthority {
+  const LocalOnlyTrialAuthority();
+
+  @override
+  Future<TrialSnapshot?> claim({
+    required String deviceId,
+    String? deviceModel,
+  }) async => null;
+}
+
+/// Thin wrapper around the Elmahdi Cloud SDK used only for key activation.
 ///
 /// Nothing is bought, priced, or paid for inside the app. The user enters a
-/// previously obtained activation key here to unlock Pro features. The only
-/// data sent to the server is the activation key and the per-install device
-/// identifier.
+/// previously obtained activation code (`lic_` + 48 hex characters, issued
+/// in the cloud console) here to unlock Pro features. The data sent to the
+/// server is the code, the per-install secret key (created once, kept in
+/// secure storage) and a SHA-256 fingerprint derived from the device id.
 class ActivationService {
   ActivationService._();
 
-  /// App identifier the licensing server issues Waraqatak keys under.
-  static const String appSlug = AppConstants.appId;
+  /// App identifier the cloud console issues Waraqatak licences under.
+  static const String appSlug = CloudConfig.appId;
 
-  /// HTTPS base URL for the licensing server.
-  static const String _serverUrl = 'https://api.almhdy24.com';
+  /// Shape of an activation code issued by Elmahdi Cloud.
+  static final RegExp codeFormat = RegExp(r'^lic_[a-f0-9]{48}$');
 
-  /// Hard per-request timeout. One request, no automatic retries.
-  static const Duration _timeout = Duration(seconds: 15);
+  /// Characters an activation code may contain.
+  static final RegExp keyCharacter = RegExp(r'[A-Za-z0-9_]');
 
-  static ElmahdiPayClient? _client;
+  /// Prefix of the value stored locally for a cloud-bound licence. The real
+  /// code is single use and is not kept; only a masked label is.
+  static const String storedKeyPrefix = 'lic_';
 
-  static ElmahdiPayClient get _sdk {
-    _client ??= ElmahdiPayClient(
-      ElmahdiPayConfig(baseUrl: _serverUrl, timeout: _timeout),
-    );
-    return _client!;
-  }
+  /// Stored `license_type` of a licence that ends on a date.
+  static const String timedType = 'timed';
 
-  /// Replace the backing SDK client with one wrapping a `MockClient`.
-  /// Tests only — never called from production code.
+  /// True when the stored licence value was created by a cloud activation.
+  /// Anything else is a licence from the retired server and is only honoured
+  /// offline (see docs/CLOUD-SDK-MIGRATION.md).
+  static bool isCloudStoredKey(String stored) =>
+      stored.startsWith(storedKeyPrefix);
+
+  /// Adapter for a server-enforced trial. Tests only may replace it.
+  static TrialAuthority trialAuthority = const LocalOnlyTrialAuthority();
+
+  static LicenseService? _licenseOverride;
+  static LicenseService get _license =>
+      _licenseOverride ?? LicenseService.instance;
+
+  /// Use [service] instead of `LicenseService.instance`. Tests only.
   @visibleForTesting
-  static void debugOverrideClient(ElmahdiPayClient client) {
-    _client?.close();
-    _client = client;
+  static void debugOverrideLicenseService(LicenseService? service) {
+    _licenseOverride = service;
   }
 
-  /// Reset to the default SDK client. Tests should call this in tearDown.
+  /// Restore defaults. Tests should call this in tearDown.
   @visibleForTesting
-  static void debugResetClient() {
-    _client?.close();
-    _client = null;
+  static void debugReset() {
+    _licenseOverride = null;
+    trialAuthority = const LocalOnlyTrialAuthority();
   }
 
-  /// Characters a license key may contain: the server issues keys as
-  /// `base64url(payload).base64url(signature)`.
-  static final RegExp keyCharacter = RegExp(r'[A-Za-z0-9_.\-]');
-
-  /// Normalize a pasted key.
+  /// Normalize a pasted code.
   ///
-  /// Clipboard paste on Android commonly injects:
-  ///   - leading/trailing whitespace and newlines
-  ///   - invisible zero-width characters (ZWSP, ZWNJ, ZWJ, WJ, BOM)
-  ///
-  /// These are stripped from the entire string so the user doesn't have to
-  /// manually clean up a visually-identical paste. The key is never
-  /// otherwise altered: casing, dashes, and all visible characters are
-  /// preserved verbatim.
+  /// Clipboard paste on Android commonly injects leading/trailing whitespace,
+  /// newlines and invisible zero-width characters (ZWSP, ZWNJ, ZWJ, WJ, BOM).
+  /// These are stripped from the entire string. Visible characters are never
+  /// altered.
   static String normalizeKey(String input) {
     const zeroWidth = <String>[
       '\u200B', // ZERO WIDTH SPACE
@@ -130,14 +178,15 @@ class ActivationService {
     for (final c in zeroWidth) {
       s = s.replaceAll(c, '');
     }
-    // Strip ASCII whitespace, Unicode spaces, and all newline variants
-    // anywhere in the string (not just the ends).
-    s = s.replaceAll(RegExp(r'[\s\r\n]+'), '');
-    return s;
+    return s.replaceAll(RegExp(r'[\s\r\n]+'), '');
   }
 
+  /// Cheap local format check. Codes are lowercase hex; upper case produced
+  /// by a keyboard is accepted and lowered.
+  static bool isCodeFormat(String rawKey) =>
+      codeFormat.hasMatch(normalizeKey(rawKey).toLowerCase());
+
   /// Activate [rawKey] on this device, returning the deterministic outcome.
-  /// Backward compatible wrapper for [activateDetailed].
   static Future<ActivationOutcome> activate(
     String rawKey,
     String deviceId,
@@ -146,302 +195,223 @@ class ActivationService {
     return result.outcome;
   }
 
-  /// Activate [rawKey] on this device with full diagnostic reference details.
+  /// Redeems [rawKey] for this installation.
   ///
-  /// Supports both short (12-char Crockford Base32) and legacy (signed_long)
-  /// keys.
+  /// The installation key is created and persisted BEFORE the request, and
+  /// is never regenerated, as the SDK requires. [deviceId] is the stable
+  /// device id; its SHA-256 fingerprint is sent with every licence call.
   ///
-  /// Returns a [DetailedActivationResult]. On [ActivationOutcome.success] the
-  /// license key is persisted via [LicenseService.storeLicense] with
-  /// `isActive: true` and the expiry embedded in the key or returned by
-  /// the server (null for perpetual / lifetime keys). For every other outcome
-  /// nothing is written to storage.
-  ///
-  /// Success requires both a 2xx answer from the server and a valid key format.
-  /// Keys that do not parse, fail checksum, were issued for another app, or
-  /// are already expired are rejected as [ActivationOutcome.invalid] without
-  /// contacting the server.
+  /// Codes that do not match [codeFormat] (including the retired 12-character
+  /// and signed long keys) are rejected as [ActivationOutcome.invalid]
+  /// without contacting the server.
   static Future<DetailedActivationResult> activateDetailed(
     String rawKey,
     String deviceId,
   ) async {
     AccessGuard.require(PermissionRegistry.licenseManage);
-    final key = normalizeKey(rawKey);
-    if (key.isEmpty) {
+    final code = normalizeKey(rawKey).toLowerCase();
+    if (!codeFormat.hasMatch(code)) {
+      return const DetailedActivationResult(outcome: ActivationOutcome.invalid);
+    }
+    if (!CloudClients.isConfigured) {
+      return const DetailedActivationResult(
+        outcome: ActivationOutcome.serverUnreachable,
+      );
+    }
+    if (deviceId.trim().isEmpty) {
+      return const DetailedActivationResult(
+        outcome: ActivationOutcome.deviceUnavailable,
+      );
+    }
+
+    final installation = await _license.getOrCreateInstallationKey();
+    if (installation == null) {
+      return const DetailedActivationResult(
+        outcome: ActivationOutcome.storageFailed,
+      );
+    }
+
+    LicenseAccess access;
+    try {
+      final deviceModel = await _license.getDeviceModel();
+      access = await _withLicenses(installation, deviceId, (licenses) async {
+        try {
+          return await licenses.redeem(code, deviceName: deviceModel);
+        } on Object catch (e) {
+          // A reply lost after the server accepted the redeem must not be read
+          // as failure: ask the server what this installation holds now.
+          if (_isTransient(e)) {
+            try {
+              final held = await licenses.check();
+              if (held.allows(CloudConfig.proFeature)) return held;
+            } on Object {
+              // fall through to the original error
+            }
+          }
+          rethrow;
+        }
+      });
+    } on CloudError catch (e) {
+      if (e.status == 429) {
+        return DetailedActivationResult(
+          outcome: ActivationOutcome.tooManyAttempts,
+          referenceId: e.code,
+        );
+      }
+      if (e.retryable || e.status == 0) {
+        return DetailedActivationResult(
+          outcome: ActivationOutcome.serverUnreachable,
+          referenceId: e.code,
+        );
+      }
+      return DetailedActivationResult(
+        outcome: ActivationOutcome.invalid,
+        referenceId: e.code,
+      );
+    } on Object {
+      // Network, timeout, malformed answer: nothing is confirmed, store nothing.
+      return const DetailedActivationResult(
+        outcome: ActivationOutcome.serverUnreachable,
+      );
+    }
+
+    if (!access.allows(CloudConfig.proFeature)) {
       return const DetailedActivationResult(outcome: ActivationOutcome.invalid);
     }
 
-    final bool isShort = ShortLicenseKey.isShortKey(key);
-    final String serverKey;
-    final LicenseKeyClaims? claims;
-
-    if (isShort) {
-      final normKey = ShortLicenseKey.normalize(key);
-      if (!ShortLicenseKey.verifyChecksum(normKey)) {
-        return const DetailedActivationResult(outcome: ActivationOutcome.invalid);
-      }
-      serverKey = normKey;
-      claims = null;
-    } else {
-      // Long key path: payload must parse and be valid for this app.
-      claims = LicenseKeyClaims.tryParse(key);
-      if (claims == null ||
-          !claims.allowsActivation(DateTime.now(), expectedAppId: AppConstants.appId)) {
-        return const DetailedActivationResult(outcome: ActivationOutcome.invalid);
-      }
-      serverKey = key;
-    }
-
-    ActivateLicenseResult? result;
-    try {
-      final deviceModel = await LicenseService.instance.getDeviceModel();
-      result = await _sdk.public.activateLicense(
-        ActivateLicenseRequest(
-          licenseKey: serverKey,
-          machineId: deviceId,
-          deviceName: deviceModel,
-          deviceModel: deviceModel,
-          product: AppConstants.appId,
-        ),
-      );
-    } on ElmahdiPayRateLimitException catch (e) {
-      return DetailedActivationResult(
-        outcome: ActivationOutcome.tooManyAttempts,
-        referenceId: e.correlationId,
-      );
-    } on ElmahdiPayNetworkException {
-      return const DetailedActivationResult(
-        outcome: ActivationOutcome.serverUnreachable,
-      );
-    } on ElmahdiPayApiException catch (e) {
-      // 5xx is a server-side problem, not a key problem — treat as
-      // unreachable so the UI doesn't incorrectly declare the key invalid.
-      if (e.statusCode >= 500) {
-        return DetailedActivationResult(
-          outcome: ActivationOutcome.serverUnreachable,
-          referenceId: e.correlationId,
-        );
-      }
-      // 401 (hardened API), 403, 404, 409, 422 and any other 4xx all
-      // collapse into "invalid". The server's own message is deliberately
-      // not surfaced to the user.
-      return DetailedActivationResult(
-        outcome: ActivationOutcome.invalid,
-        referenceId: e.correlationId,
-      );
-    } on TypeError {
-      // 2xx answer with an unreadable body: not a confirmed activation.
-      return const DetailedActivationResult(
-        outcome: ActivationOutcome.serverUnreachable,
-      );
-    } on FormatException {
-      return const DetailedActivationResult(
-        outcome: ActivationOutcome.serverUnreachable,
-      );
-    } catch (_) {
-      // Anything else is not a confirmed 2xx answer: store nothing.
-      return const DetailedActivationResult(
-        outcome: ActivationOutcome.serverUnreachable,
-      );
-    }
-
-    final DateTime? expiresAt;
-    final String? licenseType;
-
-    if (isShort) {
-      if (result.license == null && result.effectiveToken.isEmpty) {
-        return const DetailedActivationResult(
-          outcome: ActivationOutcome.serverUnreachable,
-        );
-      }
-      final lic = result.license;
-      expiresAt = lic?.expiresAt;
-      licenseType = lic?.type ?? LicenseKeyClaims.perpetualType;
-    } else {
-      // For long keys, the server must return a token; an empty token with no
-      // license object means the response was not a confirmed activation (e.g.
-      // a captive-portal HTML page returned with 200).
-      if (result.effectiveToken.isEmpty && result.license == null) {
-        return const DetailedActivationResult(
-          outcome: ActivationOutcome.serverUnreachable,
-        );
-      }
-      expiresAt = claims!.expiresAt;
-      licenseType = claims.licenseType ?? LicenseKeyClaims.lifetimeType;
-    }
-
-    final stored = await LicenseService.instance.storeLicense(
-      licenseKey: isShort ? ShortLicenseKey.format(serverKey) : serverKey,
+    final expiresAt = proExpiry(access);
+    final licenseType = expiresAt == null
+        ? LicenseKeyClaims.perpetualType
+        : timedType;
+    final stored = await _license.storeLicense(
+      licenseKey: maskedLabel(code),
       expiresAt: expiresAt,
       isActive: true,
       licenseType: licenseType,
-      activationToken: result.effectiveToken,
     );
     if (!stored) {
-      return DetailedActivationResult(
+      return const DetailedActivationResult(
         outcome: ActivationOutcome.storageFailed,
-        referenceId: result.correlationId,
       );
     }
     await LicenseNotificationService.instance.onLicenseActivated(
       expiresAt: expiresAt,
       licenseType: licenseType,
     );
-    return DetailedActivationResult(
-      outcome: ActivationOutcome.success,
-      referenceId: result.correlationId,
-    );
+    return const DetailedActivationResult(outcome: ActivationOutcome.success);
   }
 
-  /// Deactivates [rawKey] on the server for this device (best-effort).
-  ///
-  /// Releasing device slot on the licensing server allows the license to be
-  /// activated on another device. Offline removal still completes locally
-  /// even if this call fails.
+  /// The only thing kept of a redeemed code: `lic_` and its last 4 characters.
+  @visibleForTesting
+  static String maskedLabel(String code) =>
+      '$storedKeyPrefix••••${code.substring(code.length - 4)}';
+
+  /// Latest end of the grants that include the Pro feature, or null when one
+  /// of them never ends (or none could be read).
+  @visibleForTesting
+  static DateTime? proExpiry(LicenseAccess access) {
+    int? latest;
+    for (final grant in access.grants) {
+      final features = grant['features'];
+      if (features is! List || !features.contains(CloudConfig.proFeature)) {
+        continue;
+      }
+      final expires = grant['expires'];
+      if (expires is! num) return null;
+      final seconds = expires.toInt();
+      if (latest == null || seconds > latest) latest = seconds;
+    }
+    if (latest == null) return null;
+    return DateTime.fromMillisecondsSinceEpoch(latest * 1000, isUtc: true);
+  }
+
+  static bool _isTransient(Object e) =>
+      e is TimeoutException ||
+      e is SocketException ||
+      e is http.ClientException ||
+      e is FormatException ||
+      e is TypeError ||
+      (e is CloudError && (e.retryable || e.status == 0));
+
+  static Future<T> _withLicenses<T>(
+    String installation,
+    String deviceId,
+    Future<T> Function(CloudLicenses) body,
+  ) async {
+    final licenses = CloudClients.licenses(
+      installationKey: installation,
+      hardwareFingerprint: CloudLicenses.fingerprint(
+        CloudConfig.project,
+        CloudConfig.environment,
+        deviceId,
+      ),
+    );
+    if (licenses == null) throw const CloudError(0, 'not_configured');
+    try {
+      return await body(licenses);
+    } finally {
+      licenses.close();
+    }
+  }
+
+  /// Releasing the seat is a console action in Elmahdi Cloud: there is no
+  /// client call for it. Always returns false so the screen tells the user the
+  /// server was not released; local removal still completes.
   static Future<bool> deactivate(String rawKey, String deviceId) async {
     AccessGuard.require(PermissionRegistry.licenseManage);
-    final key = normalizeKey(rawKey);
-    if (key.isEmpty) return false;
-    final serverKey =
-        ShortLicenseKey.isShortKey(key) ? ShortLicenseKey.normalize(key) : key;
-    try {
-      await _sdk.public.deactivateLicense(
-        DeactivateLicenseRequest(
-          licenseKey: serverKey,
-          machineId: deviceId,
-          product: AppConstants.appId,
-          reason: 'user_removed',
-        ),
-      );
-      return true;
-    } catch (_) {
-      return false;
-    }
+    return false;
   }
 
-  /// Verifies license status authoritatively with the server.
-  static Future<VerifyLicenseResult?> verifyLicenseOnline({
-    required String tokenOrKey,
-    required String deviceId,
-  }) async {
-    try {
-      return await _sdk.public.verifyLicense(
-        VerifyLicenseRequest(
-          tokenOrKey: tokenOrKey,
-          machineId: deviceId,
-          product: AppConstants.appId,
-        ),
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static const List<String> _rejectionMarkers = [
-    'revoked', 'deactivated', 'device_not_registered',
-    'device_mismatch', 'license_not_found', 'not_found',
-  ];
-
-  static const List<String> _apiRejectionMarkers = [
-    'revoked', 'deactivated', 'device_not_registered',
-    'device_mismatch', 'license_not_found',
-  ];
-
-  @visibleForTesting
-  static LicenseVerifyOutcome classifyApiException(int statusCode, String text) {
-    if (statusCode != 403 && statusCode != 404 && statusCode != 410) {
-      return LicenseVerifyOutcome.unreachable;
-    }
-    final t = text.trim().toLowerCase();
-    if (t.isEmpty) return LicenseVerifyOutcome.unreachable;
-    if (t.contains('expired')) return LicenseVerifyOutcome.expired;
-    for (final m in _apiRejectionMarkers) {
-      if (t.contains(m)) return LicenseVerifyOutcome.rejected;
-    }
-    return LicenseVerifyOutcome.unreachable;
-  }
-
-  @visibleForTesting
-  static LicenseVerifyOutcome classifyVerifyError(String? error) {
-    final e = (error ?? '').trim().toLowerCase();
-    if (e.isEmpty) return LicenseVerifyOutcome.unreachable;
-    if (e.contains('expired')) return LicenseVerifyOutcome.expired;
-    for (final m in _rejectionMarkers) {
-      if (e.contains(m)) return LicenseVerifyOutcome.rejected;
-    }
-    // Unknown error text: never change the license state because of it.
-    return LicenseVerifyOutcome.unreachable;
-  }
-
+  /// Asks the server what this installation currently holds.
+  ///
+  /// `valid`: Pro is granted. `rejected`: the server answered and Pro is not
+  /// granted any more (revoked, seat released, expired). Anything that is not
+  /// a clear answer, including every error answer, is `unreachable`, which
+  /// never changes local state: a paying user is not locked out by an outage.
   static Future<LicenseVerifyDecision> verifyLicenseDecision({
-    required String tokenOrKey,
     required String deviceId,
   }) async {
+    if (!CloudClients.isConfigured) {
+      return const LicenseVerifyDecision(LicenseVerifyOutcome.unreachable);
+    }
     try {
-      final r = await _sdk.public.verifyLicense(
-        VerifyLicenseRequest(
-          tokenOrKey: tokenOrKey,
-          machineId: deviceId,
-          product: AppConstants.appId,
-        ),
+      final installation = await _license.readInstallationKey();
+      if (installation == null || deviceId.trim().isEmpty) {
+        return const LicenseVerifyDecision(LicenseVerifyOutcome.unreachable);
+      }
+      final access = await _withLicenses(
+        installation,
+        deviceId,
+        (licenses) => licenses.check(),
       );
-      if (r.valid) {
-        return LicenseVerifyDecision(LicenseVerifyOutcome.valid, result: r);
+      if (access.allows(CloudConfig.proFeature)) {
+        return LicenseVerifyDecision(
+          LicenseVerifyOutcome.valid,
+          expiresAt: proExpiry(access),
+        );
       }
-      final outcome = classifyVerifyError(r.error);
-      return LicenseVerifyDecision(outcome, result: r, reason: r.error);
-    } on ElmahdiPayRateLimitException {
-      return const LicenseVerifyDecision(LicenseVerifyOutcome.unreachable);
-    } on ElmahdiPayNetworkException {
-      return const LicenseVerifyDecision(LicenseVerifyOutcome.unreachable);
-    } on ElmahdiPayApiException catch (e) {
-      final o = classifyApiException(e.statusCode, '${e.message} ${e.errors ?? ''}');
-      if (o == LicenseVerifyOutcome.rejected || o == LicenseVerifyOutcome.expired) {
-        return LicenseVerifyDecision(o, reason: e.message);
-      }
-      return const LicenseVerifyDecision(LicenseVerifyOutcome.unreachable);
-    } catch (_) {
+      return const LicenseVerifyDecision(
+        LicenseVerifyOutcome.rejected,
+        reason: 'license_inactive',
+      );
+    } on Object {
       return const LicenseVerifyDecision(LicenseVerifyOutcome.unreachable);
     }
   }
 
-  /// Claims one-time free trial on the server.
-  static Future<TrialClaimResult?> claimTrial({
+  /// Claims the one-time free trial through [trialAuthority]. Null when there
+  /// is no server-side trial (the current state, see [TrialAuthority]).
+  static Future<TrialSnapshot?> claimTrial({
     required String deviceId,
     String? deviceModel,
   }) async {
     try {
-      return await _sdk.public.claimTrial(
-        TrialClaimRequest(
-          product: AppConstants.appId,
-          machineId: deviceId,
-          deviceName: deviceModel,
-          deviceModel: deviceModel,
-        ),
+      return await trialAuthority.claim(
+        deviceId: deviceId,
+        deviceModel: deviceModel,
       );
     } catch (_) {
       return null;
     }
-  }
-
-  /// Checks server-side trial status.
-  static Future<TrialStatusResult?> checkTrialStatus({
-    required String deviceId,
-  }) async {
-    try {
-      return await _sdk.public.getTrialStatus(
-        TrialStatusRequest(
-          product: AppConstants.appId,
-          machineId: deviceId,
-        ),
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static void close() {
-    _client?.close();
-    _client = null;
   }
 }

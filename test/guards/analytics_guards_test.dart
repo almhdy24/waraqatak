@@ -5,22 +5,24 @@ void main() {
   final libDir = Directory('lib');
 
   group('Analytics Architectural Source Guards', () {
-    // Guard 1: Single import point
+    // Guard 1: The cloud SDK is only reachable from the service layer
     test(
-      'Guard 1: Only lib/services/analytics/analytics_service.dart imports package:almhdy_analytics',
+      'Guard 1: Only lib/services/ imports package:elmahdi_cloud, and no old SDK remains',
       () {
         final violatingFiles = <String>[];
-        const allowedPath = 'lib/services/analytics/analytics_service.dart';
 
         for (final file in libDir.listSync(recursive: true).whereType<File>()) {
           if (!file.path.endsWith('.dart')) continue;
           final normalized = file.path.replaceAll('\\', '/');
-          if (normalized.endsWith(allowedPath)) continue;
-
           final content = file.readAsStringSync();
-          if (content.contains('package:almhdy_analytics/')) {
+          if (content.contains('package:almhdy_analytics/') ||
+              content.contains('package:elmahdi_pay_flutter/')) {
+            violatingFiles.add('$normalized imports a retired SDK');
+          }
+          if (content.contains('package:elmahdi_cloud/') &&
+              !normalized.contains('lib/services/')) {
             violatingFiles.add(
-              '$normalized imports package:almhdy_analytics directly',
+              '$normalized imports package:elmahdi_cloud outside lib/services/',
             );
           }
         }
@@ -28,8 +30,7 @@ void main() {
         expect(
           violatingFiles,
           isEmpty,
-          reason:
-              'Only AnalyticsService may import package:almhdy_analytics:\n${violatingFiles.join('\n')}',
+          reason: 'SDK import rule violated:\n${violatingFiles.join('\n')}',
         );
       },
     );
