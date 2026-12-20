@@ -23,7 +23,7 @@ Same headers as above (`X-Installation-Key`, `X-Hardware-Fingerprint`). No body 
 | `kind` | yes | problem, idea, question or other |
 | `message` | yes | text typed by the user (up to 4000 bytes) |
 | `contact` | no | an email address, only if the user types one |
-| `app_version` | yes | for example `1.6.1+35` |
+| `app_version` | yes | for example `1.6.2+36` |
 | `platform` | yes | `android` |
 | `locale` | yes | `ar` or `en` |
 

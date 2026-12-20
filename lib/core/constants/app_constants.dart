@@ -4,7 +4,7 @@ class AppConstants {
   static const String appId = 'com.elmahdi.waraqatak';
 
   /// Semantic version of the application.
-  static const String appVersion = '1.6.1';
+  static const String appVersion = '1.6.2';
 
   /// Monotonically increasing build number.
   static const int appBuild = 35;
