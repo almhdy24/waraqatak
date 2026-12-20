@@ -6,13 +6,11 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/constants/app_constants.dart';
 import '../localization/app_localizations.dart';
 import '../models/entitlement.dart';
-import '../services/activation_service.dart';
 import '../services/feature_access.dart';
 import '../services/license_service.dart';
 import '../utils/date_format_utils.dart';
 import '../widgets/activation_key_input_widget.dart';
 import '../widgets/access/screen_access_gate.dart';
-import '../widgets/access/sensitive_action_gate.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/responsive.dart';
 
@@ -20,7 +18,7 @@ import '../widgets/responsive.dart';
 ///
 /// Designed for non-technical users to instantly know their status and what to do:
 /// - Key action is presented first; details are collapsed by default.
-/// - Licensed state: status card + collapsed details + remove key. No key input shown.
+/// - Licensed state: status card + collapsed details. No key input shown.
 /// - Active trial: trial banner + key input card + help & support + collapsed free-vs-pro + collapsed details.
 /// - Expired/Revoked: state banner + key input card FIRST + help & support + collapsed details.
 /// - Pull-to-refresh supported; network failures handled with Retry states.
@@ -34,7 +32,6 @@ class LicenseScreen extends StatefulWidget {
 class _LicenseScreenState extends State<LicenseScreen> {
   EntitlementState? _state;
   String? _deviceModel;
-  bool _busy = false;
   bool _storageFault = false;
   bool _reloadError = false;
   int _reloadSeq = 0;
@@ -66,14 +63,6 @@ class _LicenseScreenState extends State<LicenseScreen> {
         _reloadError = true;
       });
     }
-  }
-
-  bool get _hasStoredKey {
-    final s = _state;
-    if (s == null) return false;
-    return s.status == EntitlementStatus.licensed ||
-        s.status == EntitlementStatus.licenseExpired ||
-        s.status == EntitlementStatus.licenseRevoked;
   }
 
   String _statusLabel(AppLocalizations l10n) {
@@ -194,70 +183,6 @@ class _LicenseScreenState extends State<LicenseScreen> {
           l10n.whatsappNotInstalled,
           severity: AppSnackBarSeverity.error,
         );
-      }
-    }
-  }
-
-  Future<void> _removeKey() async {
-    final l10n = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.removeKeyConfirmTitle),
-        content: Text(l10n.removeKeyConfirmBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-            ),
-            child: Text(l10n.removeKeyConfirmAction),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    final authed = await SensitiveActionGate.reauthenticate(
-      context,
-      title: l10n.removeDeviceLicenseTitle,
-      requireOwner: true,
-    );
-    if (!authed || !mounted) return;
-
-    setState(() => _busy = true);
-    var released = true;
-    try {
-      final key = await LicenseService.instance.licenseKey;
-      if (key != null && key.isNotEmpty) {
-        final deviceId = await LicenseService.instance.getOrCreateDeviceId();
-        released = await ActivationService.deactivate(
-          key,
-          deviceId,
-        ).timeout(const Duration(seconds: 15), onTimeout: () => false);
-      }
-      await LicenseService.instance.clearLicense();
-      await _reload();
-      if (!mounted) return;
-      AppSnackBar.show(
-        context,
-        released ? l10n.keyRemovedSnack : l10n.keyRemovedServerNotReleased,
-      );
-    } catch (_) {
-      try {
-        await LicenseService.instance.clearLicense();
-        await _reload();
-      } catch (_) {}
-      if (mounted) {
-        AppSnackBar.show(context, l10n.keyRemovedServerNotReleased);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
       }
     }
   }
@@ -409,17 +334,13 @@ class _LicenseScreenState extends State<LicenseScreen> {
   ) {
     final status = _state?.status;
 
-    // 1. LICENSED STATE: Status card first, collapsed Details, Remove key.
+    // 1. LICENSED STATE: Status card first, then collapsed Details.
     // Key input is NOT shown.
     if (status == EntitlementStatus.licensed) {
       return [
         _buildLicensedStatusCard(context, l10n, cs),
         const SizedBox(height: 16),
         _buildCollapsedDetails(context, l10n, cs, textTheme),
-        if (_hasStoredKey) ...[
-          const SizedBox(height: 24),
-          _buildRemoveKeyButton(l10n, cs, textTheme),
-        ],
       ];
     }
 
@@ -449,10 +370,6 @@ class _LicenseScreenState extends State<LicenseScreen> {
       _buildHelpAndSupportCard(context, l10n, cs, textTheme),
       const SizedBox(height: 16),
       _buildCollapsedDetails(context, l10n, cs, textTheme),
-      if (_hasStoredKey) ...[
-        const SizedBox(height: 24),
-        _buildRemoveKeyButton(l10n, cs, textTheme),
-      ],
     ];
   }
 
@@ -821,16 +738,16 @@ class _LicenseScreenState extends State<LicenseScreen> {
             ],
             const SizedBox(height: 10),
 
-            // Transfer notice
+            // How the licence is tied to the device
             Text(
-              l10n.transferNoticeTitle,
+              l10n.licenseDeviceNoticeTitle,
               style: textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 4),
             Text(
-              l10n.transferNoticeBody,
+              l10n.licenseDeviceNoticeBody,
               style: textTheme.bodySmall?.copyWith(
                 color: cs.onSurfaceVariant,
                 height: 1.4,
@@ -854,42 +771,6 @@ class _LicenseScreenState extends State<LicenseScreen> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRemoveKeyButton(
-    AppLocalizations l10n,
-    ColorScheme cs,
-    TextTheme textTheme,
-  ) {
-    return SizedBox(
-      height: 48,
-      child: OutlinedButton.icon(
-        onPressed: _busy ? null : _removeKey,
-        icon: _busy
-            ? SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: cs.error,
-                ),
-              )
-            : Icon(Icons.delete_outline, color: cs.error),
-        label: Text(
-          l10n.removeKeyFromDevice,
-          style: textTheme.labelLarge?.copyWith(
-            color: cs.error,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        style: OutlinedButton.styleFrom(
-          side: BorderSide(color: cs.error),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
         ),
       ),
     );
