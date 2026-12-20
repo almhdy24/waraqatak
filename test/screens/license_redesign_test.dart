@@ -248,8 +248,8 @@ void main() {
         // Collapsed details tile is present
         expect(find.text(l10n.licenseDetailsTitle), findsOneWidget);
 
-        // Remove key button is present
-        expect(find.text(l10n.removeKeyFromDevice), findsOneWidget);
+        // The new system has no client-side release: no remove-key button.
+        expect(find.byIcon(Icons.delete_outline), findsNothing);
       },
     );
 

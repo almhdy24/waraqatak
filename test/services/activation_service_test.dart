@@ -361,10 +361,6 @@ void main() {
       );
     });
 
-    test('deactivate cannot release the seat from the app and says so', () async {
-      expect(await ActivationService.deactivate('x', deviceId), isFalse);
-    });
-
     test('without a cloud key the trial falls back to the local rules', () async {
       CloudClients.debugUse(publicKey: null);
       expect(

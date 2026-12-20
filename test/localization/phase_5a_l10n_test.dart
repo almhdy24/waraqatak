@@ -12,10 +12,6 @@ void main() {
     });
 
     final keys = <String, (String Function(), String Function())>{
-      'removeDeviceLicenseTitle': (
-        () => l10nAr.removeDeviceLicenseTitle,
-        () => l10nEn.removeDeviceLicenseTitle,
-      ),
       'voucherLoadingBalance': (
         () => l10nAr.voucherLoadingBalance,
         () => l10nEn.voucherLoadingBalance,
