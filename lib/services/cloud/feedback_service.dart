@@ -9,6 +9,9 @@ import '../../core/constants/app_constants.dart';
 import '../license_service.dart';
 import 'cloud_clients.dart';
 
+/// What the person is reporting (mapped to the SDK's kinds here, so screens never import the SDK).
+enum FeedbackCategory { bug, idea, question, other }
+
 /// What happened to a feedback report, in terms the screen can word.
 enum FeedbackOutcome { sent, duplicate, notConfigured, offline, tooMany, rejected, unavailable }
 
@@ -29,7 +32,7 @@ class FeedbackService {
   FeedbackService._();
 
   static Future<FeedbackResult> send({
-    required FeedbackKind kind,
+    required FeedbackCategory kind,
     required String message,
     String? contact,
     String locale = 'ar',
@@ -41,7 +44,7 @@ class FeedbackService {
     if (feedback == null) return const FeedbackResult(FeedbackOutcome.notConfigured);
     try {
       final receipt = await feedback.send(
-        kind: kind,
+        kind: FeedbackKind.values.firstWhere((k) => k.name == kind.name),
         message: message.trim(),
         contact: (contact == null || contact.trim().isEmpty) ? null : contact.trim(),
         appVersion: AppConstants.appVersion,

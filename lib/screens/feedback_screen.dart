@@ -1,15 +1,16 @@
-import 'package:elmahdi_cloud/elmahdi_cloud_feedback.dart' show FeedbackKind;
 import 'package:flutter/material.dart';
 
 import '../localization/app_localizations.dart';
 import '../localization/cloud_strings.dart';
 import '../services/cloud/feedback_service.dart';
+import '../widgets/app_snackbar.dart';
+import '../widgets/responsive.dart';
 
 /// "Send feedback": a report, an idea or a question for the owner.
 class FeedbackScreen extends StatefulWidget {
   /// Replaceable in tests.
   final Future<FeedbackResult> Function({
-    required FeedbackKind kind,
+    required FeedbackCategory kind,
     required String message,
     String? contact,
     String locale,
@@ -24,7 +25,7 @@ class FeedbackScreen extends StatefulWidget {
 class _FeedbackScreenState extends State<FeedbackScreen> {
   final _message = TextEditingController();
   final _contact = TextEditingController();
-  FeedbackKind _kind = FeedbackKind.bug;
+  FeedbackCategory _kind = FeedbackCategory.bug;
   bool _busy = false;
   String? _error;
 
@@ -37,11 +38,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     super.dispose();
   }
 
-  String _label(AppLocalizations l, FeedbackKind k) => switch (k) {
-        FeedbackKind.bug => l.feedbackKindBug,
-        FeedbackKind.idea => l.feedbackKindIdea,
-        FeedbackKind.question => l.feedbackKindQuestion,
-        FeedbackKind.other => l.feedbackKindOther,
+  String _label(AppLocalizations l, FeedbackCategory k) => switch (k) {
+        FeedbackCategory.bug => l.feedbackKindBug,
+        FeedbackCategory.idea => l.feedbackKindIdea,
+        FeedbackCategory.question => l.feedbackKindQuestion,
+        FeedbackCategory.other => l.feedbackKindOther,
       };
 
   String _outcome(AppLocalizations l, FeedbackOutcome o) => switch (o) {
@@ -79,7 +80,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (result.ok) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_outcome(l, result.outcome))));
+      AppSnackBar.show(context, _outcome(l, result.outcome));
       Navigator.of(context).pop(true);
     } else {
       setState(() => _error = _outcome(l, result.outcome));
@@ -91,14 +92,14 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     final l = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(l.feedbackTitle)),
-      body: SafeArea(
+      body: ResponsiveCenter(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             Wrap(
               spacing: 8,
               children: [
-                for (final k in FeedbackKind.values)
+                for (final k in FeedbackCategory.values)
                   ChoiceChip(
                     label: Text(_label(l, k)),
                     selected: _kind == k,

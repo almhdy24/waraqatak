@@ -1,6 +1,17 @@
-import 'package:elmahdi_cloud/elmahdi_cloud.dart' as sdk;
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
+/// Plain values of the bundled config file (no SDK types in core).
+class CloudFileValues {
+  final String project, environment, app, publicKey;
+  final Uri? origin;
+  const CloudFileValues({
+    required this.project,
+    required this.environment,
+    required this.app,
+    required this.publicKey,
+    this.origin,
+  });
+}
 
 /// Elmahdi Cloud connection settings for Waraqatak.
 ///
@@ -14,9 +25,6 @@ import 'package:flutter/services.dart' show rootBundle;
 class AppCloudConfig {
   AppCloudConfig._();
 
-  /// Bundled app config file (docs/CLOUD-CONFIG.md in the cloud repo).
-  static const String assetPath = 'assets/elmahdi-services.json';
-
   /// Placeholder returned when no key was supplied at build time. It is
   /// deliberately not a valid key, so the SDK is never constructed with it.
   static const String placeholderKey = 'ecp_SET_AT_BUILD_TIME_WITH_DART_DEFINE';
@@ -27,30 +35,19 @@ class AppCloudConfig {
     defaultValue: placeholderKey,
   );
 
-  /// The parsed `assets/elmahdi-services.json`, or null when it is missing,
-  /// still the placeholder, or invalid. Never throws.
-  static sdk.CloudConfig? _file;
+  /// Values read from `assets/elmahdi-services.json` by
+  /// `services/cloud/config_file.dart`, or null when the file is missing, still
+  /// the placeholder or invalid.
+  static CloudFileValues? _file;
 
-  static sdk.CloudConfig? get file => _file;
+  static CloudFileValues? get file => _file;
 
-  /// Reads the bundled config file once at startup. A missing, placeholder or
-  /// invalid file leaves the app unconfigured; it never breaks startup.
-  /// [loadAsset] is injectable for tests.
-  static Future<void> load({Future<String> Function(String path)? loadAsset}) async {
-    try {
-      final text = await (loadAsset ?? rootBundle.loadString)(assetPath);
-      _file = sdk.CloudConfig.fromJson(text);
-    } catch (e) {
-      _file = null;
-      if (kDebugMode) {
-        debugPrint('Cloud config file not used: ${e is sdk.CloudConfigError ? e.reason : e.runtimeType}');
-      }
-    }
-  }
+  /// Called by the config file loader; null clears it.
+  static void applyFile(CloudFileValues? values) => _file = values;
 
-  /// Tests only: set or clear the parsed file.
+  /// Tests only: set or clear the file values.
   @visibleForTesting
-  static void debugUseFile(sdk.CloudConfig? config) => _file = config;
+  static void debugUseFile(CloudFileValues? values) => _file = values;
 
   /// The key in use: the build-time define wins when it is a valid key,
   /// otherwise the key from the config file, otherwise the placeholder.
