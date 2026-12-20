@@ -42,8 +42,18 @@ void main() {
     expect(CloudClients.app, isNotNull);
   });
 
+  test('the shipped asset is a valid app file for this Android package', () async {
+    final text = File('assets/elmahdi-services.json').readAsStringSync();
+    await CloudConfigFile.load(loadAsset: (_) async => text);
+    expect(AppCloudConfig.file, isNotNull);
+    expect(AppCloudConfig.isConfigured, isTrue);
+    expect(AppCloudConfig.activeApp, 'waraqatak');
+    expect(text, contains('"client_id": "com.elmahdi.waraqatak"'));
+  });
+
   test('the placeholder file never breaks startup and stays offline', () async {
-    final placeholder = File('assets/elmahdi-services.json').readAsStringSync();
+    // The shipped file now holds the real key, so the placeholder shape is built here.
+    final placeholder = _file(key: 'ecp_SET_AT_BUILD_TIME_REPLACE_WITH_THE_CONSOLE_FILE');
     await CloudConfigFile.load(loadAsset: (_) async => placeholder);
     expect(AppCloudConfig.file, isNull);
     expect(AppCloudConfig.publicKey, AppCloudConfig.placeholderKey);
