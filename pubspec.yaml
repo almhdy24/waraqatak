@@ -57,6 +57,10 @@ dependencies:
   cryptography_flutter: ^2.3.4
   unorm_dart: ^0.3.3
 
+  # Push notifications (FCM). Only lib/services/cloud/firebase_push.dart imports these.
+  firebase_core: ^4.0.0
+  firebase_messaging: ^16.0.0
+
   # Elmahdi Cloud — licenses, remote config, notices, events, crash reports
   elmahdi_cloud:
     path: packages/elmahdi_cloud

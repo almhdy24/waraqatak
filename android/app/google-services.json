@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "357022447272",
+    "project_id": "waraqatak",
+    "storage_bucket": "waraqatak.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:357022447272:android:05c24e69b6a569bff6b49d",
+        "android_client_info": {
+          "package_name": "com.elmahdi.waraqatak"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "357022447272-rr13hjouqhrndd1e9a9de71q4ilpvu6i.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAjcYpM77gV2Utte-EKtMVoV9fwtKJ078w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "357022447272-rr13hjouqhrndd1e9a9de71q4ilpvu6i.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
