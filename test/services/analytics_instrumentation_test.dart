@@ -20,6 +20,8 @@ class FakeAnalyticsSink implements AnalyticsSink {
   @override
   void track(String event, {Map<String, dynamic>? properties}) {
     if (isOptedOut) return;
+    // Funnel milestones are covered by usage_analytics_test; they are noise here.
+    if (event.startsWith('ms_')) return;
     events.add({
       'event': event,
       'properties': properties != null

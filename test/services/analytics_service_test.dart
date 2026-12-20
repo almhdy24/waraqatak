@@ -35,6 +35,8 @@ class FakeAnalyticsSink implements AnalyticsSink {
       throw Exception('Server rejected key: HTTP 403 Forbidden / Key Revoked');
     }
     if (isOptedOut) return;
+    // Funnel milestones are covered by usage_analytics_test; they are noise here.
+    if (event.startsWith('ms_')) return;
     trackedEvents.add({
       'event': event,
       'properties': properties != null
