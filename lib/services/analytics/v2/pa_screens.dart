@@ -1,4 +1,3 @@
-import 'package:flutter/widgets.dart';
 
 import '../../../screens/about_screen.dart';
 import '../../../screens/feedback_screen.dart';
