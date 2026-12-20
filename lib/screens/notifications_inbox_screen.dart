@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../core/constants/app_constants.dart';
 import '../localization/app_localizations.dart';
 import '../models/app_notification.dart';
+import '../localization/cloud_strings.dart';
 import '../services/app_ops_service.dart';
+import '../services/cloud/feedback_replies.dart';
 import '../utils/date_format_utils.dart';
 import '../utils/url_launcher_utils.dart';
 import '../widgets/app_icons.dart';
@@ -232,10 +234,14 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
       _load(silent: true);
     }
 
+    final original = item.isFeedbackReply
+        ? await FeedbackReplies.originalText(item.feedbackTicketId)
+        : null;
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final dateStr = AppDateUtils.formatDateTime(item.publishedAt.toLocal());
+    final title = item.isFeedbackReply ? l10n.feedbackReplyTitle : item.title;
 
     showModalBottomSheet<void>(
       context: context,
@@ -268,12 +274,38 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
               ),
               const SizedBox(height: 16),
               Text(
-                item.title,
+                title,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 12),
+              if (original != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.feedbackYourMessage,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        original,
+                        style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 320),
                 child: SingleChildScrollView(
@@ -535,7 +567,9 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  item.title,
+                                  item.isFeedbackReply
+                                      ? l10n.feedbackReplyTitle
+                                      : item.title,
                                   style: TextStyle(
                                     fontWeight: item.isRead
                                         ? FontWeight.normal

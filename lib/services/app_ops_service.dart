@@ -9,6 +9,7 @@ import '../core/constants/app_constants.dart';
 import '../database/database_helper.dart';
 import '../models/app_notification.dart';
 import '../utils/version_matcher.dart';
+import 'cloud/feedback_replies.dart';
 import 'app_diagnostics_service.dart';
 import 'cloud/cloud_clients.dart';
 import 'license_service.dart';
@@ -270,14 +271,34 @@ class AppOpsService {
       if (complete) {
         final activeIds = notices.map((n) => n.id).toSet();
         await reconcileTombstones(activeIds.toList());
+        // Only ids the server owns (positive). Local rows, such as the licence
+        // alerts and the replies to the user's feedback, are never withdrawn here.
         for (final id in cachedIds.difference(activeIds)) {
-          await _store.delete(id);
+          if (id > 0) await _store.delete(id);
         }
       }
       await refreshUnreadCount();
     } catch (_) {
       // Offline fallback: keep existing cache
     }
+    await syncFeedbackReplies();
+  }
+
+  /// Stores the support replies to the user's own feedback as inbox rows.
+  /// Silent on every failure: the list keeps showing what is cached.
+  Future<void> syncFeedbackReplies({
+    @visibleForTesting String? installationKey,
+  }) async {
+    try {
+      final result = await FeedbackReplies.fetch(installationKey: installationKey);
+      if (result.status != FeedbackRepliesStatus.ok) return;
+      final tombstones = await getTombstones();
+      for (final reply in result.replies) {
+        if (tombstones.contains(reply.serverId)) continue;
+        await _store.upsert(reply);
+      }
+      await refreshUnreadCount();
+    } catch (_) {}
   }
 
   /// Notices the route returns per call.
