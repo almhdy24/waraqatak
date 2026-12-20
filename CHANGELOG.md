@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-20
+
+- The app now runs on the new Elmahdi Cloud platform (SDK 2.3.0) and the new console.
+- Activation messages are clearer: what happened, what you can do, and support from the About page.
+- Support replies to feedback appear inside the app, in the Announcements and notifications screen.
+- The Announcements and notifications screen has no category badges.
+- Usage statistics are an optional setting, off by default, sent through the new SDK as fixed event names only.
+- Licenses already active on the device are unchanged.
+
 ## [1.6.1] - 2026-12-16
 
 - Get started with clearer setup steps and an optional offline tour.
