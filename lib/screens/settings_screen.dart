@@ -15,7 +15,9 @@ import '../utils/url_launcher_utils.dart';
 import '../utils/date_format_utils.dart';
 import '../utils/error_utils.dart';
 import '../utils/quick_sale_settings.dart';
+import '../localization/cloud_strings.dart';
 import 'about_screen.dart';
+import 'feedback_screen.dart';
 import 'business_setup_screen.dart';
 import 'database_diagnostic_screen.dart';
 import 'google_drive_backup_screen.dart';
@@ -954,6 +956,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: () => UrlLauncherUtils.launch(
                         context,
                         AppConstants.privacyPolicyUrl,
+                      ),
+                    ),
+                    const Divider(height: 1, indent: 16, endIndent: 16),
+                    ListTile(
+                      leading: const Icon(Icons.feedback_outlined),
+                      title: Text(l10n.feedbackTitle),
+                      subtitle: Text(l10n.feedbackSubtitle),
+                      trailing: Icon(chevronIcon),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const FeedbackScreen()),
                       ),
                     ),
                     const Divider(height: 1, indent: 16, endIndent: 16),

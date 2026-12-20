@@ -1,0 +1,82 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:elmahdi_cloud/elmahdi_cloud.dart';
+import 'package:elmahdi_cloud/elmahdi_cloud_feedback.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
+import '../../core/constants/app_constants.dart';
+import '../license_service.dart';
+import 'cloud_clients.dart';
+
+/// What happened to a feedback report, in terms the screen can word.
+enum FeedbackOutcome { sent, duplicate, notConfigured, offline, tooMany, rejected, unavailable }
+
+class FeedbackResult {
+  final FeedbackOutcome outcome;
+  final String? ticketId;
+  final String? code;
+  const FeedbackResult(this.outcome, {this.ticketId, this.code});
+  bool get ok => outcome == FeedbackOutcome.sent || outcome == FeedbackOutcome.duplicate;
+}
+
+/// Sends a bug report, idea or question to the owner through Elmahdi Cloud.
+///
+/// Privacy: the report holds only what the person typed, the optional contact
+/// address they chose to give, the app version, the platform name and the
+/// language. No device id, account or business data is attached.
+class FeedbackService {
+  FeedbackService._();
+
+  static Future<FeedbackResult> send({
+    required FeedbackKind kind,
+    required String message,
+    String? contact,
+    String locale = 'ar',
+    @visibleForTesting String? installationKey,
+  }) async {
+    final installation = installationKey ?? await LicenseService.instance.getOrCreateInstallationKey();
+    if (installation == null) return const FeedbackResult(FeedbackOutcome.unavailable);
+    final feedback = _client(installation);
+    if (feedback == null) return const FeedbackResult(FeedbackOutcome.notConfigured);
+    try {
+      final receipt = await feedback.send(
+        kind: kind,
+        message: message.trim(),
+        contact: (contact == null || contact.trim().isEmpty) ? null : contact.trim(),
+        appVersion: AppConstants.appVersion,
+        platform: _platform,
+        locale: locale,
+      );
+      return FeedbackResult(
+        receipt.duplicate ? FeedbackOutcome.duplicate : FeedbackOutcome.sent,
+        ticketId: receipt.id,
+      );
+    } on CloudError catch (e) {
+      if (e.status == 429) return FeedbackResult(FeedbackOutcome.tooMany, code: e.code);
+      if (e.retryable) return FeedbackResult(FeedbackOutcome.unavailable, code: e.code);
+      return FeedbackResult(FeedbackOutcome.rejected, code: e.code);
+    } on SocketException {
+      return const FeedbackResult(FeedbackOutcome.offline);
+    } on TimeoutException {
+      return const FeedbackResult(FeedbackOutcome.offline);
+    } on ArgumentError {
+      return const FeedbackResult(FeedbackOutcome.rejected, code: 'invalid_feedback');
+    } catch (_) {
+      return const FeedbackResult(FeedbackOutcome.unavailable);
+    } finally {
+      feedback.close();
+    }
+  }
+
+  static CloudFeedback? _client(String installation) =>
+      CloudClients.feedback(installationKey: installation);
+
+  static String get _platform {
+    try {
+      return Platform.operatingSystem;
+    } catch (_) {
+      return 'android';
+    }
+  }
+}
