@@ -8,7 +8,6 @@ import '../utils/date_format_utils.dart';
 import '../utils/url_launcher_utils.dart';
 import '../widgets/app_icons.dart';
 import '../widgets/app_snackbar.dart';
-import '../widgets/app_status_colors.dart';
 import '../widgets/responsive.dart';
 import 'about_screen.dart';
 import 'database_diagnostic_screen.dart';
@@ -258,7 +257,6 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
             children: [
               Row(
                 children: [
-                  _categoryChip(item.category, l10n),
                   const Spacer(),
                   Text(
                     dateStr,
@@ -385,16 +383,6 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
       l10n.networkError,
       severity: AppSnackBarSeverity.error,
     );
-  }
-
-  Widget _categoryChip(String category, AppLocalizations l10n) {
-    final (AppStatus status, String label) = switch (category) {
-      'update' => (AppStatus.info, l10n.categoryUpdate),
-      'critical' => (AppStatus.danger, l10n.categoryCritical),
-      'tips' => (AppStatus.success, l10n.categoryTips),
-      _ => (AppStatus.warning, l10n.categoryAnnouncement),
-    };
-    return AppStatusBadge(label: label, status: status, fontSize: 12);
   }
 
   @override
@@ -542,12 +530,7 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
                                       ? (_) => _toggleSelection(item)
                                       : null,
                                 )
-                              : Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    _categoryChip(item.category, l10n)
-                                  ],
-                                ),
+                              : null,
                           title: Row(
                             children: [
                               Expanded(
@@ -597,23 +580,6 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
                                       color: theme.colorScheme.outline,
                                     ),
                                   ),
-                                  if (!item.isDismissible) ...[
-                                    const SizedBox(width: 8),
-                                    Icon(
-                                      Icons.lock_outline,
-                                      size: 12,
-                                      color: theme.colorScheme.error,
-                                    ),
-                                    const SizedBox(width: 2),
-                                    Text(
-                                      l10n.categoryCritical,
-                                      style: theme.textTheme.labelSmall
-                                          ?.copyWith(
-                                        color: theme.colorScheme.error,
-                                        fontSize: 10,
-                                      ),
-                                    ),
-                                  ],
                                 ],
                               ),
                             ],
