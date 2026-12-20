@@ -1844,7 +1844,6 @@ class AppLocalizations {
   // app. There is no in-app pricing, ordering, or payment.
   String get activation => _t('التفعيل', 'Activation');
   // Status labels
-  String get trialActiveStatus => _t('تجربة مجانية نشطة', 'Free Trial Active');
   String get trialExpiredStatus => _t('انتهت التجربة', 'Trial Expired');
   String get activatedStatus => _t('مُفعَّل', 'Activated');
   String get licenseExpiredStatus => _t('انتهى التفعيل', 'Activation Expired');
@@ -1855,8 +1854,6 @@ class AppLocalizations {
   // Trial
   String get daysLeftInTrial =>
       _t('الأيام المتبقية في التجربة', 'Trial days left');
-  String get trialFreeDays =>
-      _t('14 يوماً مجاناً — بدون قيود', '14 days free — no limits');
   // Actions
   String get tryAgain => _t('إعادة المحاولة', 'Try Again');
   String get continueUsingApp => _t('الدخول إلى ورقتك', 'Enter Waraqatak');
@@ -1874,7 +1871,7 @@ class AppLocalizations {
   String get enterActivationKey =>
       _t('أدخل مفتاح التفعيل', 'Enter Activation Key');
   String get activationKeyHint =>
-      _t('XXXX-XXXX-XXXX أو مفتاح طويل', 'XXXX-XXXX-XXXX or long key');
+      _t('الصق المفتاح كاملاً كما وصلك', 'Paste the key (starts with lic_)');
   String get activate => _t('تفعيل', 'Activate');
   // Approved copy (mandated):
   String get proFeaturesActivation => _t(
@@ -1885,33 +1882,9 @@ class AppLocalizations {
     'أدخل مفتاح التفعيل لإلغاء قفل الميزات الاحترافية.',
     'Enter your activation key to unlock Pro features.',
   );
-  String get invalidOrExpiredKey => _t(
-    'مفتاح تفعيل غير صالح أو منتهي الصلاحية.',
-    'Invalid or expired activation key.',
-  );
-  String get activationTooManyAttempts => _t(
-    'محاولات كثيرة. انتظر قليلاً ثم حاول مرة أخرى.',
-    'Too many attempts. Please try again later.',
-  );
-  String get activationServerUnreachable => _t(
-    'تعذّر الاتصال بالخادم. تأكد من اتصالك بالإنترنت ثم حاول مرة أخرى.',
-    'Could not reach the server. Check your internet connection and try again.',
-  );
-  String get activationDeviceUnavailable => _t(
-    'تعذّر التحقق من هذا الجهاز. حاول مرة أخرى، وإن تكرر الخطأ تواصل مع الدعم.',
-    'Could not verify this device. Try again, and contact support if the problem persists.',
-  );
-  String get activationStorageFailed => _t(
-    'تعذّر حفظ الترخيص على هذا الجهاز. حاول مرة أخرى، وإن تكرر الخطأ تواصل مع الدعم.',
-    "Couldn't save the license on this device. Please try again. If it keeps happening, contact support.",
-  );
   String get licenseStorageFault => _t(
     'تعذّرت قراءة الترخيص المحفوظ على هذا الجهاز. أعد إدخال مفتاح التفعيل.',
     'The saved license could not be read on this device. Please re-enter your activation key.',
-  );
-  String get activationTipDevice => _t(
-    'تلميح: أعد تشغيل الهاتف وجرّب مرة أخرى. إن استمرت المشكلة تواصل مع الدعم.',
-    'Tip: Restart your phone and try again. If the problem persists, contact support.',
   );
   String get pasteKey => _t('لصق', 'Paste');
   String get deviceModelLabel => _t('موديل الجهاز', 'Device Model');
@@ -1935,12 +1908,6 @@ class AppLocalizations {
   String referenceIdLabel(String id) =>
       _t('الرقم المرجعي: ${_iso(id)}', 'Reference ID: $id');
   String get copiedToClipboard => _t('تم النسخ للحافظة', 'Copied to clipboard');
-  String get transferNoticeTitle =>
-      _t('نقل الترخيص إلى جهاز آخر', 'License Transfer');
-  String get transferNoticeBody => _t(
-    'لتفعيل المفتاح على جهاز جديد، أزله من هذا الجهاز أولاً بالزر أدناه.',
-    'To activate on another device, remove the key from this device first using the button below.',
-  );
   String get documentNotFound => _t('المستند غير موجود', 'Document not found');
   String get documentNotFoundDesc => _t(
     'لم نجد المستند. راجع رقمه في قائمة المستندات.',
@@ -1980,13 +1947,9 @@ class AppLocalizations {
   String get proTierHeader => _t('Pro (مع المفتاح)', 'Pro (with key)');
   String get alreadyHaveKeyTitle =>
       _t('لديك مفتاح تفعيل؟', 'Already have a key?');
-  String get enterKeyHintText => _t(
-    'الصق المفتاح هنا ثم اضغط «تفعيل».',
-    'Paste the key here and tap "Activate".',
-  );
   String get activationKeyHelperText => _t(
-    'هذه الصفحة لمن لديه مفتاح تفعيل. الصق المفتاح ثم اضغط «تفعيل». يمكنك استخدام التطبيق بدون مفتاح أيضاً.',
-    'This screen is for users who already have an activation key. Paste it and tap Activate. The app works fully without one.',
+    'هذه الصفحة لمن وصله مفتاح تفعيل. الصق المفتاح كما هو ثم اضغط «تفعيل». يُستعمل المفتاح مرة واحدة ويُربط بهذا الجهاز. ويمكنك استخدام التطبيق بدون مفتاح أيضاً.',
+    'This screen is for people who received an activation key. Paste it as it is and tap Activate. A key is used once and is tied to this device. The app also works without one.',
   );
   String get supportCardTitle => _t('الدعم والمساعدة', 'Help & Support');
   String get supportCardSubtitle => _t(
@@ -2011,19 +1974,11 @@ class AppLocalizations {
   String get licenseDetailsTitle =>
       _t('تفاصيل الترخيص والجهاز', 'License & Device Details');
   String get licenseDetailsSubtitle => _t(
-    'معرّف الجهاز، شروط النقل، وملاحظات الصلاحية',
-    'Device ID, transfer terms, and expiry notes',
+    'ارتباط الترخيص بالجهاز وما يحدث عند الانتهاء',
+    'How the licence is tied to this device and what happens at the end',
   );
   String get freeVsProComparisonTitle =>
       _t('مقارنة ميزات المجاني و Pro', 'Free vs Pro Features Comparison');
-  String get activationTipStorage => _t(
-    'تلميح: تأكد من توفر مساحة تخزين كافية وصلاحيات التخزين الآمن بالجهاز.',
-    'Tip: Make sure your device has enough free storage and that secure storage is accessible.',
-  );
-  String get activationUnexpectedError => _t(
-    'حدث خطأ غير متوقع أثناء التفعيل. حاول مرة أخرى لاحقاً.',
-    'An unexpected error occurred during activation. Try again later.',
-  );
   String activateCooldown(int seconds) =>
       _t('تفعيل ($seconds ث)', 'Activate (${seconds}s)');
   String get verifyingKey => _t('جارٍ التحقق من المفتاح…', 'Verifying key…');
@@ -2047,10 +2002,6 @@ class AppLocalizations {
     'تم التفعيل بنجاح. أصبحت مميزات Pro متاحة لك.',
     'Activated successfully. Pro features are now available to you.',
   );
-  String get activationFailureGuidance => _t(
-    'تعذّر التفعيل. تأكد أن المفتاح منسوخ كاملاً بدون مسافات وأن الإنترنت يعمل. إذا استمرت المشكلة، يمكنك طلب الدعم الفني.',
-    'Activation failed. Make sure the key is copied in full, without spaces, and that you are connected to the internet. If the problem persists, contact support.',
-  );
 
   String get licenseScreenTitle => _t('التفعيل والترخيص', 'License');
   String get licenseStatusLabel => _t('الحالة', 'Status');
@@ -2066,24 +2017,8 @@ class AppLocalizations {
   String get licenseOnExpiryTitle =>
       _t('ماذا يحدث عند انتهاء الصلاحية؟', 'What happens when it expires?');
   String get licenseOnExpiryBody => _t(
-    'عند انتهاء التجربة أو التفعيل، تظل بياناتك ومستنداتك متاحة في الوضع المجاني، ويحتاج استخدام الميزات الاحترافية إلى مفتاح تفعيل جديد. ولا تمنح إزالة المفتاح فترة تجريبية جديدة.',
-    'When your trial or activation ends, your data and documents remain available in Free mode. Pro features require a new activation key. Removing a key does not grant a new trial.',
-  );
-  String get enterOrChangeKey =>
-      _t('إدخال أو تغيير مفتاح التفعيل', 'Enter or change activation key');
-  String get removeKeyFromDevice =>
-      _t('إزالة المفتاح من هذا الجهاز', 'Remove key from this device');
-  String get removeKeyConfirmTitle => _t('إزالة المفتاح؟', 'Remove key?');
-  String get removeKeyConfirmBody => _t(
-    'سيُزال مفتاح التفعيل من هذا الجهاز ويُفكّ ارتباطه بالخادم. المفتاح نفسه لا يُلغى ويمكنك إدخاله مرة أخرى. وإن كانت التجربة المجانية لا تزال سارية فستعود إليها.',
-    'The activation key will be unlinked and removed from this device only. The key is not cancelled and you can enter it again. If your free trial is still valid, you will return to it.',
-  );
-  String get removeKeyConfirmAction => _t('إزالة', 'Remove');
-  String get keyRemovedSnack =>
-      _t('تمت إزالة المفتاح من هذا الجهاز.', 'Key removed from this device.');
-  String get keyRemovedServerNotReleased => _t(
-    'أُزيل المفتاح من هذا الجهاز، لكن تعذّر تحرير الجهاز على الخادم. أعد إدخال المفتاح وأزله مرة أخرى عند توفر الإنترنت، أو تواصل مع الدعم.',
-    'The key was removed from this device, but the device could not be released on the server. Re-enter the key and remove it again when you are online, or contact support.',
+    'عند انتهاء التجربة أو التفعيل، تظل بياناتك ومستنداتك متاحة في الوضع المجاني، ويحتاج استخدام الميزات الاحترافية إلى مفتاح تفعيل جديد.',
+    'When your trial or activation ends, your data and documents remain available in Free mode. Pro features require a new activation key.',
   );
 
   // ── Transparency screen (free vs Pro) ─────────────────────────────────────
@@ -2976,38 +2911,6 @@ class AppLocalizations {
   String get discountsReceived =>
       _t('خصومات المشتريات المستلمة', 'Purchase Discounts Received');
   String get netDiscounts => _t('صافي الخصومات', 'Net Discounts');
-
-  // ========== ACTIVATION SUPPORT & GUIDANCE ==========
-  String get activationTroubleTitle =>
-      _t('واجهت مشكلة في التفعيل؟', 'Having trouble with activation?');
-  String get activationTroubleBody => _t(
-    'يمكنك التواصل مع الدعم عبر واتساب أو البريد الإلكتروني للمساعدة في حل المشكلة.',
-    'Contact support via WhatsApp or email and we\'ll help you resolve the problem.',
-  );
-  String get activationSupportWhatsApp =>
-      _t('تواصل عبر واتساب', 'Contact via WhatsApp');
-  String get activationSupportEmail =>
-      _t('مراسلة عبر البريد', 'Contact via Email');
-  String get activationWhatsAppGreeting => _t(
-    'مرحباً، أواجه صعوبة في تفعيل مفتاح الترخيص في تطبيق ورقتك وأحتاج مساعدة.',
-    'Hello, I am having trouble activating my license key in Waraqatak and need help.',
-  );
-  String get activationEmailSubject => _t(
-    'طلب مساعدة في تفعيل تطبيق ورقتك',
-    'Help with Waraqatak License Activation',
-  );
-  String get activationTipKeyFormat => _t(
-    'تلميح: تأكد من نسخ المفتاح كاملاً دون مسافات إضافية في البداية أو النهاية.',
-    'Tip: Ensure the key is copied in full without leading or trailing spaces.',
-  );
-  String get activationTipServer => _t(
-    'تلميح: تأكد من اتصال الهاتف بالإنترنت ثم اضغط «تفعيل» مرة أخرى.',
-    'Tip: Make sure mobile data or Wi-Fi is on, then tap Activate again.',
-  );
-  String get activationTipAttempts => _t(
-    'تلميح: انتظر بضع دقائق قبل المحاولة مرة أخرى حتى لا يُقفل التفعيل مؤقتاً.',
-    'Tip: Wait a few minutes before trying again to avoid a temporary lockout.',
-  );
 
   // ========== DATABASE DIAGNOSTICS ==========
   String get databaseDiagnosticsTitle =>
@@ -5170,8 +5073,6 @@ class AppLocalizations {
   String get clear => _t('مسح', 'Clear');
 
   // ========== STATUS COLORS & UX KEYS ==========
-  String get removeDeviceLicenseTitle =>
-      _t('إزالة ترخيص الجهاز', 'Remove Device License');
   String get voucherLoadingBalance =>
       _t('جارٍ تحميل الرصيد المستحق…', 'Loading outstanding balance…');
   String get voucherBalanceLoadFailed =>

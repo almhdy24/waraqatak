@@ -6,6 +6,7 @@ import '../localization/app_localizations.dart';
 import '../screens/about_screen.dart';
 import '../services/activation_service.dart';
 import '../services/analytics/analytics_service.dart';
+import '../services/license_messages.dart';
 import '../services/license_service.dart';
 import 'app_snackbar.dart';
 
@@ -140,7 +141,7 @@ class _ActivationKeyInputWidgetState extends State<ActivationKeyInputWidget> {
       widget.onOutcome?.call(res.outcome);
 
       try {
-        final reason = _mapOutcomeToReason(res.outcome);
+        final reason = LicenseMessages.analyticsReason(res.outcome);
         AnalyticsService.instance.track(AnalyticsEvent.activationResult, {
           'ok': res.outcome == ActivationOutcome.success,
           'reason': reason,
@@ -176,16 +177,18 @@ class _ActivationKeyInputWidgetState extends State<ActivationKeyInputWidget> {
         _startCooldown();
       }
 
+      final text = LicenseMessages.forOutcome(res.outcome, l10n);
       setState(() {
-        _error = _getErrorMessage(res.outcome, l10n);
-        _tip = _getTipMessage(res.outcome, l10n);
+        _error = text.message;
+        _tip = text.tip;
       });
     } catch (_) {
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
+      final text = LicenseMessages.unexpected(l10n);
       setState(() {
-        _error = l10n.activationUnexpectedError;
-        _tip = null;
+        _error = text.message;
+        _tip = text.tip;
       });
     } finally {
       if (mounted && !_success) {
@@ -196,26 +199,6 @@ class _ActivationKeyInputWidgetState extends State<ActivationKeyInputWidget> {
       }
     }
   }
-
-  String _getErrorMessage(ActivationOutcome outcome, AppLocalizations l10n) =>
-      switch (outcome) {
-        ActivationOutcome.invalid => l10n.invalidOrExpiredKey,
-        ActivationOutcome.tooManyAttempts => l10n.activationTooManyAttempts,
-        ActivationOutcome.serverUnreachable => l10n.activationServerUnreachable,
-        ActivationOutcome.deviceUnavailable => l10n.activationDeviceUnavailable,
-        ActivationOutcome.storageFailed => l10n.activationStorageFailed,
-        ActivationOutcome.success => '',
-      };
-
-  String _getTipMessage(ActivationOutcome outcome, AppLocalizations l10n) =>
-      switch (outcome) {
-        ActivationOutcome.invalid => l10n.activationTipKeyFormat,
-        ActivationOutcome.tooManyAttempts => l10n.activationTipAttempts,
-        ActivationOutcome.serverUnreachable => l10n.activationTipServer,
-        ActivationOutcome.deviceUnavailable => l10n.activationTipDevice,
-        ActivationOutcome.storageFailed => l10n.activationTipStorage,
-        ActivationOutcome.success => '',
-      };
 
   @override
   Widget build(BuildContext context) {
@@ -458,21 +441,5 @@ class _ActivationKeyInputWidgetState extends State<ActivationKeyInputWidget> {
         ),
       ],
     );
-  }
-
-  static String _mapOutcomeToReason(ActivationOutcome outcome) {
-    switch (outcome) {
-      case ActivationOutcome.success:
-        return 'success';
-      case ActivationOutcome.serverUnreachable:
-        return 'network_error';
-      case ActivationOutcome.invalid:
-        return 'invalid_key';
-      case ActivationOutcome.tooManyAttempts:
-        return 'device_limit';
-      case ActivationOutcome.deviceUnavailable:
-      case ActivationOutcome.storageFailed:
-        return 'unknown';
-    }
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:warqatek/core/constants/app_constants.dart';
 import 'package:warqatek/localization/app_localizations.dart';
+import 'package:warqatek/localization/license_strings.dart';
 
 /// Guards that user-facing Pro / activation copy never leaks:
 ///   (a) in-app purchase, subscription-plan, or pricing language, OR
@@ -31,9 +32,9 @@ void main() {
         l.activate,
         l.activationSuccessTitle,
         l.activationSuccessBody,
-        l.invalidOrExpiredKey,
-        l.activationTooManyAttempts,
-        l.activationServerUnreachable,
+        l.activationInvalidKey,
+        l.activationTooMany,
+        l.activationOffline,
         l.proBadgeLabel,
         l.proIncludesPurchases,
         l.proIncludesInventory,
@@ -130,34 +131,34 @@ void main() {
           'Enter your activation key to unlock Pro features.');
     });
 
-    test('invalidOrExpiredKey is a neutral failure message', () {
+    test('activationInvalidKey is a neutral failure message', () {
       // Must not suggest buying a new one — and must not direct the user
       // outside the app to obtain a replacement.
-      expect(ar.invalidOrExpiredKey.contains('شراء'), isFalse);
-      expect(en.invalidOrExpiredKey.toLowerCase().contains('buy'), isFalse);
-      expect(en.invalidOrExpiredKey.toLowerCase().contains('purchase'),
+      expect(ar.activationInvalidKey.contains('شراء'), isFalse);
+      expect(en.activationInvalidKey.toLowerCase().contains('buy'), isFalse);
+      expect(en.activationInvalidKey.toLowerCase().contains('purchase'),
           isFalse);
-      expect(en.invalidOrExpiredKey.toLowerCase().contains('contact'),
+      expect(en.activationInvalidKey.toLowerCase().contains('contact'),
           isFalse);
-      expect(ar.invalidOrExpiredKey.contains('تواصل'), isFalse);
+      expect(ar.activationInvalidKey.contains('تواصل'), isFalse);
     });
 
-    test('activationTooManyAttempts is a neutral retry message', () {
-      expect(en.activationTooManyAttempts.toLowerCase().contains('contact'),
+    test('activationTooMany is a neutral retry message', () {
+      expect(en.activationTooMany.toLowerCase().contains('contact'),
           isFalse);
-      expect(en.activationTooManyAttempts.toLowerCase().contains('buy'),
+      expect(en.activationTooMany.toLowerCase().contains('buy'),
           isFalse);
-      expect(ar.activationTooManyAttempts.contains('تواصل'), isFalse);
-      expect(ar.activationTooManyAttempts.contains('شراء'), isFalse);
+      expect(ar.activationTooMany.contains('تواصل'), isFalse);
+      expect(ar.activationTooMany.contains('شراء'), isFalse);
     });
 
-    test('activationServerUnreachable never shown as "invalid key"', () {
-      expect(en.activationServerUnreachable.toLowerCase().contains('invalid'),
+    test('activationOffline never shown as "invalid key"', () {
+      expect(en.activationOffline.toLowerCase().contains('invalid'),
           isFalse);
-      expect(en.activationServerUnreachable.toLowerCase().contains('contact'),
+      expect(en.activationOffline.toLowerCase().contains('contact'),
           isFalse);
-      expect(ar.activationServerUnreachable.contains('غير صالح'), isFalse);
-      expect(ar.activationServerUnreachable.contains('تواصل'), isFalse);
+      expect(ar.activationOffline.contains('غير صالح'), isFalse);
+      expect(ar.activationOffline.contains('تواصل'), isFalse);
     });
   });
 

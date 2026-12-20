@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:warqatek/localization/app_localizations.dart';
 import 'package:warqatek/screens/activation_screen.dart';
 import 'package:warqatek/services/activation_service.dart';
+import 'package:warqatek/services/license_messages.dart';
 import 'package:warqatek/widgets/activation_key_input_widget.dart';
 
 Widget _buildTestHost({
@@ -130,38 +131,23 @@ void main() {
       'All ActivationOutcome values map to unique localized error and tip messages',
       () {
         final l10n = AppLocalizations('ar');
-
-        final errorMessages = {
-          ActivationOutcome.invalid: l10n.invalidOrExpiredKey,
-          ActivationOutcome.tooManyAttempts: l10n.activationTooManyAttempts,
-          ActivationOutcome.serverUnreachable: l10n.activationServerUnreachable,
-          ActivationOutcome.deviceUnavailable: l10n.activationDeviceUnavailable,
-          ActivationOutcome.storageFailed: l10n.activationStorageFailed,
+        final failures = ActivationOutcome.values
+            .where((o) => o != ActivationOutcome.success)
+            .toList();
+        final errors = {
+          for (final o in failures) o: LicenseMessages.forOutcome(o, l10n).message,
         };
-
-        final tipMessages = {
-          ActivationOutcome.invalid: l10n.activationTipKeyFormat,
-          ActivationOutcome.tooManyAttempts: l10n.activationTipAttempts,
-          ActivationOutcome.serverUnreachable: l10n.activationTipServer,
-          ActivationOutcome.deviceUnavailable: l10n.activationTipDevice,
-          ActivationOutcome.storageFailed: l10n.activationTipStorage,
+        final tips = {
+          for (final o in failures) o: LicenseMessages.forOutcome(o, l10n).tip,
         };
-
-        // Ensure every non-success outcome has a distinct error and tip
-        for (final outcome in errorMessages.keys) {
-          expect(errorMessages[outcome]!.isNotEmpty, isTrue);
-          expect(tipMessages[outcome]!.isNotEmpty, isTrue);
+        for (final o in failures) {
+          expect(errors[o]!.isNotEmpty, isTrue, reason: '$o has a message');
+          expect(tips[o]!.isNotEmpty, isTrue, reason: '$o has a tip');
         }
-        expect(
-          errorMessages.values.toSet().length,
-          5,
-          reason: 'Errors must not collapse',
-        );
-        expect(
-          tipMessages.values.toSet().length,
-          5,
-          reason: 'Tips must not collapse',
-        );
+        expect(errors.values.toSet().length, failures.length,
+            reason: 'Errors must not collapse');
+        expect(tips.values.toSet().length, failures.length,
+            reason: 'Tips must not collapse');
       },
     );
   });
