@@ -30,7 +30,7 @@ Without it (`CloudConfig.placeholderKey`) the app never sends anything to the cl
 2. **Payments.** The old Elmahdi Pay SDK (payment methods, exchange rate, orders with proof upload) has no counterpart. Only `activation_service.dart` imported it, and it is gone. Selling is now manual: you issue the licence in the console and give the code to the buyer.
 3. **Licences from the retired server.** Keys that do not start with `lic_` are honoured offline only and cannot be re-verified or deactivated remotely. Reissue them in the console when the customer asks.
 4. **Deactivation from the app.** A seat cannot be released by the app; the owner releases it in the console (Licenses > the licence > Release). The app says so.
-5. **Play install referrer.** The old analytics SDK read the Play install referrer for `first_open`. The new SDK does not. The Kotlin `MethodChannel` `almhdy_analytics/install_referrer` in `MainActivity.kt` is now unused by Dart code; remove it or keep it for a later referrer feature.
+5. **Play install referrer.** The old analytics SDK read it for `first_open`. The Kotlin `MethodChannel` `almhdy_analytics/install_referrer` in `MainActivity.kt` is still read by `lib/services/analytics/v2/product_analytics.dart`, so nothing was removed there. The cloud SDK itself does not read the referrer.
 
 ## Added on top of main (cloud features)
 
