@@ -86,6 +86,7 @@ flutter:
 
   assets:
     - assets/logo.svg
+    - assets/elmahdi-services.json
 
   fonts:
     - family: Tajawal

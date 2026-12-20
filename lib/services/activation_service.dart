@@ -341,8 +341,8 @@ class ActivationService {
     final licenses = CloudClients.licenses(
       installationKey: installation,
       hardwareFingerprint: CloudLicenses.fingerprint(
-        AppCloudConfig.project,
-        AppCloudConfig.environment,
+        AppCloudConfig.activeProject,
+        AppCloudConfig.activeEnvironment,
         deviceId,
       ),
     );

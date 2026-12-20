@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'core/constants/cloud_config.dart';
 import 'core/theme_mode_scope.dart';
 import 'database/database_helper.dart';
 import 'localization/app_localizations.dart';
@@ -71,6 +72,7 @@ Future<void> main() async {
       }
       await prefs.setInt('last_app_db_version', DatabaseHelper.dbVersion);
 
+      await AppCloudConfig.load();
       await AppDiagnosticsService.instance.init();
       await SessionManager.instance.init();
       await QuickSaleSettings.instance.load(prefs);

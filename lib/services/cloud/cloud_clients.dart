@@ -30,12 +30,13 @@ class CloudClients {
   static CloudApp? get app {
     if (!isConfigured) return null;
     return _app ??= CloudApp(
-      project: AppCloudConfig.project,
-      environment: AppCloudConfig.environment,
-      app: AppCloudConfig.appId,
+      project: AppCloudConfig.activeProject,
+      environment: AppCloudConfig.activeEnvironment,
+      app: AppCloudConfig.activeApp,
       publicKey: _key,
       platform: _platform,
       version: AppConstants.appVersion,
+      origin: AppCloudConfig.activeOrigin,
       client: _testClient,
     );
   }
@@ -56,10 +57,11 @@ class CloudClients {
   }) {
     if (!isConfigured) return null;
     return CloudLicenses(
-      project: AppCloudConfig.project,
-      environment: AppCloudConfig.environment,
-      app: AppCloudConfig.appId,
+      project: AppCloudConfig.activeProject,
+      environment: AppCloudConfig.activeEnvironment,
+      app: AppCloudConfig.activeApp,
       publicKey: _key,
+      origin: AppCloudConfig.activeOrigin,
       installationKey: installationKey,
       hardwareFingerprint: hardwareFingerprint,
       client: _testClient == null ? null : _NonClosingClient(_testClient!),

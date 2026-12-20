@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "kind": "elmahdi-cloud-app-config",
+  "project": "waraqatak",
+  "environment": "prod",
+  "app": "waraqatak",
+  "platform": "android",
+  "client_id": "com.elmahdi.waraqatak",
+  "api_base": "https://api.almhdy24.com/api/v1/",
+  "public_key": "ecp_SET_AT_BUILD_TIME_REPLACE_WITH_THE_CONSOLE_FILE",
+  "services": ["config", "licenses"],
+  "scopes": ["config.read", "licenses.use", "notices.read", "events.write", "crash.write"],
+  "generated_at": "2026-12-20T00:00:00.000Z"
+}
