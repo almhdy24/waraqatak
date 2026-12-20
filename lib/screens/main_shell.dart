@@ -17,7 +17,6 @@ import 'home_screen.dart';
 import 'products_screen.dart';
 import 'quick_sale_screen.dart';
 import 'settings_screen.dart';
-import '../services/analytics/v2/product_analytics.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -114,7 +113,6 @@ class _MainShellState extends State<MainShell> {
           _productsRefreshToken++;
       }
     });
-    ProductAnalytics.instance.shellTabSelected(i);
     const screens = ['home', 'invoices', 'customers', 'products', 'settings'];
     if (i >= 0 && i < screens.length) {
       try {

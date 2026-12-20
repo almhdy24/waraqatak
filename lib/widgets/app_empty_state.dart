@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'app_design_tokens.dart';
-import '../services/analytics/v2/product_analytics.dart';
 
 /// Standard, calm empty state widget presenting clear guidance
 /// and optional primary action.
@@ -26,7 +25,6 @@ class AppEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    ProductAnalytics.instance.emptyStateSeen();
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final color = iconColor ?? cs.primary;

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../database/database_helper.dart';
+import '../services/analytics/usage_analytics.dart';
 import '../services/accounting/ledger_service.dart';
 import '../localization/app_localizations.dart';
 import '../models/business.dart';
@@ -21,7 +22,6 @@ import '../widgets/app_loading_view.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/responsive.dart';
 import '../utils/number_input.dart';
-import '../services/analytics/v2/product_analytics.dart';
 
 class BusinessSetupScreen extends StatefulWidget {
   const BusinessSetupScreen({super.key});
@@ -229,8 +229,7 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
         business.logoPath,
         getApplicationDocumentsDirectory,
       );
-      ProductAnalytics.instance.milestone(PaMilestone.onboardingDone);
-      ProductAnalytics.instance.flowCompleted(const ['onboarding']);
+      UsageAnalytics.instance.milestone(UsageMilestone.onboardingDone);
       if (!mounted) return;
       Navigator.pop(context, true);
     } catch (_) {

@@ -1,3 +1,5 @@
+> **Superseded in 1.6.2.** The v2 route, its ingest key and its queue were removed. See `docs/ANALYTICS.md`. The text below is kept as history.
+
 # Analytics audit (app side), 2026-12-14
 
 Scope: the Waraqatak Flutter app on branch `feat/analytics-v2`. The server is covered separately in `api-analytics/docs/ANALYTICS_AUDIT_API.md`. This audit comes from reading the code. Nothing was run on a device. Tags: **[verified]** means read in the code or covered by a test here; **[assumption]** means not checked at runtime.

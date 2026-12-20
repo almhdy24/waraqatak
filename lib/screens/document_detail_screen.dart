@@ -41,7 +41,6 @@ import '../widgets/cancel_paid_document_dialog.dart';
 import '../widgets/apply_deposit_dialog.dart';
 import '../widgets/credit_limit_prompt.dart';
 import '../widgets/responsive.dart';
-import '../services/analytics/v2/product_analytics.dart';
 
 class DocumentDetailScreen extends StatefulWidget {
   final int documentId;
@@ -263,7 +262,6 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         onLayout: (format) async => bytes,
         name: '${_document!.documentNumber}.pdf',
       );
-      ProductAnalytics.instance.feature(PaFeature.print);
     } catch (e) {
       if (!mounted) return;
       AppSnackBar.show(

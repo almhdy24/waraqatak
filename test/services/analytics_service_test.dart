@@ -1,12 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:warqatek/core/analytics/analytics_config.dart';
 import 'package:warqatek/services/access/session_manager.dart';
 import 'package:warqatek/services/analytics/analytics_service.dart';
-import 'package:warqatek/services/analytics/v2/pa_queue.dart';
-import 'package:warqatek/services/analytics/v2/product_analytics.dart';
+import 'package:warqatek/services/analytics/usage_analytics.dart';
+import 'package:warqatek/services/analytics/usage_events.dart';
 
 class FakeAnalyticsSink implements AnalyticsSink {
   bool isInitialized = false;
@@ -37,6 +35,8 @@ class FakeAnalyticsSink implements AnalyticsSink {
       throw Exception('Server rejected key: HTTP 403 Forbidden / Key Revoked');
     }
     if (isOptedOut) return;
+    // Funnel milestones are covered by usage_analytics_test; they are noise here.
+    if (event.startsWith('ms_')) return;
     trackedEvents.add({
       'event': event,
       'properties': properties != null
@@ -243,80 +243,41 @@ void main() {
       expect(fakeSink.trackedEvents.length, equals(1));
     });
 
-    test('opting back in restarts product analytics v2 in the same session',
+    test('opting back in restarts the usage tracker in the same session',
         () async {
-      final pa = ProductAnalytics.instance;
-      pa.configureForTesting(
-        uploader: () => PaUploader(
-          store: PaMemoryStore(),
-          endpoint: Uri.parse('https://example.invalid/e'),
-          projectKey: 'ak_test_key_1234567890',
-          clientFactory: () =>
-              MockClient((_) async => http.Response('', 503)),
-        ),
-        meta: {
-          'app_version': '1.5.0',
-          'build': '33',
-          'locale': 'en',
-          'device_class': 'phone',
-          'os': 'android',
-          'os_version': '14',
-        },
-        referrer: () => null,
-      );
-      addTearDown(pa.resetForTesting);
+      final usage = UsageAnalytics.instance;
+      addTearDown(usage.resetForTesting);
       AnalyticsService.instance.setProjectKeyForTesting('ak_live_test_key');
       await AnalyticsService.instance.initialize();
       await pumpEventQueue();
-      expect(pa.isEnabled, isTrue);
+      expect(usage.isEnabled, isTrue);
 
       await AnalyticsService.instance.setConsent(false);
-      expect(pa.isEnabled, isFalse);
+      expect(usage.isEnabled, isFalse);
 
       await AnalyticsService.instance.setConsent(true);
       await pumpEventQueue();
-      expect(pa.isEnabled, isTrue);
+      expect(usage.isEnabled, isTrue);
     });
 
-    test('product analytics v2 gets nothing while the session is locked',
-        () async {
-      final pa = ProductAnalytics.instance;
-      late PaUploader up;
-      pa.configureForTesting(
-        uploader: () => up = PaUploader(
-          store: PaMemoryStore(),
-          endpoint: Uri.parse('https://example.invalid/e'),
-          projectKey: 'ak_test_key_1234567890',
-          clientFactory: () =>
-              MockClient((_) async => http.Response('', 503)),
-        ),
-        meta: {
-          'app_version': '1.5.0',
-          'build': '33',
-          'locale': 'en',
-          'device_class': 'phone',
-          'os': 'android',
-          'os_version': '14',
-        },
-        referrer: () => null,
-      );
-      addTearDown(pa.resetForTesting);
+    test('usage names are not sent while the session is locked', () async {
+      addTearDown(UsageAnalytics.instance.resetForTesting);
       addTearDown(
         () => SessionManager.instance.setMultiUserEnabledForTesting(false),
       );
       AnalyticsService.instance.setProjectKeyForTesting('ak_live_test_key');
       await AnalyticsService.instance.initialize();
       await pumpEventQueue();
-      expect(pa.isEnabled, isTrue);
-      final before = up.length;
+      final before = fakeSink.trackedEvents.length;
 
       SessionManager.instance.setMultiUserEnabledForTesting(true);
       SessionManager.instance.lock();
+      UsageAnalytics.instance.milestone(UsageMilestone.firstItem);
+      expect(AnalyticsService.instance.trackUsage('session_end'), isFalse);
       AnalyticsService.instance.track(AnalyticsEvent.reportOpened, {
         'report': 'sales',
       });
-      AnalyticsService.instance.recordError(Exception('locked'));
-      expect(up.length, before);
+      expect(fakeSink.trackedEvents.length, before);
     });
   });
 
@@ -566,6 +527,13 @@ void main() {
         AnalyticsService.wireName(AnalyticsEvent.screenViewed, {
           'screen': 'home',
         }),
+        equals('screen_home'),
+      );
+      // A screen outside the five shell tabs has no name of its own.
+      expect(
+        AnalyticsService.wireName(AnalyticsEvent.screenViewed, {
+          'screen': 'reports',
+        }),
         equals('screen_viewed'),
       );
     });
@@ -574,6 +542,9 @@ void main() {
       final route = RegExp(r'^[a-z][a-z0-9_]{1,39}$');
       for (final e in AnalyticsEvent.values) {
         expect(route.hasMatch(e.eventName), isTrue, reason: e.eventName);
+      }
+      for (final name in UsageEvents.all) {
+        expect(route.hasMatch(name), isTrue, reason: name);
       }
       for (final type in ['invoice', 'purchase', 'quotation', 'receipt', 'expense', 'custom']) {
         expect(
