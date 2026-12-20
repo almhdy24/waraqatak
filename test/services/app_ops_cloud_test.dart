@@ -145,7 +145,6 @@ void main() {
           serverId: 1,
           title: 'legacy',
           body: 'old server',
-          category: 'announcement',
           publishedAt: DateTime.now(),
           syncedAt: DateTime.now(),
         ),
@@ -164,7 +163,6 @@ void main() {
       var cached = await inbox.cached();
       expect(inbox.ids, {1, 2});
       expect(cached.firstWhere((n) => n.serverId == 1).title, 'T1');
-      expect(cached.every((n) => n.category == 'announcement'), isTrue);
       expect(cached.every((n) => n.isDismissible), isTrue);
       expect(ops.unreadCount.value, 2);
 

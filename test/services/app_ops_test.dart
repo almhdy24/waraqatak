@@ -10,7 +10,6 @@ void main() {
         'id': 42,
         'title': 'Test Announcement',
         'body': 'This is a test notification body.',
-        'category': 'announcement',
         'action_url': 'https://almhdy24.com/products/waraqatak/privacy.html',
         'target_audience': 'all',
         'published_at': '2026-10-18T10:00:00.000Z',
@@ -24,7 +23,6 @@ void main() {
       expect(notif.serverId, equals(42));
       expect(notif.title, equals('Test Announcement'));
       expect(notif.body, equals('This is a test notification body.'));
-      expect(notif.category, equals('announcement'));
       expect(
         notif.actionUrl,
         equals('https://almhdy24.com/products/waraqatak/privacy.html'),
@@ -40,7 +38,6 @@ void main() {
         serverId: 101,
         title: 'New Update',
         body: 'Version 2 is available.',
-        category: 'update',
         actionUrl: null,
         targetAudience: 'trial',
         publishedAt: DateTime.parse('2026-10-18 12:00:00'),
@@ -58,7 +55,6 @@ void main() {
       final restored = AppNotification.fromDb(map);
       expect(restored.serverId, equals(101));
       expect(restored.isRead, isTrue);
-      expect(restored.category, equals('update'));
     });
 
     test('isExpired detects expired and unexpired dates', () {
@@ -69,7 +65,6 @@ void main() {
         serverId: 1,
         title: 'Expired',
         body: 'Expired',
-        category: 'tips',
         publishedAt: past,
         expiresAt: past,
         syncedAt: DateTime.now(),
@@ -79,7 +74,6 @@ void main() {
         serverId: 2,
         title: 'Active',
         body: 'Active',
-        category: 'tips',
         publishedAt: past,
         expiresAt: future,
         syncedAt: DateTime.now(),
@@ -89,7 +83,6 @@ void main() {
         serverId: 3,
         title: 'Perpetual',
         body: 'Perpetual',
-        category: 'tips',
         publishedAt: past,
         expiresAt: null,
         syncedAt: DateTime.now(),
