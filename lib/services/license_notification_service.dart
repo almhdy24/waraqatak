@@ -45,7 +45,6 @@ class LicenseNotificationService {
       serverId: idTrialActive,
       title: title,
       body: body,
-      category: 'announcement',
       actionUrl: 'app://license',
     );
   }
@@ -64,7 +63,6 @@ class LicenseNotificationService {
       serverId: idTrialExpiring,
       title: title,
       body: body,
-      category: 'critical',
       actionUrl: 'app://license',
     );
   }
@@ -86,7 +84,6 @@ class LicenseNotificationService {
       serverId: idTrialExpired,
       title: title,
       body: body,
-      category: 'critical',
       actionUrl: 'app://license',
     );
   }
@@ -121,7 +118,6 @@ class LicenseNotificationService {
       serverId: idLicenseActive,
       title: title,
       body: body,
-      category: 'announcement',
       actionUrl: 'app://license',
     );
   }
@@ -140,7 +136,6 @@ class LicenseNotificationService {
       serverId: idLicenseExpiring,
       title: title,
       body: body,
-      category: 'critical',
       actionUrl: 'app://license',
     );
   }
@@ -159,7 +154,6 @@ class LicenseNotificationService {
       serverId: idLicenseExpired,
       title: title,
       body: body,
-      category: 'critical',
       actionUrl: 'app://license',
     );
   }
@@ -182,7 +176,6 @@ class LicenseNotificationService {
       serverId: idLicenseRevoked,
       title: title,
       body: body,
-      category: 'critical',
       actionUrl: 'app://license',
     );
   }
@@ -201,7 +194,6 @@ class LicenseNotificationService {
       serverId: idServerNotice,
       title: title,
       body: body,
-      category: 'tips',
       actionUrl: 'app://license',
     );
   }
@@ -210,7 +202,6 @@ class LicenseNotificationService {
     required int serverId,
     required String title,
     required String body,
-    required String category,
     required String actionUrl,
   }) async {
     try {
@@ -218,7 +209,6 @@ class LicenseNotificationService {
         serverId: serverId,
         title: title,
         body: body,
-        category: category,
         actionUrl: actionUrl,
         publishedAt: DateTime.now(),
         syncedAt: DateTime.now(),

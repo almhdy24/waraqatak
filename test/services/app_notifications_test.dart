@@ -44,7 +44,6 @@ void main() {
         'id': 42,
         'title': 'ميزة جديدة',
         'body': 'تفاصيل التحديث الجديد',
-        'category': 'update',
         'action': 'open_about',
         'language': 'ar',
         'severity': 'info',
@@ -63,13 +62,22 @@ void main() {
         'id': 99,
         'title': 'تنبيه أمني عاجل',
         'body': 'يرجى مراجعة حالة الترخيص',
-        'category': 'critical',
         'action': 'open_license',
-        'dismissible': true, // even if payload says true, critical category MUST be non-dismissible
+        'dismissible': false, // the server can still pin a message
       };
 
       final criticalNotif = AppNotification.fromJson(criticalJson);
       expect(criticalNotif.isDismissible, isFalse);
+
+      // Local licence alerts are pinned by their reserved ids, never by a category.
+      final pinned = AppNotification(
+        serverId: LicenseNotificationService.idLicenseExpired,
+        title: 'x',
+        body: 'y',
+        publishedAt: DateTime.now(),
+        syncedAt: DateTime.now(),
+      );
+      expect(pinned.isDismissible, isFalse);
     });
 
     test('toDbMap and fromDb preserve SQLite schema compatibility', () {
@@ -77,7 +85,6 @@ void main() {
         serverId: 10,
         title: 'إعلان',
         body: 'محتوى الإعلان',
-        category: 'announcement',
         actionUrl: 'open_store_listing',
         publishedAt: DateTime.parse('2026-11-01T12:00:00Z'),
         syncedAt: DateTime.parse('2026-11-01T12:05:00Z'),
@@ -125,23 +132,21 @@ void main() {
   });
 
   group('DatabaseHelper Data-Only Deletions', () {
-    test('deleteCachedNotification and deleteAllCachedNotifications preserving critical alerts', () async {
+    test('deleteCachedNotification and deleteAllCachedNotifications preserving pinned licence alerts', () async {
       final db = DatabaseHelper.instance;
 
       final n1 = AppNotification(
         serverId: 1,
         title: 'إعلان عادي',
         body: 'نص عادي',
-        category: 'announcement',
         publishedAt: DateTime.now(),
         syncedAt: DateTime.now(),
       );
 
       final n2 = AppNotification(
-        serverId: 2,
+        serverId: LicenseNotificationService.idLicenseExpired,
         title: 'تنبيه أمني حرج',
         body: 'نص حرج غير قابل للحذف',
-        category: 'critical',
         publishedAt: DateTime.now(),
         syncedAt: DateTime.now(),
       );
@@ -150,7 +155,6 @@ void main() {
         serverId: 3,
         title: 'تحديث تطبيق',
         body: 'نص تحديث',
-        category: 'update',
         publishedAt: DateTime.now(),
         syncedAt: DateTime.now(),
       );
@@ -167,7 +171,7 @@ void main() {
       expect(deletedCount, 1);
 
       cached = await db.getCachedNotifications();
-      expect(cached.map((n) => n.serverId), containsAll([2, 3]));
+      expect(cached.map((n) => n.serverId), containsAll([LicenseNotificationService.idLicenseExpired, 3]));
       expect(cached.map((n) => n.serverId), isNot(contains(1)));
 
       // Bulk delete preserving critical
@@ -175,8 +179,7 @@ void main() {
       cached = await db.getCachedNotifications();
 
       expect(cached.length, 1);
-      expect(cached.first.serverId, 2);
-      expect(cached.first.category, 'critical');
+      expect(cached.first.serverId, LicenseNotificationService.idLicenseExpired);
     });
   });
 

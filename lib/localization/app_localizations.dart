@@ -2416,10 +2416,6 @@ class AppLocalizations {
       _t('تفاصيل الإعلان', 'Announcement Details');
   String get openLink => _t('فتح الرابط المرفق', 'Open Link');
   String get unreadBadge => _t('جديد', 'New');
-  String get categoryAnnouncement => _t('إعلان عام', 'Announcement');
-  String get categoryUpdate => _t('تحديث جديد', 'Update');
-  String get categoryCritical => _t('تنبيه مهم', 'Important');
-  String get categoryTips => _t('نصائح وإرشادات', 'Tips & Guides');
   String get undo => _t('تراجع', 'Undo');
   String get deleteAll => _t('حذف الكل', 'Delete All');
   String get confirmDeleteAll =>
