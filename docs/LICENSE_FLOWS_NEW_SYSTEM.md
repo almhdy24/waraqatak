@@ -10,7 +10,7 @@ Sources read (read-only): `~/projects/elmahdi-fresh/docs/API.md` (licenses secti
 |---|---|---|
 | Redeem a one-time code | app (public key) | `licenses/redeem` (`CloudLicenses.redeem`) |
 | Check what this installation holds | app | `licenses/check` (`CloudLicenses.check`) |
-| Free trial start / status | app | `licenses/trial/start`, `licenses/trial/status` (server trial is off for Waraqatak today) |
+| Free trial start / status | app | `licenses/trial/start`, `licenses/trial/status` (`CloudTrialAuthority`; used only when the owner enables trials for the app) |
 | Issue, invite (new code), extend, revoke, cancel, release a seat, list, events, trial reset | owner only (server key with `licenses.manage`: console or `license-admin`) | `licenses/admin/{action}` |
 
 - The app has **no** call to release, transfer, deactivate or unbind. Release is owner-only (`release` with `id` and `seat`).
@@ -52,7 +52,7 @@ Sources read (read-only): `~/projects/elmahdi-fresh/docs/API.md` (licenses secti
 | Reinstall or new phone | "Remove key" button promised the key could be entered again | The code was single use; a new code is needed | Details text says a new key from support is required; the remove button is gone |
 | "Remove key from this device" | Called `ActivationService.deactivate`, which always returned false and showed "could not release on the server" | No client release exists | Entry point and `deactivate` deleted. Removing a key would lose the licence because the code cannot be reused |
 | Legacy licence still active | Honoured offline until its own expiry; never sent to the cloud | Not in the cloud | Unchanged. No network call, no release, no revoke |
-| Free trial | Local 14-day trial; server trial returns "none" | Server trial exists but is off for this app | Unchanged |
+| Free trial | Server trial when the owner enabled it, otherwise the local 14-day trial (`CloudTrialAuthority` returns null) | Server trial exists, per app | Unchanged |
 
 ## Not supported (so not offered)
 
