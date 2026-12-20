@@ -20,19 +20,19 @@ class CloudClients {
   static String? _testKey;
 
   /// Public key in use: a test key when injected, otherwise the build-time key.
-  static String get _key => _testKey ?? CloudConfig.publicKey;
+  static String get _key => _testKey ?? AppCloudConfig.publicKey;
 
   /// True when calls to the cloud are possible at all.
-  static bool get isConfigured => CloudConfig.isValidKey(_key);
+  static bool get isConfigured => AppCloudConfig.isValidKey(_key);
 
   /// Shared app client (config ETag cache, notices, events, crash reports).
   /// Null when no public key was compiled in.
   static CloudApp? get app {
     if (!isConfigured) return null;
     return _app ??= CloudApp(
-      project: CloudConfig.project,
-      environment: CloudConfig.environment,
-      app: CloudConfig.appId,
+      project: AppCloudConfig.project,
+      environment: AppCloudConfig.environment,
+      app: AppCloudConfig.appId,
       publicKey: _key,
       platform: _platform,
       version: AppConstants.appVersion,
@@ -56,9 +56,9 @@ class CloudClients {
   }) {
     if (!isConfigured) return null;
     return CloudLicenses(
-      project: CloudConfig.project,
-      environment: CloudConfig.environment,
-      app: CloudConfig.appId,
+      project: AppCloudConfig.project,
+      environment: AppCloudConfig.environment,
+      app: AppCloudConfig.appId,
       publicKey: _key,
       installationKey: installationKey,
       hardwareFingerprint: hardwareFingerprint,

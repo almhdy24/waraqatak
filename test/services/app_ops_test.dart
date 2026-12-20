@@ -103,10 +103,10 @@ void main() {
 
   group('AppOpsService Contract & Allowlist Tests', () {
     test('service constants match production architecture specifications', () {
-      expect(CloudConfig.appId, equals('waraqatak'));
-      expect(CloudConfig.project, equals('waraqatak'));
-      expect(CloudConfig.environment, equals('prod'));
-      expect(CloudConfig.apiBaseUrl, equals('https://api.almhdy24.com'));
+      expect(AppCloudConfig.appId, equals('waraqatak'));
+      expect(AppCloudConfig.project, equals('waraqatak'));
+      expect(AppCloudConfig.environment, equals('prod'));
+      expect(AppCloudConfig.apiBaseUrl, equals('https://api.almhdy24.com'));
       expect(AppOpsService.requestTimeout, equals(const Duration(seconds: 10)));
       expect(
         AppOpsService.minInboxSyncInterval,

@@ -168,8 +168,8 @@ void main() {
       expect(
         r.headers['X-Hardware-Fingerprint'],
         CloudLicenses.fingerprint(
-          CloudConfig.project,
-          CloudConfig.environment,
+          AppCloudConfig.project,
+          AppCloudConfig.environment,
           deviceId,
         ),
       );
@@ -293,7 +293,7 @@ void main() {
 
     test('without a public key in the build nothing is sent', () async {
       storeCloudLicense();
-      CloudClients.debugUse(publicKey: CloudConfig.placeholderKey);
+      CloudClients.debugUse(publicKey: AppCloudConfig.placeholderKey);
       await service.verifyLicenseOnline();
       expect(requests, isEmpty);
       expect(storage.data['wq_license_status'], 'active');

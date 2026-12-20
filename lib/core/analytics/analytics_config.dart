@@ -9,7 +9,7 @@ class AnalyticsConfig {
   /// Public Elmahdi Cloud key from the build (`--dart-define=ELMAHDI_PUBLIC_KEY`).
   /// Empty when no valid key was compiled in, which keeps telemetry off.
   static String get defaultProjectKey =>
-      CloudConfig.isConfigured ? CloudConfig.publicKey : '';
+      AppCloudConfig.isConfigured ? AppCloudConfig.publicKey : '';
 
   /// Maximum number of offline events retained on disk (FIFO eviction).
   static const int defaultMaxQueueSize = 500;

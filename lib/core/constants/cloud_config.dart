@@ -7,8 +7,8 @@
 ///
 /// Without it the app runs fully offline: no licence redeem or check, no
 /// remote config, no notices, no events and no crash reports are sent.
-class CloudConfig {
-  CloudConfig._();
+class AppCloudConfig {
+  AppCloudConfig._();
 
   /// Placeholder returned when no key was supplied at build time. It is
   /// deliberately not a valid key, so the SDK is never constructed with it.

@@ -119,7 +119,7 @@ class ActivationService {
   ActivationService._();
 
   /// App identifier the cloud console issues Waraqatak licences under.
-  static const String appSlug = CloudConfig.appId;
+  static const String appSlug = AppCloudConfig.appId;
 
   /// Shape of an activation code issued by Elmahdi Cloud.
   static final RegExp codeFormat = RegExp(r'^lic_[a-f0-9]{48}$');
@@ -243,7 +243,7 @@ class ActivationService {
           if (_isTransient(e)) {
             try {
               final held = await licenses.check();
-              if (held.allows(CloudConfig.proFeature)) return held;
+              if (held.allows(AppCloudConfig.proFeature)) return held;
             } on Object {
               // fall through to the original error
             }
@@ -275,7 +275,7 @@ class ActivationService {
       );
     }
 
-    if (!access.allows(CloudConfig.proFeature)) {
+    if (!access.allows(AppCloudConfig.proFeature)) {
       return const DetailedActivationResult(outcome: ActivationOutcome.invalid);
     }
 
@@ -313,7 +313,7 @@ class ActivationService {
     int? latest;
     for (final grant in access.grants) {
       final features = grant['features'];
-      if (features is! List || !features.contains(CloudConfig.proFeature)) {
+      if (features is! List || !features.contains(AppCloudConfig.proFeature)) {
         continue;
       }
       final expires = grant['expires'];
@@ -341,8 +341,8 @@ class ActivationService {
     final licenses = CloudClients.licenses(
       installationKey: installation,
       hardwareFingerprint: CloudLicenses.fingerprint(
-        CloudConfig.project,
-        CloudConfig.environment,
+        AppCloudConfig.project,
+        AppCloudConfig.environment,
         deviceId,
       ),
     );
@@ -384,7 +384,7 @@ class ActivationService {
         deviceId,
         (licenses) => licenses.check(),
       );
-      if (access.allows(CloudConfig.proFeature)) {
+      if (access.allows(AppCloudConfig.proFeature)) {
         return LicenseVerifyDecision(
           LicenseVerifyOutcome.valid,
           expiresAt: proExpiry(access),

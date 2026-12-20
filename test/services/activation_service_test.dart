@@ -100,8 +100,8 @@ void main() {
       expect(
         r.headers['X-Hardware-Fingerprint'],
         CloudLicenses.fingerprint(
-          CloudConfig.project,
-          CloudConfig.environment,
+          AppCloudConfig.project,
+          AppCloudConfig.environment,
           deviceId,
         ),
       );
@@ -273,7 +273,7 @@ void main() {
 
     test('no public key in the build means no request and serverUnreachable',
         () async {
-      CloudClients.debugUse(publicKey: CloudConfig.placeholderKey);
+      CloudClients.debugUse(publicKey: AppCloudConfig.placeholderKey);
       final outcome = await ActivationService.activate(code, deviceId);
       expect(outcome, ActivationOutcome.serverUnreachable);
       expect(requests, isEmpty);

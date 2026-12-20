@@ -684,7 +684,6 @@ class AnalyticsService {
         break;
 
       case AnalyticsEvent.paywallViewed:
-      case AnalyticsEvent.featureGateShown:
         if (key == 'feature' && _allowedPaywallFeatures.contains(val)) return;
         break;
 
