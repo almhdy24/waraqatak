@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:elmahdi_cloud/elmahdi_cloud.dart';
 import 'package:elmahdi_cloud/elmahdi_cloud_app.dart';
 import 'package:elmahdi_cloud/elmahdi_cloud_feedback.dart';
+import 'package:elmahdi_cloud/elmahdi_cloud_push.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -65,6 +66,20 @@ class CloudClients {
       origin: AppCloudConfig.activeOrigin,
       installationKey: installationKey,
       hardwareFingerprint: hardwareFingerprint,
+      client: _testClient == null ? null : _NonClosingClient(_testClient!),
+    );
+  }
+
+  /// A push client. Null when no public key was compiled in.
+  static CloudPush? push({required String installationKey}) {
+    if (!isConfigured) return null;
+    return CloudPush(
+      project: AppCloudConfig.activeProject,
+      environment: AppCloudConfig.activeEnvironment,
+      app: AppCloudConfig.activeApp,
+      publicKey: _key,
+      installationKey: installationKey,
+      origin: AppCloudConfig.activeOrigin,
       client: _testClient == null ? null : _NonClosingClient(_testClient!),
     );
   }
