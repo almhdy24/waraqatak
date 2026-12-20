@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:warqatek/core/constants/cloud_config.dart';
 import 'package:warqatek/services/cloud/cloud_clients.dart';
+import 'package:warqatek/services/cloud/config_file.dart';
 
 final _goodKey = 'ecp_${'a1' * 32}';
 
@@ -31,7 +32,7 @@ void main() {
   });
 
   test('a valid file supplies the key, identity and origin', () async {
-    await AppCloudConfig.load(loadAsset: (_) async => _file());
+    await CloudConfigFile.load(loadAsset: (_) async => _file());
     expect(AppCloudConfig.file, isNotNull);
     expect(AppCloudConfig.publicKey, _goodKey);
     expect(AppCloudConfig.isConfigured, isTrue);
@@ -43,7 +44,7 @@ void main() {
 
   test('the placeholder file never breaks startup and stays offline', () async {
     final placeholder = File('assets/elmahdi-services.json').readAsStringSync();
-    await AppCloudConfig.load(loadAsset: (_) async => placeholder);
+    await CloudConfigFile.load(loadAsset: (_) async => placeholder);
     expect(AppCloudConfig.file, isNull);
     expect(AppCloudConfig.publicKey, AppCloudConfig.placeholderKey);
     expect(AppCloudConfig.isConfigured, isFalse);
@@ -59,15 +60,15 @@ void main() {
       (_) async => _file(key: 'ecs_${'b2' * 32}'),
       (_) async => _file(project: 'Bad Project'),
     ]) {
-      await AppCloudConfig.load(loadAsset: loader);
+      await CloudConfigFile.load(loadAsset: loader);
       expect(AppCloudConfig.file, isNull);
       expect(AppCloudConfig.isConfigured, isFalse);
     }
   });
 
   test('a failed reload clears a previously loaded file', () async {
-    await AppCloudConfig.load(loadAsset: (_) async => _file());
-    await AppCloudConfig.load(loadAsset: (_) async => 'not json');
+    await CloudConfigFile.load(loadAsset: (_) async => _file());
+    await CloudConfigFile.load(loadAsset: (_) async => 'not json');
     expect(AppCloudConfig.isConfigured, isFalse);
   });
 

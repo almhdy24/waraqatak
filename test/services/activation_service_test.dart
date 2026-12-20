@@ -418,6 +418,10 @@ void main() {
             ));
         expect(await ActivationService.claimTrial(deviceId: deviceId), isNull);
       }
+      // Trials switched off in the console answer 403 trial_disabled: the local rules apply, nothing is shown.
+      serve((request) => http.Response('{"ok":false,"code":"trial_disabled"}', 403,
+          headers: {'content-type': 'application/json'}));
+      expect(await ActivationService.claimTrial(deviceId: deviceId), isNull);
       serve((request) => http.Response('{"ok":false,"code":"unavailable"}', 503,
           headers: {'content-type': 'application/json'}));
       expect(await ActivationService.claimTrial(deviceId: deviceId), isNull);

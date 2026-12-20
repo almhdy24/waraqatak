@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:elmahdi_cloud/elmahdi_cloud_feedback.dart' show FeedbackKind;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -31,7 +30,7 @@ void main() {
   test('a report is sent with only the typed text, version, platform and language', () async {
     serve((r) => json(200, {'ok': true, 'id': 't1', 'kind': 'bug', 'status': 'new', 'attachments': 0}));
     final result = await FeedbackService.send(
-      kind: FeedbackKind.bug,
+      kind: FeedbackCategory.bug,
       message: '  The report does not print  ',
       contact: ' me@example.com ',
       locale: 'en',
@@ -49,26 +48,26 @@ void main() {
 
   test('a repeated report is reported as a duplicate, not an error', () async {
     serve((r) => json(200, {'ok': true, 'id': 't1', 'kind': 'bug', 'status': 'new', 'duplicate': true}));
-    final result = await FeedbackService.send(kind: FeedbackKind.idea, message: 'x', installationKey: installation);
+    final result = await FeedbackService.send(kind: FeedbackCategory.idea, message: 'x', installationKey: installation);
     expect(result.outcome, FeedbackOutcome.duplicate);
     expect(result.ok, isTrue);
   });
 
   test('limits, outages and refusals map to their own outcomes', () async {
     serve((r) => json(429, {'ok': false, 'code': 'feedback_limit'}));
-    expect((await FeedbackService.send(kind: FeedbackKind.bug, message: 'x', installationKey: installation)).outcome,
+    expect((await FeedbackService.send(kind: FeedbackCategory.bug, message: 'x', installationKey: installation)).outcome,
         FeedbackOutcome.tooMany);
     serve((r) => json(503, {'ok': false, 'code': 'unavailable'}));
-    expect((await FeedbackService.send(kind: FeedbackKind.bug, message: 'x', installationKey: installation)).outcome,
+    expect((await FeedbackService.send(kind: FeedbackCategory.bug, message: 'x', installationKey: installation)).outcome,
         FeedbackOutcome.unavailable);
     serve((r) => json(422, {'ok': false, 'code': 'invalid_feedback'}));
-    expect((await FeedbackService.send(kind: FeedbackKind.bug, message: 'x', installationKey: installation)).outcome,
+    expect((await FeedbackService.send(kind: FeedbackCategory.bug, message: 'x', installationKey: installation)).outcome,
         FeedbackOutcome.rejected);
   });
 
   test('without a cloud key nothing is sent', () async {
     CloudClients.debugUse(publicKey: null);
-    final result = await FeedbackService.send(kind: FeedbackKind.bug, message: 'x', installationKey: installation);
+    final result = await FeedbackService.send(kind: FeedbackCategory.bug, message: 'x', installationKey: installation);
     expect(result.outcome, FeedbackOutcome.notConfigured);
     expect(requests, isEmpty);
   });

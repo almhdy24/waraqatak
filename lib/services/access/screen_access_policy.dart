@@ -4,6 +4,7 @@ import 'permission_registry.dart';
 import 'session_manager.dart';
 
 import '../../screens/about_screen.dart';
+import '../../screens/feedback_screen.dart';
 import '../../screens/activation_screen.dart';
 import '../../screens/barcode_scanner_screen.dart';
 import '../../screens/business_setup_screen.dart';
@@ -140,6 +141,7 @@ abstract final class ScreenAccessPolicy {
     MainShell: const ScreenPolicy.public(),
     SplashScreen: const ScreenPolicy.public(),
     AboutScreen: const ScreenPolicy.public(),
+    FeedbackScreen: const ScreenPolicy.public(),
     TransparencyScreen: const ScreenPolicy.public(),
     BarcodeScannerScreen: const ScreenPolicy.public(),
     NotificationsInboxScreen: const ScreenPolicy.public(),

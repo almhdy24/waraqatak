@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'product_analytics.dart' show PaFeature;
 
 import '../../../screens/about_screen.dart';
+import '../../../screens/feedback_screen.dart';
 import '../../../screens/activation_screen.dart';
 import '../../../screens/barcode_scanner_screen.dart';
 import '../../../screens/business_setup_screen.dart';
@@ -127,6 +128,7 @@ abstract final class PaScreens {
     MainShell: PaScreen('main_shell'),
     SplashScreen: PaScreen('splash'),
     AboutScreen: PaScreen('about'),
+    FeedbackScreen: PaScreen('feedback'),
     TransparencyScreen: PaScreen('transparency'),
     BarcodeScannerScreen: PaScreen(
       'barcode_scanner',

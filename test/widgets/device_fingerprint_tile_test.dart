@@ -17,6 +17,8 @@ void main() {
     await tester.pump();
     expect(copied, fp);
     expect(find.byType(SnackBar), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));   // let the snackbar timers finish
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('an unreadable device id copies nothing', (tester) async {
@@ -31,5 +33,7 @@ void main() {
     await tester.pump();
     expect(copied, isNull);
     expect(find.byType(SnackBar), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpWidget(const SizedBox());
   });
 }
