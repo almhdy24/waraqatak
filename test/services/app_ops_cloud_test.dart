@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:warqatek/core/constants/app_constants.dart';
 import 'package:warqatek/models/app_notification.dart';
 import 'package:warqatek/services/app_ops_service.dart';
 import 'package:warqatek/services/cloud/cloud_clients.dart';
@@ -96,7 +97,7 @@ void main() {
         req.url.path,
         '/api/v1/projects/waraqatak/envs/prod/apps/waraqatak/config',
       );
-      expect(req.url.queryParameters['version'], '1.5.0');
+      expect(req.url.queryParameters['version'], AppConstants.appVersion);
       expect(req.headers['X-Project-Key'], key);
 
       expect(ops.getString('support_whatsapp'), '249111222333');
