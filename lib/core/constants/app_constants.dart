@@ -7,7 +7,7 @@ class AppConstants {
   static const String appVersion = '1.6.2';
 
   /// Monotonically increasing build number.
-  static const int appBuild = 35;
+  static const int appBuild = 36;
 
   /// Short display name of the developer / publisher.
   static const String developerName = 'Elmahdi Abdallh';
