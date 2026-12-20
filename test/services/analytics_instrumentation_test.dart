@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:warqatek/services/access/session_manager.dart';
 import 'package:warqatek/services/analytics/analytics_service.dart';
+import 'package:warqatek/services/analytics/usage_events.dart';
 
 class FakeAnalyticsSink implements AnalyticsSink {
   bool isInitialized = false;
@@ -98,7 +99,14 @@ void main() {
 
       expect(fakeSink.events.length, equals(testScreens.length));
       for (int i = 0; i < testScreens.length; i++) {
-        expect(fakeSink.events[i]['event'], equals('screen_viewed'));
+        expect(
+          fakeSink.events[i]['event'],
+          equals(
+            UsageEvents.screens.contains(testScreens[i])
+                ? 'screen_${testScreens[i]}'
+                : 'screen_viewed',
+          ),
+        );
         expect(
           fakeSink.events[i]['properties'],
           equals({'screen': testScreens[i]}),

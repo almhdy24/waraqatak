@@ -30,7 +30,6 @@ import '../widgets/discount_input_field.dart';
 import '../widgets/document_item_form.dart';
 import 'document_detail_screen.dart';
 import '../widgets/responsive.dart';
-import '../services/analytics/v2/product_analytics.dart';
 
 class InvoiceScreen extends StatefulWidget {
   final Contact? preselectedContact;
@@ -278,7 +277,6 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
     final l10n = AppLocalizations.of(context);
 
     if (_descriptionControllers.isEmpty) {
-      ProductAnalytics.instance.validationError('item');
       AppSnackBar.show(
         context,
         l10n.pleaseAddItems,
@@ -321,7 +319,6 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
           !isDraft) {
         // UX-1 X-08: say it on the field, and bring the field into view.
         setState(() => _customerError = l10n.customerRequiredForCreditSale);
-        ProductAnalytics.instance.validationError('customer');
         final fieldContext = _customerFieldKey.currentContext;
         if (fieldContext != null && fieldContext.mounted) {
           Scrollable.ensureVisible(

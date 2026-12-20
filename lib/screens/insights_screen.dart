@@ -16,7 +16,6 @@ import '../widgets/app_error_state.dart';
 import '../widgets/app_loading_view.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/responsive.dart';
-import '../services/analytics/v2/product_analytics.dart';
 
 /// S4-13: getting-started checklist, days-of-stock forecast and barcode
 /// labels (read-only; services hold the logic).
@@ -77,7 +76,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
         font: pw.Font.ttf(regular),
       );
       await Printing.layoutPdf(onLayout: (_) async => bytes, name: 'labels');
-      ProductAnalytics.instance.feature(PaFeature.print);
     } catch (e) {
       if (mounted) {
         AppSnackBar.show(

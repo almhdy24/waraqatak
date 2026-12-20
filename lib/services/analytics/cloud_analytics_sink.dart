@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../cloud/cloud_clients.dart';
 import 'analytics_service.dart';
+import 'usage_events.dart';
 
 /// Sends event names and crash reports to Elmahdi Cloud.
 ///
@@ -57,7 +58,7 @@ class CloudAnalyticsSink implements AnalyticsSink {
   }
 
   void _enqueue(String name) {
-    if (!validName.hasMatch(name)) return;
+    if (!validName.hasMatch(name) || !UsageEvents.isAllowed(name)) return;
     if (name == 'first_open' && _queue.contains(name)) return;
     if (_queue.length >= maxQueue) _queue.removeAt(0);
     _queue.add(name);

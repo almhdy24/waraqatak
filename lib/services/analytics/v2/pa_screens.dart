@@ -1,7 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-import 'product_analytics.dart' show PaFeature;
-
 import '../../../screens/about_screen.dart';
 import '../../../screens/feedback_screen.dart';
 import '../../../screens/activation_screen.dart';
@@ -94,30 +92,15 @@ import '../../../screens/employees_screen.dart';
 
 /// One analytics name per screen.
 ///
-/// [id] is the stable local name (snake case, unique). [wire] is the label
-/// sent to the server; it must be one of [PaContract.screens]. A screen
-/// without [wire] is known but not reported until the server registers a
-/// label for it (it still ends the previous screen's dwell).
-/// [flow] names the flow a screen starts (create forms only).
-/// [feature] is counted as used each time the screen is opened.
+/// [id] is the stable local name (snake case, unique). [wire] is the coarse
+/// area the screen belongs to. Only the five shell tabs are reported (as
+/// `screen_<key>` names, see `UsageEvents`); the rest of the registry keeps the
+/// screen inventory complete so the guard test notices a screen without a name.
 class PaScreen {
   final String id;
   final String? wire;
-  final String? Function(Widget screen)? flow;
-  final PaFeature? feature;
-  const PaScreen(this.id, {this.wire, this.flow, this.feature});
+  const PaScreen(this.id, {this.wire});
 }
-
-String? Function(Widget) _always(String flow) =>
-    (_) => flow;
-
-String? _createItem(Widget w) =>
-    w is ProductFormScreen && w.product == null ? 'create_item' : null;
-
-String? _createCustomer(Widget w) =>
-    w is ContactFormScreen && w.contact == null && w.initialType != 'supplier'
-    ? 'create_customer'
-    : null;
 
 /// Registry of every screen in [ScreenAccessPolicy.manifest]. The guard test
 /// `test/guards/analytics_screen_registry_guard_test.dart` fails when a
@@ -132,7 +115,6 @@ abstract final class PaScreens {
     TransparencyScreen: PaScreen('transparency'),
     BarcodeScannerScreen: PaScreen(
       'barcode_scanner',
-      feature: PaFeature.barcodeScan,
     ),
     NotificationsInboxScreen: PaScreen('notifications_inbox'),
     LockedFeatureScreen: PaScreen('locked_feature'),
@@ -145,7 +127,6 @@ abstract final class PaScreens {
     ActivationScreen: PaScreen(
       'activation',
       wire: 'activation',
-      flow: _always('activate'),
     ),
     DatabaseDiagnosticScreen: PaScreen('database_diagnostic'),
     JournalDiffScreen: PaScreen('journal_diff'),
@@ -158,7 +139,6 @@ abstract final class PaScreens {
     BusinessSetupScreen: PaScreen(
       'business_setup',
       wire: 'onboarding',
-      flow: _always('onboarding'),
     ),
     FinancialSettingsScreen: PaScreen('financial_settings', wire: 'settings'),
     ExchangeRatesScreen: PaScreen('exchange_rates', wire: 'settings'),
@@ -170,7 +150,6 @@ abstract final class PaScreens {
     ProductFormScreen: PaScreen(
       'product_form',
       wire: 'item_editor',
-      flow: _createItem,
     ),
     BulkPricingScreen: PaScreen('bulk_pricing'),
     InventoryScreen: PaScreen('inventory', wire: 'items'),
@@ -186,14 +165,12 @@ abstract final class PaScreens {
     StocktakeHistoryScreen: PaScreen('stocktake_history'),
     CsvImportExportScreen: PaScreen(
       'csv_import_export',
-      feature: PaFeature.import,
     ),
     CustomersScreen: PaScreen('customers', wire: 'customers'),
     CustomerDetailScreen: PaScreen('customer_detail', wire: 'customers'),
     ContactFormScreen: PaScreen(
       'contact_form',
       wire: 'customer_editor',
-      flow: _createCustomer,
     ),
     DocumentsScreen: PaScreen('documents', wire: 'documents'),
     DocumentDetailScreen: PaScreen('document_detail', wire: 'documents'),
@@ -201,33 +178,27 @@ abstract final class PaScreens {
     InvoiceScreen: PaScreen(
       'invoice',
       wire: 'invoice_editor',
-      flow: _always('create_invoice'),
     ),
     QuickSaleScreen: PaScreen(
       'quick_sale',
       wire: 'invoice_editor',
-      flow: _always('create_invoice'),
     ),
     QuotationScreen: PaScreen(
       'quotation',
       wire: 'document_editor',
-      flow: _always('create_document'),
     ),
     EditDocumentScreen: PaScreen('edit_document', wire: 'document_editor'),
     PurchaseScreen: PaScreen(
       'purchase',
       wire: 'document_editor',
-      flow: _always('create_document'),
     ),
     CustomDocumentScreen: PaScreen(
       'custom_document',
       wire: 'document_editor',
-      flow: _always('create_document'),
     ),
     VoucherScreen: PaScreen(
       'voucher',
       wire: 'payment_editor',
-      flow: _always('save_payment'),
     ),
     AccountingScreen: PaScreen('accounting', wire: 'reports'),
     AccountLedgerScreen: PaScreen('account_ledger', wire: 'reports'),
@@ -250,7 +221,7 @@ abstract final class PaScreens {
       wire: 'reports',
     ),
     BusinessAlertsScreen: PaScreen('business_alerts'),
-    ChequesScreen: PaScreen('cheques', feature: PaFeature.cheques),
+    ChequesScreen: PaScreen('cheques'),
     ChartOfAccountsScreen: PaScreen('chart_of_accounts'),
     BankReconciliationScreen: PaScreen('bank_reconciliation'),
     ReconciliationSessionScreen: PaScreen('reconciliation_session'),
@@ -263,7 +234,7 @@ abstract final class PaScreens {
     AccountingToolsScreen: PaScreen('accounting_tools'),
     PriceHistoryScreen: PaScreen('price_history'),
     InstallmentsScreen: PaScreen('installments'),
-    CashShiftScreen: PaScreen('cash_shift', feature: PaFeature.shifts),
+    CashShiftScreen: PaScreen('cash_shift'),
     AdvancedInventoryAnalyticsScreen: PaScreen(
       'advanced_inventory_analytics',
       wire: 'reports',

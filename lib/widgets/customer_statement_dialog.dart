@@ -18,7 +18,6 @@ import 'app_date_picker.dart';
 import 'app_snackbar.dart';
 import 'app_status_colors.dart';
 import 'pro_upgrade_sheet.dart';
-import '../services/analytics/v2/product_analytics.dart';
 
 enum StatementPeriodPreset { thisMonth, last7Days, allTime, custom }
 
@@ -217,7 +216,6 @@ class _CustomerStatementDialogState extends State<CustomerStatementDialog> {
         onLayout: (format) async => bytes,
         name: '${safeFileName(baseName)}.pdf',
       );
-      ProductAnalytics.instance.feature(PaFeature.print);
     } catch (_) {
       if (!mounted) return;
       AppSnackBar.show(

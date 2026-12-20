@@ -22,7 +22,6 @@ import 'services/license_service.dart';
 import 'screens/splash_screen.dart';
 import 'theme.dart';
 import 'utils/quick_sale_settings.dart';
-import 'services/analytics/v2/product_analytics.dart';
 
 Future<void> main() async {
   runZonedGuarded<Future<void>>(
@@ -128,7 +127,6 @@ class WarqatekApp extends StatefulWidget {
 }
 
 class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
-  final _paObserver = PaNavigatorObserver();
   late String _langCode;
   late ThemeMode _themeMode;
 
@@ -198,7 +196,6 @@ class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
           onChangeThemeMode: changeThemeMode,
           child: MaterialApp(
             navigatorKey: SessionManager.navigatorKey,
-            navigatorObservers: [_paObserver],
             scaffoldMessengerKey: AppUpdateService.scaffoldMessengerKey,
             debugShowCheckedModeBanner: false,
             onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,

@@ -6,7 +6,8 @@ import '../access/session_manager.dart';
 import '../app_diagnostics_service.dart';
 import 'cloud_analytics_sink.dart';
 import 'error_sanitizer.dart';
-import 'v2/product_analytics.dart';
+import 'usage_analytics.dart';
+import 'usage_events.dart';
 
 /// Strictly allowlisted analytics events for Waraqatak.
 enum AnalyticsEvent {
@@ -327,13 +328,12 @@ class AnalyticsService {
       if (!_isDiagnosticsConsentGranted) {
         _isInitialized = false;
         await _sink.optOut();
-        await ProductAnalytics.instance.disable();
+        await UsageAnalytics.instance.disable();
         return;
       }
 
-      // Product analytics v2 has its own ingest key; independent of the
-      // legacy key below but behind the same consent.
-      unawaited(ProductAnalytics.instance.enable());
+      // Milestones and session end go through the same sink, behind the same consent.
+      UsageAnalytics.instance.enable();
 
       // 2. Read project key from AnalyticsConfig (or testing override)
       final key = _testProjectKey ?? AnalyticsConfig.projectKey;
@@ -375,15 +375,15 @@ class AnalyticsService {
         await prefs.remove(_kPendingMigrationToKey);
         await prefs.remove(_kPendingMigrationOkKey);
         await _sink.optOut();
-        await ProductAnalytics.instance.disable();
+        await UsageAnalytics.instance.disable();
       } else {
         if (!_isInitialized) {
           await initialize();
         } else {
           await _sink.optIn();
-          // Legacy stayed initialized through the opt-out; v2 was stopped,
-          // so restart it now instead of on the next app start.
-          unawaited(ProductAnalytics.instance.enable());
+          // The service stayed initialized through the opt-out; the usage
+          // tracker was stopped, so restart it now instead of on the next app start.
+          UsageAnalytics.instance.enable();
         }
       }
       await AppDiagnosticsService.instance.onConsentChanged(enabled);
@@ -468,6 +468,11 @@ class AnalyticsService {
         if (type is String && _allowedDocTypes.contains(type)) {
           return '${event.eventName}_$type';
         }
+      case AnalyticsEvent.screenViewed:
+        final screen = props?['screen'];
+        if (screen is String && UsageEvents.screens.contains(screen)) {
+          return 'screen_$screen';
+        }
       case AnalyticsEvent.activationResult:
         final ok = props?['ok'];
         if (ok is bool) return '${event.eventName}_${ok ? 'ok' : 'failed'}';
@@ -480,9 +485,9 @@ class AnalyticsService {
   /// Tracks an allowlisted event with strict validation.
   /// Fire-and-forget; never awaited by callers.
   void track(AnalyticsEvent event, [Map<String, dynamic>? properties]) {
-    // v2 follows the legacy multi-user rule: nothing while the session is locked.
+    // Milestones follow the same rule: nothing while a multi-user session is locked.
     if (_isDiagnosticsConsentGranted && !SessionManager.instance.isLocked) {
-      PaLegacyBridge.forward(event.eventName, properties);
+      UsageAnalytics.instance.onEvent(event.eventName, properties);
     }
     if (!_isDiagnosticsConsentGranted || !_isInitialized) return;
 
@@ -501,12 +506,34 @@ class AnalyticsService {
     }
   }
 
+  /// Sends one name from the fixed [UsageEvents] list (milestones, session end,
+  /// session start). Same gates as [track]: consent, initialised, not locked.
+  /// Returns whether the name was handed to the sink.
+  bool trackUsage(String name) {
+    if (!_isDiagnosticsConsentGranted || !_isInitialized) return false;
+    if (SessionManager.instance.isLocked) return false;
+    if (!UsageEvents.isAllowed(name)) return false;
+    try {
+      _sink.track(name);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Sends the queued names now (called when the app goes to the background).
+  Future<void> flushNow() async {
+    final sink = _sink;
+    if (sink is CloudAnalyticsSink) {
+      try {
+        await sink.flush();
+      } catch (_) {}
+    }
+  }
+
   /// Records an observed application error/crash with deep sanitization.
   /// Deduplicates repeated errors, caps session reports at 20, and never throws.
   void recordError(dynamic error, [StackTrace? stackTrace, String? context]) {
-    if (_isDiagnosticsConsentGranted && !SessionManager.instance.isLocked) {
-      ProductAnalytics.instance.error('unknown');
-    }
     if (!_isDiagnosticsConsentGranted || !_isInitialized) return;
 
     // Drop all error reports if multi-user session is currently locked
