@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/constants/app_constants.dart';
 import '../localization/app_localizations.dart';
+import '../localization/license_strings.dart';
 import '../models/entitlement.dart';
 import '../services/feature_access.dart';
 import '../services/license_service.dart';
