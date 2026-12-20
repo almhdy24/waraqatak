@@ -1871,7 +1871,7 @@ class AppLocalizations {
   String get enterActivationKey =>
       _t('أدخل مفتاح التفعيل', 'Enter Activation Key');
   String get activationKeyHint =>
-      _t('الصق المفتاح (يبدأ بـ lic_)', 'Paste the key (starts with lic_)');
+      _t('الصق المفتاح كاملاً كما وصلك', 'Paste the key (starts with lic_)');
   String get activate => _t('تفعيل', 'Activate');
   // Approved copy (mandated):
   String get proFeaturesActivation => _t(

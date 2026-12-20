@@ -15,7 +15,7 @@ extension LicenseStrings on AppLocalizations {
     'This key is not valid. It may be mistyped, already used, more than 24 hours old, or cancelled.',
   );
   String get activationInvalidKeyTip => _l(
-    'انسخ المفتاح كاملاً كما وصلك (يبدأ بـ lic_). إن كان صحيحاً، تواصل مع الدعم من صفحة «عن ورقتك» ليرسلوا لك مفتاحاً جديداً.',
+    'انسخ المفتاح كاملاً كما وصلك دون مسافات. إن كان صحيحاً، تواصل مع الدعم من صفحة «عن ورقتك» ليرسلوا لك مفتاحاً جديداً.',
     'Copy the key exactly as you received it (it starts with lic_). If it is correct, contact support from the About page for a new key.',
   );
 

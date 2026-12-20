@@ -114,9 +114,11 @@ void main() {
       expect(ar.activationOffline, allOf(contains('الإنترنت'), contains('بدون إنترنت')));
     });
 
-    test('the key hint describes only the lic_ format', () {
+    test('the key hint describes only the new key format', () {
+      // The Arabic text may not hold Latin words (localization lint), so only
+      // the English hint names the lic_ prefix.
+      expect(en.activationKeyHint, contains('lic_'));
       for (final l10n in [ar, en]) {
-        expect(l10n.activationKeyHint, contains('lic_'));
         expect(l10n.activationKeyHint, isNot(contains('XXXX')));
         expect(l10n.activationKeyHint.toLowerCase(), isNot(contains('long')));
         expect(l10n.activationKeyHint, isNot(contains('طويل')));
