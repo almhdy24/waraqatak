@@ -11950,7 +11950,7 @@ class DatabaseHelper {
     );
   }
 
-  /// Data-only bulk deletion of cached notifications, optionally preserving critical alerts.
+  /// Data-only bulk deletion of cached notifications, optionally preserving the pinned licence alerts.
   Future<int> deleteAllCachedNotifications({
     bool preserveCritical = true,
   }) async {
@@ -11958,8 +11958,7 @@ class DatabaseHelper {
     if (preserveCritical) {
       return await db.delete(
         'cached_notifications',
-        where: 'category != ?',
-        whereArgs: ['critical'],
+        where: 'server_id NOT IN (${AppNotification.pinnedIds.join(',')})',
       );
     }
     return await db.delete('cached_notifications');

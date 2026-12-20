@@ -283,7 +283,7 @@ class AppOpsService {
   /// Notices the route returns per call.
   static const int noticePageSize = 30;
 
-  /// Maps a cloud notice to the local inbox row. The cloud has no category,
+  /// Maps a cloud notice to the local inbox row. The cloud notice has no
   /// link, audience or dismissible flag, so notices are plain announcements
   /// that can be dismissed.
   @visibleForTesting
@@ -292,7 +292,6 @@ class AppOpsService {
         serverId: n.id,
         title: n.title,
         body: n.body,
-        category: 'announcement',
         publishedAt: now,
         expiresAt: n.expires,
         syncedAt: now,
