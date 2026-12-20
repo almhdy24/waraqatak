@@ -22,11 +22,25 @@ enum ActivationOutcome {
   /// Server accepted the code; the license has been stored locally.
   success,
 
-  /// Code is malformed, unknown, expired, already used, revoked, bound to
-  /// another device, or does not grant Pro. All 4xx client failures that are
-  /// not rate-limiting collapse into this one outcome so that no path can
-  /// enumerate which specific check rejected the code.
+  /// Code is malformed or the API refused it as unknown (`invalid_invite`).
+  /// The API answers wrong, already used, older than 24 hours and cancelled
+  /// codes the same way on purpose, so the app cannot tell them apart either.
   invalid,
+
+  /// Every seat of the licence is taken, or another device just took it
+  /// (`seat_limit`, `already_bound`, `claimed`, `stale`).
+  alreadyInUse,
+
+  /// The licence is pinned to another device (`hardware_mismatch`).
+  wrongDevice,
+
+  /// The licence was revoked, cancelled or has ended (`inactive_license`).
+  licenseEnded,
+
+  /// The user cannot fix this from the app: an account licence, Licenses
+  /// switched off for the app, or missing install data (`auth_required`,
+  /// `disabled`, `installation_required`, `fingerprint_required`).
+  needsSupport,
 
   /// Server returned HTTP 429. Caller should ask the user to wait.
   tooManyAttempts,
@@ -279,7 +293,7 @@ class ActivationService {
         );
       }
       return DetailedActivationResult(
-        outcome: ActivationOutcome.invalid,
+        outcome: outcomeForApiCode(e.code),
         referenceId: e.code,
       );
     } on Object {
@@ -339,6 +353,23 @@ class ActivationService {
     return DateTime.fromMillisecondsSinceEpoch(latest * 1000, isUtc: true);
   }
 
+  /// Maps a public API error code from `licenses/redeem` to an outcome. Codes
+  /// the app does not know stay [ActivationOutcome.invalid]. Pure, so it is
+  /// unit tested for every code in docs/LICENSE_FLOWS_NEW_SYSTEM.md.
+  static ActivationOutcome outcomeForApiCode(String? code) => switch (code) {
+    'seat_limit' ||
+    'already_bound' ||
+    'claimed' ||
+    'stale' => ActivationOutcome.alreadyInUse,
+    'hardware_mismatch' => ActivationOutcome.wrongDevice,
+    'inactive_license' => ActivationOutcome.licenseEnded,
+    'auth_required' ||
+    'disabled' ||
+    'installation_required' ||
+    'fingerprint_required' => ActivationOutcome.needsSupport,
+    _ => ActivationOutcome.invalid,
+  };
+
   static bool _isTransient(Object e) =>
       e is TimeoutException ||
       e is SocketException ||
@@ -366,14 +397,6 @@ class ActivationService {
     } finally {
       licenses.close();
     }
-  }
-
-  /// Releasing the seat is a console action in Elmahdi Cloud: there is no
-  /// client call for it. Always returns false so the screen tells the user the
-  /// server was not released; local removal still completes.
-  static Future<bool> deactivate(String rawKey, String deviceId) async {
-    AccessGuard.require(PermissionRegistry.licenseManage);
-    return false;
   }
 
   /// Asks the server what this installation currently holds.
