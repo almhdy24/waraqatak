@@ -26,4 +26,9 @@ extension CloudStrings on AppLocalizations {
   String get feedbackUnavailable => _c('الخدمة غير متاحة الآن. حاول بعد قليل.', 'The service is unavailable. Try again shortly.');
   String get feedbackEmptyMessage => _c('اكتب رسالتك أولاً.', 'Write your message first.');
   String get feedbackBadEmail => _c('البريد غير صحيح.', 'The email address is not valid.');
+
+  String get fingerprintCopy => _c('انسخ بصمة جهازي', 'Copy my device fingerprint');
+  String get fingerprintHelp => _c('أرسل هذه البصمة لمن يصدر ترخيصك إذا طلبها لربط الترخيص بهذا الجهاز. لا تكشف بيانات الجهاز نفسها.', 'Send this fingerprint to whoever issues your licence if they ask for it, to tie the licence to this device. It does not reveal the device data itself.');
+  String get fingerprintCopied => _c('تم نسخ البصمة.', 'Fingerprint copied.');
+  String get fingerprintUnavailable => _c('تعذر قراءة بصمة هذا الجهاز.', 'This device fingerprint could not be read.');
 }

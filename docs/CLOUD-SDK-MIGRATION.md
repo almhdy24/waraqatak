@@ -26,13 +26,25 @@ Without it (`CloudConfig.placeholderKey`) the app never sends anything to the cl
 
 ## GAPS (the new API cannot do these, nothing is faked)
 
-1. **Free trial authority.** Elmahdi Cloud has no trial endpoint. `TrialAuthority` stays as an adapter; the default `LocalOnlyTrialAuthority` is local only, so a reinstall can restart a trial. If you want a server-enforced trial, issue a time-limited licence from the console instead (Licenses > Issue, 7 days).
+1. **Free trial (closed).** `CloudTrialAuthority` now asks the server (`CloudLicenses.startTrial`): one trial per installation key, hardware fingerprint and account, so a reinstall gets the same trial back and the clock is the server's. It needs the owner to enable trials for the app in the console (Licenses > Free trials). Without a key, offline, or with trials disabled the local rules still apply.
 2. **Payments.** The old Elmahdi Pay SDK (payment methods, exchange rate, orders with proof upload) has no counterpart. Only `activation_service.dart` imported it, and it is gone. Selling is now manual: you issue the licence in the console and give the code to the buyer.
 3. **Licences from the retired server.** Keys that do not start with `lic_` are honoured offline only and cannot be re-verified or deactivated remotely. Reissue them in the console when the customer asks.
 4. **Deactivation from the app.** A seat cannot be released by the app; the owner releases it in the console (Licenses > the licence > Release). The app says so.
 5. **Play install referrer.** The old analytics SDK read the Play install referrer for `first_open`. The new SDK does not. The Kotlin `MethodChannel` `almhdy_analytics/install_referrer` in `MainActivity.kt` is now unused by Dart code; remove it or keep it for a later referrer feature.
 
+## Added on top of main (cloud features)
+
+- **Config file.** `assets/elmahdi-services.json` is read at startup (`AppCloudConfig.load`). The build-time `--dart-define=ELMAHDI_PUBLIC_KEY=ecp_...` overrides the key in the file. The shipped file holds a placeholder key, so a plain build stays offline-safe. Replace it with the file the console gives you (Apps > Add app > Download config) or keep using the define.
+- **Server trial.** `CloudTrialAuthority` (see gap 1 above).
+- **Send feedback.** Settings > Send feedback (`FeedbackScreen`, `FeedbackService`): kind, message, optional email. Sends only the typed text, app version, platform and language. The owner reads it in the console under Feedback.
+- **Copy my device fingerprint.** On the licence screen (`DeviceFingerprintTile`). The fingerprint is the SHA-256 the licence server sees for hardware binding; the owner pastes it when issuing a licence pinned to this phone.
+- **Push (inert).** `PushService` registers an FCM token with `CloudPush` once a token provider is set. The app has no Firebase dependency today, so nothing happens by default. To turn it on: add `firebase_core` and `firebase_messaging`, add `google-services.json` and the Android Gradle plugin, then at startup set `PushService.tokenProvider = () => FirebaseMessaging.instance.getToken()` and call `PushService.register()` (and again on `onTokenRefresh`). Give the cloud app the `push.register` scope, add the Firebase service account under Providers in the console, and send from Notifications > Push.
+- **Cloud backup (not done on purpose).** `CloudBackup` stores opaque blobs of at most 5 MiB and needs a signed-in cloud account (the Authentication service). The app has no cloud accounts, and its encrypted backups (`backup_encryption_service`, Google Drive backup) are normally larger than 5 MiB, so forcing it in would fail for real users. Revisit if you add cloud accounts or a small settings-only backup.
+
 ## Verification (this branch, low-RAM phone)
+
+Added after the first migration pass: `dart analyze` is clean on every new or changed file (config file, trial authority, feedback, push, fingerprint tile and their tests). `flutter test` could not be run for these: starting it twice ended the Termux session on this phone, so the new tests (`cloud_config_file_test`, `activation_service_test` trial cases, `feedback_service_test`, `push_service_test`, `device_fingerprint_tile_test`) are written but UNRUN. Run them on a machine with more memory before a release.
+
 
 - `dart analyze lib/services lib/widgets/activation_key_input_widget.dart`: no issues.
 - `flutter test`, one file per run, all passing: `license_key_test`, `license_service_test`, `activation_service_test`, `support_diagnostics_test`, `server_licensing_and_trial_test`, `activation_key_input_widget_test`, `analytics_guards_test` (the guard asserts no source imports the removed packages).

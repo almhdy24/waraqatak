@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/device_fingerprint_tile.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -296,6 +297,8 @@ class _LicenseScreenState extends State<LicenseScreen> {
                       const SizedBox(height: 16),
                     ],
                     ..._buildStateSpecificLayout(context, l10n, cs, textTheme),
+                    const SizedBox(height: 16),
+                    const DeviceFingerprintTile(),
                   ],
                 ),
         ),

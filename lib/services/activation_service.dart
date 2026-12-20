@@ -113,6 +113,23 @@ class LocalOnlyTrialAuthority implements TrialAuthority {
 /// server is the code, the per-install secret key (created once, kept in
 /// secure storage) and a SHA-256 fingerprint derived from the device id.
 class ActivationService {
+  /// The device fingerprint the licence server sees (a SHA-256 of the project,
+  /// environment and device id, never the raw id). The owner needs it to issue
+  /// a licence pinned to this phone. Null when the device id is unavailable.
+  static Future<String?> deviceFingerprint() async {
+    try {
+      final deviceId = await _license.getOrCreateDeviceId();
+      if (deviceId.trim().isEmpty) return null;
+      return CloudLicenses.fingerprint(
+        AppCloudConfig.activeProject,
+        AppCloudConfig.activeEnvironment,
+        deviceId,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   ActivationService._();
 
   /// App identifier the cloud console issues Waraqatak licences under.
