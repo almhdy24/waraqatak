@@ -40,7 +40,7 @@ The storage backend is `FlutterSecureStorage` with `resetOnError: false` (`licen
 
 `isCloudStoredKey` is `stored.startsWith('lic_')` (`activation_service.dart:146,154`). Short keys and signed keys do not start with `lic_`, so a legacy licence is never sent to the cloud, never marked revoked and never changed by a cloud answer. It stays licensed until its own end date, with no network.
 
-The callers are `app_ops_service.dart:306` (verifyLicenseOnline) and `:307` (syncTrialWithServer, which returns early while a licence is active, `license_service.dart` start of `syncTrialWithServer`).
+The callers are `app_ops_service.dart:306` (verifyLicenseOnline) and `:307` (syncTrialWithServer, which returns early while a licence is active unless `force` is set, `license_service.dart:486-493`).
 
 ## What can still go wrong (not a regression, but real)
 
