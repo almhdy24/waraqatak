@@ -57,6 +57,35 @@ Do not log the invitation. On a timeout after redemption, call check() before re
 Protected data requests require their own service scopes and the same session and installation headers. See LICENSING.md in the main project. A client-side check alone cannot prevent a modified client from enabling offline features. This release provides online checks only.
 
 
+## Free trial
+
+A server-enforced trial (owner enables it per app in the console, off by default). One trial per installation key, hardware fingerprint and account, so reinstalling does not restart it. The client never sends time.
+
+```dart
+final trial = await licenses.startTrial();      // idempotent: same installation, same trial
+if (trial.isActive) { /* unlock trial.features for trial.remainingSeconds */ }
+final status = await licenses.trialStatus();    // eligible, active, expired, converted or disabled
+```
+
+`startTrial()` needs an `installationKey`; pass `accessToken` when the user is signed in. A redeemed or admin-issued license makes the state `converted`. When the app is named, `check()` also includes the features of an active trial.
+
+## License admin (server side only)
+
+`CloudLicenseAdmin` takes a server key (`ecs_`) with the `licenses.manage` scope. Never ship it in an app. Changes send an `Idempotency-Key` (generated, or pass `idempotencyKey` to retry safely).
+
+```dart
+final admin = CloudLicenseAdmin(project: 'my-app', app: 'my-app-api', serverKey: serverKey);
+final issued = await admin.issue(label: 'Ahmed', mode: 'device', features: ['pro'], days: 30);
+print(issued.code); // lic_... shown once
+final page = await admin.list(status: 'active', limit: 50);
+await admin.extend(issued.id, 30);
+await admin.resetTrial(subject: userId);
+admin.close();
+```
+
+Methods: `list get events searchUsers trials issue invite extend revoke release cancelCode resetTrial`. Errors are `CloudError` (status, code, details, retryAfter).
+
+
 ## Registered App storage
 
 Version 2 requires the App ID in both clients. For storage use an App public key with the selected scopes and an access token from that App's Authentication realm. When a storage license is enforced, also pass installationKey and hardwareFingerprint as applicable.
@@ -85,7 +114,7 @@ Import dart:convert for utf8. The gateway resolves an omitted backend using Defa
 ```dart
 import 'package:elmahdi_cloud/elmahdi_cloud_auth.dart';
 
-final auth = CloudAuth(project: 'waraqatak', environment: 'prod', app: 'mobile', publicKey: 'ecp_...');
+final auth = CloudAuth(project: 'my-app', environment: 'prod', app: 'mobile', publicKey: 'ecp_...');
 await auth.login(email, password);              // or register(); tokens refresh by themselves
 final notes = CloudDocuments(auth, 'notes');
 final id = await notes.create({'title': 'مرحبا'});
@@ -104,3 +133,89 @@ await auth.deleteAccount(password);              // removes the account, its doc
 ## App client, retries and sync (2.2.0)
 
 `CloudApp` (`elmahdi_cloud_app.dart`) reads config with an ETag cache and the `status` of forced update and maintenance, notices, events, and `reportCrash`. `CloudAuth` retries outages and limits with backoff and jitter (`maxAttempts`, `retryBase`); every document create, edit and delete carries one `Idempotency-Key` for all of its retries. `CloudDocuments.changes(cursor:)` returns the offline sync feed; when `reset` is true, clear the local copy and start from 0.
+
+## Config file (`CloudConfig`, 2.3.0)
+
+The console builds a config file for each app (`elmahdi-services.json` for Android, `ElmahdiCloud-Info.json` for iOS and macOS, `elmahdi-config.json` otherwise) while the public key is on screen. Bundle it as an asset and build the clients from it; format in `docs/CLOUD-CONFIG.md`.
+
+```dart
+final config = CloudConfig.fromJson(await rootBundle.loadString('assets/elmahdi-services.json'));
+final cloud = CloudApp.fromConfig(config, version: '1.0.0');
+final auth = CloudAuth.fromConfig(config, device: 'phone');
+final push = CloudPush.fromConfig(config, installationKey: installation);
+final feedback = CloudFeedback.fromConfig(config, installationKey: installation);
+final backup = CloudBackup.fromConfig(config, auth);
+final licenses = CloudLicenses.fromConfig(config, installationKey: installation);
+```
+
+Reading is strict: `CloudConfigError` (an `ArgumentError`, with `reason`) for broken JSON, an unknown `version`, a missing or empty field, a server key (`ecs_`), a key that is not `ecp_` plus 64 hex characters, a server-only scope, a wrong platform or an `api_base` that is not https (loopback http is allowed). Unknown extra fields are ignored. `toString()` never prints the key. Test: `dart run test/config.dart`.
+
+## Push notifications (Firebase Cloud Messaging)
+
+`CloudPush` (in `package:elmahdi_cloud/elmahdi_cloud_push.dart`) tells the platform which FCM token belongs to this installation, which topics it follows and whether the user wants push at all. **The SDK has no Firebase dependency**: your app adds `firebase_messaging`, gets the token and passes it in. The owner sends from the console (Notifications, Push); setup of the Firebase service account is in `docs/PUSH.md`.
+
+The app needs the `push.register` scope and the same public key and installation key as `CloudLicenses`. Everything below throws `ArgumentError` for bad input before any request and `CloudError` for server answers (`e.isInvalidToken`, `e.isNotRegistered`, `e.isTopicLimit`, `e.isPushNotAllowed`, `e.retryable`, `e.retryAfter`).
+
+```dart
+import 'package:elmahdi_cloud/elmahdi_cloud_push.dart';
+
+final push = CloudPush(project: 'example', app: 'my-app', publicKey: publicKey, installationKey: installation);
+
+// On every start, and whenever Firebase refreshes the token. It is an upsert; the platform keeps at most 3 tokens per installation.
+Future<void> sync(String? token) async {
+  if (token == null) return;
+  await push.register(token, platform: 'android', appVersion: '1.4.0', locale: 'ar-SD',
+      accessToken: accessToken /* optional: links the token to the signed-in account */);
+}
+await sync(await FirebaseMessaging.instance.getToken());
+FirebaseMessaging.instance.onTokenRefresh.listen(sync);
+
+await push.subscribe(['news', 'beta-testers']);   // topics are public labels, never personal data; 20 at most
+await push.unsubscribe(['beta-testers']);
+await push.setEnabled(false);                      // the user turned notifications off: nothing is sent to this installation
+await push.unregister();                           // sign-out or account deletion: removes every token and topic
+```
+
+When the user signs out, call `register` again without `accessToken` (or `unregister`) so the token is no longer linked to the account. A token is deleted by the server when Firebase reports it as no longer valid; the next `register` brings a healthy device back.
+
+## Feedback and bug reports
+
+`CloudFeedback` (`package:elmahdi_cloud/elmahdi_cloud_feedback.dart`) sends a report to the owner's inbox and reads the owner's public replies. It needs the `feedback.write` scope, the public key and the same installation key as `CloudPush`. Details and limits: `docs/FEEDBACK.md`.
+
+```dart
+final feedback = CloudFeedback(project: 'example', app: 'my-app', publicKey: publicKey, installationKey: installation);
+final receipt = await feedback.send(
+  kind: FeedbackKind.bug,                 // bug, idea, question, other
+  message: 'The app closes when I open settings.',   // 4000 UTF-8 bytes at most; sent exactly as written
+  contact: 'me@example.com',              // optional; the owner may answer by email
+  appVersion: '1.4.0', platform: 'android', locale: 'ar-SD',
+  extra: {'screen': 'settings'},          // 10 keys, 500 bytes
+  attachments: [FeedbackFile.fromBytes('screen.png', pngBytes)],   // 3 files, 1 MiB each: png, jpeg, webp, txt, pdf
+  accessToken: auth.session?.accessToken, // optional: the person can read it from another device
+);
+final mine = await feedback.mine();       // status (new/open/resolved) and the owner's replies
+await feedback.attach(receipt.id, [FeedbackFile.fromBytes('log.txt', logBytes)]);   // up to 3 files in total
+```
+
+Bad input throws `ArgumentError` before any request (control characters are refused, never stripped). `CloudError` helpers: `isFeedbackNotAllowed`, `isFeedbackLimit` (10 reports per installation per day), `isMessageTooLong`, `isUnsupportedType`, `isAttachmentLimit`, `retryable`, `retryAfter`. Sending the same text again within 10 minutes returns the same ticket (`receipt.duplicate`), so retrying after a timeout is safe. Do not put secrets in a report.
+
+## App data backups
+
+`CloudBackup` (`package:elmahdi_cloud/elmahdi_cloud_backup.dart`) keeps encrypted blobs of one signed-in user's app data in the cloud: `put`, `list`, `get`, `delete`. Needs the `backup.use` scope and the Authentication service; it uses a signed-in `CloudAuth` and refreshes its token as usual. Details and limits: `docs/APP-BACKUP.md`.
+
+**Encrypt before you upload.** The server stores the bytes as given and never reads them. The SDK computes and verifies a SHA-256 checksum (a download whose bytes do not match throws `BackupIntegrityError`); it does not encrypt.
+
+```dart
+final backup = CloudBackup(auth, project: 'example', app: 'my-app');
+final saved = await backup.put(encryptedBytes, name: 'settings', label: '1.4.0', expectedVersion: lastVersion);   // up to 5 MiB (the owner may set less)
+try {
+  final restored = await backup.get(name: 'settings');    // newest version, checksum verified
+  use(restored.bytes);
+} on CloudError catch (e) {
+  if (e.isBackupNotFound) { /* nothing stored yet */ }
+}
+final all = await backup.list();                           // versions and the app's limits
+await backup.delete(name: 'settings', version: 1);         // or every version of the name
+```
+
+`expectedVersion` (the version you last read, `0` for none) turns a lost update into `CloudError.isVersionConflict` with `currentVersion`; nothing is written. The server keeps the newest few versions per name (3 by default). Other typed errors: `isBackupTooLarge`, `isBackupQuota`, `isBackupDisabled`, `isBackupChecksum`, `isBackupNotAllowed`. A failed `put` never damages the previous version; retry a timeout with the same `idempotencyKey`. Deleting the account removes the backups.

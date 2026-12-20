@@ -159,7 +159,7 @@ packages:
       path: "packages/elmahdi_cloud"
       relative: true
     source: path
-    version: "2.2.0"
+    version: "2.3.0"
   fake_async:
     dependency: transitive
     description:
