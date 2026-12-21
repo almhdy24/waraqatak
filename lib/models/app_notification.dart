@@ -49,6 +49,20 @@ class AppNotification {
   /// is worded by the screen in the current language.
   bool get isFeedbackReply => isFeedbackReplyId(serverId);
 
+  /// Local licence and trial alerts (see `LicenseNotificationService`). Their
+  /// text is worded by the screen from the id, never stored in a language.
+  static const int licenseAlertFirst = -108;
+  static const int licenseAlertLast = -101;
+
+  static bool isLicenseAlertId(int serverId) =>
+      serverId >= licenseAlertFirst && serverId <= licenseAlertLast;
+
+  bool get isLicenseAlert => isLicenseAlertId(serverId);
+
+  /// Prefix of [targetAudience] on a licence alert row; the rest is a
+  /// parameter such as `days=5` or `exp=2027-04-03`.
+  static const String licenseAlertPrefix = 'alert:';
+
   /// Prefix of [targetAudience] on a reply row; the rest is the ticket id.
   static const String feedbackTicketPrefix = 'feedback:';
 

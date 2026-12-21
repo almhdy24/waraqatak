@@ -6,6 +6,7 @@ import '../models/app_notification.dart';
 import '../localization/cloud_strings.dart';
 import '../services/app_ops_service.dart';
 import '../services/cloud/feedback_replies.dart';
+import '../services/inbox_presenter.dart';
 import '../utils/date_format_utils.dart';
 import '../utils/url_launcher_utils.dart';
 import '../widgets/app_icons.dart';
@@ -50,10 +51,17 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
       return;
     }
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
+    // Items the presenter hides (a non-Arabic local item that is not a known alert)
+    // never reach the list.
+    final shown = [
+      for (final n in items)
+        if (InboxPresenter.present(n, l10n) != null) n,
+    ];
     setState(() {
-      _notifications = items;
+      _notifications = shown;
       // Prune selected IDs that no longer exist
-      final existingIds = items.map((n) => n.serverId).toSet();
+      final existingIds = shown.map((n) => n.serverId).toSet();
       _selectedIds.retainWhere(existingIds.contains);
       _loading = false;
     });
@@ -241,7 +249,8 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final dateStr = AppDateUtils.formatDateTime(item.publishedAt.toLocal());
-    final title = item.isFeedbackReply ? l10n.feedbackReplyTitle : item.title;
+    final text = InboxPresenter.present(item, l10n) ?? InboxText(item.title, item.body);
+    final title = text.title;
 
     showModalBottomSheet<void>(
       context: context,
@@ -310,7 +319,7 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
                 constraints: const BoxConstraints(maxHeight: 320),
                 child: SingleChildScrollView(
                   child: Text(
-                    item.body,
+                    text.body,
                     style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
                   ),
                 ),
@@ -443,15 +452,14 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
               ],
             )
           : AppBar(
-              title: Text(l10n.inboxTitle),
-              centerTitle: true,
+              // Never cut: the title shrinks to fit next to the two actions.
+              title: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(l10n.inboxTitle, maxLines: 1),
+              ),
+              centerTitle: false,
               actions: [
-                if (unreadCount > 0)
-                  IconButton(
-                    icon: const Icon(Icons.done_all),
-                    tooltip: l10n.markAllRead,
-                    onPressed: _markAllAsRead,
-                  ),
                 IconButton(
                   icon: const Icon(Icons.refresh),
                   tooltip: l10n.retry,
@@ -567,9 +575,8 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  item.isFeedbackReply
-                                      ? l10n.feedbackReplyTitle
-                                      : item.title,
+                                  InboxPresenter.present(item, l10n)?.title ??
+                                      item.title,
                                   style: TextStyle(
                                     fontWeight: item.isRead
                                         ? FontWeight.normal
@@ -597,7 +604,8 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
                             children: [
                               const SizedBox(height: 4),
                               Text(
-                                item.body,
+                                InboxPresenter.present(item, l10n)?.body ??
+                                    item.body,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodySmall?.copyWith(
