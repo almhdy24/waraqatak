@@ -22,12 +22,11 @@ Same headers as above (`X-Installation-Key`, `X-Hardware-Fingerprint`). No body 
 |---|---|---|
 | `kind` | yes | problem, idea, question or other |
 | `message` | yes | text typed by the user (up to 4000 bytes) |
-| `contact` | no | an email address, only if the user types one |
 | `app_version` | yes | for example `1.6.2+36` |
 | `platform` | yes | `android` |
 | `locale` | yes | `ar` or `en` |
 
-Plus the installation key header. No account, no business data, no attachments are sent by the app today.
+Plus the installation key header: a random per-install value (the server keeps only a hash of it) that is the device identifier used so the reply reaches this device. No email address, account, business data or attachments are sent by the app.
 
 ## Support replies (user-initiated follow-up of feedback)
 
@@ -53,7 +52,6 @@ and message, stack trace, app version, platform) follow the diagnostics setting.
 | Data type | Collected | Shared | Purpose | Optional |
 |---|---|---|---|---|
 | Device or other IDs (installation key, hashed device fingerprint, FCM push token, Firebase installation id) | yes | the Firebase part is processed by Google | App functionality (licensing, trial, push), fraud prevention | licences need the first two; push is optional |
-| Email address | yes, only if typed in feedback | no | App functionality (replying to the user) | yes |
 | Other in-app messages / user-generated content (feedback text) | yes | no | App functionality, developer communications | yes |
 | App activity: app interactions (event names) | yes | no | Analytics | follows the app's analytics setting |
 | App info and performance: crash logs, diagnostics, app version | yes | no | Analytics, app functionality | follows the app's diagnostics setting |
@@ -63,7 +61,7 @@ Also declare: data is encrypted in transit; users can ask for deletion by emaili
 ## Privacy policy must say
 
 - A random installation key and a one-way hash of the device identifier are sent to check the licence and to stop a free trial being restarted by reinstalling.
-- Feedback sent from the app contains only what the user types, the optional email, the app version, platform and language.
+- Feedback sent from the app contains the text the user types, its type (problem, idea, question or other), the app version, the platform, the language and the install key header (a random per-install value, stored on the server only as a hash) that lets the reply reach this device. No email address is asked for or collected.
 - Crash and event data hold no customer or business data.
 - Where the data is stored (Elmahdi Cloud server, project `waraqatak`), how long, and how to request deletion.
 
@@ -75,7 +73,7 @@ Data safety form:
    a Firebase installation id (Google processes them as a service provider; declare it as shared only if Google's policy
    for your form version asks you to).
 2. **Other user-generated content**: feedback text (optional), collected, not shared.
-3. **Email address**: optional, only if the user types it in the feedback form.
+3. **Email address**: not collected. Answer "No" for it. (The feedback form has no email field since 1.6.2 build 37.)
 4. **App activity (in-app actions)**: event names, optional (off by default), not shared.
 5. **App info and performance (crash logs, diagnostics)**: optional (diagnostics setting), not shared.
 6. Data is encrypted in transit. Deletion on request: by email to the support address in the app; feedback tickets are

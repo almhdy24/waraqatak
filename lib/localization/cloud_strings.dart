@@ -13,9 +13,7 @@ extension CloudStrings on AppLocalizations {
   String get feedbackKindOther => _c('أخرى', 'Other');
   String get feedbackMessageLabel => _c('اكتب ملاحظتك', 'Your message');
   String get feedbackMessageHint => _c('صف ما حدث أو ما تقترحه. لا تكتب كلمات مرور أو بيانات عملاء.', 'Describe what happened or what you suggest. Do not include passwords or customer data.');
-  String get feedbackContactLabel => _c('بريدك (اختياري، للرد عليك)', 'Your email (optional, so we can reply)');
-  String get feedbackPrivacyNote => _c('نرسل نص الرسالة وإصدار التطبيق ولغته فقط.', 'We send only your message, the app version and its language.');
-  String get feedbackRepliesHint => _c('ستصلك ردودنا داخل التطبيق، في شاشة «الإعلانات والتنبيهات». لا حاجة لكتابة بريدك.', 'Our replies appear inside the app, in the Announcements and notifications screen. You do not need to leave an email.');
+  String get feedbackPrivacyNote => _c('نرسل نص رسالتك ونوعها وإصدار التطبيق ونظام التشغيل ولغة التطبيق، ومعرّفاً للجهاز يُستخدم فقط ليصل الرد إلى هذا الجهاز. تظهر الردود داخل التطبيق في شاشة «الإعلانات والتنبيهات».', 'We send your message, its type, the app version, the operating system, the app language and a device identifier that is used only so the reply can reach this device. Replies appear in the Announcements and notifications screen.');
   String get feedbackReplyTitle => _c('رد على ملاحظتك', 'Reply to your feedback');
   String get feedbackYourMessage => _c('ملاحظتك', 'Your message');
   String get feedbackSend => _c('إرسال', 'Send');
@@ -28,7 +26,6 @@ extension CloudStrings on AppLocalizations {
   String get feedbackRejected => _c('تعذر قبول الرسالة. راجع النص وأعد المحاولة.', 'The message was not accepted. Check the text and try again.');
   String get feedbackUnavailable => _c('الخدمة غير متاحة الآن. حاول بعد قليل.', 'The service is unavailable. Try again shortly.');
   String get feedbackEmptyMessage => _c('اكتب رسالتك أولاً.', 'Write your message first.');
-  String get feedbackBadEmail => _c('البريد غير صحيح.', 'The email address is not valid.');
 
   String get fingerprintCopy => _c('انسخ بصمة جهازي', 'Copy my device fingerprint');
   String get fingerprintHelp => _c('أرسل هذه البصمة لمن يصدر ترخيصك إذا طلبها لربط الترخيص بهذا الجهاز. لا تكشف بيانات الجهاز نفسها.', 'Send this fingerprint to whoever issues your licence if they ask for it, to tie the licence to this device. It does not reveal the device data itself.');

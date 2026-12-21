@@ -12,7 +12,6 @@ class FeedbackScreen extends StatefulWidget {
   final Future<FeedbackResult> Function({
     required FeedbackCategory kind,
     required String message,
-    String? contact,
     String locale,
   }) sender;
 
@@ -24,17 +23,13 @@ class FeedbackScreen extends StatefulWidget {
 
 class _FeedbackScreenState extends State<FeedbackScreen> {
   final _message = TextEditingController();
-  final _contact = TextEditingController();
   FeedbackCategory _kind = FeedbackCategory.bug;
   bool _busy = false;
   String? _error;
 
-  static final _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-
   @override
   void dispose() {
     _message.dispose();
-    _contact.dispose();
     super.dispose();
   }
 
@@ -58,13 +53,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   Future<void> _submit() async {
     final l = AppLocalizations.of(context);
     final text = _message.text.trim();
-    final contact = _contact.text.trim();
     if (text.isEmpty) {
       setState(() => _error = l.feedbackEmptyMessage);
-      return;
-    }
-    if (contact.isNotEmpty && !_email.hasMatch(contact)) {
-      setState(() => _error = l.feedbackBadEmail);
       return;
     }
     setState(() {
@@ -74,7 +64,6 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     final result = await widget.sender(
       kind: _kind,
       message: text,
-      contact: contact.isEmpty ? null : contact,
       locale: l.langCode,
     );
     if (!mounted) return;
@@ -121,21 +110,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 border: const OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _contact,
-              enabled: !_busy,
-              keyboardType: TextInputType.emailAddress,
-              autocorrect: false,
-              decoration: InputDecoration(
-                labelText: l.feedbackContactLabel,
-                border: const OutlineInputBorder(),
-              ),
-            ),
             const SizedBox(height: 8),
             Text(l.feedbackPrivacyNote, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 4),
-            Text(l.feedbackRepliesHint, style: Theme.of(context).textTheme.bodySmall),
             if (_error != null) ...[
               const SizedBox(height: 12),
               Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error), semanticsLabel: _error),

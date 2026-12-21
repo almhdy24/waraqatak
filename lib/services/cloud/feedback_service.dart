@@ -26,16 +26,17 @@ class FeedbackResult {
 
 /// Sends a bug report, idea or question to the owner through Elmahdi Cloud.
 ///
-/// Privacy: the report holds only what the person typed, the optional contact
-/// address they chose to give, the app version, the platform name and the
-/// language. No device id, account or business data is attached.
+/// Privacy: the report holds the text the person typed, its type, the app
+/// version, the platform name and the language. The request also carries the
+/// installation key (a random per-install value the server stores only as a
+/// hash) so the reply can be delivered to this device. No contact address,
+/// account or business data is sent.
 class FeedbackService {
   FeedbackService._();
 
   static Future<FeedbackResult> send({
     required FeedbackCategory kind,
     required String message,
-    String? contact,
     String locale = 'ar',
     @visibleForTesting String? installationKey,
   }) async {
@@ -47,7 +48,6 @@ class FeedbackService {
       final receipt = await feedback.send(
         kind: FeedbackKind.values.firstWhere((k) => k.name == kind.name),
         message: message.trim(),
-        contact: (contact == null || contact.trim().isEmpty) ? null : contact.trim(),
         appVersion: AppConstants.appVersion,
         platform: _platform,
         locale: locale,
