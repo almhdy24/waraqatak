@@ -27,12 +27,11 @@ void main() {
   setUp(() => requests = []);
   tearDown(() => CloudClients.debugReset());
 
-  test('a report is sent with only the typed text, version, platform and language', () async {
+  test('a report carries the text, type, version, platform and language and no contact field', () async {
     serve((r) => json(200, {'ok': true, 'id': 't1', 'kind': 'bug', 'status': 'new', 'attachments': 0}));
     final result = await FeedbackService.send(
       kind: FeedbackCategory.bug,
       message: '  The report does not print  ',
-      contact: ' me@example.com ',
       locale: 'en',
       installationKey: installation,
     );
@@ -40,10 +39,17 @@ void main() {
     expect(result.ticketId, 't1');
     expect(requests, hasLength(1));
     expect(requests.single.url.path, endsWith('/feedback/send'));
-    final body = requests.single.body;
-    expect(body, contains('The report does not print'));
-    expect(body, contains('me@example.com'));
-    expect(body, isNot(contains(installation)));
+    final fields = jsonDecode(requests.single.body) as Map<String, dynamic>;
+    expect(fields.keys.toSet(), {'kind', 'message', 'app_version', 'platform', 'locale'});
+    expect(fields['kind'], 'bug');
+    expect(fields['message'], 'The report does not print');
+    expect(fields['locale'], 'en');
+    expect(fields.containsKey('contact'), isFalse);
+    expect(fields.containsKey('email'), isFalse);
+    expect(requests.single.body, isNot(contains('@')));
+    // The installation key travels only as a header, never in the body.
+    expect(requests.single.body, isNot(contains(installation)));
+    expect(requests.single.headers['X-Installation-Key'], installation);
   });
 
   test('a repeated report is reported as a duplicate, not an error', () async {
