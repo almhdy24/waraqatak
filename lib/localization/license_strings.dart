@@ -107,4 +107,40 @@ extension LicenseStrings on AppLocalizations {
     'يُربط الترخيص بالجهاز الذي فعّلته عليه ويعمل بدون إنترنت حتى تاريخ انتهائه. عند تغيير الهاتف أو إعادة تثبيت التطبيق أو مسح بياناته، تحتاج إلى مفتاح جديد من الدعم عبر صفحة «عن ورقتك». أما «بصمة جهازي» فهي رمز مشفّر لا يكشف بيانات هاتفك، ويستعمله الدعم لربط المفتاح بهذا الجهاز تحديداً.',
     'The licence is tied to the device you activated it on and works offline until its end date. If you change phones, reinstall the app or clear its data, you need a new key from support through the About page. "My device fingerprint" is a coded value that does not reveal your phone data. Support uses it to tie a key to this exact device.',
   );
+
+  // Local licence and trial alerts in the notifications list. They are worded
+  // here from the alert id (see InboxPresenter), never from stored text.
+
+  String licenseAlertTitle(int id) => switch (id) {
+    -101 => _l('بدأت الفترة التجريبية المجانية', 'Free trial started'),
+    -102 => _l('الفترة التجريبية توشك على الانتهاء', 'Free trial ending soon'),
+    -103 => _l('انتهت الفترة التجريبية المجانية', 'Free trial ended'),
+    -104 => _l('تم التفعيل بنجاح', 'Activated successfully'),
+    -105 => _l('التفعيل يوشك على الانتهاء', 'Activation ending soon'),
+    -106 => _l('انتهى التفعيل', 'Activation ended'),
+    -107 => _l('أُلغي التفعيل على هذا الجهاز', 'Activation was cancelled on this device'),
+    -108 => _l('تعذّر التحقق من التفعيل الآن', 'Could not check activation now'),
+    _ => '',
+  };
+
+  /// [days] is the days left, [date] the end date already formatted (2027/04/03).
+  String licenseAlertBody(int id, {int? days, String? date}) => switch (id) {
+    -101 => days == null
+        ? _l('أهلاً بك في ورقتك. جميع ميزات Pro متاحة لك خلال الفترة التجريبية.', 'Welcome to Waraqatak. All Pro features are open to you during the trial.')
+        : _l('أهلاً بك في ورقتك. جميع ميزات Pro متاحة لك خلال الفترة التجريبية. الأيام المتبقية: $days.', 'Welcome to Waraqatak. All Pro features are open to you during the trial. Days left: $days.'),
+    -102 => days == null
+        ? _l('تقترب الفترة التجريبية من نهايتها. إذا كان لديك مفتاح تفعيل فأدخله لمواصلة استخدام ميزات Pro.', 'Your trial is close to its end. If you have an activation key, enter it to keep using Pro features.')
+        : _l('الأيام المتبقية في الفترة التجريبية: $days. إذا كان لديك مفتاح تفعيل فأدخله لمواصلة استخدام ميزات Pro.', 'Days left in your trial: $days. If you have an activation key, enter it to keep using Pro features.'),
+    -103 => _l('مستنداتك وفواتيرك السابقة محفوظة ومتاحة. إذا كان لديك مفتاح تفعيل فأدخله لمواصلة استخدام ميزات Pro.', 'Your earlier invoices and documents are safe and available. If you have an activation key, enter it to keep using Pro features.'),
+    -104 => date == null
+        ? _l('ورقتك مفعّلة على هذا الجهاز، وجميع ميزات Pro متاحة.', 'Waraqatak is activated on this device and all Pro features are available.')
+        : _l('ورقتك مفعّلة على هذا الجهاز حتى $date.', 'Waraqatak is activated on this device until $date.'),
+    -105 => days == null
+        ? _l('يقترب موعد انتهاء التفعيل. إذا كان لديك مفتاح جديد فأدخله لمواصلة استخدام ميزات Pro.', 'Your activation is close to its end. If you have a new key, enter it to keep using Pro features.')
+        : _l('الأيام المتبقية على انتهاء التفعيل: $days. إذا كان لديك مفتاح جديد فأدخله لمواصلة استخدام ميزات Pro.', 'Days left before the activation ends: $days. If you have a new key, enter it to keep using Pro features.'),
+    -106 => _l('انتهى تفعيل ورقتك على هذا الجهاز. يمكنك عرض مستنداتك وطباعتها في أي وقت. لإعادة تفعيل ميزات Pro أدخل مفتاحاً جديداً.', 'The activation on this device has ended. You can still view and print your documents. Enter a new key to unlock Pro features again.'),
+    -107 => _l('أُلغي ترخيص هذا الجهاز، أو نُقل المفتاح إلى جهاز آخر. افتح شاشة التفعيل للتحقق، وللمساعدة تواصل مع الدعم من صفحة «عن ورقتك».', 'The licence of this device was cancelled, or the key was moved to another device. Open the activation screen to check, and contact support from the About page for help.'),
+    -108 => _l('تعذّر الاتصال بخدمة التفعيل مؤقتاً. التطبيق يعمل بشكل طبيعي.', 'The activation service could not be reached for now. The app keeps working normally.'),
+    _ => '',
+  };
 }
