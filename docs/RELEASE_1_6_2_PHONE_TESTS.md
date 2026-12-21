@@ -35,7 +35,7 @@ and what to do, in calm Arabic, with Western digits.
 
 ## 3. Feedback and the reply
 
-1. Settings, Send feedback, type "Other", write a short message, send. Expected: sent. The form shows the line about replies appearing in the notifications screen.
+1. Settings, Send feedback, type "Other", write a short message, send. Expected: sent. The form has no email field and its helper text lists what is sent (message, type, app version, operating system, language, a device identifier) and says replies appear in the notifications screen.
 2. Console, Feedback: the message is there (version 1.6.2, language ar).
 3. Reply from the console (leave "notify by email" as it is).
 4. On the phone open Settings, Announcements and notifications, then pull to refresh. Expected: a new item "رد على ملاحظتك" with your reply text and date and an unread dot.

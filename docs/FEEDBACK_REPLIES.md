@@ -3,12 +3,12 @@
 ## Problem
 
 Feedback was one way. A reply written in the console never reached the person, unless they had left an email and the
-owner had mail set up.
+owner had mail set up (the form no longer asks for an email).
 
 ## Findings (read-only)
 
 - **Sending today:** `FeedbackService.send` (`lib/services/cloud/feedback_service.dart`) calls `CloudFeedback.send`
-  with the typed text, optional contact, app version, platform and language. The API answers `{id, kind, status, ...}`;
+  with the typed text, its type, app version, platform and language. The API answers `{id, kind, status, ...}`;
   the app already got the ticket id back (`FeedbackResult.ticketId`) but threw it away.
 - **Identity:** the server finds a person's tickets by an HMAC of the installation key, a random 64-hex secret kept in
   secure storage (the same key licences and push use). The "device id" the console shows is that HMAC, not a guessable
