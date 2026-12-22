@@ -24,7 +24,6 @@ abstract final class SyncDiagnostics {
   static const MethodChannel _net = MethodChannel('com.elmahdi.waraqatak/sync_net');
 
   static final RegExp _codeChars = RegExp(r'^[a-z0-9_]{1,40}$');
-  static final RegExp _modelChars = RegExp(r'[^A-Za-z0-9-]');
   static final RegExp _msDetail = RegExp(r'^ms=(\d{1,9})$');
 
   static String _code(Object? v) => v is String && _codeChars.hasMatch(v) ? v : 'other';
@@ -34,17 +33,27 @@ abstract final class SyncDiagnostics {
     return t == null ? '-' : t.toUtc().toIso8601String().substring(0, 19);
   }
 
-  /// Device model class (e.g. "Samsung Galaxy A16"): letters, digits and a
-  /// few separators only, 40 characters at most. Never a serial.
+  /// Brand and series words a device model class may contain.
+  static const Set<String> _modelWords = {
+    'samsung', 'galaxy', 'note', 'xiaomi', 'redmi', 'poco', 'mi', 'oppo', 'reno', 'vivo', 'realme',
+    'tecno', 'spark', 'camon', 'pova', 'infinix', 'hot', 'smart', 'zero', 'itel', 'huawei', 'nova',
+    'honor', 'nokia', 'motorola', 'moto', 'google', 'pixel', 'oneplus', 'nord', 'lenovo', 'zte',
+    'blade', 'sony', 'xperia', 'lg', 'alcatel', 'pro', 'plus', 'lite', 'max', 'ultra', 'mini', 'prime',
+    'neo', 'play', 'power', 'android', 'emulator', 'sdk', 'gphone',
+  };
+
+  /// Device model class (e.g. "Samsung Galaxy A16"), from an allow-list:
+  /// brand and series words from [_modelWords], and short model codes that
+  /// contain a digit (A16, SM-A165F) without long digit runs. Anything else
+  /// is dropped, so free text can never come through. At most 5 words.
   static String modelClass(Object? raw) {
-    final words = '${raw ?? ''}'
-        .replaceAll(_modelChars, ' ')
-        .split(' ')
-        // Long digit runs look like serials or numbers: dropped.
-        .where((w) => w.isNotEmpty && !RegExp(r'\d{6,}').hasMatch(w));
+    final code = RegExp(r'^[A-Za-z0-9-]{1,12}$');
+    final words = '${raw ?? ''}'.split(RegExp(r'\s+')).where((w) {
+      if (_modelWords.contains(w.toLowerCase())) return true;
+      return code.hasMatch(w) && RegExp(r'\d').hasMatch(w) && !RegExp(r'\d{5,}').hasMatch(w);
+    }).take(5);
     final s = words.join(' ');
-    if (s.isEmpty) return 'unknown';
-    return s.length > 40 ? s.substring(0, 40).trim() : s;
+    return s.isEmpty ? 'unknown' : s;
   }
 
   static String _short(Object? id) {

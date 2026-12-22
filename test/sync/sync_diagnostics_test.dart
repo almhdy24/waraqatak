@@ -49,6 +49,8 @@ const planted = [
   'SECRETCUSTOMER',
   'INV-SECRET-9',
   'owner@example.com',
+  'owner',
+  'example',
   '0912345678',
   'WQ-LIC-SECRET',
   'eyJSECRETTOKEN',
@@ -144,7 +146,7 @@ void main() {
     expectRedacted(r);
     expect(r, contains('app: '));
     expect(r, contains('android: ?'));
-    expect(r, contains('device: Galaxy A16'));
+    expect(r, contains('device: Galaxy A16\n'));
     expect(r, contains('abi: ?'));
     expect(r, contains('sync contract: v1.0.0-rc.2, protocol $protocolVersion'));
     expect(r, contains('relay host: api.almhdy24.com'));
@@ -160,6 +162,16 @@ void main() {
     expect(r, contains('android: 14\n'));
     expect(r, contains('device: samsung SM-A165F\n'));
     expect(r, contains('abi: arm64-v8a\n'));
+  });
+
+  test('device model class: allow-listed words and model codes only', () {
+    expect(SyncDiagnostics.modelClass('samsung SM-A165F'), 'samsung SM-A165F');
+    expect(SyncDiagnostics.modelClass('Xiaomi Redmi Note 12 Pro'), 'Xiaomi Redmi Note 12 Pro');
+    expect(SyncDiagnostics.modelClass('Google Pixel 7a'), 'Google Pixel 7a');
+    expect(SyncDiagnostics.modelClass('Galaxy A16 owner@example.com Ahmed shop'), 'Galaxy A16');
+    expect(SyncDiagnostics.modelClass('SN1234567890 0912345678'), 'unknown');
+    expect(SyncDiagnostics.modelClass('هاتف أحمد'), 'unknown');
+    expect(SyncDiagnostics.modelClass(null), 'unknown');
   });
 
   test('full report of a linked phone: everything poisoned, nothing leaks', () async {
