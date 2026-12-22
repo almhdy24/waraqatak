@@ -35,7 +35,10 @@ void main() {
   });
 
   test('large envelopes are sealed in an isolate, same bytes, tamper caught', () async {
-    Cryptography.instance = SyncCryptography();
+    // FlutterCryptography sends HMAC to the platform even on a desktop test
+    // host (plugin limitation); the device path is covered by the start-up
+    // self-test. Here the isolate cipher is exercised directly.
+    Cryptography.instance = DartCryptography.defaultInstance;
     final v = jsonDecode(File('test/sync/conformance/crypto.json').readAsStringSync()) as Map<String, dynamic>;
     final x = v['xchacha20poly1305'] as Map<String, dynamic>;
     final key = hexDecode(x['key_hex'] as String);
