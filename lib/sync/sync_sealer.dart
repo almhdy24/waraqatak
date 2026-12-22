@@ -166,7 +166,12 @@ class SyncSealer {
     final rows = await txn.t.rawQuery('SELECT * FROM ${spec.table} WHERE sync_id = ? OR sync_id IS NULL', [sid]);
     for (final r in rows) {
       if (r['sync_id'] == sid) return true;
-      if (await txn.codec.naturalIdOf(txn.t, spec.table, r) == sid) return true;
+      if (await txn.codec.naturalIdOf(txn.t, spec.table, r) == sid) {
+        // Give the new row its id now, so a later delete of it (sealed in
+        // another chunk or seal) still carries the id.
+        await txn.codec.syncIdOf(txn.t, spec.table, r['id']);
+        return true;
+      }
     }
     return false;
   }

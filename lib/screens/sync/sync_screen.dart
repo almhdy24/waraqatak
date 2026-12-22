@@ -489,7 +489,8 @@ class _SyncConflictsScreenState extends State<SyncConflictsScreen> {
       if (n != null) return '$n';
     }
     if (d['value'] != null) return '${d['value']}';
-    return '${c['row_id']}'.substring(0, 6);
+    final id = '${c['row_id']}';
+    return id.length > 6 ? id.substring(0, 6) : id;
   }
 
   Future<void> _act(Future<void> Function() f) async {
