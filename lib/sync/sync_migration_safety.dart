@@ -81,12 +81,21 @@ abstract final class SyncMigrationSafety {
   }
 
   /// True when opening [dbPath] will run the upgrade to the current version.
+  ///
+  /// A file whose version cannot be read counts as pending: after a kill in
+  /// the middle of the upgrade SQLite leaves a hot journal that a read-only
+  /// connection cannot roll back, and that is exactly the start where the
+  /// progress screen must show.
   static Future<bool> upgradePending(String dbPath, {int? target, DatabaseFactory? factory}) async {
     try {
       final v = await fileVersion(dbPath, factory: factory);
       return v != null && v > 0 && v < (target ?? SyncSchema.dbVersion);
     } on Object {
-      return false;
+      try {
+        return await File(dbPath).exists();
+      } on Object {
+        return false;
+      }
     }
   }
 

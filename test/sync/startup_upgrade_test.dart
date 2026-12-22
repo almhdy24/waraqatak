@@ -219,6 +219,18 @@ void main() {
     expect(await userVersion(SyncMigrationSafety.copyPath(path)), 66);
   }, timeout: const Timeout(Duration(minutes: 5)));
 
+  test('unreadable version (hot journal after a kill, damaged header) counts as pending', () async {
+    final dir = Directory.systemTemp.createTempSync('start-unreadable-');
+    final path = p.join(dir.path, dbName);
+    expect(await SyncMigrationSafety.upgradePending(path), isFalse);
+    File(path).writeAsBytesSync(List<int>.generate(8192, (i) => (i * 31) & 0xff));
+    expect(await SyncMigrationSafety.upgradePending(path), isTrue);
+    await fileAtVersion(p.join(dir.path, 'ok.db'), DatabaseHelper.dbVersion);
+    expect(await SyncMigrationSafety.upgradePending(p.join(dir.path, 'ok.db')), isFalse);
+    await fileAtVersion(p.join(dir.path, 'old.db'), 66);
+    expect(await SyncMigrationSafety.upgradePending(p.join(dir.path, 'old.db')), isTrue);
+  });
+
   test('low free space: no safety copy, upgrade still runs, event recorded', () async {
     final dir = Directory.systemTemp.createTempSync('start-lowspace-');
     final path = p.join(dir.path, dbName);

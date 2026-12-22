@@ -24,7 +24,7 @@ abstract final class SyncDiagnostics {
   static const MethodChannel _net = MethodChannel('com.elmahdi.waraqatak/sync_net');
 
   static final RegExp _codeChars = RegExp(r'^[a-z0-9_]{1,40}$');
-  static final RegExp _modelChars = RegExp(r'[^A-Za-z0-9._-]');
+  static final RegExp _modelChars = RegExp(r'[^A-Za-z0-9-]');
   static final RegExp _msDetail = RegExp(r'^ms=(\d{1,9})$');
 
   static String _code(Object? v) => v is String && _codeChars.hasMatch(v) ? v : 'other';

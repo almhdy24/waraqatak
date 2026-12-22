@@ -25,6 +25,8 @@ the Windows hunks unchanged.
 |---|---|
 | Migration v67 + cash shift index | `lib/sync/sync_schema.dart` (Windows code; per-start backfill see D2) |
 | Pre-migration copy of the database file | `lib/sync/sync_migration_safety.dart` (Android) |
+| Start-up upgrade screen, failure screen | `lib/startup/startup_migration.dart` (Android) |
+| Diagnostics report and page | `lib/sync/sync_diagnostics.dart`, `lib/sync/sync_diag_events.dart`, `lib/screens/sync/sync_diagnostics_screen.dart` |
 | Codec, store, sync writer, derived values, sealer, founding | `lib/sync/*.dart` (Windows code, unchanged) |
 | Secrets | `lib/sync/sync_secrets.dart` (flutter_secure_storage, Keystore-backed) |
 | Gate and licence freshness | `lib/sync/sync_gate.dart` (`SyncLicence`, Android) |
@@ -84,6 +86,11 @@ the Windows hunks unchanged.
 | D8 | `FLAG_SECURE` while the QR or the 6 digits show (join and invite screens). | No screenshots of a live code. |
 | D9 | Strings: Windows keys and wording, "this phone"/"the PC" where the meaning differs; firewall help replaced by Wi-Fi help (same network, guest networks). | Contract 12. |
 | D10 | Device name = phone model (`LicenseService.getDeviceModel`), never the owner's name. | Shown to the other devices. |
+| D11 | **Start-up upgrade screen.** `StartupMigration.ensureDatabase` (called from `main.dart` instead of opening the database directly) reads `user_version` read-only; only when an upgrade is pending it shows "جاري تحديث بياناتك… لا تغلق التطبيق" at once: real progress while the safety copy is taken (1 MiB chunks), then an animated bar with a seconds counter while sqflite runs the upgrade on its own thread. Back is blocked on that screen. Killed or backgrounded: the transaction never committed, the next start shows the screen again and runs it again. | Large shops can take seconds; a blank splash looked frozen. |
+| D12 | **Failure path.** Any error opening the database (pending upgrade or not) shows a failure screen in plain Arabic: nothing was changed, retry, share a redacted report. Retrying stays on the same screen; no restart loop. Events `db_open_failed` (ms) and `db_error_<type>` are recorded. | Previously an error here ended start-up with nothing on screen. |
+| D13 | **Low free space.** Before the copy, free space on the databases volume (`StatFs`, `sync_net.freeBytes`) must be at least file size + max(size/2, 64 MiB). Below that the copy is skipped, `premigration_copy_skipped_low_space` (db_mib, free_mib) is recorded, and the upgrade still runs (it is atomic on its own). Unknown free space = copy. | Never block an update for a safety net; never fill the phone. |
+| D14 | **Copy housekeeping.** Written to `.tmp` and renamed (a half copy is never taken for a finished one); kept 14 days after the first successful open (`.ok` marker), then deleted with its sidecars; copies of any other version (`*.pre-v<N>`) are deleted at every open; not in the app's backup list (that lists `.waraq` files elsewhere); excluded by name from Android backup and device transfer (`res/xml/*rules.xml`; `allowBackup` is already false, but Android 12+ still does device transfer). | Never accumulates, never leaves the phone. |
+| D15 | **Diagnostics report** (Sync screen, "تشخيص المزامنة", owner only): copy or save as `.txt`. Built only from versions, booleans, counts, UTC times, codes matching `[a-z0-9_]{1,40}` (anything else becomes `other`), `ms=<n>` timings, the first 6 hex characters of device ids, the relay host, the PC discovery source and NSD count, the crypto self-test result, and start-up events whose number fields are on a fixed list. Device model: letters/digits/dashes only, long digit runs dropped. No names, amounts, keys, licence data, addresses or error messages. Tests plant secrets in every source and require printable ASCII without any of them. | Support needs timings and codes, not data. |
 
 ## Measurements (CI, ubuntu runner, run on commit a3a5aa8)
 

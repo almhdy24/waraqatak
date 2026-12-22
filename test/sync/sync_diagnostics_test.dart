@@ -201,6 +201,11 @@ void main() {
       secrets.device!.map((b) => b.toRadixString(16).padLeft(2, '0')).join(),
     ].where((x) => x.length >= 16).toList();
     expectRedacted(r, also: keyish);
+    // Synthetic sample for the docs (inputs above are planted test values).
+    Directory('build/sync-reports').createSync(recursive: true);
+    File('build/sync-reports/diagnostics_sample.txt').writeAsStringSync(r);
+    // ignore: avoid_print
+    print('[diagnostics sample]\n$r[end sample]');
 
     expect(r, contains('this device: ${id.substring(0, 6)}\n'));
     expect(r, contains('${id.substring(0, 6)} android admin (this)'));
