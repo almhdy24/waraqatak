@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.StatFs
 import android.view.WindowManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -24,6 +25,8 @@ import java.net.Inet4Address
  *   released. Returns at most 3 private IPv4 "host:port" strings.
  * - netState: metered network, battery saver, Wi-Fi/Ethernet, connected.
  * - setSecure: FLAG_SECURE on the window while a pairing screen is shown.
+ * - freeBytes: free space before the pre-migration database copy.
+ * - abi: primary CPU ABI for the redacted diagnostics report.
  * Nothing here is logged; no addresses leave the device.
  */
 class SyncNetChannel(private val activity: Activity, messenger: BinaryMessenger) :
@@ -40,6 +43,8 @@ class SyncNetChannel(private val activity: Activity, messenger: BinaryMessenger)
         when (call.method) {
             "discover" -> discover((call.argument<Int>("timeoutMs") ?: 2500).toLong(), result)
             "netState" -> result.success(netState())
+            "freeBytes" -> result.success(freeBytes(call.argument<String>("path")))
+            "abi" -> result.success(Build.SUPPORTED_ABIS.firstOrNull() ?: "")
             "setSecure" -> {
                 val on = call.argument<Boolean>("on") == true
                 main.post {
@@ -50,6 +55,13 @@ class SyncNetChannel(private val activity: Activity, messenger: BinaryMessenger)
             }
             else -> result.notImplemented()
         }
+    }
+
+    /** Free bytes on the volume holding [path] (null when unknown). */
+    private fun freeBytes(path: String?): Long? = try {
+        StatFs(path ?: activity.applicationContext.filesDir.path).availableBytes
+    } catch (_: Exception) {
+        null
     }
 
     private fun netState(): Map<String, Boolean> {

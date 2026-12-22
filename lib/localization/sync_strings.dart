@@ -234,4 +234,32 @@ extension SyncStrings on AppLocalizations {
     'بعد الاستعادة ننتظر بيانات المحل من جهازك الآخر. انقر «مزامنة الآن» قبل إضافة فواتير جديدة.',
     'After the restore we wait for the shop data from your other device. Press "Sync now" before adding new invoices.',
   );
+
+  // Start-up upgrade (lib/startup/startup_migration.dart).
+  String get upgradeTitle => _p('جاري تحديث بياناتك… لا تغلق التطبيق', 'Updating your data… do not close the app');
+  String get upgradeNote => _p(
+    'هذا يحدث مرة واحدة بعد التحديث. بياناتك في أمان حتى لو انقطع التحديث، وسيكمل عند فتح التطبيق مرة أخرى.',
+    'This happens once after the update. Your data is safe even if it is interrupted; it continues next time you open the app.',
+  );
+  String upgradeCopying(int pct) => _p('نحفظ نسخة احتياطية أولاً… $pct٪', 'Saving a safety copy first… $pct%');
+  String upgradeWorking(int seconds) => _p('جاري التحديث… $seconds ثانية', 'Updating… $seconds s');
+  String get upgradeFailedTitle => _p('تعذّر تحديث البيانات', 'Could not update your data');
+  String get upgradeFailedNote => _p(
+    'لم يتغير شيء في بياناتك، فهي كما كانت قبل التحديث. حاول مرة أخرى، وإن تكرر ذلك أرسل تقرير الأعطال للدعم. '
+        'التقرير لا يحتوي على أسماء أو مبالغ أو مفاتيح.',
+    'Nothing in your data was changed; it is as it was before the update. Try again, and if it happens again send the '
+        'diagnostics report to support. The report holds no names, amounts or keys.',
+  );
+  String get upgradeShareReport => _p('مشاركة تقرير الأعطال', 'Share diagnostics report');
+
+  // Sync diagnostics page.
+  String get diagTitle => _p('تشخيص المزامنة', 'Sync diagnostics');
+  String get diagNote => _p(
+    'تقرير للدعم الفني. لا يحتوي على أسماء عملاء أو منتجات أو مبالغ أو مفاتيح أو أرقام أجهزة كاملة.',
+    'A report for support. It holds no customer or product names, amounts, keys or full device ids.',
+  );
+  String get diagCopy => _p('نسخ التقرير', 'Copy report');
+  String get diagSave => _p('حفظ التقرير', 'Save report');
+  String get diagSaved => _p('تم حفظ التقرير', 'Report saved');
+  String get diagSaveFailed => _p('تعذّر حفظ التقرير', 'Could not save the report');
 }

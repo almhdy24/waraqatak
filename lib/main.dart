@@ -19,6 +19,7 @@ import 'services/app_update_service.dart';
 import 'services/backup_service.dart';
 import 'services/image_storage_service.dart';
 import 'services/license_service.dart';
+import 'startup/startup_migration.dart';
 import 'sync/sync_service.dart';
 import 'screens/splash_screen.dart';
 import 'theme.dart';
@@ -62,7 +63,9 @@ Future<void> main() async {
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
       final prefs = await SharedPreferences.getInstance();
       final lastRecordedDbVersion = prefs.getInt('last_app_db_version');
-      await DatabaseHelper.instance.database;
+      // Shows the Arabic progress screen only while an upgrade is pending,
+      // and a failure screen (retry / share report) instead of crashing.
+      await StartupMigration.ensureDatabase(language: prefs.getString('language') ?? 'ar');
       if (lastRecordedDbVersion != null &&
           lastRecordedDbVersion < DatabaseHelper.dbVersion) {
         await AnalyticsService.recordMigrationResult(

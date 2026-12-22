@@ -494,7 +494,16 @@ class SyncService with WidgetsBindingObserver {
     _timer = null;
   }
 
-  Future<void> _log(String level, String code) async {
+  // Diagnostics (redacted report, SyncDiagnostics): where the PC was last
+  // found and when each transport last worked.
+  String? lastDiscovery;
+  int lastDiscoveryNsd = 0;
+  DateTime? lastDiscoveryAt;
+  DateTime? get lastLanAt => _lanSeen;
+  DateTime? get lastRelayAt => _relayOk;
+  SyncNet get net => _net;
+
+  Future<void> _log(String level, String code, {int? ms}) async {
     final s = _store;
     if (s == null) return;
     try {
@@ -502,6 +511,7 @@ class SyncService with WidgetsBindingObserver {
         'at': DateTime.now().toUtc().toIso8601String(),
         'level': level,
         'code': code,
+        if (ms != null) 'detail': 'ms=$ms',
       });
     } on DatabaseException {
       debugPrint('[sync] log failed');
@@ -511,7 +521,18 @@ class SyncService with WidgetsBindingObserver {
   /// Recent log lines (codes only) for the sync log screen.
   Future<List<Map<String, Object?>>> recentLog() async {
     final db = await _db();
-    return db.rawQuery('SELECT at, level, code FROM sync_log ORDER BY id DESC LIMIT 100');
+    return db.rawQuery('SELECT at, level, code, detail FROM sync_log ORDER BY id DESC LIMIT 100');
+  }
+
+  /// Counts for the diagnostics report (no content).
+  Future<Map<String, int>> diagnosticCounts() async {
+    final db = await _db();
+    Future<int> n(String sql) async => ((await db.rawQuery(sql)).first.values.first as num?)?.toInt() ?? 0;
+    return {
+      'pending_marks': await n('SELECT COUNT(*) FROM sync_dirty'),
+      'unsent_changes': await n('SELECT COUNT(*) FROM sync_ops WHERE batch_seq IS NULL'),
+      'open_conflicts': await n("SELECT COUNT(*) FROM sync_conflicts WHERE resolved_at IS NULL AND conflict_id NOT LIKE 'roster%'"),
+    };
   }
 
   // ============================================================ switches
@@ -717,6 +738,7 @@ class SyncService with WidgetsBindingObserver {
     if (status.value.block != SyncBlock.none) return;
     _session = true;
     status.value = status.value.copyWith(link: SyncLink.syncing, clearError: true);
+    final sessionClock = Stopwatch()..start();
     String? lanError;
     try {
       await _sealer!.sealDirty();
@@ -754,9 +776,13 @@ class SyncService with WidgetsBindingObserver {
           if (lanError != null) throw SyncException(lanError, '', true);
         }
       }
+      if (lanDone) await _log('info', 'session_lan_ok', ms: sessionClock.elapsedMilliseconds);
+      if (_relayOk != null && DateTime.now().difference(_relayOk!) < const Duration(seconds: 5)) {
+        await _log('info', 'session_relay_ok', ms: sessionClock.elapsedMilliseconds);
+      }
     } on SyncException catch (err) {
       status.value = status.value.copyWith(error: err.code);
-      await _log(err.retryable ? 'warn' : 'error', err.code);
+      await _log(err.retryable ? 'warn' : 'error', err.code, ms: sessionClock.elapsedMilliseconds);
     } on SocketException {
       status.value = status.value.copyWith(error: SyncErrorCodes.transport);
     } finally {
@@ -781,6 +807,11 @@ class SyncService with WidgetsBindingObserver {
       lastKnown: await _get(_kPcAddress),
       qrCandidates: candidates,
       allowProbe: !n.powerSave,
+      report: (source, nsd) {
+        lastDiscovery = source;
+        lastDiscoveryNsd = nsd;
+        lastDiscoveryAt = DateTime.now();
+      },
     );
     if (host == null) return false;
     final hp = parseHostPort(host)!;

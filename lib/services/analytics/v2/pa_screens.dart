@@ -91,6 +91,7 @@ import '../../../screens/employees_screen.dart';
 import '../../../screens/sync/sync_screen.dart';
 import '../../../screens/sync/link_device_screen.dart';
 import '../../../screens/sync/join_group_screen.dart';
+import '../../../screens/sync/sync_diagnostics_screen.dart';
 
 /// One analytics name per screen.
 ///
@@ -135,6 +136,7 @@ abstract final class PaScreens {
     LinkDeviceScreen: PaScreen('sync_link_device'),
     JoinGroupScreen: PaScreen('sync_join'),
     SyncConflictsScreen: PaScreen('sync_conflicts'),
+    SyncDiagnosticsScreen: PaScreen('sync_diagnostics'),
     JournalDiffScreen: PaScreen('journal_diff'),
     GoogleDriveBackupScreen: PaScreen('google_drive_backup'),
     UsersListScreen: PaScreen('users_list'),

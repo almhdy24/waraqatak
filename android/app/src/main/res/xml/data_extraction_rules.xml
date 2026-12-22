@@ -2,8 +2,22 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="FlutterSecureStorage"/>
+        <!-- One-time pre-migration copy (SyncMigrationSafety): never backed up or moved. -->
+        <exclude domain="database" path="warqatek_free.db.pre-v67"/>
+        <exclude domain="database" path="warqatek_free.db.pre-v67.ok"/>
+        <exclude domain="database" path="warqatek_free.db.pre-v67.tmp"/>
+        <exclude domain="database" path="warqatek_free.db.pre-v67-journal"/>
+        <exclude domain="database" path="warqatek_free.db.pre-v67-wal"/>
+        <exclude domain="database" path="warqatek_free.db.pre-v67-shm"/>
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="FlutterSecureStorage"/>
+        <!-- One-time pre-migration copy (SyncMigrationSafety): never backed up or moved. -->
+        <exclude domain="database" path="warqatek_free.db.pre-v67"/>
+        <exclude domain="database" path="warqatek_free.db.pre-v67.ok"/>
+        <exclude domain="database" path="warqatek_free.db.pre-v67.tmp"/>
+        <exclude domain="database" path="warqatek_free.db.pre-v67-journal"/>
+        <exclude domain="database" path="warqatek_free.db.pre-v67-wal"/>
+        <exclude domain="database" path="warqatek_free.db.pre-v67-shm"/>
     </device-transfer>
 </data-extraction-rules>

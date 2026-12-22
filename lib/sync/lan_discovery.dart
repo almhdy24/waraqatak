@@ -128,6 +128,7 @@ Future<String?> findPc({
   List<String> qrCandidates = const [],
   int port = lanDefaultPort,
   bool allowProbe = true,
+  void Function(String source, int nsdFound)? report,
 }) async {
   final tried = <String>{};
   Future<String?> first(Iterable<String> list) async {
@@ -138,12 +139,28 @@ Future<String?> findPc({
     return null;
   }
 
-  final a = await first([?lastKnown, ...qrCandidates]);
-  if (a != null) return a;
-  final b = await first(await net.discover());
-  if (b != null) return b;
-  if (!allowProbe) return null;
+  final a = await first([?lastKnown]);
+  if (a != null) {
+    report?.call('last_address', 0);
+    return a;
+  }
+  final q = await first(qrCandidates);
+  if (q != null) {
+    report?.call('qr_address', 0);
+    return q;
+  }
+  final found = await net.discover();
+  final b = await first(found);
+  if (b != null) {
+    report?.call('nsd', found.length);
+    return b;
+  }
+  if (!allowProbe) {
+    report?.call('none_probe_skipped', found.length);
+    return null;
+  }
   final c = await net.probeSubnet(port);
+  report?.call(c == null ? 'none' : 'subnet_probe', found.length);
   return c;
 }
 

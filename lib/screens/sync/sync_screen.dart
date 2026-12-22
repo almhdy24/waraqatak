@@ -16,6 +16,7 @@ import '../../widgets/responsive.dart';
 import '../../widgets/sync_widgets.dart';
 import 'join_group_screen.dart';
 import 'link_device_screen.dart';
+import 'sync_diagnostics_screen.dart';
 
 String platformLabel(AppLocalizations l, String p) =>
     p == 'windows' ? l.platformWindows : l.platformPhone;
@@ -415,6 +416,15 @@ class _SyncScreenState extends State<SyncScreen> {
               children: [
                 if (_busy) const LinearProgressIndicator(),
                 ...(s.linked ? _linked(l, s) : _notLinked(l, s)),
+                ListTile(
+                  key: const ValueKey('sync_diagnostics'),
+                  leading: const Icon(Icons.bug_report_outlined),
+                  title: Text(l.diagTitle),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => SyncDiagnosticsScreen(service: _s)),
+                  ),
+                ),
                 if (!s.linked) ...[
                   const SizedBox(height: 12),
                   Text(l.syncPrivacy, style: Theme.of(context).textTheme.bodySmall),
