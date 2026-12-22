@@ -89,6 +89,14 @@ Future<String> _handle(String m) async {
       case 'staff':
         await _staff();
         return 'ok';
+      case 'dbfile':
+        // The seeded database itself, so the Windows build can open the same shop.
+        await DatabaseHelper.instance.closeDatabase();
+        final dir = await getDatabasesPath();
+        final f = Directory(dir).listSync().whereType<File>().firstWhere((f) => f.path.endsWith('.db'));
+        final bytes = f.readAsBytesSync();
+        await DatabaseHelper.instance.database;
+        return jsonEncode({'name': p.basename(f.path), 'base64': base64Encode(bytes)});
       case 'show':
         final w = await _build(arg);
         // Not awaited: the future completes only when the route is popped.

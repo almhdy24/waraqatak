@@ -83,6 +83,9 @@ Future<void> main() async {
       return;
     }
     await req('staff');
+    final db = jsonDecode(await req('dbfile')) as Map<String, dynamic>;
+    File('$outDir/${db['name']}').writeAsBytesSync(base64Decode(db['base64'] as String));
+    note('saved database ${db['name']}');
 
     // 3. Clean status bar (Android demo mode), then the screens.
     await sh(['shell', 'settings', 'put', 'global', 'sysui_demo_allowed', '1']);
