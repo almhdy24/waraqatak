@@ -1,0 +1,122 @@
+# Real screenshots of the app for the website (almhdy24/waraqatak-site).
+# Deliberate trigger only: workflow_dispatch (once this file is on the default
+# branch), or a push to tooling/site-screenshots whose commit message contains
+# [run-shots]. No schedules. The emulator has no network, so nothing reaches production.
+name: Site screenshots (Android)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [tooling/site-screenshots]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-screenshots
+  cancel-in-progress: false
+
+jobs:
+  android:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-shots]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.9'
+          channel: stable
+          cache: true
+
+      - name: Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Dependencies
+        run: flutter pub get
+
+      - name: Release guard (fake licence never in lib/)
+        run: flutter test test/guards/site_screenshots_guard_test.dart
+
+      - name: Build the screenshot app (debug)
+        run: flutter build apk --debug --target=test_driver/site_shots.dart
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-34-google_apis-x86_64-v1
+
+      - name: Create AVD snapshot
+        if: steps.avd.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: echo "snapshot created"
+
+      - name: Seed the demo shop and take the screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            adb root && sleep 3 && adb wait-for-device
+            adb shell wm size 1080x2340 && adb shell wm density 420
+            adb shell settings put global auto_time 0
+            adb shell settings put global auto_time_zone 0
+            adb shell svc wifi disable; adb shell svc data disable; adb shell cmd connectivity airplane-mode enable || true
+            adb shell settings put system system_locales ar-SD || true
+            mkdir -p build/site_shots && (adb shell ping -c 1 -W 2 8.8.8.8 > build/site_shots/network-check.txt 2>&1 || echo "no network (expected)" >> build/site_shots/network-check.txt)
+            timeout 30m flutter drive --target=test_driver/site_shots.dart --driver=test_driver/site_shots_test.dart --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk -d emulator-5554
+
+      - name: Record what was built
+        if: always()
+        run: |
+          mkdir -p build/site_shots
+          {
+            echo "{"
+            echo "  \"repo\": \"${GITHUB_REPOSITORY}\","
+            echo "  \"commit\": \"${GITHUB_SHA}\","
+            echo "  \"run\": \"${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}\","
+            echo "  \"appVersion\": \"$(grep '^version:' pubspec.yaml | awk '{print $2}')\","
+            echo "  \"date\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\","
+            echo "  \"shopSha256\": \"$(sha256sum tool/site_screenshots/shop.json | cut -d' ' -f1)\""
+            echo "}"
+          } > build/site_shots/meta.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: site-shots-android
+          path: build/site_shots
+          retention-days: 14

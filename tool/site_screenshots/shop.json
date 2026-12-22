@@ -1,0 +1,8257 @@
+{
+ "_about": "Fictional demo shop for the Waraqatak site screenshots. All names, phone numbers and barcodes are invented. Barcodes use the 200-299 in-store range. Edit through scripts/make-demo.mjs.",
+ "version": 1,
+ "clock": {
+  "anchor": "2026-12-20",
+  "timezone": "Africa/Khartoum",
+  "screenshotTime": "10:00"
+ },
+ "business": {
+  "name": "الصفوة للموبايلات والإكسسوارات",
+  "owner": "عثمان الأمين",
+  "phone": "0900 000 100",
+  "address": "أم درمان، السوق الكبير",
+  "currency": "SDG",
+  "taxesEnabled": false
+ },
+ "exchangeRates": [
+  {
+   "code": "AED",
+   "nameAr": "الدرهم الإماراتي",
+   "symbol": "د.إ",
+   "rate": 900
+  }
+ ],
+ "products": [
+  {
+   "sku": "chg25",
+   "name": "شاحن سريع 25 واط",
+   "unit": "قطعة",
+   "minStock": 6,
+   "type": "product",
+   "barcode": "2000000010014",
+   "cost": 11000,
+   "sale": 18000,
+   "opening": 37
+  },
+  {
+   "sku": "chg65",
+   "name": "شاحن لابتوب 65 واط",
+   "unit": "قطعة",
+   "minStock": 3,
+   "type": "product",
+   "barcode": "2000000010021",
+   "cost": 28000,
+   "sale": 42000,
+   "opening": 10
+  },
+  {
+   "sku": "ccar",
+   "name": "شاحن عربية مزدوج",
+   "unit": "قطعة",
+   "minStock": 5,
+   "type": "product",
+   "barcode": "2000000010038",
+   "cost": 6500,
+   "sale": 11000,
+   "opening": 22
+  },
+  {
+   "sku": "cbc1",
+   "name": "كابل تايب-سي 1 متر",
+   "unit": "قطعة",
+   "minStock": 20,
+   "type": "product",
+   "barcode": "2000000010045",
+   "cost": 2500,
+   "sale": 5000,
+   "carton": {
+    "name": "كرتونة",
+    "factor": 10,
+    "price": 45000
+   },
+   "opening": 88
+  },
+  {
+   "sku": "cbl2",
+   "name": "كابل لايتنينق 1 متر",
+   "unit": "قطعة",
+   "minStock": 10,
+   "type": "product",
+   "barcode": "2000000010052",
+   "cost": 3500,
+   "sale": 7000,
+   "opening": 42
+  },
+  {
+   "sku": "cbm",
+   "name": "كابل مايكرو يو إس بي",
+   "unit": "قطعة",
+   "minStock": 10,
+   "type": "product",
+   "barcode": "2000000010069",
+   "cost": 1800,
+   "sale": 4000,
+   "opening": 33
+  },
+  {
+   "sku": "adp",
+   "name": "محوّل تايب-سي إلى سماعة",
+   "unit": "قطعة",
+   "minStock": 5,
+   "type": "product",
+   "barcode": "2000000010076",
+   "cost": 2200,
+   "sale": 5000,
+   "opening": 14
+  },
+  {
+   "sku": "ear",
+   "name": "سماعة بلوتوث لاسلكية",
+   "unit": "قطعة",
+   "minStock": 4,
+   "type": "product",
+   "barcode": "2000000010083",
+   "priceCurrency": "AED",
+   "refCost": 32,
+   "refSale": 47,
+   "cost": 28800,
+   "sale": 42300,
+   "opening": 18
+  },
+  {
+   "sku": "earw",
+   "name": "سماعة سلك 3.5 ملم",
+   "unit": "قطعة",
+   "minStock": 10,
+   "type": "product",
+   "barcode": "2000000010090",
+   "cost": 2000,
+   "sale": 4500,
+   "opening": 39
+  },
+  {
+   "sku": "hph",
+   "name": "سماعة رأس بلوتوث",
+   "unit": "قطعة",
+   "minStock": 3,
+   "type": "product",
+   "barcode": "2000000010106",
+   "priceCurrency": "AED",
+   "refCost": 40,
+   "refSale": 60,
+   "cost": 36000,
+   "sale": 54000,
+   "opening": 9
+  },
+  {
+   "sku": "pwb10",
+   "name": "باور بانك 10000",
+   "unit": "قطعة",
+   "minStock": 4,
+   "type": "product",
+   "barcode": "2000000010113",
+   "cost": 19000,
+   "sale": 30000,
+   "opening": 17
+  },
+  {
+   "sku": "pwb20",
+   "name": "باور بانك 20000",
+   "unit": "قطعة",
+   "minStock": 4,
+   "type": "product",
+   "barcode": "2000000010120",
+   "priceCurrency": "AED",
+   "refCost": 36,
+   "refSale": 52,
+   "cost": 32400,
+   "sale": 46800,
+   "opening": 9
+  },
+  {
+   "sku": "wch",
+   "name": "ساعة ذكية رياضية",
+   "unit": "قطعة",
+   "minStock": 3,
+   "type": "product",
+   "barcode": "2000000010137",
+   "priceCurrency": "AED",
+   "refCost": 48,
+   "refSale": 70,
+   "cost": 43200,
+   "sale": 63000,
+   "opening": 10
+  },
+  {
+   "sku": "rtr",
+   "name": "راوتر 4G محمول",
+   "unit": "قطعة",
+   "minStock": 5,
+   "type": "product",
+   "barcode": "2000000010144",
+   "priceCurrency": "AED",
+   "refCost": 78,
+   "refSale": 106,
+   "cost": 70200,
+   "sale": 95400,
+   "opening": 10
+  },
+  {
+   "sku": "spk",
+   "name": "سبيكر بلوتوث صغير",
+   "unit": "قطعة",
+   "minStock": 2,
+   "type": "product",
+   "barcode": "2000000010151",
+   "priceCurrency": "AED",
+   "refCost": 30,
+   "refSale": 44,
+   "cost": 27000,
+   "sale": 39600,
+   "opening": 5
+  },
+  {
+   "sku": "cse",
+   "name": "جراب سيليكون",
+   "unit": "قطعة",
+   "minStock": 15,
+   "type": "product",
+   "barcode": "2000000010168",
+   "cost": 1500,
+   "sale": 4000,
+   "wholesale": 3000,
+   "opening": 69
+  },
+  {
+   "sku": "csx",
+   "name": "جراب مقاوم للصدمات",
+   "unit": "قطعة",
+   "minStock": 8,
+   "type": "product",
+   "barcode": "2000000010175",
+   "cost": 3500,
+   "sale": 7500,
+   "opening": 24
+  },
+  {
+   "sku": "scr",
+   "name": "شاشة حماية زجاج",
+   "unit": "قطعة",
+   "minStock": 20,
+   "type": "product",
+   "barcode": "2000000010182",
+   "cost": 1000,
+   "sale": 3000,
+   "wholesale": 2000,
+   "opening": 110
+  },
+  {
+   "sku": "scr9",
+   "name": "شاشة حماية 9D كاملة",
+   "unit": "قطعة",
+   "minStock": 10,
+   "type": "product",
+   "barcode": "2000000010199",
+   "cost": 2000,
+   "sale": 5000,
+   "opening": 47
+  },
+  {
+   "sku": "mem32",
+   "name": "كرت ذاكرة 32 جيقا",
+   "unit": "قطعة",
+   "minStock": 5,
+   "type": "product",
+   "barcode": "2000000010205",
+   "cost": 6500,
+   "sale": 10000,
+   "opening": 22
+  },
+  {
+   "sku": "mem64",
+   "name": "كرت ذاكرة 64 جيقا",
+   "unit": "قطعة",
+   "minStock": 5,
+   "type": "product",
+   "barcode": "2000000010212",
+   "cost": 9500,
+   "sale": 15000,
+   "opening": 19
+  },
+  {
+   "sku": "usb32",
+   "name": "فلاشة 32 جيقا",
+   "unit": "قطعة",
+   "minStock": 5,
+   "type": "product",
+   "barcode": "2000000010229",
+   "cost": 6000,
+   "sale": 9500,
+   "opening": 15
+  },
+  {
+   "sku": "otg",
+   "name": "وصلة OTG",
+   "unit": "قطعة",
+   "minStock": 5,
+   "type": "product",
+   "barcode": "2000000010236",
+   "cost": 1500,
+   "sale": 3500,
+   "opening": 21
+  },
+  {
+   "sku": "std",
+   "name": "ستاند موبايل للطربيزة",
+   "unit": "قطعة",
+   "minStock": 4,
+   "type": "product",
+   "barcode": "2000000010243",
+   "cost": 3000,
+   "sale": 6000,
+   "opening": 16
+  },
+  {
+   "sku": "scar",
+   "name": "حامل موبايل للعربية",
+   "unit": "قطعة",
+   "minStock": 4,
+   "type": "product",
+   "barcode": "2000000010250",
+   "cost": 4000,
+   "sale": 8000,
+   "opening": 12
+  },
+  {
+   "sku": "sfy",
+   "name": "عصا سيلفي",
+   "unit": "قطعة",
+   "minStock": 3,
+   "type": "product",
+   "barcode": "2000000010267",
+   "cost": 4500,
+   "sale": 9000,
+   "opening": 10
+  },
+  {
+   "sku": "bat",
+   "name": "بطارية موبايل أصلية",
+   "unit": "قطعة",
+   "minStock": 3,
+   "type": "product",
+   "barcode": "2000000010274",
+   "cost": 9000,
+   "sale": 16000,
+   "opening": 9
+  },
+  {
+   "sku": "ring",
+   "name": "رنق إضاءة 26 سم",
+   "unit": "قطعة",
+   "minStock": 2,
+   "type": "product",
+   "barcode": "2000000010281",
+   "cost": 14000,
+   "sale": 24000,
+   "opening": 5
+  },
+  {
+   "sku": "kbd",
+   "name": "كيبورد ولاسلكي",
+   "unit": "قطعة",
+   "minStock": 2,
+   "type": "product",
+   "barcode": "2000000010298",
+   "cost": 16000,
+   "sale": 26000,
+   "opening": 6
+  },
+  {
+   "sku": "mse",
+   "name": "ماوس لاسلكي",
+   "unit": "قطعة",
+   "minStock": 4,
+   "type": "product",
+   "barcode": "2000000010304",
+   "cost": 5500,
+   "sale": 10000,
+   "opening": 16
+  },
+  {
+   "sku": "ext",
+   "name": "مشترك كهرباء 4 مخارج",
+   "unit": "قطعة",
+   "minStock": 3,
+   "type": "product",
+   "barcode": "2000000010311",
+   "cost": 6000,
+   "sale": 11000,
+   "opening": 9
+  },
+  {
+   "sku": "bulb",
+   "name": "لمبة شحن طوارئ",
+   "unit": "قطعة",
+   "minStock": 4,
+   "type": "product",
+   "barcode": "2000000010328",
+   "cost": 7000,
+   "sale": 12500,
+   "opening": 20
+  },
+  {
+   "sku": "fan",
+   "name": "مروحة شحن صغيرة",
+   "unit": "قطعة",
+   "minStock": 3,
+   "type": "product",
+   "barcode": "2000000010335",
+   "cost": 12000,
+   "sale": 20000,
+   "opening": 7
+  },
+  {
+   "sku": "sim",
+   "name": "حافظة شرائح وإبرة",
+   "unit": "قطعة",
+   "minStock": 10,
+   "type": "product",
+   "barcode": "2000000010342",
+   "cost": 500,
+   "sale": 1500,
+   "opening": 42
+  },
+  {
+   "sku": "clth",
+   "name": "منديل تنظيف شاشة",
+   "unit": "قطعة",
+   "minStock": 10,
+   "type": "product",
+   "barcode": "2000000010359",
+   "cost": 500,
+   "sale": 1500,
+   "opening": 48
+  },
+  {
+   "sku": "bag",
+   "name": "شنطة لابتوب",
+   "unit": "قطعة",
+   "minStock": 2,
+   "type": "product",
+   "barcode": "2000000010366",
+   "cost": 18000,
+   "sale": 30000,
+   "opening": 6
+  },
+  {
+   "sku": "pen",
+   "name": "قلم لمس",
+   "unit": "قطعة",
+   "minStock": 4,
+   "type": "product",
+   "barcode": "2000000010373",
+   "cost": 2500,
+   "sale": 5500,
+   "opening": 10
+  },
+  {
+   "sku": "fix",
+   "name": "تركيب شاشة حماية",
+   "unit": "خدمة",
+   "minStock": 0,
+   "type": "service",
+   "barcode": null,
+   "cost": 0,
+   "sale": 2000
+  },
+  {
+   "sku": "soft",
+   "name": "برمجة وتحديث موبايل",
+   "unit": "خدمة",
+   "minStock": 0,
+   "type": "service",
+   "barcode": null,
+   "cost": 0,
+   "sale": 8000
+  },
+  {
+   "sku": "rpr",
+   "name": "تغيير شاشة موبايل",
+   "unit": "خدمة",
+   "minStock": 0,
+   "type": "service",
+   "barcode": null,
+   "cost": 0,
+   "sale": 35000
+  }
+ ],
+ "customers": [
+  {
+   "key": "c1",
+   "name": "محمد عثمان الطيب",
+   "phone": "0900 000 101"
+  },
+  {
+   "key": "c2",
+   "name": "فاطمة عبد الرحيم",
+   "phone": "0900 000 102"
+  },
+  {
+   "key": "c3",
+   "name": "مصطفى إبراهيم آدم",
+   "phone": "0900 000 103"
+  },
+  {
+   "key": "c4",
+   "name": "أحمد الطاهر محمد",
+   "phone": "0900 000 104"
+  },
+  {
+   "key": "c5",
+   "name": "عوض الكريم بابكر",
+   "phone": "0900 000 105"
+  },
+  {
+   "key": "c6",
+   "name": "هالة صديق أحمد",
+   "phone": "0900 000 106"
+  },
+  {
+   "key": "c7",
+   "name": "الطيب محمد نور",
+   "phone": "0900 000 107"
+  },
+  {
+   "key": "c8",
+   "name": "آمنة حسن علي",
+   "phone": "0900 000 108"
+  },
+  {
+   "key": "c9",
+   "name": "عبد الله يوسف موسى",
+   "phone": "0900 000 109"
+  },
+  {
+   "key": "c10",
+   "name": "صلاح الدين عمر",
+   "phone": "0900 000 110"
+  },
+  {
+   "key": "c11",
+   "name": "منى إدريس عبد الله",
+   "phone": "0900 000 111"
+  },
+  {
+   "key": "c12",
+   "name": "خالد الفاضل",
+   "phone": "0900 000 112"
+  },
+  {
+   "key": "c13",
+   "name": "سارة الأمين",
+   "phone": "0900 000 113"
+  },
+  {
+   "key": "c14",
+   "name": "إبراهيم الحاج",
+   "phone": "0900 000 114"
+  },
+  {
+   "key": "c15",
+   "name": "مكتب النور للخدمات",
+   "phone": "0900 000 115"
+  }
+ ],
+ "suppliers": [
+  {
+   "key": "s1",
+   "name": "شركة الخليج لتجارة الإلكترونيات",
+   "phone": "0900 000 201"
+  },
+  {
+   "key": "s2",
+   "name": "مؤسسة الأمين للتوريدات",
+   "phone": "0900 000 202"
+  },
+  {
+   "key": "s3",
+   "name": "مخازن النيلين للإكسسوارات",
+   "phone": "0900 000 203"
+  },
+  {
+   "key": "s4",
+   "name": "التوكل للاتصالات",
+   "phone": "0900 000 204"
+  },
+  {
+   "key": "s5",
+   "name": "شركة البحر الأحمر للتوزيع",
+   "phone": "0900 000 205"
+  }
+ ],
+ "events": [
+  {
+   "type": "sale",
+   "ref": "S1",
+   "day": -59,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 1
+    },
+    {
+     "sku": "pwb10",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S2",
+   "day": -59,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "earw",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S3",
+   "day": -59,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "hph",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S4",
+   "day": -59,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S5",
+   "day": -59,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "clth",
+     "qty": 3
+    }
+   ],
+   "pay": "cash",
+   "customer": "c3"
+  },
+  {
+   "type": "sale",
+   "ref": "S6",
+   "day": -59,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "fan",
+     "qty": 1
+    },
+    {
+     "sku": "mse",
+     "qty": 1
+    },
+    {
+     "sku": "cbl2",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c13"
+  },
+  {
+   "type": "sale",
+   "ref": "S7",
+   "day": -58,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "fix",
+     "qty": 1
+    },
+    {
+     "sku": "std",
+     "qty": 3
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S8",
+   "day": -58,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c12"
+  },
+  {
+   "type": "sale",
+   "ref": "S9",
+   "day": -58,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S10",
+   "day": -58,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "bat",
+     "qty": 1
+    },
+    {
+     "sku": "otg",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S11",
+   "day": -58,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "chg65",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "expense",
+   "day": -58,
+   "amount": 300000,
+   "method": "bankak",
+   "reason": "إيجار الدكان، الشهر الماضي"
+  },
+  {
+   "type": "sale",
+   "ref": "S12",
+   "day": -57,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 3
+    },
+    {
+     "sku": "ccar",
+     "qty": 1
+    },
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S13",
+   "day": -57,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 1
+    },
+    {
+     "sku": "bulb",
+     "qty": 1
+    },
+    {
+     "sku": "ccar",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S14",
+   "day": -57,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "rpr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c6"
+  },
+  {
+   "type": "sale",
+   "ref": "S15",
+   "day": -57,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c14"
+  },
+  {
+   "type": "sale",
+   "ref": "S16",
+   "day": -57,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "fawry"
+  },
+  {
+   "type": "sale",
+   "ref": "S17",
+   "day": -56,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S18",
+   "day": -56,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "std",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S19",
+   "day": -56,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "pwb20",
+     "qty": 1
+    },
+    {
+     "sku": "mem32",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c11"
+  },
+  {
+   "type": "sale",
+   "ref": "S20",
+   "day": -56,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S21",
+   "day": -56,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "mse",
+     "qty": 1
+    },
+    {
+     "sku": "otg",
+     "qty": 3
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S22",
+   "day": -56,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "ccar",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S23",
+   "day": -55,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "bulb",
+     "qty": 1
+    },
+    {
+     "sku": "ear",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S24",
+   "day": -55,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "csx",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c6"
+  },
+  {
+   "type": "sale",
+   "ref": "S25",
+   "day": -55,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "soft",
+     "qty": 1
+    },
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c13"
+  },
+  {
+   "type": "sale",
+   "ref": "S26",
+   "day": -55,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "clth",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c6"
+  },
+  {
+   "type": "sale",
+   "ref": "S27",
+   "day": -55,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "wch",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c7"
+  },
+  {
+   "type": "sale",
+   "ref": "S28",
+   "day": -54,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "fix",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c1"
+  },
+  {
+   "type": "sale",
+   "ref": "S29",
+   "day": -54,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "wch",
+     "qty": 1
+    },
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S30",
+   "day": -54,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S31",
+   "day": -54,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "fix",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S32",
+   "day": -54,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "hph",
+     "qty": 2
+    },
+    {
+     "sku": "mem32",
+     "qty": 2
+    }
+   ],
+   "pay": "bankak",
+   "customer": "c10"
+  },
+  {
+   "type": "sale",
+   "ref": "S33",
+   "day": -54,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S34",
+   "day": -54,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "hph",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S35",
+   "day": -54,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S36",
+   "day": -54,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "cbm",
+     "qty": 1
+    },
+    {
+     "sku": "scr9",
+     "qty": 1
+    },
+    {
+     "sku": "mem32",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S37",
+   "day": -53,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "ccar",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak",
+   "customer": "c10"
+  },
+  {
+   "type": "sale",
+   "ref": "S38",
+   "day": -53,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c9"
+  },
+  {
+   "type": "sale",
+   "ref": "S39",
+   "day": -53,
+   "hour": 12,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 1
+    },
+    {
+     "sku": "fan",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S40",
+   "day": -53,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "mse",
+     "qty": 1
+    }
+   ],
+   "pay": "okash"
+  },
+  {
+   "type": "sale",
+   "ref": "S41",
+   "day": -53,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "fan",
+     "qty": 1
+    },
+    {
+     "sku": "ear",
+     "qty": 1
+    },
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c2"
+  },
+  {
+   "type": "sale",
+   "ref": "S42",
+   "day": -53,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S43",
+   "day": -53,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 2
+    }
+   ],
+   "pay": "cash",
+   "customer": "c2"
+  },
+  {
+   "type": "purchase",
+   "ref": "P1",
+   "day": -52,
+   "supplier": "s4",
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 9
+    },
+    {
+     "sku": "chg65",
+     "qty": 2
+    },
+    {
+     "sku": "ccar",
+     "qty": 5
+    },
+    {
+     "sku": "pwb10",
+     "qty": 4
+    },
+    {
+     "sku": "bat",
+     "qty": 2
+    },
+    {
+     "sku": "ext",
+     "qty": 2
+    },
+    {
+     "sku": "bulb",
+     "qty": 4
+    },
+    {
+     "sku": "fan",
+     "qty": 3
+    }
+   ],
+   "pay": {
+    "amount": 357500,
+    "method": "cash"
+   }
+  },
+  {
+   "type": "purchase",
+   "ref": "P2",
+   "day": -52,
+   "supplier": "s3",
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 14
+    },
+    {
+     "sku": "adp",
+     "qty": 1
+    },
+    {
+     "sku": "scr",
+     "qty": 15
+    },
+    {
+     "sku": "otg",
+     "qty": 3
+    },
+    {
+     "sku": "std",
+     "qty": 3
+    },
+    {
+     "sku": "scar",
+     "qty": 2
+    }
+   ],
+   "pay": {
+    "amount": 73700,
+    "method": "cash"
+   }
+  },
+  {
+   "type": "purchase",
+   "ref": "P3",
+   "day": -52,
+   "supplier": "s2",
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 6
+    },
+    {
+     "sku": "cbm",
+     "qty": 4
+    },
+    {
+     "sku": "earw",
+     "qty": 4
+    },
+    {
+     "sku": "cse",
+     "qty": 12
+    },
+    {
+     "sku": "csx",
+     "qty": 2
+    },
+    {
+     "sku": "scr9",
+     "qty": 8
+    },
+    {
+     "sku": "sfy",
+     "qty": 2
+    },
+    {
+     "sku": "sim",
+     "qty": 2
+    },
+    {
+     "sku": "clth",
+     "qty": 4
+    },
+    {
+     "sku": "pen",
+     "qty": 1
+    }
+   ],
+   "pay": {
+    "amount": 91700,
+    "method": "cash"
+   }
+  },
+  {
+   "type": "purchase",
+   "ref": "P4",
+   "day": -52,
+   "supplier": "s1",
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 6
+    },
+    {
+     "sku": "hph",
+     "qty": 3
+    },
+    {
+     "sku": "pwb20",
+     "qty": 4
+    },
+    {
+     "sku": "wch",
+     "qty": 3
+    },
+    {
+     "sku": "rtr",
+     "qty": 3
+    },
+    {
+     "sku": "spk",
+     "qty": 3
+    }
+   ],
+   "pay": {
+    "amount": 831600,
+    "method": "cash"
+   }
+  },
+  {
+   "type": "purchase",
+   "ref": "P5",
+   "day": -52,
+   "supplier": "s5",
+   "lines": [
+    {
+     "sku": "mem32",
+     "qty": 4
+    },
+    {
+     "sku": "mem64",
+     "qty": 3
+    },
+    {
+     "sku": "usb32",
+     "qty": 2
+    },
+    {
+     "sku": "ring",
+     "qty": 1
+    },
+    {
+     "sku": "kbd",
+     "qty": 1
+    },
+    {
+     "sku": "mse",
+     "qty": 2
+    },
+    {
+     "sku": "bag",
+     "qty": 1
+    }
+   ],
+   "pay": {
+    "amount": 125500,
+    "method": "bankak"
+   }
+  },
+  {
+   "type": "sale",
+   "ref": "S44",
+   "day": -52,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "fan",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S45",
+   "day": -52,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "csx",
+     "qty": 1
+    },
+    {
+     "sku": "fix",
+     "qty": 1
+    },
+    {
+     "sku": "ear",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c12"
+  },
+  {
+   "type": "sale",
+   "ref": "S46",
+   "day": -52,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "pwb10",
+     "qty": 1
+    },
+    {
+     "sku": "ext",
+     "qty": 3
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S47",
+   "day": -52,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "pen",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S48",
+   "day": -52,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S49",
+   "day": -52,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "rtr",
+     "qty": 1
+    },
+    {
+     "sku": "sim",
+     "qty": 2
+    }
+   ],
+   "pay": "okash"
+  },
+  {
+   "type": "sale",
+   "ref": "S50",
+   "day": -51,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "bulb",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S51",
+   "day": -51,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "pwb20",
+     "qty": 1
+    },
+    {
+     "sku": "clth",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S52",
+   "day": -51,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S53",
+   "day": -51,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S54",
+   "day": -51,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S55",
+   "day": -51,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "adp",
+     "qty": 1
+    },
+    {
+     "sku": "sfy",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c13"
+  },
+  {
+   "type": "sale",
+   "ref": "S56",
+   "day": -51,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "sfy",
+     "qty": 1
+    },
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S57",
+   "day": -51,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "soft",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S58",
+   "day": -51,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "std",
+     "qty": 1
+    },
+    {
+     "sku": "fan",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S59",
+   "day": -50,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S60",
+   "day": -50,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    },
+    {
+     "sku": "scar",
+     "qty": 1
+    },
+    {
+     "sku": "cbm",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S61",
+   "day": -50,
+   "hour": 12,
+   "lines": [
+    {
+     "sku": "ccar",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c6"
+  },
+  {
+   "type": "sale",
+   "ref": "S62",
+   "day": -50,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "ccar",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c4"
+  },
+  {
+   "type": "sale",
+   "ref": "S63",
+   "day": -50,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "std",
+     "qty": 1
+    },
+    {
+     "sku": "hph",
+     "qty": 1
+    },
+    {
+     "sku": "mem64",
+     "qty": 3
+    }
+   ],
+   "pay": "cash",
+   "customer": "c6"
+  },
+  {
+   "type": "sale",
+   "ref": "S64",
+   "day": -50,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S65",
+   "day": -50,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "clth",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c13"
+  },
+  {
+   "type": "expense",
+   "day": -50,
+   "amount": 45000,
+   "method": "cash",
+   "reason": "فاتورة الكهرباء"
+  },
+  {
+   "type": "sale",
+   "ref": "S66",
+   "day": -49,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "sim",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S67",
+   "day": -49,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "mem64",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S68",
+   "day": -49,
+   "hour": 12,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c12"
+  },
+  {
+   "type": "sale",
+   "ref": "S69",
+   "day": -49,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c8"
+  },
+  {
+   "type": "sale",
+   "ref": "S70",
+   "day": -49,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c5"
+  },
+  {
+   "type": "sale",
+   "ref": "S71",
+   "day": -49,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "chg25",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S72",
+   "day": -49,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "chg65",
+     "qty": 1
+    },
+    {
+     "sku": "ear",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak",
+   "customer": "c1"
+  },
+  {
+   "type": "sale",
+   "ref": "S73",
+   "day": -48,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "ext",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S74",
+   "day": -48,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S75",
+   "day": -48,
+   "hour": 12,
+   "lines": [
+    {
+     "sku": "bulb",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S76",
+   "day": -48,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 3
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S77",
+   "day": -48,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "okash"
+  },
+  {
+   "type": "sale",
+   "ref": "S78",
+   "day": -48,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c14"
+  },
+  {
+   "type": "sale",
+   "ref": "S79",
+   "day": -48,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 1
+    },
+    {
+     "sku": "earw",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S80",
+   "day": -48,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "earw",
+     "qty": 3
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S81",
+   "day": -47,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "ccar",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S82",
+   "day": -47,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "otg",
+     "qty": 3
+    }
+   ],
+   "pay": "okash"
+  },
+  {
+   "type": "sale",
+   "ref": "S83",
+   "day": -47,
+   "hour": 12,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 1
+    },
+    {
+     "sku": "fix",
+     "qty": 1
+    },
+    {
+     "sku": "rpr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S84",
+   "day": -47,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 2
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S85",
+   "day": -47,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S86",
+   "day": -47,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S87",
+   "day": -47,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "mem64",
+     "qty": 1
+    },
+    {
+     "sku": "cbc1",
+     "qty": 2
+    },
+    {
+     "sku": "fix",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "payment",
+   "ref": "S45",
+   "day": -47,
+   "method": "bankak",
+   "amount": 51800
+  },
+  {
+   "type": "sale",
+   "ref": "S88",
+   "day": -46,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "pwb10",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S89",
+   "day": -46,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "chg25",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c6"
+  },
+  {
+   "type": "sale",
+   "ref": "S90",
+   "day": -46,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "bulb",
+     "qty": 1
+    },
+    {
+     "sku": "mem32",
+     "qty": 3
+    },
+    {
+     "sku": "pwb20",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c3"
+  },
+  {
+   "type": "sale",
+   "ref": "S91",
+   "day": -46,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 2
+    },
+    {
+     "sku": "hph",
+     "qty": 1
+    },
+    {
+     "sku": "ear",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S92",
+   "day": -46,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "mem32",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c8"
+  },
+  {
+   "type": "sale",
+   "ref": "S93",
+   "day": -46,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "bat",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S94",
+   "day": -46,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 1
+    },
+    {
+     "sku": "mem32",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S95",
+   "day": -46,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S96",
+   "day": -46,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "payment",
+   "ref": "S70",
+   "day": -46,
+   "method": "cash",
+   "amount": 5000
+  },
+  {
+   "type": "sale",
+   "ref": "S97",
+   "day": -45,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "okash",
+   "customer": "c6"
+  },
+  {
+   "type": "sale",
+   "ref": "S98",
+   "day": -45,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "fix",
+     "qty": 1
+    },
+    {
+     "sku": "chg25",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S99",
+   "day": -45,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "bulb",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S100",
+   "day": -45,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S101",
+   "day": -45,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "clth",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c5"
+  },
+  {
+   "type": "sale",
+   "ref": "S102",
+   "day": -45,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 1
+    },
+    {
+     "sku": "mem32",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S103",
+   "day": -45,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "ccar",
+     "qty": 1
+    },
+    {
+     "sku": "std",
+     "qty": 1
+    },
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S104",
+   "day": -45,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "pwb10",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S105",
+   "day": -45,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 3
+    },
+    {
+     "sku": "chg25",
+     "qty": 1
+    },
+    {
+     "sku": "sim",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "expense",
+   "day": -45,
+   "amount": 15000,
+   "method": "cash",
+   "reason": "ترحيل بضاعة"
+  },
+  {
+   "type": "sale",
+   "ref": "S106",
+   "day": -44,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 1
+    },
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S107",
+   "day": -44,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "spk",
+     "qty": 1
+    },
+    {
+     "sku": "rtr",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S108",
+   "day": -44,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 1
+    }
+   ],
+   "pay": "okash"
+  },
+  {
+   "type": "sale",
+   "ref": "S109",
+   "day": -44,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "ccar",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S110",
+   "day": -44,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "pwb20",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S111",
+   "day": -44,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "scar",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S112",
+   "day": -44,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c1"
+  },
+  {
+   "type": "sale",
+   "ref": "S113",
+   "day": -44,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "wch",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c1"
+  },
+  {
+   "type": "sale",
+   "ref": "S114",
+   "day": -44,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 3
+    },
+    {
+     "sku": "kbd",
+     "qty": 1
+    },
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "payment",
+   "ref": "S8",
+   "day": -44,
+   "method": "cash",
+   "amount": 5000
+  },
+  {
+   "type": "payment",
+   "ref": "S68",
+   "day": -44,
+   "method": "bankak",
+   "amount": 5000
+  },
+  {
+   "type": "sale",
+   "ref": "S115",
+   "day": -43,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S116",
+   "day": -43,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 1
+    },
+    {
+     "sku": "mem32",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c6"
+  },
+  {
+   "type": "sale",
+   "ref": "S117",
+   "day": -43,
+   "hour": 12,
+   "lines": [
+    {
+     "sku": "earw",
+     "qty": 1
+    },
+    {
+     "sku": "chg25",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S118",
+   "day": -43,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "std",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c5"
+  },
+  {
+   "type": "sale",
+   "ref": "S119",
+   "day": -43,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "soft",
+     "qty": 1
+    },
+    {
+     "sku": "rtr",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S120",
+   "day": -43,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "sfy",
+     "qty": 1
+    },
+    {
+     "sku": "kbd",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S121",
+   "day": -43,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S122",
+   "day": -43,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "chg65",
+     "qty": 1
+    },
+    {
+     "sku": "wch",
+     "qty": 1
+    },
+    {
+     "sku": "bulb",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S123",
+   "day": -42,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S124",
+   "day": -42,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c8"
+  },
+  {
+   "type": "sale",
+   "ref": "S125",
+   "day": -42,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "csx",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S126",
+   "day": -42,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c9"
+  },
+  {
+   "type": "sale",
+   "ref": "S127",
+   "day": -42,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "ext",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S128",
+   "day": -41,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "wch",
+     "qty": 1
+    },
+    {
+     "sku": "hph",
+     "qty": 1
+    },
+    {
+     "sku": "fan",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S129",
+   "day": -41,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "fix",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S130",
+   "day": -41,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "pwb10",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c12"
+  },
+  {
+   "type": "sale",
+   "ref": "S131",
+   "day": -41,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "bulb",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S132",
+   "day": -41,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "pwb20",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c10"
+  },
+  {
+   "type": "sale",
+   "ref": "S133",
+   "day": -41,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 3
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S134",
+   "day": -41,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "pwb20",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S135",
+   "day": -41,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 3
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S136",
+   "day": -41,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "rtr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c12"
+  },
+  {
+   "type": "payment",
+   "ref": "S27",
+   "day": -41,
+   "method": "cash",
+   "amount": 63000
+  },
+  {
+   "type": "sale",
+   "ref": "S137",
+   "day": -40,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "scar",
+     "qty": 1
+    }
+   ],
+   "pay": "okash"
+  },
+  {
+   "type": "sale",
+   "ref": "S138",
+   "day": -40,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "fix",
+     "qty": 1
+    },
+    {
+     "sku": "csx",
+     "qty": 1
+    },
+    {
+     "sku": "ext",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S139",
+   "day": -40,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 1
+    },
+    {
+     "sku": "cbm",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "D1",
+   "day": -40,
+   "hour": 11,
+   "customer": "c4",
+   "pay": "credit",
+   "lines": [
+    {
+     "sku": "rtr",
+     "qty": 1
+    },
+    {
+     "sku": "pwb20",
+     "qty": 2
+    },
+    {
+     "sku": "chg25",
+     "qty": 2
+    }
+   ]
+  },
+  {
+   "type": "sale",
+   "ref": "S140",
+   "day": -40,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "pwb10",
+     "qty": 3
+    }
+   ],
+   "pay": "cash",
+   "customer": "c9"
+  },
+  {
+   "type": "sale",
+   "ref": "S141",
+   "day": -40,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "rtr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S142",
+   "day": -40,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "pwb10",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c2"
+  },
+  {
+   "type": "sale",
+   "ref": "S143",
+   "day": -40,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S144",
+   "day": -40,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "cbm",
+     "qty": 3
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S145",
+   "day": -40,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "sim",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S146",
+   "day": -39,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "ccar",
+     "qty": 1
+    },
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S147",
+   "day": -39,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "mse",
+     "qty": 1
+    },
+    {
+     "sku": "fix",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S148",
+   "day": -39,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "spk",
+     "qty": 3
+    }
+   ],
+   "pay": "credit",
+   "customer": "c8"
+  },
+  {
+   "type": "sale",
+   "ref": "S149",
+   "day": -39,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "mem64",
+     "qty": 1
+    },
+    {
+     "sku": "pen",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S150",
+   "day": -39,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "chg65",
+     "qty": 1
+    },
+    {
+     "sku": "fix",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "payment",
+   "ref": "S69",
+   "day": -39,
+   "method": "bankak",
+   "amount": 2000
+  },
+  {
+   "type": "purchase",
+   "ref": "P6",
+   "day": -38,
+   "supplier": "s4",
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 9
+    },
+    {
+     "sku": "chg65",
+     "qty": 2
+    },
+    {
+     "sku": "ccar",
+     "qty": 4
+    },
+    {
+     "sku": "pwb10",
+     "qty": 4
+    },
+    {
+     "sku": "bat",
+     "qty": 2
+    },
+    {
+     "sku": "ext",
+     "qty": 2
+    },
+    {
+     "sku": "bulb",
+     "qty": 4
+    },
+    {
+     "sku": "fan",
+     "qty": 3
+    }
+   ],
+   "pay": {
+    "amount": 351000,
+    "method": "bankak"
+   }
+  },
+  {
+   "type": "purchase",
+   "ref": "P7",
+   "day": -38,
+   "supplier": "s3",
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 14
+    },
+    {
+     "sku": "adp",
+     "qty": 1
+    },
+    {
+     "sku": "scr",
+     "qty": 14
+    },
+    {
+     "sku": "otg",
+     "qty": 2
+    },
+    {
+     "sku": "std",
+     "qty": 3
+    },
+    {
+     "sku": "scar",
+     "qty": 1
+    }
+   ],
+   "pay": {
+    "amount": 67200,
+    "method": "bankak"
+   }
+  },
+  {
+   "type": "purchase",
+   "ref": "P8",
+   "day": -38,
+   "supplier": "s2",
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 6
+    },
+    {
+     "sku": "cbm",
+     "qty": 4
+    },
+    {
+     "sku": "earw",
+     "qty": 4
+    },
+    {
+     "sku": "cse",
+     "qty": 12
+    },
+    {
+     "sku": "csx",
+     "qty": 2
+    },
+    {
+     "sku": "scr9",
+     "qty": 7
+    },
+    {
+     "sku": "sfy",
+     "qty": 2
+    },
+    {
+     "sku": "sim",
+     "qty": 2
+    },
+    {
+     "sku": "clth",
+     "qty": 4
+    }
+   ],
+   "pay": {
+    "amount": 87200,
+    "method": "bankak"
+   }
+  },
+  {
+   "type": "purchase",
+   "ref": "P9",
+   "day": -38,
+   "supplier": "s1",
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 5
+    },
+    {
+     "sku": "hph",
+     "qty": 2
+    },
+    {
+     "sku": "pwb20",
+     "qty": 4
+    },
+    {
+     "sku": "wch",
+     "qty": 2
+    },
+    {
+     "sku": "rtr",
+     "qty": 3
+    },
+    {
+     "sku": "spk",
+     "qty": 3
+    }
+   ],
+   "pay": {
+    "amount": 723600,
+    "method": "bankak"
+   }
+  },
+  {
+   "type": "purchase",
+   "ref": "P10",
+   "day": -38,
+   "supplier": "s5",
+   "lines": [
+    {
+     "sku": "mem32",
+     "qty": 4
+    },
+    {
+     "sku": "mem64",
+     "qty": 3
+    },
+    {
+     "sku": "usb32",
+     "qty": 2
+    },
+    {
+     "sku": "ring",
+     "qty": 1
+    },
+    {
+     "sku": "kbd",
+     "qty": 1
+    },
+    {
+     "sku": "mse",
+     "qty": 2
+    },
+    {
+     "sku": "bag",
+     "qty": 1
+    }
+   ],
+   "pay": {
+    "amount": 125500,
+    "method": "cash"
+   }
+  },
+  {
+   "type": "sale",
+   "ref": "S151",
+   "day": -38,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 1
+    },
+    {
+     "sku": "mem64",
+     "qty": 1
+    },
+    {
+     "sku": "mem32",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c13"
+  },
+  {
+   "type": "sale",
+   "ref": "S152",
+   "day": -38,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 3
+    },
+    {
+     "sku": "ccar",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S153",
+   "day": -38,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "mse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c14"
+  },
+  {
+   "type": "sale",
+   "ref": "S154",
+   "day": -38,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    },
+    {
+     "sku": "chg25",
+     "qty": 2
+    },
+    {
+     "sku": "std",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S155",
+   "day": -38,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c7"
+  },
+  {
+   "type": "payment",
+   "ref": "S89",
+   "day": -38,
+   "method": "cash",
+   "amount": 21000
+  },
+  {
+   "type": "sale",
+   "ref": "S156",
+   "day": -37,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "spk",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak",
+   "customer": "c1"
+  },
+  {
+   "type": "sale",
+   "ref": "S157",
+   "day": -37,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "spk",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c13"
+  },
+  {
+   "type": "sale",
+   "ref": "S158",
+   "day": -37,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S159",
+   "day": -37,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "earw",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c9"
+  },
+  {
+   "type": "sale",
+   "ref": "S160",
+   "day": -37,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "bag",
+     "qty": 1
+    },
+    {
+     "sku": "fix",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c5"
+  },
+  {
+   "type": "sale",
+   "ref": "S161",
+   "day": -36,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "sim",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S162",
+   "day": -36,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "rtr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S163",
+   "day": -36,
+   "hour": 12,
+   "lines": [
+    {
+     "sku": "csx",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c13"
+  },
+  {
+   "type": "sale",
+   "ref": "S164",
+   "day": -36,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S165",
+   "day": -36,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "fix",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S166",
+   "day": -36,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "spk",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c1"
+  },
+  {
+   "type": "sale",
+   "ref": "S167",
+   "day": -36,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S168",
+   "day": -35,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "otg",
+     "qty": 1
+    },
+    {
+     "sku": "pwb20",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S169",
+   "day": -35,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 1
+    },
+    {
+     "sku": "fan",
+     "qty": 1
+    },
+    {
+     "sku": "chg25",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c3"
+  },
+  {
+   "type": "sale",
+   "ref": "S170",
+   "day": -35,
+   "hour": 12,
+   "lines": [
+    {
+     "sku": "cbm",
+     "qty": 1
+    },
+    {
+     "sku": "std",
+     "qty": 1
+    }
+   ],
+   "pay": "okash"
+  },
+  {
+   "type": "sale",
+   "ref": "S171",
+   "day": -35,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "fix",
+     "qty": 1
+    }
+   ],
+   "pay": "okash"
+  },
+  {
+   "type": "sale",
+   "ref": "S172",
+   "day": -35,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "earw",
+     "qty": 2
+    }
+   ],
+   "pay": "cash",
+   "customer": "c2"
+  },
+  {
+   "type": "sale",
+   "ref": "S173",
+   "day": -35,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S174",
+   "day": -35,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "bat",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "expense",
+   "day": -35,
+   "amount": 25000,
+   "method": "bankak",
+   "reason": "رصيد نت واتصالات"
+  },
+  {
+   "type": "sale",
+   "ref": "S175",
+   "day": -34,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S176",
+   "day": -34,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "fan",
+     "qty": 1
+    },
+    {
+     "sku": "bulb",
+     "qty": 1
+    },
+    {
+     "sku": "mse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S177",
+   "day": -34,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "usb32",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c14"
+  },
+  {
+   "type": "sale",
+   "ref": "S178",
+   "day": -34,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "fix",
+     "qty": 1
+    },
+    {
+     "sku": "ear",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c6"
+  },
+  {
+   "type": "sale",
+   "ref": "S179",
+   "day": -34,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "bulb",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c6"
+  },
+  {
+   "type": "sale",
+   "ref": "S180",
+   "day": -34,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "fan",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S181",
+   "day": -34,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "otg",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S182",
+   "day": -34,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 2
+    },
+    {
+     "sku": "scr9",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c9"
+  },
+  {
+   "type": "sale",
+   "ref": "S183",
+   "day": -34,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 3
+    },
+    {
+     "sku": "mem32",
+     "qty": 1
+    },
+    {
+     "sku": "clth",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S184",
+   "day": -33,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "ccar",
+     "qty": 2
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S185",
+   "day": -33,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S186",
+   "day": -33,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "cbm",
+     "qty": 1
+    },
+    {
+     "sku": "mse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c9"
+  },
+  {
+   "type": "sale",
+   "ref": "S187",
+   "day": -33,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "bulb",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S188",
+   "day": -33,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S189",
+   "day": -33,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "cbm",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c8"
+  },
+  {
+   "type": "payment",
+   "ref": "D1",
+   "day": -33,
+   "method": "cash",
+   "amount": 112500
+  },
+  {
+   "type": "sale",
+   "ref": "S190",
+   "day": -32,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c6"
+  },
+  {
+   "type": "sale",
+   "ref": "S191",
+   "day": -32,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    },
+    {
+     "sku": "adp",
+     "qty": 2
+    }
+   ],
+   "pay": "fawry",
+   "customer": "c7"
+  },
+  {
+   "type": "sale",
+   "ref": "S192",
+   "day": -32,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "pwb10",
+     "qty": 1
+    },
+    {
+     "sku": "earw",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S193",
+   "day": -32,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "usb32",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S194",
+   "day": -32,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c8"
+  },
+  {
+   "type": "sale",
+   "ref": "S195",
+   "day": -31,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 1
+    },
+    {
+     "sku": "mem32",
+     "qty": 1
+    },
+    {
+     "sku": "rtr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S196",
+   "day": -31,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "sim",
+     "qty": 3
+    },
+    {
+     "sku": "chg25",
+     "qty": 1
+    },
+    {
+     "sku": "sfy",
+     "qty": 1
+    }
+   ],
+   "pay": "fawry",
+   "customer": "c12"
+  },
+  {
+   "type": "sale",
+   "ref": "S197",
+   "day": -31,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "otg",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S198",
+   "day": -31,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "earw",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S199",
+   "day": -31,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "chg65",
+     "qty": 1
+    },
+    {
+     "sku": "ear",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S200",
+   "day": -31,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "rtr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S201",
+   "day": -31,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S202",
+   "day": -31,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 3
+    },
+    {
+     "sku": "mem32",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c1"
+  },
+  {
+   "type": "sale",
+   "ref": "S203",
+   "day": -31,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 1
+    },
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "bulb",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "payment",
+   "ref": "S101",
+   "day": -31,
+   "method": "cash",
+   "amount": 1000
+  },
+  {
+   "type": "payment",
+   "ref": "S126",
+   "day": -31,
+   "method": "cash",
+   "amount": 21000
+  },
+  {
+   "type": "expense",
+   "day": -31,
+   "amount": 12000,
+   "method": "cash",
+   "reason": "ترحيل بضاعة"
+  },
+  {
+   "type": "sale",
+   "ref": "S204",
+   "day": -30,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "ext",
+     "qty": 1
+    },
+    {
+     "sku": "csx",
+     "qty": 1
+    },
+    {
+     "sku": "ear",
+     "qty": 3
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S205",
+   "day": -30,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "earw",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak",
+   "customer": "c2"
+  },
+  {
+   "type": "sale",
+   "ref": "S206",
+   "day": -30,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "std",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S207",
+   "day": -30,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "cbm",
+     "qty": 1
+    }
+   ],
+   "pay": "fawry",
+   "customer": "c6"
+  },
+  {
+   "type": "sale",
+   "ref": "S208",
+   "day": -30,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak",
+   "customer": "c4"
+  },
+  {
+   "type": "payment",
+   "ref": "S113",
+   "day": -30,
+   "method": "cash",
+   "amount": 63000
+  },
+  {
+   "type": "sale",
+   "ref": "S209",
+   "day": -29,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "clth",
+     "qty": 1
+    },
+    {
+     "sku": "chg25",
+     "qty": 1
+    },
+    {
+     "sku": "cbl2",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S210",
+   "day": -29,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 3
+    }
+   ],
+   "pay": "okash"
+  },
+  {
+   "type": "sale",
+   "ref": "S211",
+   "day": -29,
+   "hour": 12,
+   "lines": [
+    {
+     "sku": "csx",
+     "qty": 1
+    },
+    {
+     "sku": "std",
+     "qty": 3
+    },
+    {
+     "sku": "mem32",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S212",
+   "day": -29,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "cbm",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S213",
+   "day": -29,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    },
+    {
+     "sku": "bulb",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S214",
+   "day": -29,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    },
+    {
+     "sku": "mem32",
+     "qty": 1
+    },
+    {
+     "sku": "ring",
+     "qty": 2
+    }
+   ],
+   "pay": "fawry"
+  },
+  {
+   "type": "sale",
+   "ref": "S215",
+   "day": -29,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "fix",
+     "qty": 1
+    }
+   ],
+   "pay": "fawry"
+  },
+  {
+   "type": "sale",
+   "ref": "S216",
+   "day": -29,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "rtr",
+     "qty": 1
+    },
+    {
+     "sku": "scr9",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "payment",
+   "ref": "S157",
+   "day": -29,
+   "method": "bankak",
+   "amount": 22000
+  },
+  {
+   "type": "sale",
+   "ref": "S217",
+   "day": -28,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "usb32",
+     "qty": 2
+    }
+   ],
+   "pay": "cash",
+   "customer": "c14"
+  },
+  {
+   "type": "sale",
+   "ref": "S218",
+   "day": -28,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "sfy",
+     "qty": 1
+    },
+    {
+     "sku": "fix",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S219",
+   "day": -28,
+   "hour": 12,
+   "lines": [
+    {
+     "sku": "pwb20",
+     "qty": 3
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S220",
+   "day": -28,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "sfy",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S221",
+   "day": -28,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 1
+    }
+   ],
+   "pay": "fawry"
+  },
+  {
+   "type": "sale",
+   "ref": "S222",
+   "day": -28,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S223",
+   "day": -28,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "payment",
+   "ref": "S151",
+   "day": -28,
+   "method": "cash",
+   "amount": 43000
+  },
+  {
+   "type": "expense",
+   "day": -28,
+   "amount": 300000,
+   "method": "bankak",
+   "reason": "إيجار الدكان، الشهر ده"
+  },
+  {
+   "type": "sale",
+   "ref": "S224",
+   "day": -27,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 1
+    },
+    {
+     "sku": "csx",
+     "qty": 1
+    }
+   ],
+   "pay": "okash"
+  },
+  {
+   "type": "sale",
+   "ref": "S225",
+   "day": -27,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 3
+    },
+    {
+     "sku": "cbm",
+     "qty": 1
+    },
+    {
+     "sku": "scr9",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c3"
+  },
+  {
+   "type": "sale",
+   "ref": "S226",
+   "day": -27,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "fix",
+     "qty": 1
+    },
+    {
+     "sku": "chg25",
+     "qty": 1
+    },
+    {
+     "sku": "ccar",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S227",
+   "day": -27,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "chg65",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S228",
+   "day": -27,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 3
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S229",
+   "day": -26,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 1
+    },
+    {
+     "sku": "ccar",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c7"
+  },
+  {
+   "type": "sale",
+   "ref": "S230",
+   "day": -26,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "bat",
+     "qty": 2
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S231",
+   "day": -26,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "bulb",
+     "qty": 1
+    },
+    {
+     "sku": "chg25",
+     "qty": 1
+    },
+    {
+     "sku": "cbl2",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S232",
+   "day": -26,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "bat",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    },
+    {
+     "sku": "csx",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S233",
+   "day": -26,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "bag",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S234",
+   "day": -26,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c12"
+  },
+  {
+   "type": "sale",
+   "ref": "D2",
+   "day": -26,
+   "hour": 16,
+   "customer": "c4",
+   "pay": "credit",
+   "lines": [
+    {
+     "sku": "wch",
+     "qty": 1
+    },
+    {
+     "sku": "ear",
+     "qty": 1
+    },
+    {
+     "sku": "cbc1",
+     "qty": 3
+    }
+   ]
+  },
+  {
+   "type": "sale",
+   "ref": "S235",
+   "day": -26,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "bulb",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c12"
+  },
+  {
+   "type": "sale",
+   "ref": "S236",
+   "day": -26,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "fan",
+     "qty": 1
+    },
+    {
+     "sku": "mem32",
+     "qty": 3
+    }
+   ],
+   "pay": "credit",
+   "customer": "c11"
+  },
+  {
+   "type": "sale",
+   "ref": "S237",
+   "day": -26,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "payment",
+   "ref": "S148",
+   "day": -26,
+   "method": "cash",
+   "amount": 118800
+  },
+  {
+   "type": "sale",
+   "ref": "S238",
+   "day": -25,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c14"
+  },
+  {
+   "type": "sale",
+   "ref": "S239",
+   "day": -25,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "pwb10",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S240",
+   "day": -25,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 1
+    },
+    {
+     "sku": "bat",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S241",
+   "day": -25,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 1
+    },
+    {
+     "sku": "chg65",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S242",
+   "day": -25,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "soft",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c14"
+  },
+  {
+   "type": "sale",
+   "ref": "S243",
+   "day": -25,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "purchase",
+   "ref": "P11",
+   "day": -24,
+   "supplier": "s4",
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 9
+    },
+    {
+     "sku": "chg65",
+     "qty": 2
+    },
+    {
+     "sku": "ccar",
+     "qty": 4
+    },
+    {
+     "sku": "pwb10",
+     "qty": 3
+    },
+    {
+     "sku": "bat",
+     "qty": 2
+    },
+    {
+     "sku": "ext",
+     "qty": 2
+    },
+    {
+     "sku": "bulb",
+     "qty": 3
+    },
+    {
+     "sku": "fan",
+     "qty": 2
+    }
+   ],
+   "pay": {
+    "amount": 313000,
+    "method": "cash"
+   }
+  },
+  {
+   "type": "purchase",
+   "ref": "P12",
+   "day": -24,
+   "supplier": "s3",
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 14
+    },
+    {
+     "sku": "adp",
+     "qty": 1
+    },
+    {
+     "sku": "scr",
+     "qty": 14
+    },
+    {
+     "sku": "otg",
+     "qty": 2
+    },
+    {
+     "sku": "std",
+     "qty": 3
+    },
+    {
+     "sku": "scar",
+     "qty": 1
+    }
+   ],
+   "pay": {
+    "amount": 67200,
+    "method": "cash"
+   }
+  },
+  {
+   "type": "purchase",
+   "ref": "P13",
+   "day": -24,
+   "supplier": "s2",
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 6
+    },
+    {
+     "sku": "cbm",
+     "qty": 3
+    },
+    {
+     "sku": "earw",
+     "qty": 3
+    },
+    {
+     "sku": "cse",
+     "qty": 12
+    },
+    {
+     "sku": "csx",
+     "qty": 2
+    },
+    {
+     "sku": "scr9",
+     "qty": 7
+    },
+    {
+     "sku": "sfy",
+     "qty": 2
+    },
+    {
+     "sku": "sim",
+     "qty": 2
+    },
+    {
+     "sku": "clth",
+     "qty": 3
+    }
+   ],
+   "pay": {
+    "amount": 82900,
+    "method": "cash"
+   }
+  },
+  {
+   "type": "purchase",
+   "ref": "P14",
+   "day": -24,
+   "supplier": "s1",
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 5
+    },
+    {
+     "sku": "hph",
+     "qty": 2
+    },
+    {
+     "sku": "pwb20",
+     "qty": 3
+    },
+    {
+     "sku": "wch",
+     "qty": 2
+    },
+    {
+     "sku": "rtr",
+     "qty": 3
+    },
+    {
+     "sku": "spk",
+     "qty": 3
+    }
+   ],
+   "pay": {
+    "amount": 691200,
+    "method": "cash"
+   }
+  },
+  {
+   "type": "purchase",
+   "ref": "P15",
+   "day": -24,
+   "supplier": "s5",
+   "lines": [
+    {
+     "sku": "mem32",
+     "qty": 4
+    },
+    {
+     "sku": "mem64",
+     "qty": 3
+    },
+    {
+     "sku": "usb32",
+     "qty": 2
+    },
+    {
+     "sku": "kbd",
+     "qty": 1
+    },
+    {
+     "sku": "mse",
+     "qty": 2
+    }
+   ],
+   "pay": {
+    "amount": 93500,
+    "method": "bankak"
+   }
+  },
+  {
+   "type": "sale",
+   "ref": "S244",
+   "day": -24,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "fix",
+     "qty": 1
+    },
+    {
+     "sku": "chg25",
+     "qty": 1
+    },
+    {
+     "sku": "clth",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S245",
+   "day": -24,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "hph",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S246",
+   "day": -24,
+   "hour": 12,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c10"
+  },
+  {
+   "type": "sale",
+   "ref": "S247",
+   "day": -24,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "fix",
+     "qty": 1
+    },
+    {
+     "sku": "chg25",
+     "qty": 1
+    },
+    {
+     "sku": "otg",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c1"
+  },
+  {
+   "type": "sale",
+   "ref": "S248",
+   "day": -24,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "bulb",
+     "qty": 1
+    },
+    {
+     "sku": "chg25",
+     "qty": 1
+    },
+    {
+     "sku": "cbc1",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S249",
+   "day": -24,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "kbd",
+     "qty": 1
+    },
+    {
+     "sku": "cbc1",
+     "qty": 2
+    }
+   ],
+   "pay": "credit",
+   "customer": "c9"
+  },
+  {
+   "type": "sale",
+   "ref": "S250",
+   "day": -24,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "usb32",
+     "qty": 1
+    },
+    {
+     "sku": "rtr",
+     "qty": 1
+    },
+    {
+     "sku": "ccar",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak",
+   "customer": "c10"
+  },
+  {
+   "type": "sale",
+   "ref": "S251",
+   "day": -24,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 2
+    },
+    {
+     "sku": "chg25",
+     "qty": 1
+    },
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "fawry"
+  },
+  {
+   "type": "return",
+   "ref": "S234",
+   "day": -24,
+   "sku": "ear",
+   "qty": 1,
+   "method": "cash"
+  },
+  {
+   "type": "payment",
+   "ref": "S189",
+   "day": -24,
+   "method": "cash",
+   "amount": 2000
+  },
+  {
+   "type": "sale",
+   "ref": "S252",
+   "day": -23,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 3
+    }
+   ],
+   "pay": "bankak",
+   "customer": "c13"
+  },
+  {
+   "type": "sale",
+   "ref": "S253",
+   "day": -23,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "pwb10",
+     "qty": 1
+    }
+   ],
+   "pay": "fawry",
+   "customer": "c5"
+  },
+  {
+   "type": "sale",
+   "ref": "S254",
+   "day": -23,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "ccar",
+     "qty": 1
+    },
+    {
+     "sku": "pwb10",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak",
+   "customer": "c12"
+  },
+  {
+   "type": "sale",
+   "ref": "S255",
+   "day": -23,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 1
+    }
+   ],
+   "pay": "fawry"
+  },
+  {
+   "type": "sale",
+   "ref": "S256",
+   "day": -23,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "fix",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    },
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c14"
+  },
+  {
+   "type": "sale",
+   "ref": "S257",
+   "day": -22,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c8"
+  },
+  {
+   "type": "sale",
+   "ref": "S258",
+   "day": -22,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "usb32",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c5"
+  },
+  {
+   "type": "sale",
+   "ref": "S259",
+   "day": -22,
+   "hour": 12,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S260",
+   "day": -22,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "usb32",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c10"
+  },
+  {
+   "type": "sale",
+   "ref": "S261",
+   "day": -22,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S262",
+   "day": -22,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c10"
+  },
+  {
+   "type": "sale",
+   "ref": "S263",
+   "day": -22,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S264",
+   "day": -21,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S265",
+   "day": -21,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "sfy",
+     "qty": 3
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "W1",
+   "day": -21,
+   "hour": 12,
+   "customer": "c15",
+   "pay": "credit",
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1,
+     "unit": "carton"
+    },
+    {
+     "sku": "cse",
+     "qty": 10,
+     "wholesale": true
+    },
+    {
+     "sku": "scr",
+     "qty": 10,
+     "wholesale": true
+    }
+   ]
+  },
+  {
+   "type": "sale",
+   "ref": "S266",
+   "day": -21,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S267",
+   "day": -21,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "sim",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c11"
+  },
+  {
+   "type": "sale",
+   "ref": "S268",
+   "day": -21,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S269",
+   "day": -21,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "fix",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c3"
+  },
+  {
+   "type": "payment",
+   "ref": "S163",
+   "day": -21,
+   "method": "bankak",
+   "amount": 4000
+  },
+  {
+   "type": "sale",
+   "ref": "S270",
+   "day": -20,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 2
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S271",
+   "day": -20,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "ccar",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S272",
+   "day": -20,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S273",
+   "day": -20,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "mem64",
+     "qty": 1
+    },
+    {
+     "sku": "wch",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S274",
+   "day": -20,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "ring",
+     "qty": 2
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "payment",
+   "ref": "D1",
+   "day": -20,
+   "method": "bankak",
+   "amount": 112500
+  },
+  {
+   "type": "expense",
+   "day": -20,
+   "amount": 52000,
+   "method": "cash",
+   "reason": "فاتورة الكهرباء"
+  },
+  {
+   "type": "sale",
+   "ref": "S275",
+   "day": -19,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S276",
+   "day": -19,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "okash"
+  },
+  {
+   "type": "sale",
+   "ref": "S277",
+   "day": -19,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "mem64",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S278",
+   "day": -19,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "clth",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S279",
+   "day": -19,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "ccar",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S280",
+   "day": -19,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "mse",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak",
+   "customer": "c1"
+  },
+  {
+   "type": "sale",
+   "ref": "S281",
+   "day": -19,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "spk",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S282",
+   "day": -19,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 1
+    },
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "clth",
+     "qty": 1
+    }
+   ],
+   "pay": "fawry",
+   "customer": "c4"
+  },
+  {
+   "type": "sale",
+   "ref": "S283",
+   "day": -19,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 1
+    }
+   ],
+   "pay": "fawry"
+  },
+  {
+   "type": "payment",
+   "ref": "S257",
+   "day": -19,
+   "method": "bankak",
+   "amount": 4000
+  },
+  {
+   "type": "sale",
+   "ref": "S284",
+   "day": -18,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "pwb20",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S285",
+   "day": -18,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "soft",
+     "qty": 1
+    },
+    {
+     "sku": "pwb10",
+     "qty": 3
+    },
+    {
+     "sku": "fan",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c12"
+  },
+  {
+   "type": "sale",
+   "ref": "S286",
+   "day": -18,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c2"
+  },
+  {
+   "type": "sale",
+   "ref": "S287",
+   "day": -18,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "fan",
+     "qty": 1
+    },
+    {
+     "sku": "cbc1",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S288",
+   "day": -18,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "cbm",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S289",
+   "day": -18,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "clth",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c13"
+  },
+  {
+   "type": "sale",
+   "ref": "S290",
+   "day": -18,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "fan",
+     "qty": 1
+    },
+    {
+     "sku": "rtr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S291",
+   "day": -18,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S292",
+   "day": -18,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "pwb20",
+     "qty": 1
+    },
+    {
+     "sku": "fix",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c4"
+  },
+  {
+   "type": "sale",
+   "ref": "S293",
+   "day": -17,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "wch",
+     "qty": 1
+    },
+    {
+     "sku": "clth",
+     "qty": 3
+    }
+   ],
+   "pay": "credit",
+   "customer": "c9"
+  },
+  {
+   "type": "sale",
+   "ref": "S294",
+   "day": -17,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "fix",
+     "qty": 1
+    },
+    {
+     "sku": "fan",
+     "qty": 1
+    },
+    {
+     "sku": "spk",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S295",
+   "day": -17,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 1
+    },
+    {
+     "sku": "bag",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S296",
+   "day": -17,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S297",
+   "day": -17,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "adp",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S298",
+   "day": -17,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c8"
+  },
+  {
+   "type": "sale",
+   "ref": "S299",
+   "day": -17,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S300",
+   "day": -17,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S301",
+   "day": -17,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "usb32",
+     "qty": 3
+    },
+    {
+     "sku": "mem64",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak",
+   "customer": "c11"
+  },
+  {
+   "type": "sale",
+   "ref": "S302",
+   "day": -16,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "cbm",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c5"
+  },
+  {
+   "type": "sale",
+   "ref": "S303",
+   "day": -16,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 1
+    },
+    {
+     "sku": "bat",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c8"
+  },
+  {
+   "type": "sale",
+   "ref": "S304",
+   "day": -16,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 1
+    },
+    {
+     "sku": "chg25",
+     "qty": 2
+    },
+    {
+     "sku": "chg65",
+     "qty": 2
+    }
+   ],
+   "pay": "credit",
+   "customer": "c3"
+  },
+  {
+   "type": "sale",
+   "ref": "S305",
+   "day": -16,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 1
+    },
+    {
+     "sku": "hph",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c14"
+  },
+  {
+   "type": "sale",
+   "ref": "S306",
+   "day": -16,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "soft",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "payment",
+   "ref": "S246",
+   "day": -16,
+   "method": "cash",
+   "amount": 1500
+  },
+  {
+   "type": "sale",
+   "ref": "S307",
+   "day": -15,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 1
+    },
+    {
+     "sku": "earw",
+     "qty": 1
+    },
+    {
+     "sku": "rtr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S308",
+   "day": -15,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "pwb20",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S309",
+   "day": -15,
+   "hour": 12,
+   "lines": [
+    {
+     "sku": "earw",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S310",
+   "day": -15,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c9"
+  },
+  {
+   "type": "sale",
+   "ref": "S311",
+   "day": -15,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "otg",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c11"
+  },
+  {
+   "type": "sale",
+   "ref": "S312",
+   "day": -15,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "spk",
+     "qty": 2
+    },
+    {
+     "sku": "fix",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 2
+    }
+   ],
+   "pay": "okash"
+  },
+  {
+   "type": "sale",
+   "ref": "S313",
+   "day": -15,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 1
+    }
+   ],
+   "pay": "fawry",
+   "customer": "c10"
+  },
+  {
+   "type": "expense",
+   "day": -15,
+   "amount": 8500,
+   "method": "cash",
+   "reason": "فطور العمال"
+  },
+  {
+   "type": "sale",
+   "ref": "S314",
+   "day": -14,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "rtr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c1"
+  },
+  {
+   "type": "sale",
+   "ref": "S315",
+   "day": -14,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S316",
+   "day": -14,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "adp",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c6"
+  },
+  {
+   "type": "sale",
+   "ref": "S317",
+   "day": -14,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "fix",
+     "qty": 1
+    },
+    {
+     "sku": "ccar",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S318",
+   "day": -14,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 2
+    },
+    {
+     "sku": "bulb",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S319",
+   "day": -14,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S320",
+   "day": -14,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 1
+    },
+    {
+     "sku": "pwb10",
+     "qty": 3
+    }
+   ],
+   "pay": "cash",
+   "customer": "c14"
+  },
+  {
+   "type": "sale",
+   "ref": "S321",
+   "day": -14,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "chg65",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c6"
+  },
+  {
+   "type": "sale",
+   "ref": "S322",
+   "day": -14,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S323",
+   "day": -13,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "cbm",
+     "qty": 1
+    },
+    {
+     "sku": "soft",
+     "qty": 1
+    }
+   ],
+   "pay": "okash",
+   "customer": "c13"
+  },
+  {
+   "type": "sale",
+   "ref": "S324",
+   "day": -13,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c2"
+  },
+  {
+   "type": "sale",
+   "ref": "S325",
+   "day": -13,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c6"
+  },
+  {
+   "type": "sale",
+   "ref": "S326",
+   "day": -13,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "bulb",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    },
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S327",
+   "day": -13,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "std",
+     "qty": 1
+    },
+    {
+     "sku": "fix",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "payment",
+   "ref": "S238",
+   "day": -13,
+   "method": "bankak",
+   "amount": 2500
+  },
+  {
+   "type": "payment",
+   "ref": "S258",
+   "day": -13,
+   "method": "bankak",
+   "amount": 9500
+  },
+  {
+   "type": "sale",
+   "ref": "S328",
+   "day": -12,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "bulb",
+     "qty": 1
+    },
+    {
+     "sku": "pwb20",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak",
+   "customer": "c6"
+  },
+  {
+   "type": "sale",
+   "ref": "S329",
+   "day": -12,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "bat",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak",
+   "customer": "c9"
+  },
+  {
+   "type": "sale",
+   "ref": "S330",
+   "day": -12,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "cbm",
+     "qty": 3
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S331",
+   "day": -12,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "soft",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S332",
+   "day": -12,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "pwb20",
+     "qty": 1
+    },
+    {
+     "sku": "kbd",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c13"
+  },
+  {
+   "type": "payment",
+   "ref": "S267",
+   "day": -12,
+   "method": "cash",
+   "amount": 1000
+  },
+  {
+   "type": "payment",
+   "ref": "D2",
+   "day": -12,
+   "method": "cash",
+   "amount": 50000
+  },
+  {
+   "type": "purchase",
+   "ref": "P16",
+   "day": -11,
+   "supplier": "s4",
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 8
+    },
+    {
+     "sku": "chg65",
+     "qty": 1
+    },
+    {
+     "sku": "ccar",
+     "qty": 4
+    },
+    {
+     "sku": "pwb10",
+     "qty": 3
+    },
+    {
+     "sku": "bat",
+     "qty": 1
+    },
+    {
+     "sku": "ext",
+     "qty": 1
+    },
+    {
+     "sku": "bulb",
+     "qty": 3
+    },
+    {
+     "sku": "fan",
+     "qty": 2
+    }
+   ],
+   "pay": {
+    "amount": 259000,
+    "method": "cash"
+   }
+  },
+  {
+   "type": "purchase",
+   "ref": "P17",
+   "day": -11,
+   "supplier": "s3",
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 13
+    },
+    {
+     "sku": "adp",
+     "qty": 1
+    },
+    {
+     "sku": "scr",
+     "qty": 14
+    },
+    {
+     "sku": "otg",
+     "qty": 2
+    },
+    {
+     "sku": "std",
+     "qty": 3
+    },
+    {
+     "sku": "scar",
+     "qty": 1
+    }
+   ],
+   "pay": {
+    "amount": 64700,
+    "method": "bankak"
+   }
+  },
+  {
+   "type": "purchase",
+   "ref": "P18",
+   "day": -11,
+   "supplier": "s2",
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 5
+    },
+    {
+     "sku": "cbm",
+     "qty": 3
+    },
+    {
+     "sku": "earw",
+     "qty": 3
+    },
+    {
+     "sku": "cse",
+     "qty": 12
+    },
+    {
+     "sku": "csx",
+     "qty": 1
+    },
+    {
+     "sku": "scr9",
+     "qty": 7
+    },
+    {
+     "sku": "sfy",
+     "qty": 1
+    },
+    {
+     "sku": "sim",
+     "qty": 2
+    },
+    {
+     "sku": "clth",
+     "qty": 3
+    }
+   ],
+   "pay": {
+    "amount": 71400,
+    "method": "bankak"
+   }
+  },
+  {
+   "type": "purchase",
+   "ref": "P19",
+   "day": -11,
+   "supplier": "s1",
+   "lines": [
+    {
+     "sku": "ear",
+     "qty": 5
+    },
+    {
+     "sku": "hph",
+     "qty": 2
+    },
+    {
+     "sku": "pwb20",
+     "qty": 3
+    },
+    {
+     "sku": "wch",
+     "qty": 2
+    },
+    {
+     "sku": "rtr",
+     "qty": 2
+    },
+    {
+     "sku": "spk",
+     "qty": 2
+    }
+   ],
+   "pay": {
+    "amount": 297000,
+    "method": "bank"
+   }
+  },
+  {
+   "type": "purchase",
+   "ref": "P20",
+   "day": -11,
+   "supplier": "s5",
+   "lines": [
+    {
+     "sku": "mem32",
+     "qty": 3
+    },
+    {
+     "sku": "mem64",
+     "qty": 2
+    },
+    {
+     "sku": "usb32",
+     "qty": 1
+    },
+    {
+     "sku": "kbd",
+     "qty": 1
+    },
+    {
+     "sku": "mse",
+     "qty": 1
+    }
+   ],
+   "pay": {
+    "amount": 66000,
+    "method": "cash"
+   }
+  },
+  {
+   "type": "sale",
+   "ref": "S333",
+   "day": -11,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "wch",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c5"
+  },
+  {
+   "type": "sale",
+   "ref": "S334",
+   "day": -11,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 1
+    },
+    {
+     "sku": "ear",
+     "qty": 1
+    },
+    {
+     "sku": "scar",
+     "qty": 2
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S335",
+   "day": -11,
+   "hour": 12,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S336",
+   "day": -11,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    },
+    {
+     "sku": "otg",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c3"
+  },
+  {
+   "type": "sale",
+   "ref": "S337",
+   "day": -11,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c4"
+  },
+  {
+   "type": "sale",
+   "ref": "S338",
+   "day": -11,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S339",
+   "day": -11,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "csx",
+     "qty": 1
+    },
+    {
+     "sku": "scr9",
+     "qty": 3
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S340",
+   "day": -11,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "clth",
+     "qty": 3
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "payment",
+   "ref": "S229",
+   "day": -11,
+   "method": "cash",
+   "amount": 18000
+  },
+  {
+   "type": "payment",
+   "ref": "S311",
+   "day": -11,
+   "method": "bankak",
+   "amount": 3500
+  },
+  {
+   "type": "count",
+   "day": -10,
+   "counts": [
+    {
+     "sku": "cbl2",
+     "missing": 2
+    }
+   ]
+  },
+  {
+   "type": "sale",
+   "ref": "S341",
+   "day": -10,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "mem64",
+     "qty": 2
+    }
+   ],
+   "pay": "cash",
+   "customer": "c11"
+  },
+  {
+   "type": "sale",
+   "ref": "S342",
+   "day": -10,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "ccar",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S343",
+   "day": -10,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 2
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S344",
+   "day": -10,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "fan",
+     "qty": 1
+    }
+   ],
+   "pay": "okash"
+  },
+  {
+   "type": "sale",
+   "ref": "S345",
+   "day": -10,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c1"
+  },
+  {
+   "type": "payment",
+   "ref": "S293",
+   "day": -10,
+   "method": "cash",
+   "amount": 67500
+  },
+  {
+   "type": "sale",
+   "ref": "S346",
+   "day": -9,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "pwb20",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c10"
+  },
+  {
+   "type": "sale",
+   "ref": "S347",
+   "day": -9,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 3
+    },
+    {
+     "sku": "fix",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S348",
+   "day": -9,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "scar",
+     "qty": 3
+    },
+    {
+     "sku": "scr9",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c13"
+  },
+  {
+   "type": "sale",
+   "ref": "D3",
+   "day": -9,
+   "hour": 13,
+   "customer": "c4",
+   "pay": "credit",
+   "lines": [
+    {
+     "sku": "hph",
+     "qty": 1
+    },
+    {
+     "sku": "scr9",
+     "qty": 2
+    },
+    {
+     "sku": "cse",
+     "qty": 2
+    }
+   ]
+  },
+  {
+   "type": "sale",
+   "ref": "S349",
+   "day": -9,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "earw",
+     "qty": 1
+    },
+    {
+     "sku": "cbc1",
+     "qty": 1
+    },
+    {
+     "sku": "cbm",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c2"
+  },
+  {
+   "type": "sale",
+   "ref": "S350",
+   "day": -9,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S351",
+   "day": -9,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "rtr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c3"
+  },
+  {
+   "type": "sale",
+   "ref": "S352",
+   "day": -8,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "mem64",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c13"
+  },
+  {
+   "type": "sale",
+   "ref": "S353",
+   "day": -8,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 3
+    },
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S354",
+   "day": -8,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "rtr",
+     "qty": 1
+    },
+    {
+     "sku": "cbc1",
+     "qty": 1
+    },
+    {
+     "sku": "wch",
+     "qty": 2
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S355",
+   "day": -8,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "bulb",
+     "qty": 1
+    },
+    {
+     "sku": "cbl2",
+     "qty": 1
+    },
+    {
+     "sku": "scr",
+     "qty": 3
+    }
+   ],
+   "pay": "cash",
+   "customer": "c13"
+  },
+  {
+   "type": "sale",
+   "ref": "S356",
+   "day": -8,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "usb32",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S357",
+   "day": -8,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "earw",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S358",
+   "day": -7,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    },
+    {
+     "sku": "chg25",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S359",
+   "day": -7,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "kbd",
+     "qty": 1
+    },
+    {
+     "sku": "rpr",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S360",
+   "day": -7,
+   "hour": 12,
+   "lines": [
+    {
+     "sku": "fix",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S361",
+   "day": -7,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "cbm",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c8"
+  },
+  {
+   "type": "sale",
+   "ref": "S362",
+   "day": -7,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 3
+    },
+    {
+     "sku": "ccar",
+     "qty": 3
+    },
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S363",
+   "day": -7,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "soft",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c2"
+  },
+  {
+   "type": "sale",
+   "ref": "S364",
+   "day": -7,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "wch",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S365",
+   "day": -7,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "std",
+     "qty": 2
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S366",
+   "day": -6,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "mse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c13"
+  },
+  {
+   "type": "sale",
+   "ref": "S367",
+   "day": -6,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "mem32",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S368",
+   "day": -6,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "std",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S369",
+   "day": -6,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S370",
+   "day": -6,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 3
+    },
+    {
+     "sku": "bat",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S371",
+   "day": -6,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c8"
+  },
+  {
+   "type": "sale",
+   "ref": "S372",
+   "day": -6,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c5"
+  },
+  {
+   "type": "sale",
+   "ref": "S373",
+   "day": -6,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S374",
+   "day": -6,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 3
+    }
+   ],
+   "pay": "credit",
+   "customer": "c2"
+  },
+  {
+   "type": "expense",
+   "day": -6,
+   "amount": 15000,
+   "method": "cash",
+   "reason": "ترحيل بضاعة"
+  },
+  {
+   "type": "sale",
+   "ref": "S375",
+   "day": -5,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "sim",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c14"
+  },
+  {
+   "type": "sale",
+   "ref": "S376",
+   "day": -5,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "earw",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S377",
+   "day": -5,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S378",
+   "day": -5,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "earw",
+     "qty": 2
+    }
+   ],
+   "pay": "credit",
+   "customer": "c12"
+  },
+  {
+   "type": "sale",
+   "ref": "S379",
+   "day": -5,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "mse",
+     "qty": 1
+    },
+    {
+     "sku": "clth",
+     "qty": 1
+    }
+   ],
+   "pay": "cash",
+   "customer": "c13"
+  },
+  {
+   "type": "sale",
+   "ref": "S380",
+   "day": -5,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 3
+    },
+    {
+     "sku": "cbc1",
+     "qty": 3
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S381",
+   "day": -5,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "soft",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S382",
+   "day": -5,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "hph",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S383",
+   "day": -5,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "hph",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "payment",
+   "ref": "S286",
+   "day": -5,
+   "method": "cash",
+   "amount": 3000
+  },
+  {
+   "type": "expense",
+   "day": -5,
+   "amount": 25000,
+   "method": "bankak",
+   "reason": "رصيد نت واتصالات"
+  },
+  {
+   "type": "sale",
+   "ref": "S384",
+   "day": -4,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    },
+    {
+     "sku": "hph",
+     "qty": 1
+    }
+   ],
+   "pay": "fawry"
+  },
+  {
+   "type": "sale",
+   "ref": "S385",
+   "day": -4,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 3
+    },
+    {
+     "sku": "wch",
+     "qty": 1
+    },
+    {
+     "sku": "chg25",
+     "qty": 1
+    }
+   ],
+   "pay": "fawry",
+   "customer": "c12"
+  },
+  {
+   "type": "sale",
+   "ref": "S386",
+   "day": -4,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    },
+    {
+     "sku": "chg25",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S387",
+   "day": -4,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "chg25",
+     "qty": 2
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S388",
+   "day": -4,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "spk",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "payment",
+   "ref": "S352",
+   "day": -4,
+   "method": "cash",
+   "amount": 7500
+  },
+  {
+   "type": "payment",
+   "ref": "S363",
+   "day": -4,
+   "method": "cash",
+   "amount": 4000
+  },
+  {
+   "type": "sale",
+   "ref": "S389",
+   "day": -3,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "fix",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S390",
+   "day": -3,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "adp",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S391",
+   "day": -3,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S392",
+   "day": -3,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 1
+    },
+    {
+     "sku": "scr9",
+     "qty": 2
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S393",
+   "day": -3,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "scr9",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S394",
+   "day": -2,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "cbm",
+     "qty": 1
+    },
+    {
+     "sku": "sfy",
+     "qty": 1
+    },
+    {
+     "sku": "kbd",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S395",
+   "day": -2,
+   "hour": 10,
+   "lines": [
+    {
+     "sku": "cbl2",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c14"
+  },
+  {
+   "type": "sale",
+   "ref": "S396",
+   "day": -2,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "spk",
+     "qty": 2
+    },
+    {
+     "sku": "ext",
+     "qty": 2
+    },
+    {
+     "sku": "mem64",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S397",
+   "day": -2,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "mem64",
+     "qty": 2
+    }
+   ],
+   "pay": "cash",
+   "customer": "c5"
+  },
+  {
+   "type": "sale",
+   "ref": "S398",
+   "day": -2,
+   "hour": 14,
+   "lines": [
+    {
+     "sku": "ccar",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S399",
+   "day": -2,
+   "hour": 15,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S400",
+   "day": -2,
+   "hour": 17,
+   "lines": [
+    {
+     "sku": "pwb10",
+     "qty": 1
+    },
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S401",
+   "day": -2,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c8"
+  },
+  {
+   "type": "sale",
+   "ref": "S402",
+   "day": -2,
+   "hour": 19,
+   "lines": [
+    {
+     "sku": "pwb20",
+     "qty": 1
+    },
+    {
+     "sku": "clth",
+     "qty": 1
+    },
+    {
+     "sku": "spk",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "expense",
+   "day": -2,
+   "amount": 8500,
+   "method": "cash",
+   "reason": "فطور العمال"
+  },
+  {
+   "type": "sale",
+   "ref": "S403",
+   "day": -1,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S404",
+   "day": -1,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "pwb20",
+     "qty": 1
+    },
+    {
+     "sku": "fix",
+     "qty": 1
+    },
+    {
+     "sku": "cbl2",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S405",
+   "day": -1,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    },
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c3"
+  },
+  {
+   "type": "sale",
+   "ref": "S406",
+   "day": -1,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "bulb",
+     "qty": 1
+    }
+   ],
+   "pay": "fawry"
+  },
+  {
+   "type": "sale",
+   "ref": "S407",
+   "day": -1,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S408",
+   "day": 0,
+   "hour": 9,
+   "lines": [
+    {
+     "sku": "earw",
+     "qty": 1
+    },
+    {
+     "sku": "soft",
+     "qty": 1
+    }
+   ],
+   "pay": "credit",
+   "customer": "c3"
+  },
+  {
+   "type": "sale",
+   "ref": "S409",
+   "day": 0,
+   "hour": 11,
+   "lines": [
+    {
+     "sku": "cbc1",
+     "qty": 1
+    },
+    {
+     "sku": "cse",
+     "qty": 1
+    },
+    {
+     "sku": "cbl2",
+     "qty": 3
+    }
+   ],
+   "pay": "bankak"
+  },
+  {
+   "type": "sale",
+   "ref": "S410",
+   "day": 0,
+   "hour": 13,
+   "lines": [
+    {
+     "sku": "scr",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "sale",
+   "ref": "S411",
+   "day": 0,
+   "hour": 16,
+   "lines": [
+    {
+     "sku": "cse",
+     "qty": 2
+    },
+    {
+     "sku": "csx",
+     "qty": 1
+    }
+   ],
+   "pay": "fawry"
+  },
+  {
+   "type": "sale",
+   "ref": "S412",
+   "day": 0,
+   "hour": 18,
+   "lines": [
+    {
+     "sku": "mse",
+     "qty": 1
+    }
+   ],
+   "pay": "cash"
+  },
+  {
+   "type": "payment",
+   "ref": "S371",
+   "day": 0,
+   "method": "bankak",
+   "amount": 1500
+  },
+  {
+   "type": "payment",
+   "ref": "S372",
+   "day": 0,
+   "method": "cash",
+   "amount": 18000
+  },
+  {
+   "type": "payment",
+   "ref": "S374",
+   "day": 0,
+   "method": "bankak",
+   "amount": 4500
+  },
+  {
+   "type": "payment",
+   "ref": "S378",
+   "day": 0,
+   "method": "bankak",
+   "amount": 9000
+  },
+  {
+   "type": "payment",
+   "ref": "S395",
+   "day": 0,
+   "method": "cash",
+   "amount": 3500
+  },
+  {
+   "type": "payment",
+   "ref": "S405",
+   "day": 0,
+   "method": "bankak",
+   "amount": 4000
+  }
+ ],
+ "staff": [
+  {
+   "username": "cashier1",
+   "displayName": "الكاشير: يوسف",
+   "role": "salesperson",
+   "pin": "2580"
+  }
+ ]
+}

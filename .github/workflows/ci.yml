@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+    # Screenshot tooling branch: its own workflow tests what it needs.
+    branches-ignore: [tooling/site-screenshots]
   pull_request:
   workflow_dispatch:
 
