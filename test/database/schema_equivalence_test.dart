@@ -145,6 +145,47 @@ Future<Snapshot> workload(Database db) async {
   };
 }
 
+/// v67 (device sync, contract 2.3) is purely additive: bookkeeping tables,
+/// a `sync_id` column and unique index per synced table, dirty-marking
+/// triggers, and the per-device cash shift index. Removes exactly those
+/// (after checking they are there) so the reopened database still equals
+/// the v66 golden in everything else.
+Snapshot stripSyncV67(Snapshot s, Snapshot expected) {
+  expect(s['user_version'], 67);
+  expect(s.keys.where((k) => k.startsWith('trigger/trg_sync_')), isNotEmpty);
+  expect(s.containsKey('table/sync_dirty'), isTrue);
+  final out = <String, Object?>{};
+  for (final e in s.entries) {
+    final k = e.key;
+    if (RegExp(r'^(table|columns|fk)/sync_').hasMatch(k)) continue;
+    if (k.startsWith('keys/sqlite_autoindex_sync_')) continue;
+    if (RegExp(r'^(index|keys)/idx_sync_').hasMatch(k)) continue;
+    if (RegExp(r'^(index|keys)/idx_\w+_sync_id$').hasMatch(k)) continue;
+    if (k.startsWith('trigger/trg_sync_')) continue;
+    var v = e.value;
+    if (k.startsWith('columns/') && v is List) {
+      v = [
+        for (final c in v)
+          if ((c as List)[1] != 'sync_id') c,
+      ];
+    }
+    if (k.startsWith('table/') && v is String) {
+      // SQLite splices the added column in before the closing parenthesis
+      // or before the first table constraint.
+      expect(v.split(', sync_id TEXT').length, lessThanOrEqualTo(2));
+      v = v.replaceFirst(', sync_id TEXT', '');
+    }
+    if (k == 'index/idx_cash_shifts_one_open') {
+      expect(v as String, contains('origin_device_id'));
+      v = expected[k];
+    }
+    if (k == 'keys/idx_cash_shifts_one_open') v = expected[k];
+    out[k] = v;
+  }
+  out['user_version'] = 66;
+  return out;
+}
+
 void compare(Snapshot actual, Snapshot expected, String phase) {
   expect(actual.keys, unorderedEquals(expected.keys), reason: phase);
   for (final key in expected.keys) {
@@ -341,7 +382,12 @@ void main() {
         await db.close();
         final reopened = await h.database;
         expect(reopened.path, path);
-        final again = await snapshot(reopened);
+        final expectedNow = <String, Object?>{
+          ...golden['fresh'] as Snapshot,
+          if (version != 0) ...golden['upgrades'] as Snapshot,
+          if (version != 0) ...golden['$version'] as Snapshot,
+        };
+        final again = stripSyncV67(await snapshot(reopened), expectedNow);
         await retained(reopened);
         final outcomes = await workload(reopened);
         if (version == 0) {

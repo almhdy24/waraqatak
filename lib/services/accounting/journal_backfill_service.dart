@@ -225,99 +225,15 @@ class JournalBackfillService {
         final batch = derivedEntries.sublist(cursor, end);
 
         await db.transaction((txn) async {
-          var seq = cursor + 1;
-          for (final e in batch) {
-            if (e.lines.isEmpty) {
-              seq++;
-              continue; // skip zero-line uncosted placeholders
-            }
-
-            final lines = <JournalLineDraft>[];
-            var totalDebit = 0;
-            var totalCredit = 0;
-
-            for (final l in e.lines) {
-              final drMinor = MoneyUtils.toMinorUnits(l.debit, decimalDigits);
-              final crMinor = MoneyUtils.toMinorUnits(l.credit, decimalDigits);
-              totalDebit += drMinor;
-              totalCredit += crMinor;
-              lines.add(
-                JournalLineDraft(
-                  accountCode: l.account.code,
-                  debitMinor: drMinor,
-                  creditMinor: crMinor,
-                  contactId: l.contactId,
-                ),
-              );
-            }
-
-            // S1-12: converting double amounts to integer minor units can leave
-            // a sub-unit imbalance. Never hide it inside a business line:
-            // book it on the dedicated rounding account (5900) and record it.
-            final diff = totalDebit - totalCredit;
-            if (diff != 0) {
-              lines.add(
-                JournalLineDraft(
-                  accountCode: Accounts.roundingDifference.code,
-                  debitMinor: diff < 0 ? -diff : 0,
-                  creditMinor: diff > 0 ? diff : 0,
-                ),
-              );
-              roundingEntries++;
-              roundingNetMinor += diff;
-            }
-
-            final sourceType = _mapSourceType(e.source);
-            // S3-R2: a rebuilt manual/closing reversal keeps its link to the
-            // (already rebuilt, same date, lower id) original entry.
-            final isManual = sourceType == 'manual' || sourceType == 'closing';
-            int? reversesEntryId;
-            if (isManual && e.sourceId != null) {
-              final m = await txn.query(
-                'manual_journal_entries',
-                columns: ['reverses_manual_id'],
-                where: 'id = ?',
-                whereArgs: [e.sourceId],
-                limit: 1,
-              );
-              final orig = (m.firstOrNull?['reverses_manual_id'] as num?)
-                  ?.toInt();
-              if (orig != null) {
-                reversesEntryId = await ManualJournalService.journalEntryIdOf(
-                  txn,
-                  orig,
-                );
-              }
-            }
-            final draft = JournalEntryDraft(
-              entryNo: 'JE-BACKFILL-$seq',
-              effectiveDate: e.date,
-              postedAt: DateTime.now(),
-              sourceType: sourceType,
-              sourceId: e.sourceId ?? e.documentId,
-              origin: 'legacy_backfill',
-              settlementKind: sourceType == 'payment' ? 'upfront' : null,
-              memo: e.reference,
-              reversesEntryId: reversesEntryId,
-              lines: lines,
-            );
-            seq++;
-
-            final newId = await JournalWriter.write(
-              txn,
-              draft,
-              lockDateOverride: e.date,
-            );
-            if (isManual && e.sourceId != null) {
-              await txn.update(
-                'manual_journal_entries',
-                {'journal_entry_id': newId},
-                where: 'id = ?',
-                whereArgs: [e.sourceId],
-              );
-            }
-            backfilledCount++;
-          }
+          final written = await _writeEntries(
+            txn,
+            batch,
+            cursor + 1,
+            decimalDigits,
+          );
+          backfilledCount += written.$1;
+          roundingEntries += written.$2;
+          roundingNetMinor += written.$3;
 
           // Atomically commit checkpoint cursor with the batch
           await DatabaseHelper.instance.setSetting(
@@ -376,6 +292,138 @@ class JournalBackfillService {
       }
       rethrow;
     }
+  }
+
+  /// Writes derived journal [entries] (numbered from [firstSeq]) through
+  /// [txn]. Shared by the checkpointed backfill and the in-transaction
+  /// rebuild of sync apply. Returns (written, rounding entries, rounding
+  /// net minor units).
+  static Future<(int, int, int)> _writeEntries(
+    DatabaseExecutor txn,
+    List<JournalEntry> entries,
+    int firstSeq,
+    int decimalDigits,
+  ) async {
+    var seq = firstSeq;
+    var backfilledCount = 0;
+    var roundingEntries = 0;
+    var roundingNetMinor = 0;
+    for (final e in entries) {
+      if (e.lines.isEmpty) {
+        seq++;
+        continue; // skip zero-line uncosted placeholders
+      }
+
+      final lines = <JournalLineDraft>[];
+      var totalDebit = 0;
+      var totalCredit = 0;
+
+      for (final l in e.lines) {
+        final drMinor = MoneyUtils.toMinorUnits(l.debit, decimalDigits);
+        final crMinor = MoneyUtils.toMinorUnits(l.credit, decimalDigits);
+        totalDebit += drMinor;
+        totalCredit += crMinor;
+        lines.add(
+          JournalLineDraft(
+            accountCode: l.account.code,
+            debitMinor: drMinor,
+            creditMinor: crMinor,
+            contactId: l.contactId,
+          ),
+        );
+      }
+
+      // S1-12: converting double amounts to integer minor units can leave
+      // a sub-unit imbalance. Never hide it inside a business line:
+      // book it on the dedicated rounding account (5900) and record it.
+      final diff = totalDebit - totalCredit;
+      if (diff != 0) {
+        lines.add(
+          JournalLineDraft(
+            accountCode: Accounts.roundingDifference.code,
+            debitMinor: diff < 0 ? -diff : 0,
+            creditMinor: diff > 0 ? diff : 0,
+          ),
+        );
+        roundingEntries++;
+        roundingNetMinor += diff;
+      }
+
+      final sourceType = _mapSourceType(e.source);
+      // S3-R2: a rebuilt manual/closing reversal keeps its link to the
+      // (already rebuilt, same date, lower id) original entry.
+      final isManual = sourceType == 'manual' || sourceType == 'closing';
+      int? reversesEntryId;
+      if (isManual && e.sourceId != null) {
+        final m = await txn.query(
+          'manual_journal_entries',
+          columns: ['reverses_manual_id'],
+          where: 'id = ?',
+          whereArgs: [e.sourceId],
+          limit: 1,
+        );
+        final orig = (m.firstOrNull?['reverses_manual_id'] as num?)
+            ?.toInt();
+        if (orig != null) {
+          reversesEntryId = await ManualJournalService.journalEntryIdOf(
+            txn,
+            orig,
+          );
+        }
+      }
+      final draft = JournalEntryDraft(
+        entryNo: 'JE-BACKFILL-$seq',
+        effectiveDate: e.date,
+        postedAt: DateTime.now(),
+        sourceType: sourceType,
+        sourceId: e.sourceId ?? e.documentId,
+        origin: 'legacy_backfill',
+        settlementKind: sourceType == 'payment' ? 'upfront' : null,
+        memo: e.reference,
+        reversesEntryId: reversesEntryId,
+        lines: lines,
+      );
+      seq++;
+
+      final newId = await JournalWriter.write(
+        txn,
+        draft,
+        lockDateOverride: e.date,
+      );
+      if (isManual && e.sourceId != null) {
+        await txn.update(
+          'manual_journal_entries',
+          {'journal_entry_id': newId},
+          where: 'id = ?',
+          whereArgs: [e.sourceId],
+        );
+      }
+      backfilledCount++;
+    }
+    return (backfilledCount, roundingEntries, roundingNetMinor);
+  }
+
+  /// Rebuilds the persisted journal from the source tables inside the
+  /// caller's transaction and checks parity (INV-18). Used after every
+  /// applied sync page (contract 1.4, 5.7.6); does nothing while the
+  /// journal has not been backfilled yet. Throws on a parity mismatch, so
+  /// the caller's transaction rolls back.
+  static Future<int> rebuildInTransaction(DatabaseExecutor txn) async {
+    if (!await isBackfillCompleted(txn: txn)) return 0;
+    await txn.delete('journal_lines');
+    await txn.delete('journal_entries');
+    final bRows = await txn.query('businesses', limit: 1);
+    final business = bRows.isNotEmpty ? Business.fromMap(bRows.first) : null;
+    final baseCurrency = business?.currencyCode ?? 'SDG';
+    final decimalDigits = Currency.decimalDigitsForCode(baseCurrency);
+    final book = await LedgerService.buildDerived(
+      currencyCode: baseCurrency,
+      executor: txn,
+    );
+    await DatabaseHelper.ensureRoundingDifferenceAccount(txn);
+    final r = await _writeEntries(txn, book.entries, 1, decimalDigits);
+    await verifyParity(executor: txn, currencyCode: baseCurrency);
+    return r.$1;
   }
 
   /// Executes a full, clean journal rebuild:

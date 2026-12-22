@@ -203,6 +203,7 @@ static Future < void > replaceDefaultPaymentMethods ( DatabaseExecutor db )
 static Future < void > runPostOpenMigrations ( DatabaseExecutor db )
 static Future < void > seedAccounts ( DatabaseExecutor db )
 static Future < void > seedDefaultSettings ( DatabaseExecutor db )
+static String ? documentSeries
 static String ? normalizeReference ( String ? value )
 static String notOpeningSql ( [ String alias = '' ] )
 static const List < Map < String , Object > > fixedAssetAccountSeeds = [ { 'code' : '1500' , 'name_ar' : 'الأصول الثابتة' , 'name_en' : 'Fixed assets' , 'type' : 'asset' , 'normal_side' : 'debit' } , { 'code' : '1590' , 'name_ar' : 'مجمع الإهلاك' , 'name_en' : 'Accumulated depreciation' , 'type' : 'asset' , 'normal_side' : 'credit' } , { 'code' : '6300' , 'name_ar' : 'مصروف الإهلاك' , 'name_en' : 'Depreciation expense' , 'type' : 'expense' , 'normal_side' : 'debit' } ]
@@ -217,7 +218,7 @@ static const String returnsInReportsSetting = 'returns_in_reports_enabled'
 static const String stocktakeApprovalSetting = 'stocktake_approval_required'
 static const String stocktakeSelfApprovalSetting = 'stocktake_self_approval'
 static const String warehousesEnabledSetting = 'warehouses_enabled'
-static const int dbVersion = 66
+static const int dbVersion = 67
 static const int defaultWarehouseId = 1
 static const int maxPendingDiagnosticReports = 50
 static final DatabaseHelper instance = DatabaseHelper . _privateConstructor ( )

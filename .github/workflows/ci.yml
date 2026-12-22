@@ -61,7 +61,152 @@ jobs:
           fi
 
       - name: Test
-        run: flutter test --reporter expanded
+        # test/sync runs in its own job below (device sync).
+        run: |
+          set -o pipefail
+          dirs=$(ls -d test/*/ | grep -v '^test/sync/$')
+          files=$(ls test/*_test.dart 2>/dev/null || true)
+          flutter test --reporter expanded $dirs $files
+
+  sync:
+    name: Device sync tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.9'
+          channel: stable
+          cache: true
+
+      - name: Install native SQLite
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Vendored package is untouched (tools/sync-package.sh v1.0.0-rc.2)
+        run: |
+          grep -q '^Tag: v1.0.0-rc.2$' packages/waraqatak_sync/VENDORED_FROM.txt
+          grep -q '^Commit: 470f0ca12d629cd7b5c64ba97ab96be837c06ea4$' packages/waraqatak_sync/VENDORED_FROM.txt
+
+      - name: Conformance, migration, parity, LAN loopback, security, screens
+        # Never reaches a production endpoint: relay tests use the vendored
+        # reference mailbox in-process and the LAN tests bind loopback only.
+        run: |
+          set -o pipefail
+          files=$(ls test/sync/*_test.dart | grep -v 'android_migration_large_test.dart')
+          flutter test --reporter expanded --concurrency=2 --timeout 10m $files 2>&1 | tee sync_test.log
+          if grep -E "~[1-9]|were skipped" sync_test.log; then
+            echo "ERROR: skipped sync tests"; exit 1
+          fi
+
+      - name: Interop fixtures (written for the other app to replay)
+        run: INTEROP_WRITE=1 flutter test --reporter expanded test/sync/interop_fixture_test.dart
+
+      - name: Upload interop fixtures
+        uses: actions/upload-artifact@v4
+        with:
+          name: interop-fixtures
+          path: docs/interop-fixtures
+          if-no-files-found: error
+
+      - name: Upload sync reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sync-reports
+          path: build/sync-reports
+          if-no-files-found: ignore
+
+  sync-large:
+    name: Migration timing (100,000 documents)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.9'
+          channel: stable
+          cache: true
+
+      - name: Install native SQLite
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Large migration
+        run: flutter test --reporter expanded --timeout 30m test/sync/android_migration_large_test.dart
+
+      - name: Timings
+        if: always()
+        run: cat build/sync-reports/*.txt || true
+
+      - name: Upload timing report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sync-large-reports
+          path: build/sync-reports
+          if-no-files-found: ignore
+
+  release-build:
+    name: Release build (R8) and shrink check
+    # The production release shape (minified, shrunk) on every push. Signed
+    # with the debug key and never uploaded anywhere: release.yml stays the
+    # only Play path.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.9'
+          channel: stable
+          cache: true
+
+      - name: Install NDK 29
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;29.0.14206865"
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release App Bundle and APK
+        env:
+          ALLOW_DEBUG_SIGNING: 'true'
+        run: |
+          flutter build appbundle --release
+          flutter build apk --release
+
+      - name: Plugins and sync channel survive shrinking
+        run: bash tool/check_release_shrink.sh
+
+      - name: Manifest permissions
+        run: bash tool/check_release_shrink.sh --permissions
 
   build-apk:
     name: Build Release APKs

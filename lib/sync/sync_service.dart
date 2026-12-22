@@ -1,0 +1,1231 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
+import 'package:http/http.dart' as http;
+import 'package:sqflite/sqflite.dart';
+import 'package:waraqatak_sync/waraqatak_sync.dart';
+
+import '../core/constants/cloud_config.dart';
+import '../database/database_helper.dart';
+import '../services/app_ops_service.dart';
+import '../services/backup_encryption_service.dart';
+import '../services/backup_service.dart';
+import '../services/cloud/cloud_clients.dart';
+import '../services/license_service.dart';
+import 'lan_discovery.dart';
+import 'sqlite_sync_store.dart';
+import 'sync_derived.dart';
+import 'sync_crypto.dart';
+import 'sync_gate.dart';
+import 'sync_schema.dart';
+import 'sync_sealer.dart';
+import 'sync_secrets.dart';
+import 'sync_founding.dart';
+
+/// How this phone currently reaches the group (status chip, contract 12).
+enum SyncLink { off, local, internet, offline, paused, syncing, attention }
+
+@immutable
+class SyncStatus {
+  const SyncStatus({
+    this.linked = false,
+    this.block = SyncBlock.ownerOff,
+    this.link = SyncLink.off,
+    this.lastSync,
+    this.error,
+    this.firstSync = false,
+    this.progress,
+    this.conflicts = 0,
+    this.admin = false,
+    this.needsSnapshot = false,
+  });
+
+  final bool linked;
+  final SyncBlock block;
+  final SyncLink link;
+  final DateTime? lastSync;
+
+  /// Last error code (contract 8.6 codes plus client codes), or null.
+  final String? error;
+
+  /// The first full sync (founding or joining) is running.
+  final bool firstSync;
+
+  /// 0..1 while a long step runs.
+  final double? progress;
+  final int conflicts;
+  final bool admin;
+  final bool needsSnapshot;
+
+  SyncStatus copyWith({
+    bool? linked,
+    SyncBlock? block,
+    SyncLink? link,
+    DateTime? lastSync,
+    String? error,
+    bool clearError = false,
+    bool? firstSync,
+    double? progress,
+    bool clearProgress = false,
+    int? conflicts,
+    bool? admin,
+    bool? needsSnapshot,
+  }) => SyncStatus(
+    linked: linked ?? this.linked,
+    block: block ?? this.block,
+    link: link ?? this.link,
+    lastSync: lastSync ?? this.lastSync,
+    error: clearError ? null : (error ?? this.error),
+    firstSync: firstSync ?? this.firstSync,
+    progress: clearProgress ? null : (progress ?? this.progress),
+    conflicts: conflicts ?? this.conflicts,
+    admin: admin ?? this.admin,
+    needsSnapshot: needsSnapshot ?? this.needsSnapshot,
+  );
+}
+
+/// A device of the group, for the devices screen.
+class SyncDevice {
+  const SyncDevice({
+    required this.id,
+    required this.name,
+    required this.platform,
+    required this.admin,
+    required this.revoked,
+    required this.me,
+  });
+  final String id;
+  final String name;
+  final String platform;
+  final bool admin;
+  final bool revoked;
+  final bool me;
+}
+
+/// A request to link that arrived for the QR on screen.
+class LinkRequest {
+  const LinkRequest(this.id, this.name, this.platform, this.code);
+  final String id;
+  final String name;
+  final String platform;
+  final String code;
+}
+
+enum InviteState { waiting, request, approved, expired, rejected, failed }
+
+/// The QR currently shown on this PC (inviter side, contract 6.5).
+class LinkInvite extends ChangeNotifier {
+  LinkInvite._(this.invite, this.rendezvous, this.text);
+
+  final PairingInvite invite;
+  final String rendezvous;
+
+  /// `WQS1…` QR text.
+  final String text;
+  PendingJoin? _pending;
+  Uint8List? _answer;
+  InviteState state = InviteState.waiting;
+  String? error;
+  Timer? _poll;
+
+  DateTime get expiresAt =>
+      DateTime.fromMillisecondsSinceEpoch(invite.qr.expiresAtSec * 1000);
+
+  LinkRequest? get request => _pending == null
+      ? null
+      : LinkRequest(
+          _pending!.request.deviceId,
+          _pending!.request.name,
+          _pending!.request.platform,
+          _pending!.code,
+        );
+
+  void _set(InviteState s, [String? err]) {
+    state = s;
+    error = err;
+    notifyListeners();
+  }
+
+  void _close() {
+    _poll?.cancel();
+    _poll = null;
+  }
+}
+
+enum JoinState { sending, waiting, confirm, joining, done, failed }
+
+/// This PC joining a group shown on a phone (first run "import from
+/// phone"). The phone is the inviter; the PC cannot scan, so the owner
+/// pastes the link text the phone shows under its QR.
+class JoinAttempt extends ChangeNotifier {
+  JoinAttempt._(this.qr);
+  final QrPayload qr;
+  JoinState state = JoinState.sending;
+  String? error;
+  String? code;
+  List<GroupKey>? _keys;
+  Uint8List? _inviterSign;
+  Timer? _poll;
+
+  void _set(JoinState s, [String? err]) {
+    state = s;
+    error = err;
+    notifyListeners();
+  }
+}
+
+/// Orchestrates device sync on this phone: engine, sealing, LAN client
+/// sessions with the PC, relay sessions, pairing, unlinking, restore hook
+/// and safety backups. Phones never listen on the network (contract 7.1)
+/// and sync only while the app is in the foreground (no background work).
+class SyncService with WidgetsBindingObserver {
+  SyncService._();
+  static final SyncService instance = SyncService._();
+
+  final ValueNotifier<SyncStatus> status = ValueNotifier(const SyncStatus());
+
+  /// Bumped after changes from other devices were applied (screens reload).
+  final ValueNotifier<int> dataRevision = ValueNotifier(0);
+
+  SyncEngine? _engine;
+  SqliteSyncStore? _store;
+  SyncSealer? _sealer;
+  LinkInvite? _invite;
+  SyncNet _net = SyncNet.instance;
+  bool _foreground = true;
+  bool? _licenceActive;
+  DateTime? _licenceCheckedAt;
+  Timer? _timer;
+  Timer? _sealDebounce;
+  bool _session = false;
+  bool _initialized = false;
+  DateTime? _lanSeen;
+  DateTime? _relayOk;
+  SyncSecrets _secrets = const SecureSyncSecrets();
+  http.Client Function() _http = http.Client.new;
+  Database? _dbOverride;
+
+  /// LAN port (contract 7.1).
+  static const int port = lanDefaultPort;
+  static const platform = 'android';
+
+  /// Tests only: another database, in-memory secrets, HTTP client, native
+  /// network helpers and licence state.
+  @visibleForTesting
+  void debugConfigure({
+    Database? db,
+    SyncSecrets? secrets,
+    http.Client Function()? client,
+    SyncNet? net,
+    bool? licenceActive,
+  }) {
+    _dbOverride = db;
+    if (secrets != null) _secrets = secrets;
+    if (client != null) _http = client;
+    if (net != null) _net = net;
+    if (licenceActive != null) {
+      _licenceActive = licenceActive;
+      _licenceCheckedAt = DateTime.now().add(const Duration(days: 3650));
+    }
+  }
+
+  @visibleForTesting
+  Future<void> debugReset() async {
+    await idle();
+    await _stopRunning();
+    _engine = null;
+    _store = null;
+    _sealer = null;
+    _invite = null;
+    _initialized = false;
+    debugRelayAvailable = null;
+    debugLicenceConfirmedAt = null;
+    status.value = const SyncStatus();
+  }
+
+  /// Tests only: a pairing request as the relay slot would deliver it.
+  @visibleForTesting
+  Future<void> debugPairRequest(String rendezvous, Uint8List request) async {
+    final inv = _invite;
+    if (inv == null || inv.rendezvous != rendezvous || inv.state != InviteState.waiting) {
+      throw const SyncException(SyncErrorCodes.pairingRejected);
+    }
+    await _handleRequest(inv, request);
+  }
+
+  /// Tests only: the QR currently shown.
+  @visibleForTesting
+  LinkInvite? get debugInvite => _invite;
+
+  Future<void> _bg = Future.value();
+
+  /// Sessions started in the background are remembered so leaving or a
+  /// reset waits for them instead of pulling the database away.
+  void _background(Future<void> f) {
+    _bg = Future.wait([_bg, f.catchError((Object _) {})]);
+  }
+
+  /// Completes when background sessions have finished.
+  Future<void> idle() => _bg;
+
+  SyncEngine? get engine => _engine;
+  bool get isLinked => _engine?.isMember ?? false;
+
+  /// Admin devices write fixed assets and bank reconciliation (5.6).
+  bool get canWriteAdminOnly => !isLinked || status.value.admin;
+
+  Future<Database> _db() async => _dbOverride ?? DatabaseHelper.instance.database;
+
+  // ================================================================ state
+
+  static const _kEnabled = 'app_enabled';
+  static const _kPaused = 'app_paused';
+  static const _kLastSync = 'app_last_sync';
+  static const _kRelayGroup = 'app_relay_group';
+  static const _kRelayDevices = 'app_relay_devices';
+  static const _kPendingRevoke = 'app_pending_revoke';
+  static const _kUpload = 'app_upload_snapshot';
+  static const _kSafety = 'app_safety_backup';
+  static const _kPcAddress = 'app_pc_address';
+  static const _kPcCandidates = 'app_pc_candidates';
+  static const _kLicenceOk = 'app_licence_ok';
+  static const _kMobileData = 'app_mobile_data';
+
+  Future<String?> _get(String key) async {
+    final db = await _db();
+    final r = await db.rawQuery('SELECT value FROM sync_state WHERE key = ?', [key]);
+    return r.isEmpty ? null : r.first['value'] as String?;
+  }
+
+  Future<void> _put(String key, String? value) async {
+    final db = await _db();
+    if (value == null) {
+      await db.delete('sync_state', where: 'key = ?', whereArgs: [key]);
+    } else {
+      await db.rawInsert(
+        'INSERT OR REPLACE INTO sync_state (key, value) VALUES (?, ?)',
+        [key, value],
+      );
+    }
+  }
+
+  /// Path of the newest safety backup made for sync (rollback).
+  Future<String?> safetyBackupPath() => _get(_kSafety);
+
+  // ============================================================ lifecycle
+
+  /// Called once after the database opened. Does nothing until the owner
+  /// has linked this phone (sync is off by default, contract 11).
+  Future<void> init() async {
+    if (_initialized) return;
+    _initialized = true;
+    try {
+      WidgetsBinding.instance.addObserver(this);
+    } on Object {
+      // No binding (pure Dart tests): foreground assumed.
+    }
+    if (!kIsWeb && Platform.isAndroid) {
+      // Platform crypto checked against the contract vectors; large batch
+      // and snapshot encryption off the UI isolate.
+      await SyncCrypto.install();
+    }
+    BackupService.beforeRestoreHook = onBeforeRestore;
+    BackupService.afterRestoreHook = onAfterRestore;
+    AppOpsService.instance.configRevision.addListener(_onConfig);
+    final db = await _db();
+    final has = await db.rawQuery(
+      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_state'",
+    );
+    if (has.isEmpty) return;
+    if (await _get(StateKeys.group) == null) return;
+    await _open();
+    await refresh();
+  }
+
+  Future<SyncEngine> _open() async {
+    final e = _engine;
+    if (e != null) return e;
+    final store = SqliteSyncStore(await _db());
+    final engine = await SyncEngine.open(
+      store: store,
+      secrets: _secrets,
+      schema: waraqatakSchemaV1,
+    );
+    _store = store;
+    _engine = engine;
+    _sealer = SyncSealer(engine, store);
+    return engine;
+  }
+
+  void _onConfig() => unawaited(refresh());
+
+  /// Re-evaluates switches and licence, starts or stops the LAN server and
+  /// the timer, and publishes the status. Safe to call often.
+  Future<void> refresh() async {
+    final e = _engine;
+    final linked = e?.isMember ?? false;
+    final ownerOn = await _get(_kEnabled) == '1' && linked;
+    final paused = await _get(_kPaused) == '1';
+    final block = SyncGate.current(
+      ownerOn: ownerOn,
+      paused: paused,
+      licenceActive: await _licenceIsActive(),
+      licenceConfirmedAt: await _licenceConfirmedAt(),
+    );
+    final last = DateTime.tryParse(await _get(_kLastSync) ?? '');
+    var admin = false;
+    var needs = false;
+    var conflicts = 0;
+    if (e != null && linked) {
+      admin = (await e.roster())[e.deviceId]?.isAdmin ?? false;
+      needs = await e.needsSnapshot();
+      DatabaseHelper.documentSeries = await _series(e);
+      final db = await _db();
+      conflicts = ((await db.rawQuery(
+                'SELECT COUNT(*) AS n FROM sync_conflicts WHERE resolved_at IS NULL '
+                "AND conflict_id NOT LIKE 'roster%'",
+              )).first['n'] as num?)
+              ?.toInt() ??
+          0;
+    } else {
+      DatabaseHelper.documentSeries = null;
+    }
+    if (block == SyncBlock.none && linked) {
+      await _startRunning();
+    } else {
+      await _stopRunning();
+    }
+    final now = DateTime.now();
+    SyncLink link;
+    if (!linked || block == SyncBlock.ownerOff) {
+      link = SyncLink.off;
+    } else if (block == SyncBlock.paused) {
+      link = SyncLink.paused;
+    } else if (block != SyncBlock.none) {
+      link = SyncLink.attention;
+    } else if (_session) {
+      link = SyncLink.syncing;
+    } else if (_lanSeen != null && now.difference(_lanSeen!) < const Duration(minutes: 5)) {
+      link = SyncLink.local;
+    } else if (_relayOk != null && now.difference(_relayOk!) < const Duration(minutes: 5)) {
+      link = SyncLink.internet;
+    } else {
+      link = SyncLink.offline;
+    }
+    status.value = status.value.copyWith(
+      linked: linked,
+      block: block,
+      link: link,
+      lastSync: last,
+      admin: admin,
+      needsSnapshot: needs,
+      conflicts: conflicts,
+    );
+  }
+
+  /// Series of this replica; after a restore, until the snapshot binds the
+  /// new replica, the one it will take (contract 5.3).
+  Future<String?> _series(SyncEngine e) async {
+    final s = await e.series();
+    if (s != null || e.replica == null) return s;
+    final used = (await e.roster()).usedSeries;
+    return seriesCandidates(e.replica!).firstWhere((x) => !used.contains(x));
+  }
+
+  /// Local entitlement, read at most once a minute (licence code untouched).
+  Future<bool> _licenceIsActive() async {
+    final at = _licenceCheckedAt;
+    if (_licenceActive != null && at != null && DateTime.now().difference(at) < const Duration(minutes: 1)) {
+      return _licenceActive!;
+    }
+    _licenceActive = await SyncLicence.active();
+    _licenceCheckedAt = DateTime.now();
+    return _licenceActive!;
+  }
+
+  /// A server confirmation of the licence or trial (contract 11): from a
+  /// relay `hello` (8.2.1) or the app's own online check.
+  Future<void> _stampLicence() => _put(_kLicenceOk, DateTime.now().toUtc().toIso8601String());
+
+  Future<void> _confirmLicenceIfStale() async {
+    final at = DateTime.tryParse(await _get(_kLicenceOk) ?? '');
+    final now = DateTime.now();
+    // Re-confirm a day before the 7-day limit, so sync never stops on a
+    // shop that opens the app daily.
+    if (at != null && now.toUtc().difference(at.toUtc()) < SyncGate.maxConfirmationAge - const Duration(days: 1)) {
+      return;
+    }
+    if (!await _licenceIsActive()) return;
+    if (await SyncLicence.confirmOnline()) await _stampLicence();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final fg = state == AppLifecycleState.resumed;
+    if (fg == _foreground) return;
+    _foreground = fg;
+    if (fg) {
+      unawaited(refresh().then((_) => _background(syncNow(quiet: true))));
+    } else {
+      unawaited(_stopRunning());
+    }
+  }
+
+  Future<void> _startRunning() async {
+    if (!_foreground) return;
+    // Every 15 s while the app is open: local changes go out a few seconds
+    // after they were made; otherwise a session every 2 minutes (every 10
+    // with battery saver). Nothing runs in the background (no service).
+    var ticks = 0;
+    _timer ??= Timer.periodic(const Duration(seconds: 15), (_) async {
+      ticks++;
+      final db = await _db();
+      final dirty = ((await db.rawQuery('SELECT COUNT(*) AS n FROM sync_dirty')).first['n'] as num?)?.toInt() ?? 0;
+      final saver = (await _net.state()).powerSave;
+      if (dirty > 0 || ticks % (saver ? 40 : 8) == 0) _background(syncNow(quiet: true));
+    });
+  }
+
+  Future<void> _stopRunning() async {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  Future<void> _log(String level, String code) async {
+    final s = _store;
+    if (s == null) return;
+    try {
+      await s.db.insert('sync_log', {
+        'at': DateTime.now().toUtc().toIso8601String(),
+        'level': level,
+        'code': code,
+      });
+    } on DatabaseException {
+      debugPrint('[sync] log failed');
+    }
+  }
+
+  /// Recent log lines (codes only) for the sync log screen.
+  Future<List<Map<String, Object?>>> recentLog() async {
+    final db = await _db();
+    return db.rawQuery('SELECT at, level, code FROM sync_log ORDER BY id DESC LIMIT 100');
+  }
+
+  // ============================================================ switches
+
+  Future<void> pause() async {
+    await _put(_kPaused, '1');
+    await refresh();
+  }
+
+  Future<void> resume() async {
+    await _put(_kPaused, null);
+    await refresh();
+    _background(syncNow());
+  }
+
+  /// A few seconds after local writes (contract 2.2).
+  void localChange() {
+    if (!isLinked) return;
+    _sealDebounce?.cancel();
+    _sealDebounce = Timer(const Duration(seconds: 5), () => _background(syncNow(quiet: true)));
+  }
+
+  // ============================================================ founding
+
+  Future<String> _safetyBackup() async {
+    final path = await BackupService.createSafetyBackup();
+    await _put(_kSafety, path);
+    return path;
+  }
+
+  /// Turns sync on with this phone as the first device (contract 10.1).
+  /// Makes the mandatory safety backup, brings document movements and
+  /// stock facts in line with the contract, then seals every row once.
+  Future<void> found({String? name}) async {
+    final db = await _db();
+    if (await SyncDerived.paidMismatches(db) > 0) {
+      throw SyncException('paid_mismatch', '${await SyncDerived.paidMismatches(db)}');
+    }
+    status.value = status.value.copyWith(firstSync: true, progress: 0, clearError: true);
+    try {
+      await _safetyBackup();
+      // Android runs the id backfill at founding instead of at every start
+      // (sync_schema.dart postOpen); bookkeeping only, no dirty marks.
+      await db.transaction((t) async {
+        await t.execute('UPDATE sync_context SET applying = 1 WHERE id = 1');
+        await SyncSchema.backfill(t);
+        await t.execute('UPDATE sync_context SET applying = 0 WHERE id = 1');
+      });
+      final e = await _open();
+      await foundGroup(
+        engine: e,
+        store: _store!,
+        sealer: _sealer!,
+        name: name ?? await _deviceName(),
+        platform: platform,
+        progress: (d, t) {
+          status.value = status.value.copyWith(progress: t == 0 ? 1 : d / t);
+        },
+      );
+      await _put(_kEnabled, '1');
+      await _put(_kUpload, '1');
+    } finally {
+      status.value = status.value.copyWith(firstSync: false, clearProgress: true);
+    }
+    await refresh();
+    _background(syncNow());
+  }
+
+  /// The phone model ("Samsung Galaxy A16"), shown to the other devices.
+  static Future<String> _deviceName() async {
+    String h;
+    try {
+      h = await LicenseService.instance.getDeviceModel();
+    } on Object {
+      h = 'Android';
+    }
+    h = h.trim().isEmpty ? 'Android' : h.trim();
+    return h.length > 40 ? h.substring(0, 40) : h;
+  }
+
+  /// What would stop sync if the owner turned it on now (screens).
+  Future<SyncBlock> startBlock() async => SyncGate.current(
+        ownerOn: true,
+        paused: false,
+        licenceActive: await _licenceIsActive(),
+        licenceConfirmedAt: await _licenceConfirmedAt(),
+      );
+
+  /// Before linking: asks the server about the licence when sync's own
+  /// confirmation is missing or old (needs the internet once).
+  Future<SyncBlock> confirmLicenceForLinking() async {
+    final b = await startBlock();
+    if (b == SyncBlock.licenceNeedsInternet && await SyncLicence.confirmOnline()) {
+      await _stampLicence();
+      return startBlock();
+    }
+    return b;
+  }
+
+  // ======================================================= network policy
+
+  /// Owner setting: relay sync on mobile data (default off).
+  Future<bool> mobileDataAllowed() async => await _get(_kMobileData) == '1';
+
+  Future<void> setMobileDataAllowed(bool on) async {
+    await _put(_kMobileData, on ? '1' : null);
+    await refresh();
+  }
+
+  /// Relay sessions: never on a metered network unless the owner allowed
+  /// it, and with battery saver only when the owner pressed "Sync now".
+  Future<bool> relayAllowedNow({required bool manual}) async {
+    final n = await _net.state();
+    if (!n.connected) return false;
+    if (n.metered && !await mobileDataAllowed()) return false;
+    if (n.powerSave && !manual) return false;
+    return true;
+  }
+
+  // ============================================================== relay
+
+  /// Tests only: pretends the server confirmed the licence at this time.
+  @visibleForTesting
+  DateTime? debugLicenceConfirmedAt;
+
+  Future<DateTime?> _licenceConfirmedAt() async =>
+      debugLicenceConfirmedAt ?? DateTime.tryParse(await _get(_kLicenceOk) ?? '');
+
+  /// Tests only: forces [relayAvailable].
+  @visibleForTesting
+  bool? debugRelayAvailable;
+
+  bool get relayAvailable =>
+      debugRelayAvailable ??
+      RemoteSyncFlags.read().relayEnabled &&
+      CloudClients.isConfigured &&
+      (AppCloudConfig.file?.syncScope ?? false);
+
+  Future<RelayHttpClient?> _relay(String group) async {
+    if (!relayAvailable) return null;
+    final installation = await LicenseService.instance.readInstallationKey();
+    if (installation == null) return null;
+    final base = Uri.parse(
+      '${AppCloudConfig.apiBaseUrl}/api/v1/projects/${AppCloudConfig.activeProject}'
+      '/envs/${AppCloudConfig.activeEnvironment}/apps/${AppCloudConfig.activeApp}/',
+    );
+    return RelayHttpClient(
+      appBase: base,
+      projectKey: AppCloudConfig.publicKey,
+      identity: _engine!.identity,
+      group: group,
+      installationKey: installation,
+      client: _http(),
+    );
+  }
+
+  /// Founder/admin bookkeeping on the relay: group, admitted devices and
+  /// unlinks made while offline (6.7: never blocked by licence freshness).
+  Future<void> _relayHousekeeping(SyncEngine e, RelayHttpClient c) async {
+    final roster = await e.roster();
+    final me = roster[e.deviceId];
+    if (me == null || !me.isAdmin) return;
+    if (await _get(_kRelayGroup) != e.group) {
+      try {
+        await c.createGroup(platform);
+      } on RelayError catch (err) {
+        if (err.code != 'group_exists') rethrow;
+      }
+      await _put(_kRelayGroup, e.group);
+    }
+    final added = {...(jsonDecode(await _get(_kRelayDevices) ?? '[]') as List).cast<String>()};
+    for (final d in roster.active) {
+      if (d.id == e.deviceId || added.contains(d.id)) continue;
+      try {
+        await c.addDevice(d.signPublic, d.platform, admin: d.isAdmin);
+        added.add(d.id);
+      } on RelayError catch (err) {
+        if (err.code == SyncErrorCodes.deviceRevoked) {
+          added.add(d.id);
+        } else if (err.code != SyncErrorCodes.deviceCap) {
+          rethrow;
+        }
+      }
+    }
+    await _put(_kRelayDevices, jsonEncode(added.toList()));
+    final pending = (jsonDecode(await _get(_kPendingRevoke) ?? '[]') as List).cast<String>();
+    for (final target in pending.toList()) {
+      await unlinkViaRelay(e, c, target);
+      pending.remove(target);
+      await _put(_kPendingRevoke, pending.isEmpty ? null : jsonEncode(pending));
+    }
+  }
+
+  /// One sync now: with the PC over the shop Wi-Fi when it answers,
+  /// otherwise over the relay (also run by the timer and after local
+  /// writes). Errors are shown in plain words, nothing is lost.
+  Future<void> syncNow({bool quiet = false}) async {
+    final e = _engine;
+    if (e == null || !e.isMember || _session) return;
+    if (!quiet) unawaited(AppOpsService.instance.syncRemoteConfig(force: true));
+    await _confirmLicenceIfStale();
+    await refresh();
+    if (status.value.block != SyncBlock.none) return;
+    _session = true;
+    status.value = status.value.copyWith(link: SyncLink.syncing, clearError: true);
+    String? lanError;
+    try {
+      await _sealer!.sealDirty();
+      var lanDone = false;
+      try {
+        lanDone = await _lanSessionWithPc(e);
+      } on SyncException catch (err) {
+        lanError = err.code;
+      } on SocketException {
+        lanError = SyncErrorCodes.transport;
+      }
+      final roster = await e.roster();
+      final admin = roster[e.deviceId]?.isAdmin ?? false;
+      final upload = await _get(_kUpload) == '1';
+      // The PC forwards everything to the relay; the phone talks to the
+      // relay itself only without the PC, or as an admin phone with a
+      // snapshot to upload (contract 8.4).
+      if (!lanDone || (admin && upload)) {
+        final c = await relayAllowedNow(manual: !quiet) ? await _relay(e.group!) : null;
+        if (c != null) {
+          if (await e.needsSnapshot()) {
+            status.value = status.value.copyWith(firstSync: true);
+            await _safetyBackup();
+          }
+          await _relayHousekeeping(e, c);
+          final result = await SyncSession(e, RelayChannel(c), uploadSnapshot: upload).run();
+          if (result.snapshotUploaded) await _put(_kUpload, null);
+          if (result.applied > 0 || result.snapshotImported) dataRevision.value++;
+          _relayOk = DateTime.now();
+          // The relay re-checked this device's licence in hello (8.2.1).
+          await _stampLicence();
+          await _put(_kLastSync, DateTime.now().toIso8601String());
+        } else if (!lanDone) {
+          await e.seal();
+          if (lanError != null) throw SyncException(lanError, '', true);
+        }
+      }
+    } on SyncException catch (err) {
+      status.value = status.value.copyWith(error: err.code);
+      await _log(err.retryable ? 'warn' : 'error', err.code);
+    } on SocketException {
+      status.value = status.value.copyWith(error: SyncErrorCodes.transport);
+    } finally {
+      _session = false;
+      status.value = status.value.copyWith(firstSync: false);
+      await refresh();
+    }
+  }
+
+  /// One LAN session with the PC (contract 7): found by last address, the
+  /// QR candidates, NSD or a bounded subnet probe; the PC must be a device
+  /// of our roster (keys checked in the handshake). False when no PC
+  /// answers on this network.
+  Future<bool> _lanSessionWithPc(SyncEngine e) async {
+    final n = await _net.state();
+    if (!n.local) return false;
+    final candidates = [
+      for (final c in (jsonDecode(await _get(_kPcCandidates) ?? '[]') as List)) '$c',
+    ];
+    final host = await findPc(
+      net: _net,
+      lastKnown: await _get(_kPcAddress),
+      qrCandidates: candidates,
+      allowProbe: !n.powerSave,
+    );
+    if (host == null) return false;
+    final hp = parseHostPort(host)!;
+    final roster = await e.roster();
+    // Before the first snapshot the roster is empty: only the inviter
+    // pinned by the QR may answer (contract 6.5, 10.3).
+    final boot = <String, Uint8List>{};
+    final bootRaw = await _get(StateKeys.bootstrap);
+    if (bootRaw != null) {
+      for (final b in asMap(Canonical.decodeString(bootRaw)).entries) {
+        if (b.value is Uint8List) boot[b.key] = b.value as Uint8List;
+      }
+    }
+    if (await e.needsSnapshot()) {
+      status.value = status.value.copyWith(firstSync: true);
+      await _safetyBackup();
+    }
+    final ch = await LanChannel.connect(
+      host: hp.$1,
+      port: hp.$2,
+      me: e.identity,
+      group: e.group!,
+      serverKeyOf: (d) {
+        final dev = roster[d];
+        // The PC answering must be an active device of this group; during
+        // the first snapshot the roster comes from the pinned inviter.
+        if (dev != null) return dev.isRevoked ? null : dev.signPublic;
+        return boot[d];
+      },
+      nowMs: () => DateTime.now().millisecondsSinceEpoch,
+    );
+    try {
+      final r = await SyncSession(e, ch).run();
+      if (r.applied > 0 || r.snapshotImported) dataRevision.value++;
+      if (r.verified == false) await _log('error', SyncErrorCodes.verifyFailed);
+    } finally {
+      await ch.close();
+    }
+    _lanSeen = DateTime.now();
+    await _put(_kPcAddress, host);
+    await _put(_kLastSync, DateTime.now().toIso8601String());
+    return true;
+  }
+
+  // ============================================================ inviting
+
+  /// Shows a new QR (2 minutes, single use, judged by this PC's clock).
+  /// Founds the group first when this PC is not linked yet.
+  Future<LinkInvite> startInvite() async {
+    final e = _engine;
+    if (e == null || !e.isMember) throw const SyncException('not_member');
+    cancelInvite();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    // A phone runs no LAN server (contract 7.1): the PC links to this
+    // phone's group through the relay only, with the pasted link text.
+    final relay = relayAvailable;
+    if (!relay) throw const SyncException(SyncErrorCodes.relayDisabled);
+    const lan = <LanCandidate>[];
+    final invite = PairingInvite.create(
+      group: e.group!,
+      inviter: e.identity,
+      nowMs: now,
+      lan: lan,
+      relay: relay,
+    );
+    final inv = LinkInvite._(invite, await invite.qr.rendezvous(), invite.qr.encode());
+    _invite = inv;
+    if (relay) {
+      final c = await _relay(e.group!);
+      if (c != null) {
+        inv._poll = Timer.periodic(const Duration(seconds: 2), (_) async {
+          if (inv.state != InviteState.waiting) return;
+          try {
+            final req = await c.pairGet(inv.rendezvous, 'req');
+            if (req != null) await _handleRequest(inv, req);
+          } on SyncException {
+            // Retried on the next tick; the QR stays valid for 2 minutes.
+          }
+        });
+      }
+    }
+    return inv;
+  }
+
+  Future<void> _handleRequest(LinkInvite inv, Uint8List request) async {
+    try {
+      inv._pending = await inv.invite.handle(
+        request,
+        nowMs: DateTime.now().millisecondsSinceEpoch,
+      );
+      inv._set(InviteState.request);
+    } on SyncException catch (e) {
+      if (e.code == SyncErrorCodes.qrExpired || e.code == SyncErrorCodes.qrUsed) {
+        inv._close();
+        inv._set(InviteState.expired, e.code);
+      }
+      rethrow;
+    }
+  }
+
+  void cancelInvite() {
+    _invite?._close();
+    _invite = null;
+  }
+
+  /// The owner saw the same 6 digits on both screens and approves.
+  Future<void> approve(LinkInvite inv) async {
+    final e = _engine!;
+    final p = inv._pending;
+    if (p == null) return;
+    try {
+      await e.admitDevice(
+        signPublic: p.request.signPublic,
+        kxPublic: p.request.kxPublic,
+        name: p.request.name,
+        platform: p.request.platform,
+      );
+      final answer = await inv.invite.accept(
+        p,
+        e.keyring,
+        nowMs: DateTime.now().millisecondsSinceEpoch,
+      );
+      inv._answer = answer;
+      await e.seal();
+      await _put(_kUpload, '1');
+      final c = await _relay(e.group!);
+      if (c != null) {
+        await _relayHousekeeping(e, c);
+        await c.pairPost(inv.rendezvous, 'acc', answer);
+      }
+      inv._close();
+      inv._set(InviteState.approved);
+      _background(syncNow(quiet: true));
+    } on SyncException catch (err) {
+      inv._close();
+      inv._set(InviteState.failed, err.code);
+    }
+  }
+
+  void reject(LinkInvite inv) {
+    inv._close();
+    inv._pending = null;
+    inv._set(InviteState.rejected);
+    if (identical(_invite, inv)) _invite = null;
+  }
+
+  // ============================================================= joining
+
+  /// Starts joining the group shown by the PC's QR (or its pasted link
+  /// text `WQS1…`). Over the shop Wi-Fi when the QR lists addresses that
+  /// answer, otherwise through the relay slots (contract 6.5).
+  Future<JoinAttempt> startJoin(String text) async {
+    final qr = QrPayload.decode(text.trim().replaceAll(RegExp(r'\s'), ''));
+    final now = DateTime.now().millisecondsSinceEpoch;
+    // A photographed old QR is refused here already (contract 6.5).
+    if (now ~/ 1000 > qr.expiresAtSec) throw const SyncException(SyncErrorCodes.qrExpired);
+    final e = await _open();
+    if (e.isMember) throw const SyncException('already_member');
+    final request = await PairingJoiner.buildRequest(
+      qr,
+      e.identity,
+      name: await _deviceName(),
+      platform: platform,
+      nowMs: now,
+    );
+    final rv = await qr.rendezvous();
+    final attempt = JoinAttempt._(qr);
+    Future<Uint8List?> Function()? poll;
+    if (qr.viaLan) {
+      for (final c in qr.lan) {
+        final hp = '${c.host}:${c.port}';
+        if (parseHostPort(hp) == null) continue;
+        try {
+          await LanChannel.pairExchange(c.host, c.port, rv, request: request);
+          await _put(_kPcCandidates, jsonEncode([for (final x in qr.lan) '${x.host}:${x.port}']));
+          poll = () => LanChannel.pairExchange(c.host, c.port, rv);
+          break;
+        } on Object {
+          continue; // next candidate, or the relay
+        }
+      }
+    }
+    if (poll == null) {
+      if (!qr.viaRelay || !relayAvailable) {
+        throw const SyncException(SyncErrorCodes.transport, 'pc_not_found', true);
+      }
+      final c = (await _relay(qr.group))!;
+      await c.pairPost(rv, 'req', request);
+      poll = () => c.pairGet(rv, 'acc');
+    }
+    attempt._set(JoinState.waiting);
+    final started = DateTime.now();
+    final get = poll;
+    var busy = false;
+    attempt._poll = Timer.periodic(const Duration(seconds: 2), (_) async {
+      if (attempt.state != JoinState.waiting || busy) return;
+      if (DateTime.now().difference(started) > PairingInvite.approvalWindow) {
+        attempt._poll?.cancel();
+        attempt._set(JoinState.failed, SyncErrorCodes.qrExpired);
+        return;
+      }
+      busy = true;
+      try {
+        final acc = await get();
+        if (acc == null) return;
+        attempt._poll?.cancel();
+        final keys = await PairingJoiner.openAccept(qr, e.identity, acc);
+        final inviterSign = asMap(Canonical.decode(acc))['i'] as Uint8List;
+        attempt._keys = keys;
+        attempt._inviterSign = inviterSign;
+        attempt.code = await pairingCode(qr, e.identity.signPublic, inviterSign);
+        attempt._set(JoinState.confirm);
+      } on SyncException catch (err) {
+        attempt._poll?.cancel();
+        attempt._set(JoinState.failed, err.code);
+      } on Object {
+        // Network hiccup: retried on the next tick.
+      } finally {
+        busy = false;
+      }
+    });
+    return attempt;
+  }
+
+  /// The owner confirmed that the phone shows the same code. Data on this
+  /// PC is backed up, then replaced by the group's (contract 10.2).
+  Future<void> confirmJoin(JoinAttempt a) async {
+    final e = _engine!;
+    final keys = a._keys;
+    final sign = a._inviterSign;
+    if (keys == null || sign == null) return;
+    a._set(JoinState.joining);
+    try {
+      await _safetyBackup();
+      await e.joinGroup(
+        groupId: a.qr.group,
+        keys: keys,
+        inviterDevice: a.qr.inviterDevice,
+        inviterSignPublic: sign,
+        platform: platform,
+      );
+      final db = await _db();
+      await db.delete('sync_dirty');
+      await _put(_kEnabled, '1');
+      await refresh();
+      await syncNow();
+      a._set(JoinState.done);
+    } on SyncException catch (err) {
+      a._set(JoinState.failed, err.code);
+    }
+  }
+
+  void abandonJoin(JoinAttempt a) {
+    a._poll?.cancel();
+    a._set(JoinState.failed, SyncErrorCodes.pairingRejected);
+  }
+
+  // ============================================================= devices
+
+  Future<List<SyncDevice>> devices() async {
+    final e = _engine;
+    if (e == null || !e.isMember) return const [];
+    final r = await e.roster();
+    return [
+      for (final d in r.devices.values)
+        SyncDevice(
+          id: d.id,
+          name: d.name,
+          platform: d.platform,
+          admin: d.isAdmin,
+          revoked: d.isRevoked,
+          me: d.id == e.deviceId,
+        ),
+    ]..sort((a, b) => a.me ? -1 : (b.me ? 1 : a.name.compareTo(b.name)));
+  }
+
+  /// Unlinks another device (admin): revocation and a new group key
+  /// (contract 6.7). Works offline; the relay is told when it is reachable.
+  Future<void> unlink(String target) async {
+    final e = _engine!;
+    RelayHttpClient? c;
+    try {
+      c = await _relay(e.group!);
+    } on SyncException {
+      c = null;
+    }
+    if (c != null) {
+      try {
+        await unlinkViaRelay(e, c, target);
+        await refresh();
+        return;
+      } on SyncException {
+        // Offline or the relay refused: the revocation still stands here
+        // and in the batch stream; the relay is told next time.
+      }
+    }
+    await e.revokeDevice(target);
+    await e.seal();
+    final pending = (jsonDecode(await _get(_kPendingRevoke) ?? '[]') as List).cast<String>();
+    if (!pending.contains(target)) pending.add(target);
+    await _put(_kPendingRevoke, jsonEncode(pending));
+    await refresh();
+  }
+
+  /// This phone leaves the group. Business data stays on this phone.
+  Future<void> leave() async {
+    final e = _engine;
+    if (e == null) return;
+    await _stopRunning();
+    await idle();
+    if (e.isMember) {
+      try {
+        await e.revokeDevice(e.deviceId);
+        await e.seal();
+        // A device that removes itself does not rotate (6.7); the relay
+        // keeps a tombstone so this key is refused from now on.
+        final c = await _relay(e.group!);
+        if (c != null) await c.revokeDevice(e.deviceId);
+      } on SyncException {
+        await _log('warn', 'leave_offline');
+      }
+    }
+    final db = await _db();
+    await db.transaction((t) async {
+      for (final table in const [
+        'sync_state',
+        'sync_dirty',
+        'sync_rows',
+        'sync_unique',
+        'sync_ops',
+        'sync_batches',
+        'sync_peers',
+        'sync_conflicts',
+      ]) {
+        await t.delete(table);
+      }
+    });
+    final s = _secrets;
+    if (s is SecureSyncSecrets) await s.forget();
+    _engine = null;
+    _store = null;
+    _sealer = null;
+    DatabaseHelper.documentSeries = null;
+    await refresh();
+  }
+
+  // =========================================================== conflicts
+
+  Future<List<Map<String, Object?>>> openConflicts() async {
+    final db = await _db();
+    return db.rawQuery(
+      'SELECT conflict_id, tbl, row_id, kind, detail, created_at FROM sync_conflicts '
+      "WHERE resolved_at IS NULL AND conflict_id NOT LIKE 'roster%' ORDER BY id DESC",
+    );
+  }
+
+  /// "Keep current": the copy stays in the record, the item leaves the list.
+  Future<void> keepCurrent(String conflictId) async {
+    final db = await _db();
+    await db.update(
+      'sync_conflicts',
+      {'resolved_at': DateTime.now().toUtc().toIso8601String()},
+      where: 'conflict_id = ?',
+      whereArgs: [conflictId],
+    );
+    await refresh();
+  }
+
+  /// "Re-apply the copy as a new edit": the losing revision's content is
+  /// written as a local edit of the document, sealed and sent like any
+  /// other edit (never auto-merged, contract 5.2).
+  Future<void> reapplyCopy(String conflictId) async {
+    final e = _engine!;
+    final store = _store!;
+    final rows = await store.db.rawQuery(
+      'SELECT tbl, row_id, detail FROM sync_conflicts WHERE conflict_id = ?',
+      [conflictId],
+    );
+    if (rows.isEmpty) return;
+    final table = rows.first['tbl'] as String;
+    final row = rows.first['row_id'] as String;
+    final spec = waraqatakSchemaV1[table];
+    final loser = asMap(Canonical.decodeString(rows.first['detail'] as String))['loser'];
+    if (spec == null || spec.cls != SyncClass.ledger || loser is! Map<String, Object?>) return;
+    final patch = Map<String, Object?>.of(loser);
+    final fields = Map<String, Object?>.of(patch['f'] as Map<String, Object?>? ?? const {});
+    final kids = <String, List<Map<String, Object?>>>{
+      for (final c in (patch['c'] as Map<String, Object?>? ?? const {}).entries)
+        c.key: [for (final r in c.value as List<Object?>) Map<String, Object?>.of(r as Map<String, Object?>)],
+    };
+    await e.locked(() => store.run((txn) async {
+          await txn.materializeAggregate(spec, row, null, Aggregate(fields, kids));
+          final id = await txn.codec.localOf(txn.t, table, row);
+          if (id != null) {
+            await txn.t.rawInsert(
+              'INSERT OR REPLACE INTO sync_dirty (tbl, pk, op, sync_id, marked_at) VALUES (?, ?, ?, ?, ?)',
+              [table, '$id', 'u', row, DateTime.now().toUtc().toIso8601String()],
+            );
+          }
+        }));
+    await keepCurrent(conflictId);
+    await _sealer!.sealDirty();
+    dataRevision.value++;
+    localChange();
+  }
+
+  // ============================================================== restore
+
+  /// Before a restore: pending marks become ops so nothing typed before
+  /// the restore is lost (contract 2.6).
+  Future<void> onBeforeRestore() async {
+    if (!isLinked) return;
+    try {
+      await _sealer!.sealDirty();
+    } on SyncException {
+      await _log('warn', 'seal_before_restore');
+    }
+  }
+
+  /// After a restore committed: unsent changes are sealed under the old
+  /// identity, a new replica (sync identity) is made and the next session
+  /// imports the group's state (full resync).
+  Future<void> onAfterRestore() async {
+    final e = _engine;
+    if (e == null || !e.isMember) return;
+    await e.onBackupRestored();
+    final db = await _db();
+    // The restore rewrote every row: those marks are not changes.
+    await db.delete('sync_dirty');
+    await refresh();
+    _background(syncNow(quiet: true));
+  }
+
+  /// Rolls back to the safety backup made before sync applied anything.
+  /// This PC leaves the group first, so the group's data is not pulled
+  /// back in over the restored copy.
+  Future<void> rollbackToSafetyBackup() async {
+    final path = await safetyBackupPath();
+    if (path == null) throw const SyncException('no_safety_backup');
+    final bytes = await File(path).readAsBytes();
+    final key = await BackupService.getSafetyKey();
+    final json = await BackupEncryptionService.decryptJson(encryptedBytes: bytes, password: key);
+    await leave();
+    await BackupService.restoreFromJsonMap(jsonDecode(json) as Map<String, dynamic>);
+    dataRevision.value++;
+  }
+}

@@ -93,6 +93,9 @@ import '../../screens/attachments_screen.dart';
 import '../../screens/orders_screen.dart';
 import '../../screens/insights_screen.dart';
 import '../../screens/employees_screen.dart';
+import '../../screens/sync/sync_screen.dart';
+import '../../screens/sync/link_device_screen.dart';
+import '../../screens/sync/join_group_screen.dart';
 
 /// Access specification for a screen or route.
 class ScreenPolicy {
@@ -156,6 +159,11 @@ abstract final class ScreenAccessPolicy {
     LicenseScreen: const ScreenPolicy.ownerOnly(),
     ActivationScreen: const ScreenPolicy.ownerOnly(),
     DatabaseDiagnosticScreen: const ScreenPolicy.ownerOnly(),
+    // Device sync: linking and unlinking devices is the owner's decision.
+    SyncScreen: const ScreenPolicy.ownerOnly(),
+    LinkDeviceScreen: const ScreenPolicy.ownerOnly(),
+    JoinGroupScreen: const ScreenPolicy.ownerOnly(),
+    SyncConflictsScreen: const ScreenPolicy.ownerOnly(),
     JournalDiffScreen: const ScreenPolicy.ownerOnly(),
     GoogleDriveBackupScreen: const ScreenPolicy.ownerOnly(),
 

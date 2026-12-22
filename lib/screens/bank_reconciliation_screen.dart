@@ -17,6 +17,8 @@ import '../widgets/app_error_state.dart';
 import '../widgets/app_loading_view.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/responsive.dart';
+import '../sync/sync_service.dart';
+import '../widgets/sync_widgets.dart';
 
 /// S3-04: reconciliations of one cash/bank/wallet account against its
 /// statements. Enforcement and audit live in [BankReconciliationService].
@@ -29,6 +31,9 @@ class BankReconciliationScreen extends StatefulWidget {
 }
 
 class _BankReconciliationScreenState extends State<BankReconciliationScreen> {
+  /// Linked non-admin devices may only read this (sync contract 5.6).
+  bool get _readOnly => !SyncService.instance.canWriteAdminOnly;
+
   List<ChartAccount> _accounts = const [];
   String? _account;
   List<ReconciliationSession> _sessions = const [];
@@ -185,7 +190,7 @@ class _BankReconciliationScreenState extends State<BankReconciliationScreen> {
       screenType: BankReconciliationScreen,
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.bankReconciliation)),
-        floatingActionButton: _account == null
+        floatingActionButton: _account == null || _readOnly
             ? null
             : FloatingActionButton.extended(
                 onPressed: _new,
@@ -200,6 +205,7 @@ class _BankReconciliationScreenState extends State<BankReconciliationScreen> {
               : ListView(
                   padding: const EdgeInsets.all(12),
                   children: [
+                    if (_readOnly) const SyncReadOnlyBanner(),
                     DropdownButtonFormField<String>(
                       initialValue: _account,
                       decoration: InputDecoration(
@@ -274,6 +280,9 @@ class ReconciliationSessionScreen extends StatefulWidget {
 
 class _ReconciliationSessionScreenState
     extends State<ReconciliationSessionScreen> {
+  /// Linked non-admin devices may only read this (sync contract 5.6).
+  bool get _readOnly => !SyncService.instance.canWriteAdminOnly;
+
   ReconciliationView? _view;
   String? _error;
   bool _busy = false;
@@ -453,7 +462,7 @@ class _ReconciliationSessionScreenState
         appBar: AppBar(
           title: Text(l10n.bankReconciliation),
           actions: [
-            if (v != null && v.session.isOpen) ...[
+            if (v != null && v.session.isOpen && !_readOnly) ...[
               IconButton(
                 tooltip: l10n.importStatementCsv,
                 icon: const Icon(Icons.upload_file_outlined),
@@ -537,7 +546,7 @@ class _ReconciliationSessionScreenState
           ? FilledButton.icon(
               icon: const Icon(Icons.verified_outlined),
               label: Text(l10n.finalizeReconciliation),
-              onPressed: _busy || v.differenceMinor != 0
+              onPressed: _readOnly || _busy || v.differenceMinor != 0
                   ? null
                   : () => _run(
                       () => BankReconciliationService.finalize(widget.id),
@@ -547,7 +556,7 @@ class _ReconciliationSessionScreenState
           : OutlinedButton.icon(
               icon: const Icon(Icons.lock_open_outlined),
               label: Text(l10n.reopenReconciliation),
-              onPressed: _busy
+              onPressed: _readOnly || _busy
                   ? null
                   : () => _run(
                       () => BankReconciliationService.reopen(widget.id),
@@ -576,7 +585,7 @@ class _ReconciliationSessionScreenState
                   key: ValueKey('recon_delete_line_${line.id}'),
                   tooltip: l10n.delete,
                   icon: const Icon(Icons.delete_outline),
-                  onPressed: _busy ? null : () => _deleteLine(line, v),
+                  onPressed: _readOnly || _busy ? null : () => _deleteLine(line, v),
                 ),
             ],
           ),
@@ -591,7 +600,7 @@ class _ReconciliationSessionScreenState
         CheckboxListTile(
           dense: true,
           value: v.ticked.containsKey(t.key),
-          onChanged: !open || _busy
+          onChanged: !open || _busy || _readOnly
               ? null
               : (on) => _run(
                   () => BankReconciliationService.setReconciled(
@@ -638,7 +647,7 @@ class _ReconciliationSessionScreenState
                       child: ListView(
                         key: const ValueKey('recon_statement_pane'),
                         padding: pad,
-                        children: [summary, action, ...lineTiles],
+                        children: [if (_readOnly) const SyncReadOnlyBanner(), summary, action, ...lineTiles],
                       ),
                     ),
                     const VerticalDivider(width: 1),
@@ -671,7 +680,7 @@ class _ReconciliationSessionScreenState
                   children: [
                     ListView(
                       padding: pad,
-                      children: [summary, action, ...lineTiles],
+                      children: [if (_readOnly) const SyncReadOnlyBanner(), summary, action, ...lineTiles],
                     ),
                     ListView(padding: pad, children: txTiles),
                   ],

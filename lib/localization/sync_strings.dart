@@ -1,0 +1,237 @@
+import '../sync/sync_gate.dart';
+import 'app_localizations.dart';
+
+/// Device sync strings (contract section 12). Plain words for shop owners:
+/// no "replica", "epoch" or "vector". Same wording as the Windows app
+/// where the meaning is identical; "this phone" / "the PC" where it differs.
+extension SyncStrings on AppLocalizations {
+  String _p(String ar, String en) => isArabic ? ar : en;
+
+  // ------------------------------------------------------------- titles
+  String get syncTitle => _p('ربط الأجهزة والمزامنة', 'Device linking and sync');
+  String get syncSettingsEntry => _p('ربط الهاتف بالكمبيوتر', 'Link this phone to the PC');
+  String get syncSettingsSubtitle => _p('فواتيرك وأصنافك على الهاتف والكمبيوتر معاً', 'Your invoices and items on phone and PC');
+  String get linkDevice => _p('ربط جهاز', 'Link a device');
+  String get syncNow => _p('مزامنة الآن', 'Sync now');
+  String get linkedDevices => _p('الأجهزة المرتبطة', 'Linked devices');
+  String get syncPause => _p('إيقاف مؤقت', 'Pause');
+  String get syncResume => _p('استئناف المزامنة', 'Resume sync');
+  String get syncLog => _p('سجل المزامنة', 'Sync log');
+  String get syncConflicts => _p('مستندات عُدّلت على جهازين', 'Documents edited on two devices');
+
+  // -------------------------------------------------------------- intro
+  String get syncIntro => _p(
+    'اربط هذا الهاتف بالكمبيوتر لتظهر نفس الفواتير والأصناف والعملاء على الجهازين. تعمل المزامنة عبر شبكة الواي فاي في المحل، وعبر الإنترنت عندما تكون بعيداً.',
+    'Link this phone to the PC to see the same invoices, items and customers on both. Sync works over the shop Wi-Fi, and over the internet when you are away.',
+  );
+  String get syncLinkToPc => _p('ربط هذا الهاتف بالكمبيوتر', 'Link this phone to the PC');
+  String get syncLinkToPcNote => _p(
+    'إذا كانت بيانات المحل على الكمبيوتر: افتح ورقتك على الكمبيوتر ← الإعدادات ← «ربط هاتف بهذا الكمبيوتر»، ثم امسح الرمز بهذا الهاتف.',
+    'If the shop data is on the PC: open Waraqatak on the PC, Settings, "Link a phone to this PC", then scan the code with this phone.',
+  );
+  String get syncStart => _p('تشغيل المزامنة من هذا الهاتف', 'Turn on sync from this phone');
+  String get syncStartPhoneNote => _p(
+    'إذا كانت بيانات المحل على هذا الهاتف وتريد نقلها إلى كمبيوتر جديد: شغّل المزامنة هنا ثم اربط الكمبيوتر. يحتاج ذلك الإنترنت مرة واحدة.',
+    'If the shop data is on this phone and you want it on a new PC: turn on sync here, then link the PC. This needs the internet once.',
+  );
+  String get syncStartNote => _p(
+    'قبل البدء نحفظ نسخة احتياطية تلقائية من بياناتك. قد يستغرق التجهيز الأول دقائق إذا كانت بياناتك كثيرة.',
+    'We save an automatic backup first. The first preparation may take a few minutes for a large database.',
+  );
+  String get syncPrivacy => _p(
+    'بياناتك تُرسل مشفّرة بين أجهزتك فقط. خادم المهدي كلاود ينقل الرسائل المشفّرة ولا يستطيع قراءتها. لا تُرسل كلمات المرور ولا مفتاح الترخيص ولا إعدادات الطابعة.',
+    'Your data travels encrypted between your own devices. The Elmahdi Cloud server passes the encrypted messages on and cannot read them. Passwords, the licence key and printer settings are never sent.',
+  );
+  String get syncFirstProgress => _p(
+    'نجهّز بياناتك للمزامنة لأول مرة. اترك البرنامج مفتوحاً حتى ينتهي؛ يمكنك متابعة العمل بعدها.',
+    'Preparing your data for the first sync. Keep the app open until it finishes; you can continue working afterwards.',
+  );
+  String get syncImportingNote => _p(
+    'نستلم بيانات المحل من جهازك الآخر. احتفظنا بنسخة احتياطية من بيانات هذا الهاتف قبل البدء.',
+    'Receiving the shop data from your other device. A backup of this phone was saved first.',
+  );
+
+  // -------------------------------------------------------------- status
+  String get syncStatusLocal => _p('متصل عبر الشبكة المحلية', 'Connected over local network');
+  String get syncStatusInternet => _p('متصل عبر الإنترنت', 'Connected over the internet');
+  String get syncStatusOffline => _p('غير متصل الآن', 'Offline');
+  String get syncStatusPaused => _p('المزامنة متوقفة مؤقتاً', 'Sync paused');
+  String get syncStatusSyncing => _p('جارٍ المزامنة…', 'Syncing…');
+  String get syncStatusAttention => _p('المزامنة تحتاج انتباهك', 'Sync needs attention');
+  String get syncNever => _p('لم تتم مزامنة بعد', 'Not synced yet');
+  String syncLastAt(String when) => _p('آخر مزامنة: $when', 'Last sync: $when');
+  String get syncWaitingPhone => _p(
+    'لم نجد الكمبيوتر الآن. نتزامن تلقائياً عند اتصال الهاتف بشبكة المحل أو بالإنترنت ما دام ورقتك مفتوحاً.',
+    'The PC is not reachable now. We sync automatically on the shop Wi-Fi or the internet while Waraqatak is open.',
+  );
+
+  String syncBlockText(SyncBlock b) => switch (b) {
+    SyncBlock.none => '',
+    SyncBlock.ownerOff => _p('المزامنة غير مفعّلة على هذا الهاتف.', 'Sync is not turned on for this phone.'),
+    SyncBlock.serviceOff => _p(
+      'أوقفت الخدمة المزامنة مؤقتاً. تعمل كالمعتاد على هذا الهاتف ولن تفقد شيئاً، وستُستأنف المزامنة تلقائياً.',
+      'The service has paused sync. Keep working as usual, nothing is lost, and sync resumes by itself.',
+    ),
+    SyncBlock.updateRequired => _p(
+      'حدّث ورقتك إلى آخر إصدار لتعود المزامنة. بياناتك محفوظة.',
+      'Update Waraqatak to the latest version to sync again. Your data is safe.',
+    ),
+    SyncBlock.licenceNeeded => _p(
+      'المزامنة تحتاج ترخيصاً فعّالاً أو تجربة سارية.',
+      'Sync needs an active licence or trial.',
+    ),
+    SyncBlock.licenceNeedsInternet => _p(
+      'نحتاج الاتصال بالإنترنت مرة واحدة للتحقق من الترخيص قبل المزامنة. اتصل بالإنترنت ثم انقر «مزامنة الآن».',
+      'Connect to the internet once to confirm your licence, then press "Sync now".',
+    ),
+    SyncBlock.paused => _p('أوقفت المزامنة مؤقتاً. انقر «استئناف المزامنة» متى شئت.', 'You paused sync. Press "Resume sync" any time.'),
+  };
+
+  /// Plain words for an error code (contract 8.6 and section 12).
+  String syncErrorText(String code) => switch (code) {
+    'clock_skew' => _p('تاريخ أو وقت أحد الجهازين غير صحيح. صحّح التاريخ والوقت والمنطقة الزمنية (يُفضّل «تلقائي») ثم أعد المحاولة.', 'The date or time of one device is wrong. Fix date, time and time zone (preferably automatic), then retry.'),
+    'protocol_mismatch' || 'schema_mismatch' => _p('أحد الجهازين يحتاج تحديث ورقتك إلى آخر إصدار.', 'One of the devices needs the latest Waraqatak update.'),
+    'sync_disabled' || 'relay_disabled' => _p('المزامنة عبر الإنترنت متوقفة من الخدمة الآن. المزامنة عبر الواي فاي تعمل إن كانت متاحة.', 'Internet sync is paused by the service. Wi-Fi sync still works when available.'),
+    'licence_required' || 'hello_required' => _p('تعذّر التحقق من الترخيص. اتصل بالإنترنت وتأكد أن ترخيصك ساري ثم أعد المحاولة.', 'The licence could not be confirmed. Connect to the internet, check your licence, then retry.'),
+    'device_revoked' => _p('أُلغي ربط هذا الجهاز. بياناتك باقية عليه، ويمكنك ربطه من جديد.', 'This device was unlinked. Its data stays here and you can link it again.'),
+    'unknown_device' => _p('الجهاز الآخر لا يعرف هذا الهاتف بعد. افتح ورقتك على الكمبيوتر ليكمل التسجيل.', 'The other device does not know this phone yet. Open Waraqatak on the PC to finish.'),
+    'device_cap' => _p('وصلت للحد الأقصى: كمبيوتر واحد وثلاثة هواتف. ألغِ ربط جهاز قديم أولاً.', 'Device limit reached: one PC and three mobile devices. Unlink an old device first.'),
+    'qr_expired' => _p('انتهت صلاحية الرمز. انقر «رمز جديد» وامسحه خلال دقيقتين.', 'The code expired. Press "New code" and scan within two minutes.'),
+    'qr_used' => _p('هذا الرمز استُخدم من قبل. انقر «رمز جديد».', 'This code was already used. Press "New code".'),
+    'qr_invalid' => _p('الرمز أو نص الربط غير صحيح. امسح الرمز من شاشة الكمبيوتر مرة أخرى.', 'The code or link text is not valid. Scan the code on the PC screen again.'),
+    'pairing_rejected' => _p('لم يتم الربط. أعد المحاولة برمز جديد.', 'Linking did not complete. Try again with a new code.'),
+    'pc_not_found' => _p('لم نصل إلى الكمبيوتر عبر الواي فاي ولا عبر الإنترنت. تأكد أن الجهازين على نفس الشبكة أو متصلان بالإنترنت.', 'The PC was not reached over Wi-Fi or the internet. Put both on the same Wi-Fi or connect them to the internet.'),
+    'mobile_data_off' => _p('المزامنة عبر بيانات الجوال متوقفة. اتصل بالواي فاي أو فعّل «المزامنة عبر بيانات الجوال».', 'Sync over mobile data is off. Use Wi-Fi or turn on "Sync over mobile data".'),
+    'transport' || 'rate_limited' || 'busy' => _p('لا يوجد اتصال الآن. سنعيد المحاولة تلقائياً ولن تفقد شيئاً.', 'No connection right now. We retry automatically and nothing is lost.'),
+    'cursor_expired' || 'snapshot_unavailable' || 'snapshot_key_missing' => _p('هذا الجهاز كان بعيداً لفترة طويلة. ننتظر نسخة حديثة من جهازك الآخر؛ افتح ورقتك عليه.', 'This device was away a long time. Waiting for a fresh copy from your other device; open Waraqatak there.'),
+    'group_quota' || 'too_large' => _p('مساحة المزامنة على الخادم ممتلئة. تواصل مع الدعم.', 'The sync space on the server is full. Contact support.'),
+    'verify_failed' => _p('وجدنا اختلافاً بين الأجهزة. أوقفنا التطبيق على هذه الدفعة ولم يتغير شيء. تواصل مع الدعم.', 'A difference between devices was found. Nothing was changed. Contact support.'),
+    'needs_snapshot' => _p('ننتظر بيانات المحل من جهازك الآخر بعد الاستعادة.', 'Waiting for the shop data from your other device after the restore.'),
+    'paid_mismatch' => _p('بعض الفواتير مدفوعها لا يطابق سجل الدفعات. افتح «فحص قاعدة البيانات» وأصلحها ثم شغّل المزامنة.', 'Some invoices have a paid amount that does not match their payments. Repair them in Database check first.'),
+    'no_safety_backup' => _p('لا توجد نسخة احتياطية محفوظة من قبل المزامنة.', 'No backup from before sync is available.'),
+    'secret_storage' => _p('تعذّر حفظ مفاتيح الأمان على الهاتف. أعد تشغيل الهاتف ثم حاول مرة أخرى.', 'The phone could not store the security keys. Restart the phone and try again.'),
+    _ => _p('تعذّرت المزامنة الآن. سنعيد المحاولة تلقائياً، وبياناتك محفوظة.', 'Sync failed for now. We retry automatically and your data is safe.'),
+  };
+
+  // ------------------------------------------------------------- linking
+  String get linkStep1 => _p('١. على الكمبيوتر افتح ورقتك ← «استيراد بياناتي من الهاتف».', '1. On the PC open Waraqatak, "Import my data from the phone".');
+  String get linkStep2 => _p('٢. انقر «نسخ نص الربط» وأرسله للكمبيوتر برسالة والصقه هناك، أو امسح الرمز بهاتف آخر.', '2. Press "Copy link text", send it to the PC in a message and paste it there, or scan the code with another phone.');
+  String get linkStep3 => _p('٣. تأكد أن الرقم المكوّن من ٦ خانات هو نفسه على الجهازين ثم انقر «موافقة».', '3. Check both screens show the same 6 digits, then press Approve.');
+  String linkExpiresIn(int seconds) => _p('ينتهي الرمز خلال $seconds ثانية', 'Code expires in $seconds s');
+  String get linkNewCode => _p('رمز جديد', 'New code');
+  String get linkCodeExpired => _p('انتهت صلاحية الرمز.', 'The code expired.');
+  String get linkWaitingScan => _p('في انتظار مسح الرمز…', 'Waiting for the scan…');
+  String linkRequestFrom(String name, String platform) => _p('يطلب الربط: $name ($platform)', 'Link request: $name ($platform)');
+  String get linkCompare => _p('هل يظهر نفس الرقم على شاشة الجهاز الآخر؟', 'Does the other device show the same number?');
+  String get linkApprove => _p('موافقة، الرقم نفسه', 'Approve, same number');
+  String get linkReject => _p('رفض', 'Reject');
+  String get linkApproved => _p('تم الربط. سيستلم الجهاز الآخر بيانات المحل الآن.', 'Linked. The other device now receives the shop data.');
+  String get linkApprovedCheck => _p(
+    'إذا ظهر على الجهاز الآخر رقم مختلف عن الرقم أعلاه فألغِ ربط ذلك الجهاز فوراً.',
+    'If the other device shows a different number than above, unlink that device now.',
+  );
+  String get linkUnlinkNow => _p('إلغاء ربط هذا الجهاز الآن', 'Unlink this device now');
+  String get linkRejected => _p('رُفض الطلب. لم يُربط أي جهاز.', 'Request rejected. Nothing was linked.');
+  String get linkCopyText => _p('نسخ نص الربط', 'Copy link text');
+  String get platformPhone => _p('هاتف', 'Phone');
+  String get platformWindows => _p('كمبيوتر ويندوز', 'Windows PC');
+
+  // ------------------------------------------------------------ joining
+  String get importFromPhone => _p('استيراد بياناتي من الهاتف', 'Import my data from the phone');
+  String get joinTitle => _p('ربط هذا الهاتف بالكمبيوتر', 'Link this phone to the PC');
+  String get joinStep1 => _p('١. على الكمبيوتر افتح ورقتك ← الإعدادات ← «ربط هاتف بهذا الكمبيوتر» ليظهر رمز.', '1. On the PC open Settings, "Link a phone to this PC" to show a code.');
+  String get joinStep2 => _p('٢. انقر «مسح الرمز» ووجّه الكاميرا إلى شاشة الكمبيوتر.', '2. Press "Scan the code" and point the camera at the PC screen.');
+  String get joinStep3 => _p('٣. اضغط «موافقة» على الكمبيوتر، ثم تأكد أن الرقم نفسه على الجهازين.', '3. Press Approve on the PC, then check both show the same number.');
+  String get joinScan => _p('مسح الرمز', 'Scan the code');
+  String get joinCameraNote => _p(
+    'نستخدم الكاميرا لقراءة الرمز فقط، ولا نحفظ أي صورة. سيسألك الهاتف عن إذن الكاميرا.',
+    'The camera is used only to read the code; no picture is saved. The phone will ask for camera permission.',
+  );
+  String get joinPasteInstead => _p('لا تعمل الكاميرا؟ الصق نص الربط', 'Camera not working? Paste the link text');
+  String get joinField => _p('نص الربط (يبدأ بـ WQS1)', 'Link text (starts with WQS1)');
+  String get joinContinue => _p('متابعة', 'Continue');
+  String get joinWaiting => _p('أرسلنا الطلب. اضغط «موافقة» الآن على الكمبيوتر…', 'Request sent. Press Approve on the PC now…');
+  String get joinCompare => _p('هل يظهر هذا الرقم على شاشة الكمبيوتر؟', 'Does the PC show this number?');
+  String get joinConfirm => _p('نعم، الرقم نفسه', 'Yes, same number');
+  String get joinMismatch => _p('لا، الرقم مختلف', 'No, different number');
+  String get joinReplaceNote => _p(
+    'سنحفظ نسخة احتياطية من بيانات هذا الهاتف، ثم نستبدلها ببيانات المحل من الكمبيوتر. لا ندمج البيانات.',
+    'We back up this phone first, then replace its data with the shop data from the PC. Data is never merged.',
+  );
+  String get joinDone => _p('تم الربط واستلام البيانات.', 'Linked and data received.');
+  String get joinNeedsLicence => _p(
+    'فعّل التطبيق أو ابدأ التجربة أولاً، ثم افتح الإعدادات ← ربط الهاتف بالكمبيوتر.',
+    'Activate or start the trial first, then open Settings, Link this phone to the PC.',
+  );
+  String get joinNeedsInternet => _p(
+    'الهاتف والكمبيوتر على نفس الواي فاي؟ يتم الربط مباشرة. وإلا نستخدم الإنترنت.',
+    'Phone and PC on the same Wi-Fi? Linking goes direct. Otherwise we use the internet.',
+  );
+
+  // ------------------------------------------------------------ devices
+  String get thisDevice => _p('هذا الجهاز', 'This device');
+  String get adminBadge => _p('الجهاز الرئيسي', 'Main device');
+  String get deviceRemoved => _p('أُلغي ربطه', 'Unlinked');
+  String get unlinkDevice => _p('إلغاء الربط', 'Unlink');
+  String unlinkConfirmTitle(String name) => _p('إلغاء ربط «$name»؟', 'Unlink "$name"?');
+  String get unlinkExplain => _p(
+    'بعد الإلغاء لن يستلم هذا الجهاز أي تغيير جديد، ولن تُقبل منه تغييرات جديدة. البيانات الموجودة عليه حالياً تبقى عليه. إن كان الجهاز مفقوداً فهذا هو الإجراء الصحيح. لا يُحذف شيء من هذا الهاتف.',
+    'After unlinking, this device receives no new changes and its new changes are refused. Data already on it stays there. For a lost device this is the right step. Nothing is deleted from this phone.',
+  );
+  String get leaveGroup => _p('إيقاف المزامنة على هذا الهاتف', 'Stop sync on this phone');
+  String get leaveExplain => _p(
+    'يخرج هذا الهاتف من المزامنة. تبقى كل بياناتك عليه ويمكنك ربطه من جديد لاحقاً.',
+    'This phone leaves sync. All its data stays and you can link it again later.',
+  );
+
+  // ----------------------------------------------------------- conflicts
+  String get conflictsEmpty => _p('لا توجد تعارضات.', 'No conflicts.');
+  String get conflictsExplain => _p(
+    'عُدّل المستند نفسه على جهازين قبل أن يتزامنا. احتفظنا بالنسختين: المعروضة الآن هي الأحدث، والأخرى محفوظة هنا. لا ندمج المبالغ تلقائياً.',
+    'The same document was edited on two devices before they synced. Both versions are kept: the newest is shown, the other is here. Amounts are never merged automatically.',
+  );
+  String conflictDocument(String number) => _p('المستند $number', 'Document $number');
+  String get conflictKeep => _p('إبقاء الحالية', 'Keep current');
+  String get conflictReapply => _p('اعتماد النسخة الأخرى كتعديل جديد', 'Re-apply the other copy as a new edit');
+  String get conflictKindEdit => _p('عُدّل على جهازين', 'Edited on two devices');
+  String get conflictKindAfterDelete => _p('عُدّل بعد حذفه', 'Edited after it was deleted');
+  String get conflictKindNumber => _p('رقم مكرر بين جهازين', 'Same number on two devices');
+  String get conflictKindClosed => _p('مستند داخل فترة مقفلة', 'Document in a closed period');
+  String get conflictKindOther => _p('تغيير لم يُطبّق', 'Change not applied');
+
+  // ---------------------------------------------------- safety, network
+  String get rollbackTitle => _p('العودة إلى النسخة قبل المزامنة', 'Go back to the copy before sync');
+  String get rollbackExplain => _p(
+    'يخرج هذا الهاتف من المزامنة ويستعيد النسخة الاحتياطية المحفوظة قبل أول مزامنة. التغييرات التي وصلت من الأجهزة الأخرى تبقى عليها.',
+    'This phone leaves sync and restores the backup saved before the first sync. Changes from other devices stay on them.',
+  );
+  String get lanHelpTitle => _p('إذا لم يجد الهاتف الكمبيوتر', 'If the phone cannot find the PC');
+  String get lanHelpSteps => _p(
+    'تأكد أن الهاتف والكمبيوتر على نفس شبكة الواي فاي، وأن ورقتك مفتوح على الكمبيوتر والمزامنة شغّالة عليه. '
+        'بعض أجهزة الراوتر تمنع الأجهزة من رؤية بعضها (شبكة الضيوف): استخدم الشبكة الرئيسية للمحل. '
+        'إن لم ينجح ذلك ستعمل المزامنة عبر الإنترنت تلقائياً، ولن تفقد شيئاً.',
+    'Make sure phone and PC are on the same Wi-Fi, and Waraqatak is open on the PC with sync on. '
+        'Some routers keep devices apart (guest networks): use the main shop network. '
+        'Otherwise sync uses the internet by itself and nothing is lost.',
+  );
+  String get mobileDataTitle => _p('المزامنة عبر بيانات الجوال', 'Sync over mobile data');
+  String get mobileDataNote => _p(
+    'متوقفة افتراضياً لتوفير الرصيد. المزامنة عبر الواي فاي تعمل دائماً.',
+    'Off by default to save your data bundle. Wi-Fi sync always works.',
+  );
+  String get invitePcTitle => _p('ربط كمبيوتر بهذا الهاتف', 'Link a PC to this phone');
+  String get invitePcNote => _p(
+    'الكمبيوتر بلا كاميرا: انسخ نص الربط وأرسله له، ثم الصقه في ورقتك على الكمبيوتر. يحتاج الإنترنت على الجهازين.',
+    'The PC has no camera: copy the link text, send it to the PC and paste it in Waraqatak there. Needs the internet on both.',
+  );
+  String get copied => _p('تم النسخ', 'Copied');
+  String get adminOnlyReadOnly => _p(
+    'هذه الصفحة للعرض فقط على هذا الجهاز. تُعدّل من الجهاز الرئيسي المرتبط حتى لا تتكرر القيود.',
+    'This page is read-only on this device. Edit it on the main linked device so entries are not posted twice.',
+  );
+  String get syncPausedBanner => _p('المزامنة متوقفة مؤقتاً على هذا الهاتف.', 'Sync is paused on this phone.');
+  String get syncRestoreBanner => _p(
+    'بعد الاستعادة ننتظر بيانات المحل من جهازك الآخر. انقر «مزامنة الآن» قبل إضافة فواتير جديدة.',
+    'After the restore we wait for the shop data from your other device. Press "Sync now" before adding new invoices.',
+  );
+}

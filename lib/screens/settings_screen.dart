@@ -1,3 +1,5 @@
+import '../localization/sync_strings.dart';
+import 'sync/sync_screen.dart';
 import 'package:flutter/material.dart';
 
 import '../core/constants/app_constants.dart';
@@ -599,6 +601,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
             );
             if (mounted) _loadBackupInfo();
           },
+        ),
+      if (isOwner)
+        ListTile(
+          key: const ValueKey('settings_sync'),
+          leading: const Icon(Icons.devices_outlined),
+          title: Text(l10n.syncSettingsEntry),
+          subtitle: Text(l10n.syncSettingsSubtitle),
+          trailing: Icon(chevronIcon),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const SyncScreen()),
+          ),
         ),
       if (isOwner)
         ListTile(

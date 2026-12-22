@@ -1,0 +1,265 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:waraqatak_sync/waraqatak_sync.dart' show SyncException;
+
+import '../../localization/app_localizations.dart';
+import '../../localization/sync_strings.dart';
+import '../../sync/lan_discovery.dart';
+import '../../sync/sync_service.dart';
+import '../../widgets/access/screen_access_gate.dart';
+import '../../widgets/app_snackbar.dart';
+import '../../widgets/responsive.dart';
+import '../../widgets/sync_widgets.dart';
+import 'sync_screen.dart' show platformLabel;
+
+/// "Link a PC to this phone" (contract 6.5, 12; Windows decision 10): the
+/// PC has no camera, so the link text under the QR is the main path. Relay
+/// only (phones run no LAN server). The QR lives two minutes, is single
+/// use and is judged by this phone's clock; a countdown and a one-tap
+/// refresh are always visible. No screenshots while it shows.
+class LinkDeviceScreen extends StatefulWidget {
+  const LinkDeviceScreen({super.key, this.service});
+  final SyncService? service;
+
+  @override
+  State<LinkDeviceScreen> createState() => _LinkDeviceScreenState();
+}
+
+class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
+  SyncService get _s => widget.service ?? SyncService.instance;
+  LinkInvite? _invite;
+  Timer? _tick;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    SyncNet.instance.setSecure(true);
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+    unawaited(_start());
+  }
+
+  @override
+  void dispose() {
+    SyncNet.instance.setSecure(false);
+    _tick?.cancel();
+    _invite?.removeListener(_changed);
+    if (_invite?.state != InviteState.approved) _s.cancelInvite();
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _start() async {
+    _invite?.removeListener(_changed);
+    setState(() {
+      _error = null;
+      _invite = null;
+    });
+    try {
+      final inv = await _s.startInvite();
+      inv.addListener(_changed);
+      if (mounted) setState(() => _invite = inv);
+    } on SyncException catch (e) {
+      if (mounted) setState(() => _error = e.code);
+    }
+  }
+
+  Future<void> _approve(LinkInvite inv) async {
+    setState(() => _busy = true);
+    await _s.approve(inv);
+    if (mounted) setState(() => _busy = false);
+  }
+
+  int _secondsLeft(LinkInvite inv) {
+    final left = inv.expiresAt.difference(DateTime.now()).inSeconds;
+    return left < 0 ? 0 : left;
+  }
+
+  static String _spaced(String code) =>
+      code.length == 6 ? '${code.substring(0, 3)} ${code.substring(3)}' : code;
+
+  Widget _codeText(String code) => Directionality(
+    textDirection: TextDirection.ltr,
+    child: Text(
+      _spaced(code),
+      key: const ValueKey('link_code'),
+      style: Theme.of(context).textTheme.displaySmall?.copyWith(
+        fontWeight: FontWeight.bold,
+        letterSpacing: 4,
+      ),
+    ),
+  );
+
+  Widget _body(AppLocalizations l) {
+    final inv = _invite;
+    if (_error != null) {
+      return Column(
+        children: [
+          Text(l.syncErrorText(_error!), key: const ValueKey('link_error')),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: _start, child: Text(l.linkNewCode)),
+        ],
+      );
+    }
+    if (inv == null) return const Center(child: CircularProgressIndicator());
+    final req = inv.request;
+    switch (inv.state) {
+      case InviteState.request when req != null:
+        return Card(
+          key: const ValueKey('link_request'),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                Text(
+                  l.linkRequestFrom(req.name, platformLabel(l, req.platform)),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 16),
+                _codeText(req.code),
+                const SizedBox(height: 12),
+                Text(l.linkCompare, textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 12,
+                  children: [
+                    FilledButton.icon(
+                      key: const ValueKey('link_approve'),
+                      onPressed: _busy ? null : () => _approve(inv),
+                      icon: const Icon(Icons.check),
+                      label: Text(l.linkApprove),
+                    ),
+                    OutlinedButton(
+                      key: const ValueKey('link_reject'),
+                      onPressed: _busy ? null : () => _s.reject(inv),
+                      child: Text(l.linkReject),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      case InviteState.approved:
+        return Column(
+          key: const ValueKey('link_approved'),
+          children: [
+            const Icon(Icons.check_circle, size: 64, color: Colors.green),
+            const SizedBox(height: 12),
+            Text(l.linkApproved, textAlign: TextAlign.center),
+            if (req != null) ...[
+              const SizedBox(height: 12),
+              _codeText(req.code),
+              const SizedBox(height: 8),
+              Text(l.linkApprovedCheck, textAlign: TextAlign.center),
+              TextButton(
+                key: const ValueKey('link_unlink_now'),
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        setState(() => _busy = true);
+                        try {
+                          await _s.unlink(req.id);
+                        } on SyncException catch (e) {
+                          if (mounted) {
+                            AppSnackBar.show(context, l.syncErrorText(e.code), severity: AppSnackBarSeverity.error);
+                          }
+                        }
+                        if (mounted) Navigator.pop(context);
+                      },
+                child: Text(l.linkUnlinkNow),
+              ),
+            ],
+          ],
+        );
+      case InviteState.rejected:
+      case InviteState.expired:
+      case InviteState.failed:
+        return Column(
+          children: [
+            Text(
+              inv.state == InviteState.rejected
+                  ? l.linkRejected
+                  : l.syncErrorText(inv.error ?? 'qr_expired'),
+              key: const ValueKey('link_error'),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: _start, child: Text(l.linkNewCode)),
+          ],
+        );
+      case InviteState.waiting:
+      case InviteState.request:
+        break;
+    }
+    final left = _secondsLeft(inv);
+    final expired = left == 0;
+    return Column(
+      children: [
+        Text(l.invitePcNote, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Text(l.linkStep1),
+        Text(l.linkStep2),
+        Text(l.linkStep3),
+        const SizedBox(height: 16),
+        Opacity(
+          opacity: expired ? 0.15 : 1,
+          child: SyncQr(key: const ValueKey('link_qr'), data: inv.text),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          expired ? l.linkCodeExpired : l.linkExpiresIn(left),
+          key: const ValueKey('link_countdown'),
+        ),
+        if (!expired) Text(l.linkWaitingScan),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          children: [
+            FilledButton.icon(
+              key: const ValueKey('link_refresh'),
+              onPressed: _start,
+              icon: const Icon(Icons.refresh),
+              label: Text(l.linkNewCode),
+            ),
+            FilledButton.tonalIcon(
+              key: const ValueKey('link_copy_text'),
+              onPressed: expired
+                  ? null
+                  : () async {
+                      await Clipboard.setData(ClipboardData(text: inv.text));
+                      if (mounted) AppSnackBar.show(context, l.copied);
+                    },
+              icon: const Icon(Icons.copy),
+              label: Text(l.linkCopyText),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return ScreenAccessGate(
+      screenType: LinkDeviceScreen,
+      child: Scaffold(
+        appBar: AppBar(title: Text(l.invitePcTitle)),
+        body: ResponsiveCenter(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Center(child: _body(l)),
+          ),
+        ),
+      ),
+    );
+  }
+}

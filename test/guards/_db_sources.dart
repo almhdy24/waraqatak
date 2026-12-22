@@ -493,7 +493,11 @@ void guardWriters(DbSources db) {
   );
   final sites = <String>[];
   const restore = 'lib/services/backup_service.dart';
-  filesOnly([restore]);
+  // Device sync (contract 1.4, 5.2): the reviewed writer that derives
+  // document movements from synced revisions and recomputes stock and
+  // average cost from all facts. Like restore, it replaces derived values.
+  const syncWriter = 'lib/sync/sync_stock_writer.dart';
+  filesOnly([restore, syncWriter]);
   final raw = RegExp(
     r'''\bINTO\s+["`\[]?stock_movements\b|UPDATE\s+["`\[]?products["`\]]?\s+SET[^;]*(stock_quantity|average_cost)''',
     caseSensitive: false,
@@ -505,7 +509,7 @@ void guardWriters(DbSources db) {
     caseSensitive: false,
   );
   for (final path in db.allPaths) {
-    if (path == restore) continue;
+    if (path == restore || path == syncWriter) continue;
     final source = db.files[path]?.source ?? File(path).readAsStringSync();
     if (path != ledger) {
       check(!quantitySql.hasMatch(source), 'Stock quantity SQL $path');

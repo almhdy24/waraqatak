@@ -25,7 +25,7 @@ void main() {
   );
   test('signatures include defaults, nullability, hooks and record fields', () {
     for (final change in {
-      'dbVersion = 66': 'dbVersion = 67',
+      'dbVersion = 67': 'dbVersion = 68',
       'Future<Database> get database': 'Future<Database?> get database',
       'int version = dbVersion': 'int version = 1',
       'Transaction txn,\n    Document doc,\n    List<DocumentItem> items, {\n    Contact? contact,':

@@ -4,12 +4,16 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 class CloudFileValues {
   final String project, environment, app, publicKey;
   final Uri? origin;
+
+  /// True when the bundled key holds `sync.use` (relay sync allowed).
+  final bool syncScope;
   const CloudFileValues({
     required this.project,
     required this.environment,
     required this.app,
     required this.publicKey,
     this.origin,
+    this.syncScope = false,
   });
 }
 

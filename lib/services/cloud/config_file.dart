@@ -11,6 +11,9 @@ class CloudConfigFile {
 
   static const String assetPath = 'assets/elmahdi-services.json';
 
+  /// Optional scope: device sync over the relay (contract 8.2).
+  static const syncScope = 'sync.use';
+
   /// Reads the file once at startup. A missing, placeholder or invalid file
   /// leaves the app unconfigured; it never breaks startup. [loadAsset] is
   /// injectable for tests.
@@ -24,6 +27,7 @@ class CloudConfigFile {
         app: c.app,
         publicKey: c.publicKey,
         origin: c.origin,
+        syncScope: c.scopes.contains(syncScope),
       ));
     } catch (e) {
       AppCloudConfig.applyFile(null);

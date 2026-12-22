@@ -1,6 +1,6 @@
 {
   "sqlite": "3.54.1",
-  "schema": 66,
+  "schema": 67,
   "documents": [
     {
       "sql": "SELECT * FROM documents ORDER BY date DESC, id DESC LIMIT 50 OFFSET 0",

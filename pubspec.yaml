@@ -4,7 +4,7 @@ description: Waraqatak - invoices and business documents.
 
 publish_to: 'none'
 
-version: 1.6.2+38
+version: 1.7.0+39
 
 environment:
   sdk: '>=3.11.0 <4.0.0'
@@ -64,6 +64,13 @@ dependencies:
   # Elmahdi Cloud — licenses, remote config, notices, events, crash reports
   elmahdi_cloud:
     path: packages/elmahdi_cloud
+
+  # Device sync (contract v1.0.0-rc.2), vendored by tools/sync-package.sh
+  # from almhdy24/waraqatak-sync; never edited here.
+  waraqatak_sync:
+    path: packages/waraqatak_sync
+  # QR rendering for device linking (already locked through pdf/barcode).
+  qr: ^3.0.3
 
   google_sign_in: ^7.2.0
   googleapis: ^17.0.0

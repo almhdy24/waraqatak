@@ -23,6 +23,9 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+        // Device sync: NSD discovery, network state and FLAG_SECURE.
+        SyncNetChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+
         // Optional: Google Play Install Referrer for campaign attribution (analytics SDK).
         // Any failure resolves to null; the SDK then fires first_open without a referrer.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, REFERRER_CHANNEL)

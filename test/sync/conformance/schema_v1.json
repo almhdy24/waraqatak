@@ -1,0 +1,657 @@
+{
+  "version": 1,
+  "tables": [
+    {
+      "table": "documents",
+      "class": "ledger",
+      "cite": "lib/database/database_helper.dart:501",
+      "derived": [
+        "paid",
+        "remaining"
+      ],
+      "local": [
+        "id"
+      ],
+      "refs": {
+        "contact_id": "contacts",
+        "related_document_id": "documents",
+        "original_document_id": "documents",
+        "shift_id": "cash_shifts",
+        "category_id": "expense_categories",
+        "warehouse_id": "warehouses"
+      },
+      "children": [
+        {
+          "table": "document_items",
+          "parent_column": "document_id",
+          "refs": {
+            "product_id": "products",
+            "original_item_id": "document_items"
+          },
+          "cite": "lib/database/database_helper.dart:552"
+        }
+      ],
+      "uniques": [
+        {
+          "column": "document_number",
+          "scope": [
+            "type"
+          ],
+          "strategy": "suffix"
+        }
+      ],
+      "note": "status is synced but re-derived from payments when it is issued/partially_paid/paid (contract 1.3). Stock movements that reference a document are derived per device from the winning revision and never synced."
+    },
+    {
+      "table": "order_documents",
+      "class": "ledger",
+      "cite": "lib/database/database_helper_schema.dart:471",
+      "local": [
+        "id"
+      ],
+      "refs": {
+        "contact_id": "contacts",
+        "converted_document_id": "documents",
+        "source_order_id": "order_documents"
+      },
+      "children": [
+        {
+          "table": "order_document_items",
+          "parent_column": "order_id",
+          "refs": {
+            "product_id": "products"
+          },
+          "cite": "lib/database/database_helper_schema.dart:487"
+        }
+      ]
+    },
+    {
+      "table": "manual_journal_entries",
+      "class": "ledger",
+      "cite": "lib/database/database_helper_schema.dart:8",
+      "local": [
+        "id",
+        "journal_entry_id"
+      ],
+      "refs": {
+        "reverses_manual_id": "manual_journal_entries"
+      },
+      "children": [
+        {
+          "table": "manual_journal_lines",
+          "parent_column": "manual_entry_id",
+          "refs": {
+            "contact_id": "contacts"
+          },
+          "cite": "lib/database/database_helper_schema.dart:30"
+        }
+      ],
+      "note": "Source of manual journal postings; journal_entry_id points at the device-local journal and is re-linked on apply."
+    },
+    {
+      "table": "cheques",
+      "class": "ledger",
+      "cite": "lib/database/database_helper_schema.dart:171",
+      "local": [
+        "id"
+      ],
+      "refs": {
+        "contact_id": "contacts",
+        "document_id": "documents"
+      },
+      "embedded_refs": {
+        "payment_document_ids": "documents"
+      }
+    },
+    {
+      "table": "installment_plans",
+      "class": "ledger",
+      "cite": "lib/database/database_helper_schema.dart:204",
+      "local": [
+        "id"
+      ],
+      "refs": {
+        "document_id": "documents",
+        "contact_id": "contacts"
+      },
+      "children": [
+        {
+          "table": "installments",
+          "parent_column": "plan_id",
+          "refs": {},
+          "cite": "lib/database/database_helper_schema.dart:225"
+        }
+      ]
+    },
+    {
+      "table": "cash_shifts",
+      "class": "ledger",
+      "cite": "lib/database/database_helper_schema.dart:245",
+      "local": [
+        "id"
+      ],
+      "note": "idx_cash_shifts_one_open (lib/database/database_helper_schema.dart:261) is per opened_by; it must become per (opened_by, origin_device_id) before sync (contract 2.4)."
+    },
+    {
+      "table": "stocktake_sessions",
+      "class": "ledger",
+      "cite": "lib/database/database_helper.dart:676",
+      "local": [
+        "id"
+      ],
+      "children": [
+        {
+          "table": "stocktake_items",
+          "parent_column": "session_id",
+          "refs": {
+            "product_id": "products"
+          },
+          "cite": "lib/database/database_helper.dart:697"
+        }
+      ],
+      "uniques": [
+        {
+          "column": "session_number",
+          "scope": [],
+          "strategy": "suffix"
+        }
+      ]
+    },
+    {
+      "table": "fixed_assets",
+      "class": "ledger",
+      "cite": "lib/database/database_helper_schema.dart:47",
+      "local": [
+        "id"
+      ],
+      "refs": {
+        "purchase_manual_id": "manual_journal_entries",
+        "disposal_manual_id": "manual_journal_entries",
+        "void_manual_id": "manual_journal_entries"
+      },
+      "children": [
+        {
+          "table": "fixed_asset_depreciation",
+          "parent_column": "asset_id",
+          "refs": {
+            "manual_entry_id": "manual_journal_entries"
+          },
+          "cite": "lib/database/database_helper_schema.dart:72"
+        }
+      ],
+      "primary_only": true
+    },
+    {
+      "table": "reconciliation_sessions",
+      "class": "ledger",
+      "cite": "lib/database/database_helper_schema.dart:117",
+      "local": [
+        "id"
+      ],
+      "embedded_refs": {
+        "reconciliation_items.item_key": "documents|document_payments|manual_journal_entries"
+      },
+      "children": [
+        {
+          "table": "reconciliation_statement_lines",
+          "parent_column": "session_id",
+          "refs": {},
+          "cite": "lib/database/database_helper_schema.dart:138"
+        },
+        {
+          "table": "reconciliation_items",
+          "parent_column": "session_id",
+          "refs": {},
+          "cite": "lib/database/database_helper_schema.dart:152"
+        }
+      ],
+      "primary_only": true
+    },
+    {
+      "table": "stock_movements",
+      "class": "append",
+      "cite": "lib/database/database_helper.dart:469",
+      "local": [
+        "id",
+        "reference_document_id"
+      ],
+      "refs": {
+        "product_id": "products",
+        "target_movement_id": "stock_movements",
+        "warehouse_id": "warehouses"
+      },
+      "effects": [
+        {
+          "source": "quantity",
+          "ref": "product_id",
+          "target": "products.stock_quantity"
+        }
+      ],
+      "filter": "reference_document_id IS NULL",
+      "note": "Only movements without a document (adjustments, opening stock, stocktake, transfers). Written through StockLedger.record (lib/services/accounting/stock_ledger.dart:118)."
+    },
+    {
+      "table": "document_payments",
+      "class": "append",
+      "cite": "lib/database/database_helper.dart:589",
+      "local": [
+        "id"
+      ],
+      "refs": {
+        "document_id": "documents",
+        "receipt_document_id": "documents",
+        "reverses_payment_id": "document_payments"
+      },
+      "effects": [
+        {
+          "source": "amount",
+          "ref": "document_id",
+          "target": "documents.paid"
+        }
+      ],
+      "note": "Reversals are new rows with a negative amount (lib/database/database_helper.dart:9679)."
+    },
+    {
+      "table": "price_history",
+      "class": "append",
+      "cite": "lib/database/database_helper_schema.dart:276",
+      "local": [
+        "id"
+      ],
+      "refs": {
+        "product_id": "products"
+      },
+      "note": "Apply with price_history_context.source = restore so the receiver triggers (lib/database/database_helper_schema.dart:327) do not log the change twice."
+    },
+    {
+      "table": "payment_method_account_history",
+      "class": "append",
+      "cite": "lib/database/database_helper.dart:2006",
+      "local": [
+        "id"
+      ]
+    },
+    {
+      "table": "stock_transfers",
+      "class": "append",
+      "cite": "lib/database/database_helper_schema.dart:378",
+      "local": [
+        "id"
+      ],
+      "refs": {
+        "product_id": "products",
+        "from_warehouse_id": "warehouses",
+        "to_warehouse_id": "warehouses",
+        "out_movement_id": "stock_movements",
+        "in_movement_id": "stock_movements"
+      }
+    },
+    {
+      "table": "employee_payments",
+      "class": "append",
+      "cite": "lib/database/database_helper_schema.dart:521",
+      "local": [
+        "id"
+      ],
+      "refs": {
+        "employee_id": "employees",
+        "document_id": "documents"
+      }
+    },
+    {
+      "table": "document_seal_snapshots",
+      "class": "append",
+      "cite": "lib/database/database_helper.dart:2537",
+      "local": [
+        "id"
+      ],
+      "refs": {
+        "document_id": "documents",
+        "business_id": "businesses"
+      },
+      "children": [
+        {
+          "table": "document_seal_snapshot_assets",
+          "parent_column": "snapshot_id",
+          "refs": {
+            "asset_id": "digital_assets"
+          },
+          "cite": "lib/database/database_helper.dart:2552"
+        }
+      ]
+    },
+    {
+      "table": "businesses",
+      "class": "master",
+      "cite": "lib/database/database_helper.dart:345",
+      "local": [
+        "id"
+      ],
+      "refs": {
+        "default_tax_profile_id": "tax_profiles"
+      },
+      "attachments": [
+        "logo_path"
+      ],
+      "note": "Single row; its row id is SyncIds.natural(\"businesses\", \"singleton\")."
+    },
+    {
+      "table": "contacts",
+      "class": "master",
+      "cite": "lib/database/database_helper.dart:371",
+      "local": [
+        "id"
+      ]
+    },
+    {
+      "table": "products",
+      "class": "master",
+      "cite": "lib/database/database_helper.dart:390",
+      "derived": [
+        "stock_quantity",
+        "average_cost",
+        "cost_status"
+      ],
+      "local": [
+        "id"
+      ],
+      "refs": {
+        "tax_profile_id": "tax_profiles",
+        "parent_product_id": "products"
+      },
+      "attachments": [
+        "image_path"
+      ],
+      "uniques": [
+        {
+          "column": "barcode",
+          "scope": [],
+          "strategy": "clear"
+        }
+      ]
+    },
+    {
+      "table": "product_units",
+      "class": "master",
+      "cite": "lib/database/database_helper.dart:437",
+      "local": [
+        "id"
+      ],
+      "refs": {
+        "product_id": "products"
+      }
+    },
+    {
+      "table": "tax_profiles",
+      "class": "master",
+      "cite": "lib/database/database_helper.dart:332",
+      "local": [
+        "id"
+      ]
+    },
+    {
+      "table": "payment_methods",
+      "class": "master",
+      "cite": "lib/database/database_helper.dart:318",
+      "derived": [
+        "account_code"
+      ],
+      "local": [
+        "id"
+      ],
+      "natural_key": [
+        "key"
+      ]
+    },
+    {
+      "table": "expense_categories",
+      "class": "master",
+      "cite": "lib/database/database_helper.dart:2294",
+      "local": [
+        "id"
+      ],
+      "natural_key": [
+        "code"
+      ],
+      "note": "Natural key when code is set (seeded rows); user rows with a NULL code get a random id."
+    },
+    {
+      "table": "warehouses",
+      "class": "master",
+      "cite": "lib/database/database_helper_schema.dart:364",
+      "local": [
+        "id"
+      ],
+      "note": "Seeded row id 1 (lib/database/database_helper_schema.dart:372) uses SyncIds.natural(\"warehouses\", \"main\")."
+    },
+    {
+      "table": "product_bundle_items",
+      "class": "master",
+      "cite": "lib/database/database_helper_schema.dart:431",
+      "local": [
+        "id"
+      ],
+      "refs": {
+        "bundle_product_id": "products",
+        "component_product_id": "products"
+      },
+      "natural_key": [
+        "bundle_product_id",
+        "component_product_id"
+      ]
+    },
+    {
+      "table": "employees",
+      "class": "master",
+      "cite": "lib/database/database_helper_schema.dart:510",
+      "local": [
+        "id"
+      ]
+    },
+    {
+      "table": "stock_batches",
+      "class": "master",
+      "cite": "lib/database/database_helper_schema.dart:405",
+      "local": [
+        "id"
+      ],
+      "refs": {
+        "product_id": "products",
+        "document_id": "documents"
+      }
+    },
+    {
+      "table": "document_attachments",
+      "class": "master",
+      "cite": "lib/database/database_helper_schema.dart:448",
+      "local": [
+        "id"
+      ],
+      "refs": {
+        "document_id": "documents"
+      },
+      "attachments": [
+        "stored_path"
+      ]
+    },
+    {
+      "table": "budget_lines",
+      "class": "master",
+      "cite": "lib/database/database_helper_schema.dart:99",
+      "local": [
+        "id"
+      ],
+      "natural_key": [
+        "year",
+        "account_code",
+        "month"
+      ]
+    },
+    {
+      "table": "accounts",
+      "class": "master",
+      "cite": "lib/database/database_helper.dart:727",
+      "local": [],
+      "natural_key": [
+        "code"
+      ]
+    },
+    {
+      "table": "exchange_rates",
+      "class": "master",
+      "cite": "lib/database/database_helper.dart:456",
+      "local": [],
+      "natural_key": [
+        "code"
+      ]
+    },
+    {
+      "table": "digital_assets",
+      "class": "master",
+      "cite": "lib/database/database_helper.dart:2495",
+      "local": [],
+      "refs": {
+        "business_id": "businesses"
+      },
+      "attachments": [
+        "filename"
+      ],
+      "natural_key": [
+        "id"
+      ]
+    },
+    {
+      "table": "business_seal_configs",
+      "class": "master",
+      "cite": "lib/database/database_helper.dart:2514",
+      "local": [
+        "id"
+      ],
+      "refs": {
+        "business_id": "businesses",
+        "asset_id": "digital_assets"
+      },
+      "natural_key": [
+        "business_id",
+        "seal_type"
+      ]
+    },
+    {
+      "table": "app_settings",
+      "class": "settings",
+      "cite": "lib/database/database_helper.dart:789",
+      "local": [],
+      "natural_key": [
+        "key"
+      ]
+    }
+  ],
+  "never_sync": [
+    {
+      "table": "document_counters",
+      "reason": "per-device number series",
+      "cite": "lib/database/database_helper.dart:582"
+    },
+    {
+      "table": "audit_log",
+      "reason": "device-local hash chain, triggers forbid change",
+      "cite": "lib/database/database_helper.dart:619"
+    },
+    {
+      "table": "cached_notifications",
+      "reason": "server inbox cache",
+      "cite": "lib/database/database_helper.dart:630"
+    },
+    {
+      "table": "diagnostic_reports",
+      "reason": "device crash queue",
+      "cite": "lib/database/database_helper.dart:653"
+    },
+    {
+      "table": "journal_entries",
+      "reason": "derived: rebuilt per device from sources",
+      "cite": "lib/database/database_helper.dart:740"
+    },
+    {
+      "table": "journal_lines",
+      "reason": "derived: rebuilt per device from sources",
+      "cite": "lib/database/database_helper.dart:765"
+    },
+    {
+      "table": "price_history_context",
+      "reason": "transaction-scoped helper row",
+      "cite": "lib/database/database_helper_schema.dart:293"
+    },
+    {
+      "table": "workspaces",
+      "reason": "access control stays per device (v1)",
+      "cite": "lib/database/access_dao.dart:35"
+    },
+    {
+      "table": "roles",
+      "reason": "access control stays per device (v1)",
+      "cite": "lib/database/access_dao.dart:44"
+    },
+    {
+      "table": "users",
+      "reason": "password and PIN hashes never leave the device",
+      "cite": "lib/database/access_dao.dart:55"
+    },
+    {
+      "table": "role_permissions",
+      "reason": "access control stays per device (v1)",
+      "cite": "lib/database/access_dao.dart:79"
+    },
+    {
+      "table": "user_permission_overrides",
+      "reason": "access control stays per device (v1)",
+      "cite": "lib/database/access_dao.dart:87"
+    }
+  ],
+  "settings_whitelist": [
+    {
+      "key": "books_closed_through",
+      "cite": "lib/database/database_helper.dart:2952",
+      "note": "period lock; applied before ledger ops of the same batch"
+    },
+    {
+      "key": "warehouses_enabled",
+      "cite": "lib/database/database_helper.dart:4407"
+    },
+    {
+      "key": "returns_in_reports_enabled",
+      "cite": "lib/database/database_helper.dart:4471"
+    },
+    {
+      "key": "require_open_shift",
+      "cite": "lib/database/database_helper.dart:4500"
+    },
+    {
+      "key": "credit_limit_block",
+      "cite": "lib/database/database_helper.dart:4813"
+    },
+    {
+      "key": "stocktake_approval_required",
+      "cite": "lib/database/database_helper.dart:12224"
+    },
+    {
+      "key": "stocktake_self_approval",
+      "cite": "lib/database/database_helper.dart:12228"
+    },
+    {
+      "key": "fifo_costing_enabled",
+      "cite": "lib/services/fifo_valuation_service.dart:46"
+    },
+    {
+      "key": "alert_overdue_days",
+      "cite": "lib/services/business_alerts_service.dart:49"
+    },
+    {
+      "key": "reference_price_rounding",
+      "cite": "lib/database/reference_pricing_dao.dart:213"
+    }
+  ],
+  "settings_whitelist_patterns": [
+    "^alert_[A-Za-z]+_enabled$"
+  ]
+}

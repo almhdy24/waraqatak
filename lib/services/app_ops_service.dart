@@ -75,7 +75,22 @@ class AppOpsService {
     'announcements_poll_interval_hours',
     'support_whatsapp',
     'enable_diagnostics',
+    // Device sync kill switches (contract 11). Missing = off.
+    'sync_enabled',
+    'sync_relay_enabled',
+    'sync_min_protocol',
   };
+
+  /// Bumped whenever the cached configuration changes, so sync can honour
+  /// the remote kill switches without waiting for a restart.
+  final ValueNotifier<int> configRevision = ValueNotifier<int>(0);
+
+  /// Replaces the cached configuration. Tests only.
+  @visibleForTesting
+  void debugSetConfig(Map<String, dynamic> values) {
+    _configCache = Map.of(values);
+    configRevision.value++;
+  }
 
   /// Cached copy of `status.update_required` (the server compares versions).
   static const String _kUpdateRequired = 'update_required';
@@ -187,7 +202,9 @@ class AppOpsService {
         filtered['min_version'] = result.status.minVersion;
       }
       filtered[_kUpdateRequired] = result.status.updateRequired;
+      final changed = jsonEncode(filtered) != jsonEncode(_configCache);
       _configCache = filtered;
+      if (changed) configRevision.value++;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_kRemoteConfig, jsonEncode(filtered));
     } catch (_) {

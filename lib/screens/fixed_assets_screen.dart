@@ -16,6 +16,8 @@ import '../widgets/app_error_state.dart';
 import '../widgets/app_loading_view.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/responsive.dart';
+import '../sync/sync_service.dart';
+import '../widgets/sync_widgets.dart';
 
 /// S3-12: fixed-asset register (register, monthly depreciation, dispose,
 /// void). Rules, period lock, posting and audit live in
@@ -28,6 +30,9 @@ class FixedAssetsScreen extends StatefulWidget {
 }
 
 class _FixedAssetsScreenState extends State<FixedAssetsScreen> {
+  /// Linked non-admin devices may only read this (sync contract 5.6).
+  bool get _readOnly => !SyncService.instance.canWriteAdminOnly;
+
   List<FixedAsset>? _assets;
   int _digits = 2;
   String? _error;
@@ -195,7 +200,7 @@ class _FixedAssetsScreenState extends State<FixedAssetsScreen> {
           ].join('\n'),
         ),
         isThreeLine: true,
-        trailing: !a.isActive || _busy
+        trailing: !a.isActive || _busy || _readOnly
             ? null
             : PopupMenuButton<String>(
                 onSelected: (v) => v == 'dispose' ? _dispose(a) : _void(a),
@@ -225,11 +230,13 @@ class _FixedAssetsScreenState extends State<FixedAssetsScreen> {
             IconButton(
               tooltip: l10n.runDepreciation,
               icon: const Icon(Icons.trending_down),
-              onPressed: _busy || _loading ? null : _depreciate,
+              onPressed: _readOnly || _busy || _loading ? null : _depreciate,
             ),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
+        floatingActionButton: _readOnly
+            ? null
+            : FloatingActionButton.extended(
           onPressed: _busy || _loading ? null : _register,
           icon: const Icon(Icons.add),
           label: Text(l10n.newFixedAsset),
@@ -242,6 +249,7 @@ class _FixedAssetsScreenState extends State<FixedAssetsScreen> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
                   children: [
+                    if (_readOnly) const SyncReadOnlyBanner(),
                     Text(l10n.fixedAssetsIntro),
                     const SizedBox(height: 8),
                     if (assets.isEmpty)
@@ -249,7 +257,7 @@ class _FixedAssetsScreenState extends State<FixedAssetsScreen> {
                         icon: Icons.domain_outlined,
                         title: l10n.noFixedAssets,
                         actionLabel: l10n.newFixedAsset,
-                        onAction: _busy || _loading ? null : _register,
+                        onAction: _readOnly || _busy || _loading ? null : _register,
                       ),
                     for (final a in assets) _tile(a),
                   ],

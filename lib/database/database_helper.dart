@@ -35,6 +35,8 @@ import '../models/reference_pricing_types.dart';
 import '../utils/format_utils.dart';
 import '../utils/money_utils.dart';
 import 'access_dao.dart';
+import '../sync/sync_migration_safety.dart';
+import '../sync/sync_schema.dart';
 import 'reference_pricing_dao.dart';
 import '../services/access/access_context.dart';
 import '../services/access/access_guard.dart';
@@ -52,7 +54,12 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
   DatabaseHelper._privateConstructor();
 
-  static const int dbVersion = 66;
+  static const int dbVersion = 67;
+
+  /// Two-letter document series of this device while sync is on (contract
+  /// 5.3), e.g. `KM` gives `INV-KM-00042`. Null keeps the pre-sync form;
+  /// numbers already issued are never rewritten.
+  static String? documentSeries;
 
   /// S2-R2: SQL condition (alias `dp` = document_payments) excluding the
   /// payment rows of returns (`return_credit` rows and their reversals):
@@ -76,7 +83,9 @@ class DatabaseHelper {
 
   Future<Database> _initDatabase() async {
     final path = join(await getDatabasesPath(), 'warqatek_free.db');
-    return openDatabase(
+    // v67: a plain copy of the file before the sync migration first runs.
+    await SyncMigrationSafety.beforeOpen(path);
+    final db = await openDatabase(
       path,
       version: dbVersion,
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
@@ -84,6 +93,8 @@ class DatabaseHelper {
       onUpgrade: _upgradeTables,
       onOpen: (db) async => runPostOpenMigrations(db),
     );
+    await SyncMigrationSafety.afterOpen(path);
+    return db;
   }
 
   /// Runs idempotent post-open schema or permission repairs/migrations.
@@ -103,6 +114,12 @@ class DatabaseHelper {
       if (t.isNotEmpty) await db.delete('price_history_context');
     } catch (e) {
       debugPrint('Price history context reset error: $e');
+    }
+    try {
+      // v67: a crash can never leave the sync apply flag set.
+      await SyncSchema.postOpen(db);
+    } catch (e) {
+      debugPrint('Sync post-open error: $e');
     }
     try {
       final appSettingsExists = await db.rawQuery(
@@ -819,6 +836,10 @@ class DatabaseHelper {
 
     if (version >= 32) {
       await _createDigitalSealsTables(db);
+    }
+
+    if (version >= SyncSchema.dbVersion) {
+      await SyncSchema.migrate(db); // v67: device sync bookkeeping
     }
   }
 
@@ -1877,6 +1898,12 @@ class DatabaseHelper {
         PermissionRegistry.employeesManage,
         PermissionRegistry.vouchersCreate,
       );
+    }
+
+    if (oldVersion < SyncSchema.dbVersion &&
+        newVersion >= SyncSchema.dbVersion) {
+      // v67: sync bookkeeping, additive only (contract 2.3).
+      await SyncSchema.migrate(db);
     }
   }
 
@@ -10803,7 +10830,9 @@ class DatabaseHelper {
   /// S3-08: opening balances get their own numbers (OB-C-00001 customers,
   /// OB-S-00001 suppliers) so invoice/purchase sequences keep no gaps.
   Future<String> _nextOpeningNumber(DatabaseExecutor txn, String type) async {
-    final prefix = type == 'invoice' ? 'OB-C' : 'OB-S';
+    final series = documentSeries;
+    final prefix =
+        '${type == 'invoice' ? 'OB-C' : 'OB-S'}${series == null ? '' : '-$series'}';
     var n =
         ((await txn.rawQuery(
                   'SELECT COUNT(*) c FROM documents WHERE type = ? AND '
@@ -10842,6 +10871,8 @@ class DatabaseHelper {
       DocumentTypes.purchaseReturn => 'PRT',
       _ => 'DOC',
     };
+    final series = documentSeries;
+    final stem = series == null ? prefix : '$prefix-$series';
     final rows = await txn.query(
       'document_counters',
       where: 'type = ?',
@@ -10855,7 +10886,7 @@ class DatabaseHelper {
     // Ensure candidate number is not already used in documents table
     String candidate;
     while (true) {
-      candidate = '$prefix-${next.toString().padLeft(5, '0')}';
+      candidate = '$stem-${next.toString().padLeft(5, '0')}';
       final existing = await txn.query(
         'documents',
         columns: ['id'],
@@ -12044,8 +12075,9 @@ class DatabaseHelper {
     final db = await database;
     return db.transaction((txn) async {
       final now = DateTime.now();
+      final series = documentSeries;
       final dateStr =
-          '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}';
+          '${series == null ? '' : '$series-'}${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}';
       final sessionCountRow = await txn.rawQuery(
         "SELECT COUNT(*) as cnt FROM stocktake_sessions WHERE session_number LIKE 'ST-$dateStr-%'",
       );

@@ -2,6 +2,14 @@
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Device sync: metered network and battery saver checks before relay
+         sync (normal, install-time permission). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- Device sync: Wi-Fi multicast lock held only while looking for the PC
+         with NSD (normal, install-time permission). Local network access
+         itself is granted by INTERNET while targetSdk <= 36; see
+         docs/ANDROID_SYNC_NOTES.md for the targetSdk 37 change. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"

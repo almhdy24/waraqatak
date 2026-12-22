@@ -205,6 +205,22 @@ class BackupService {
   /// Typically invokes the backfill process in P4.
   static Future<void> Function()? onLegacyBackupRestored;
 
+  /// Device sync (contract 2.6): called before a restore replaces data
+  /// (pending changes are sealed) and after it committed (new sync
+  /// identity, full resync). Null while sync is not set up.
+  static Future<void> Function()? beforeRestoreHook;
+  static Future<void> Function()? afterRestoreHook;
+
+  /// A sync hook never fails a restore; sync reports its own state.
+  static Future<void> _syncHook(Future<void> Function()? hook) async {
+    if (hook == null) return;
+    try {
+      await hook();
+    } catch (e) {
+      debugPrint('[Waraqatak] sync restore hook failed: ${e.runtimeType}');
+    }
+  }
+
   static int _safetyBackupSequence = 0;
 
   static const List<String> _requiredTables = [
@@ -917,6 +933,7 @@ class BackupService {
 
     String? safetyPath;
     try {
+      if (isOuter && !isRollback) await _syncHook(beforeRestoreHook);
       // Create and validate an automatic safety backup of the current database
       // before touching any data. If this fails, restore aborts immediately.
       if (createSafetyBackup) {
@@ -1477,6 +1494,7 @@ class BackupService {
         });
       } catch (_) {}
 
+      if (isOuter) await _syncHook(afterRestoreHook);
       return true;
     } catch (e) {
       if (createSafetyBackup && safetyPath != null) {
@@ -1505,6 +1523,8 @@ class BackupService {
               'restore_safety_rollback_completed',
               details: 'path=$safetyPath; reason=$e',
             );
+            // The rows were replaced twice; for sync it is still a restore.
+            await _syncHook(afterRestoreHook);
           }
         } catch (rollbackErr) {
           await DatabaseHelper.instance.logAuditEvent(

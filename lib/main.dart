@@ -19,6 +19,7 @@ import 'services/app_update_service.dart';
 import 'services/backup_service.dart';
 import 'services/image_storage_service.dart';
 import 'services/license_service.dart';
+import 'sync/sync_service.dart';
 import 'screens/splash_screen.dart';
 import 'theme.dart';
 import 'utils/quick_sale_settings.dart';
@@ -77,6 +78,12 @@ Future<void> main() async {
       await SessionManager.instance.init();
       await QuickSaleSettings.instance.load(prefs);
       await ImageStorageService.init();
+      // Device sync stays off until the owner links this phone (contract 11).
+      unawaited(
+        SyncService.instance.init().catchError((Object e) {
+          developer.log('Sync init error ${e.runtimeType}');
+        }),
+      );
       final lang = prefs.getString('language') ?? 'ar';
       final themeMode = ThemeModeScope.decode(prefs.getString('theme_mode'));
       runApp(WarqatekApp(initialLanguage: lang, initialThemeMode: themeMode));

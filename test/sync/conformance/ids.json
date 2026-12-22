@@ -1,0 +1,47 @@
+{
+  "natural": [
+    {
+      "table": "payment_methods",
+      "key": "cash",
+      "id": "b2716a1e78b50b995172a55a0c7dd114"
+    },
+    {
+      "table": "app_settings",
+      "key": "books_closed_through",
+      "id": "7820726178b282c1392728734b43b1db"
+    },
+    {
+      "table": "businesses",
+      "key": "singleton",
+      "id": "da5933102bd946f6e6833c6ee421ceb0"
+    },
+    {
+      "table": "warehouses",
+      "key": "main",
+      "id": "282ca71cf237dbc0b1fdc974981d448c"
+    },
+    {
+      "table": "accounts",
+      "key": "1110",
+      "id": "9383c8dc3c933581e3ef60d7ae898c70"
+    }
+  ],
+  "hlc_sorted": [
+    "0193f60f0600-0000-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "0193f60f0600-0001-00000000000000000000000000000000",
+    "0193f60f0601-0000-00000000000000000000000000000000",
+    "0193f60f0601-0000-ffffffffffffffffffffffffffffffff"
+  ],
+  "series_candidates": {
+    "00000000000000000000000000000000": [
+      "ZZ",
+      "HD",
+      "AG"
+    ],
+    "ffffffffffffffffffffffffffffffff": [
+      "ZA",
+      "BY",
+      "PR"
+    ]
+  }
+}

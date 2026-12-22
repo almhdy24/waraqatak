@@ -1,3 +1,6 @@
+import '../sync/sync_service.dart';
+import '../widgets/sync_widgets.dart';
+import 'sync/sync_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -72,10 +75,18 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _load();
     AppOpsService.instance.init();
+    // Changes from the other devices: reload the dashboard.
+    SyncService.instance.dataRevision.addListener(_onSyncData);
+    SyncHomeRoute.builder ??= () => const SyncScreen();
+  }
+
+  void _onSyncData() {
+    if (mounted) _load();
   }
 
   @override
   void dispose() {
+    SyncService.instance.dataRevision.removeListener(_onSyncData);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -352,6 +363,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         title: Text(_business!.name),
         centerTitle: true,
         actions: [
+          SyncStatusChip(onOpen: _openScreen),
           ValueListenableBuilder<int>(
             valueListenable: AppOpsService.instance.unreadCount,
             builder: (context, unread, _) {
