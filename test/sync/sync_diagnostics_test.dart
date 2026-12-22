@@ -48,8 +48,8 @@ const planted = [
   'عميل-سري',
   'SECRETCUSTOMER',
   'INV-SECRET-9',
-  'owner@example.com',
-  'owner',
+  'shopkeeper@example.com',
+  'shopkeeper',
   'example',
   '0912345678',
   'WQ-LIC-SECRET',
@@ -68,7 +68,7 @@ const planted = [
 
 const poisonedDevice = {
   'release': '14 SECRETBUILD',
-  'model': 'Galaxy A16 SN1234567890 owner@example.com',
+  'model': 'Galaxy A16 SN1234567890 shopkeeper@example.com',
   'abi': 'arm64-v8a; SECRETBUILD',
 };
 
@@ -121,7 +121,7 @@ void main() {
       'license_key': 'WQ-LIC-SECRET-1234',
       // A tampered events list: free text, unknown keys, non-numbers.
       DiagEvents.key: jsonEncode([
-        {'at': 'owner@example.com', 'code': 'owner@example.com', 'note': 'SECRETNOTE', 'phone_0912345678': 5},
+        {'at': 'shopkeeper@example.com', 'code': 'shopkeeper@example.com', 'note': 'SECRETNOTE', 'phone_0912345678': 5},
         {'at': '2026-12-01T10:00:00Z', 'code': 'premigration_copy_skipped_low_space', 'db_mib': 90, 'free_mib': 40, 'ms': 'SECRETNOTE'},
         {'at': '2026-12-01T10:00:05Z', 'code': 'db_upgrade_done', 'ms': 3210},
       ]),
@@ -175,14 +175,14 @@ void main() {
     expect(SyncDiagnostics.modelClass('samsung SM-A165F'), 'samsung SM-A165F');
     expect(SyncDiagnostics.modelClass('Xiaomi Redmi Note 12 Pro'), 'Xiaomi Redmi Note 12 Pro');
     expect(SyncDiagnostics.modelClass('Google Pixel 7a'), 'Google Pixel 7a');
-    expect(SyncDiagnostics.modelClass('Galaxy A16 owner@example.com Ahmed shop'), 'Galaxy A16');
+    expect(SyncDiagnostics.modelClass('Galaxy A16 shopkeeper@example.com Ahmed shop'), 'Galaxy A16');
     expect(SyncDiagnostics.modelClass('SN1234567890 0912345678'), 'unknown');
     expect(SyncDiagnostics.modelClass('هاتف أحمد'), 'unknown');
     expect(SyncDiagnostics.modelClass(null), 'unknown');
   });
 
   test('full report of a linked phone: everything poisoned, nothing leaks', () async {
-    await s.found(name: 'هاتف أحمد owner@example.com');
+    await s.found(name: 'هاتف أحمد shopkeeper@example.com');
     await s.idle();
     expect(s.isLinked, isTrue);
     final store = db;
@@ -204,7 +204,7 @@ void main() {
       'code': 'relay_timeout',
       'detail': 'ms=12 token=eyJSECRETTOKEN',
     });
-    s.status.value = s.status.value.copyWith(error: 'token=eyJSECRETTOKEN owner@example.com');
+    s.status.value = s.status.value.copyWith(error: 'token=eyJSECRETTOKEN shopkeeper@example.com');
     s.lastDiscovery = 'secret-host 192.168.1.77';
     s.lastDiscoveryNsd = 2;
 
