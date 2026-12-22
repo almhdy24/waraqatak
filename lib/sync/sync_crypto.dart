@@ -154,7 +154,9 @@ abstract final class SyncCrypto {
       if (hexEncode(s1) != hexEncode(s2)) return _fail(step);
       step = 'hkdf batch key';
       final epoch = Uint8List(4)..buffer.asByteData().setUint32(0, 3);
-      final bk = await c.hkdf(hmac: c.hmac(c.sha256()), outputLength: 32).deriveKey(
+      // HKDF has no platform implementation: the package always builds it
+      // from the global factories, so check exactly that path.
+      final bk = await Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
         secretKey: SecretKey(hexDecode('404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f')),
         nonce: utf8Bytes('waraqatak-sync/v1/batch'),
         info: [...hexDecode('c8c9cacbcccdcecfd0d1d2d3d4d5d6d7'), ...epoch],
