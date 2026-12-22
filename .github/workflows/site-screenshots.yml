@@ -57,7 +57,13 @@ jobs:
         run: flutter test test/guards/site_screenshots_guard_test.dart
 
       - name: Build the screenshot app (debug)
-        run: flutter build apk --debug --target=test_driver/site_shots.dart
+        # Maven Central sometimes answers 429; wait and try again.
+        run: |
+          for i in 1 2 3; do
+            flutter build apk --debug --target=test_driver/site_shots.dart && exit 0
+            echo "build attempt $i failed, waiting"; sleep $((i * 90))
+          done
+          exit 1
 
       - name: AVD cache
         uses: actions/cache@v4
