@@ -9,6 +9,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:waraqatak_sync/waraqatak_sync.dart';
 import 'package:warqatek/database/database_helper.dart';
+import 'package:warqatek/services/accounting/budget_service.dart';
 import 'package:warqatek/services/backup_service.dart';
 
 import 'support/sync_harness.dart';
@@ -192,6 +193,27 @@ void main() {
     await pc.act(() => sell(r));
     await settle(phone, pc);
     await expectParity([pc, phone], reason: 'relink');
+  });
+
+  test('budget rewrite (delete + insert of natural keys) stays on both devices', () async {
+    Future<List<Map<String, Object?>>> lines(Side s) => s.db.rawQuery(
+          'SELECT sync_id, year, account_code, month, amount_minor FROM budget_lines ORDER BY sync_id',
+        );
+    await pc.act(() => BudgetService.setMonthly(2026, '4100', List.generate(12, (i) => 100.0 + i)));
+    await settle(phone, pc);
+    await pc.act(() => BudgetService.setMonthly(2026, '4100', List.generate(12, (i) => 300.0 + i)));
+    await settle(phone, pc);
+    await phone.act(() => BudgetService.setMonthly(2026, '4100', List.generate(12, (i) => 500.0 + i)));
+    await settle(phone, pc);
+    await expectParity([pc, phone], reason: 'budget rewrite');
+    final onPc = await lines(pc);
+    expect(onPc, hasLength(12));
+    expect(await lines(phone), onPc);
+    expect(onPc.map((r) => r['amount_minor']).toSet(), {for (var i = 0; i < 12; i++) (500 + i) * 100});
+    for (final s in [pc, phone]) {
+      final dead = (await s.engine.conflicts()).where((c) => c.table == 'budget_lines');
+      expect(dead, isEmpty, reason: '${s.name}: no update-after-delete on budget lines');
+    }
   });
 
   for (final seed in [101, 202, 303]) {
