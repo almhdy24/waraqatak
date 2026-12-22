@@ -101,11 +101,11 @@ jobs:
           target: google_apis
           arch: x86_64
           force-avd-creation: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 1080x2340
           disable-animations: true
           script: |
             adb root && sleep 3 && adb wait-for-device
-            adb shell wm size 1080x2340 && adb shell wm density 420
+            adb shell wm density 420
             adb shell settings put global auto_time 0
             adb shell settings put global auto_time_zone 0
             adb shell svc wifi disable; adb shell svc data disable; adb shell cmd connectivity airplane-mode enable || true

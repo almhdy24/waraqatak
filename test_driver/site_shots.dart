@@ -43,6 +43,7 @@ import 'package:warqatek/services/access/recovery_service.dart';
 import 'package:warqatek/services/access/session_manager.dart';
 import 'package:warqatek/services/access/user_session_scope.dart';
 import 'package:warqatek/services/pdf_service.dart';
+import 'package:warqatek/services/analytics/analytics_service.dart';
 import 'package:warqatek/database/access_dao.dart';
 import 'package:warqatek/theme.dart';
 import 'package:warqatek/utils/print_settings.dart';
@@ -76,6 +77,9 @@ Future<String> _handle(String m) async {
       case 'init':
         await _freshDatabase();
         DemoShop.enablePro();
+        // The first-run analytics notice is answered once on a real phone; mark it
+        // as shown so it does not cover the screens. Consent stays off (default).
+        await AnalyticsService.instance.markFirstRunNoticeShown();
         await _shop!.init();
         return 'ok ${_shop!.products.length} products';
       case 'day':

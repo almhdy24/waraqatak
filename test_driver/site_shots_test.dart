@@ -109,7 +109,8 @@ Future<void> main() async {
 
     Future<void> tapText(String text) async {
       try {
-        await driver.tap(find.text(text), timeout: const Duration(seconds: 15));
+        // The app keeps animating (cursor, progress), so do not wait for idle frames.
+        await driver.runUnsynchronized(() => driver.tap(find.text(text), timeout: const Duration(seconds: 15)));
         await Future<void>.delayed(const Duration(milliseconds: 400));
       } catch (e) {
         note('could not tap "$text": ${e.toString().split('\n').first}');
@@ -125,9 +126,21 @@ Future<void> main() async {
         .cast<Map<String, dynamic>>()
         .firstWhere((p) => p['sku'] == sku))['name'] as String;
 
+    Future<void> typeInFirstField(String text) async {
+      try {
+        await driver.runUnsynchronized(() async {
+          await driver.tap(find.byType('TextField'), timeout: const Duration(seconds: 15));
+          await driver.enterText(text, timeout: const Duration(seconds: 15));
+        });
+        await Future<void>.delayed(const Duration(milliseconds: 1200));
+      } catch (e) {
+        note('could not type "$text": ${e.toString().split('\n').first}');
+      }
+    }
+
     await screen('home');
     await screen('quick_sale');
-    for (final sku in ['chg25', 'chg25', 'cbc1', 'scr', 'fix']) {
+    for (final sku in ['pwb10', 'pwb10', 'bat', 'soft']) {
       await tapText(productName(sku));
     }
     await cap('quick_sale_items');
@@ -138,6 +151,8 @@ Future<void> main() async {
     await screen('invoice_print');
     await screen('customer');
     await screen('stock');
+    await typeInFirstField('راوتر');
+    await cap('stock_router');
     await screen('rates');
     await screen('sales_report');
     await screen('income');
