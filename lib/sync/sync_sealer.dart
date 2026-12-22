@@ -128,7 +128,13 @@ class SyncSealer {
     if (pk == null) return 0;
     if (mark['op'] == 'd') {
       final sid = textKey ? SyncIds.natural(table, '$pk') : mark['sync_id'] as String?;
-      return sid == null ? 0 : _delete(txn, spec, sid);
+      if (sid == null) return 0;
+      // A natural-key row deleted and inserted again before this seal (for
+      // example budget lines rewritten by delete + insert) keeps its row id:
+      // it is an update, not a delete. Deletes are terminal (engine), so
+      // sending one would lose the row on every other device.
+      if (!textKey && spec.naturalKey.isNotEmpty && await _reinserted(txn, spec, sid)) return 0;
+      return _delete(txn, spec, sid);
     }
     final rows = await txn.t.rawQuery('SELECT * FROM $table WHERE $pkCol = ?', [pk]);
     if (rows.isEmpty) return 0;
@@ -153,6 +159,16 @@ class SyncSealer {
       await txn.log('error', e.code, '$table/${sid.substring(0, 8)}');
       return 0;
     }
+  }
+
+  /// True when a live local row of [spec] has the natural row id [sid].
+  Future<bool> _reinserted(SqliteSyncTxn txn, TableSpec spec, String sid) async {
+    final rows = await txn.t.rawQuery('SELECT * FROM ${spec.table} WHERE sync_id = ? OR sync_id IS NULL', [sid]);
+    for (final r in rows) {
+      if (r['sync_id'] == sid) return true;
+      if (await txn.codec.naturalIdOf(txn.t, spec.table, r) == sid) return true;
+    }
+    return false;
   }
 
   Future<int> _delete(SqliteSyncTxn txn, TableSpec spec, String sid) async {
