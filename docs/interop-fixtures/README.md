@@ -15,3 +15,11 @@ other side's invoice, a stock count and an edit.
 * The Android test replays this committed file on every CI run. The Windows
   app should replay it too (no Windows fixtures existed when this was made).
   A mismatch is a bug on one side, not something to adapt silently.
+
+`windows_rc2.json`: copied unchanged from almhdy24/waraqatak-windows,
+branch `feat/windows-interop`, commit ebbf7f8 (format: that branch's
+`docs/interop-fixtures/FORMAT.md`). Top level = the fixed scenario in the
+layout above; `scenarios` = eight scenarios, each with `expected_extra`
+(portable SQL results, conflict copies, LAN digest). Throwaway test keys,
+synthetic shop data. Replayed on Android by
+`test/sync/windows_fixture_replay_test.dart` (one test per scenario).

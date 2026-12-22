@@ -164,6 +164,13 @@ void main() {
     expect(r, contains('abi: arm64-v8a\n'));
   });
 
+  test('sync log: successful sessions read as successes, not as errors', () {
+    expect(l.syncLogText('session_lan_ok'), 'تمت المزامنة عبر الواي فاي');
+    expect(l.syncLogText('session_relay_ok'), 'تمت المزامنة عبر الإنترنت');
+    expect(l.syncLogText('session_lan_ok'), isNot(l.syncErrorText('session_lan_ok')));
+    expect(l.syncLogText('clock_skew'), l.syncErrorText('clock_skew'));
+  });
+
   test('device model class: allow-listed words and model codes only', () {
     expect(SyncDiagnostics.modelClass('samsung SM-A165F'), 'samsung SM-A165F');
     expect(SyncDiagnostics.modelClass('Xiaomi Redmi Note 12 Pro'), 'Xiaomi Redmi Note 12 Pro');

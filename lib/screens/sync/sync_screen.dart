@@ -360,7 +360,8 @@ class _SyncScreenState extends State<SyncScreen> {
           for (final r in _log.take(30))
             ListTile(
               dense: true,
-              title: Text(l.syncErrorText('${r['code']}')),
+              leading: Icon(r['level'] == 'info' ? Icons.check_circle_outline : Icons.error_outline, size: 18),
+              title: Text(l.syncLogText('${r['code']}')),
               subtitle: Text(FormatUtils.formatDateTime(DateTime.tryParse('${r['at']}')?.toLocal())),
             ),
         ],

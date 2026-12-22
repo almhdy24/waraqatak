@@ -88,6 +88,14 @@ extension SyncStrings on AppLocalizations {
   };
 
   /// Plain words for an error code (contract 8.6 and section 12).
+  /// A sync log line: successful sessions read as successes, everything
+  /// else through [syncErrorText].
+  String syncLogText(String code) => switch (code) {
+    'session_lan_ok' => _p('تمت المزامنة عبر الواي فاي', 'Synced over Wi-Fi'),
+    'session_relay_ok' => _p('تمت المزامنة عبر الإنترنت', 'Synced over the internet'),
+    _ => syncErrorText(code),
+  };
+
   String syncErrorText(String code) => switch (code) {
     'clock_skew' => _p('تاريخ أو وقت أحد الجهازين غير صحيح. صحّح التاريخ والوقت والمنطقة الزمنية (يُفضّل «تلقائي») ثم أعد المحاولة.', 'The date or time of one device is wrong. Fix date, time and time zone (preferably automatic), then retry.'),
     'protocol_mismatch' || 'schema_mismatch' => _p('أحد الجهازين يحتاج تحديث ورقتك إلى آخر إصدار.', 'One of the devices needs the latest Waraqatak update.'),
