@@ -221,7 +221,7 @@ class SyncService with WidgetsBindingObserver {
     SyncNet? net,
     bool? licenceActive,
   }) {
-    _dbOverride = db;
+    if (db != null) _dbOverride = db;
     if (secrets != null) _secrets = secrets;
     if (client != null) _http = client;
     if (net != null) _net = net;
@@ -235,6 +235,7 @@ class SyncService with WidgetsBindingObserver {
   Future<void> debugReset() async {
     await idle();
     await _stopRunning();
+    _dbOverride = null;
     _engine = null;
     _store = null;
     _sealer = null;

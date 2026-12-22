@@ -55,7 +55,7 @@ for c in $classes; do
     fail=1
   fi
 done
-for must in cryptography flutter_secure_storage mobile_scanner sqflite; do
+for must in cryptography_flutter fluttersecurestorage mobile_scanner sqflite; do
   echo "$classes" | grep -qi "$must" || { echo "plugin not registered: $must"; fail=1; }
 done
 echo "$count classes checked"

@@ -104,7 +104,7 @@ void main() {
     final start = tester.widget<ButtonStyleButton>(find.byKey(const ValueKey('sync_start')));
     expect(start.onPressed, isNull);
     expect(find.text(l.syncLinkToPc), findsWidgets);
-    await tester.scrollUntilVisible(find.text(l.syncPrivacy), 300);
+    await tester.scrollUntilVisible(find.text(l.syncPrivacy), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text(l.syncPrivacy), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -147,11 +147,11 @@ void main() {
     expect(find.text(l.linkDevice), findsOneWidget);
     expect(find.text(l.syncPause), findsOneWidget);
     expect(find.text('2'), findsWidgets);
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('sync_mobile_data')), 300);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('sync_mobile_data')), 300, scrollable: find.byType(Scrollable).first);
     expect(find.byKey(const ValueKey('sync_mobile_data')), findsOneWidget);
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('sync_lan_help')), 300);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('sync_lan_help')), 300, scrollable: find.byType(Scrollable).first);
     expect(find.byKey(const ValueKey('sync_lan_help')), findsOneWidget);
-    await tester.scrollUntilVisible(find.text(l.leaveGroup), 300);
+    await tester.scrollUntilVisible(find.text(l.leaveGroup), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text(l.leaveGroup), findsOneWidget);
   });
 
@@ -278,7 +278,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('join_scan')));
     await io(tester);
     expect(scans, 1);
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('join_error')).first, 300);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('join_error')).first, 300, scrollable: find.byType(Scrollable).first);
     expect(find.text(l.syncErrorText('qr_expired')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('join_paste_toggle')));
     await tester.tap(find.byKey(const ValueKey('join_paste_toggle')));
@@ -289,7 +289,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('join_continue')));
     await tester.tap(find.byKey(const ValueKey('join_continue')));
     await io(tester);
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('join_error')).first, 300);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('join_error')).first, 300, scrollable: find.byType(Scrollable).first);
     expect(find.text(l.syncErrorText('qr_invalid')), findsOneWidget);
     expect(s.isLinked, isFalse);
   });

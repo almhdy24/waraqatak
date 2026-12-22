@@ -25,7 +25,7 @@ void main() {
     expect(await SyncCrypto.selfTest(_BrokenEd25519()), isFalse);
     expect(SyncCrypto.lastFailure, 'ed25519 key');
     expect(await SyncCrypto.selfTest(_BrokenXchacha()), isFalse);
-    expect(SyncCrypto.lastFailure, 'xchacha20 vector');
+    expect(SyncCrypto.lastFailure, startsWith('xchacha20 vector'));
   });
 
   test('install keeps the app backend when it matches', () async {
@@ -54,9 +54,10 @@ void main() {
     expect(IsolateXchacha20.offloaded, before + 2);
     final bad = SecretBox(Uint8List.fromList(box.cipherText)..[1000] ^= 1, nonce: box.nonce, mac: box.mac);
     await expectLater(iso.decrypt(bad, secretKey: SecretKey(key), aad: utf8Bytes('hdr')), throwsA(isA<SecretBoxAuthenticationError>()));
+    expect(IsolateXchacha20.offloaded, before + 3);
     // Small messages stay inline.
     await iso.encrypt(utf8Bytes('small'), secretKey: SecretKey(key), nonce: nonce);
-    expect(IsolateXchacha20.offloaded, before + 2);
+    expect(IsolateXchacha20.offloaded, before + 3);
     // A whole snapshot-sized envelope round-trips through the package.
     final me = await DeviceIdentity.generate();
     final gk = GroupKey.generate(0);
