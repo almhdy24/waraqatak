@@ -171,6 +171,6 @@ fails the release build if any of the "not added" permissions appears.
   installs it only when `Platform.isAndroid` (Windows uses pure Dart, as its
   notes say). The Android plugin implements `hmac` natively.
 * R9: targetSdk 37 needs the local-network permission flow (see above).
-* R10: relay sync needs `sync.use` in `assets/elmahdi-services.json`; the
-  committed key does not hold it, so internet sync stays off until the owner
-  issues a key with `sync.use` (LAN works without it).
+* R10 (resolved 2026-12-22): `assets/elmahdi-services.json` now carries a
+  public key with `sync.use` (generated 2026-12-22T20:25:18Z); the asset test
+  checks the scope.

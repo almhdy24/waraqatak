@@ -7,7 +7,7 @@
   "platform": "android",
   "client_id": "com.elmahdi.waraqatak",
   "api_base": "https://api.almhdy24.com/api/v1/",
-  "public_key": "ecp_bfb4b5d01228b3a0056e56e868e14b9c2c7a4e6e731e4b2c2fe9be36dbcd242f",
+  "public_key": "ecp_60dd77f3528ed2a7e854016ccf5eb4a98846a8d2fb51d663a7846fdf35b4b338",
   "services": [
     "config",
     "licenses"
@@ -20,7 +20,8 @@
     "flags.read",
     "licenses.use",
     "notices.read",
-    "push.register"
+    "push.register",
+    "sync.use"
   ],
-  "generated_at": "2026-12-20T21:45:31.749Z"
+  "generated_at": "2026-12-22T20:25:18.682Z"
 }

@@ -49,6 +49,8 @@ void main() {
     expect(AppCloudConfig.isConfigured, isTrue);
     expect(AppCloudConfig.activeApp, 'waraqatak');
     expect(text, contains('"client_id": "com.elmahdi.waraqatak"'));
+    // Device sync over the relay needs the key's sync.use scope (8.2).
+    expect(AppCloudConfig.file!.syncScope, isTrue);
   });
 
   test('the placeholder file never breaks startup and stays offline', () async {
