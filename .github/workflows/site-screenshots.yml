@@ -50,6 +50,21 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
 
+      - name: Resolve Maven Central through Google's mirror (Maven Central answers 429 to shared runners)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          beforeSettings { settings ->
+            settings.pluginManagement.repositories { maven { url mirror }; google() }
+          }
+          allprojects {
+            buildscript.repositories { maven { url mirror }; google() }
+            repositories { maven { url mirror }; google() }
+          }
+          GRADLE
+          cat ~/.gradle/init.d/mirror.gradle
+
       - name: Dependencies
         run: flutter pub get
 
