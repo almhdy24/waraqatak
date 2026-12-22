@@ -17,20 +17,20 @@ void main() {
   tearDown(() => Cryptography.instance = saved);
 
   test('self-test passes on the Dart backend and the app backend', () async {
-    Cryptography.instance = DartCryptography.defaultInstance;
-    expect(await SyncCrypto.selfTest(), isTrue);
-    Cryptography.instance = SyncCryptography();
-    expect(await SyncCrypto.selfTest(), isTrue);
+    expect(await SyncCrypto.selfTest(DartCryptography.defaultInstance), isTrue, reason: '${SyncCrypto.lastFailure}');
+    expect(await SyncCrypto.selfTest(SyncCryptography()), isTrue, reason: '${SyncCrypto.lastFailure}');
   });
 
   test('self-test fails closed when a primitive disagrees with the vectors', () async {
-    Cryptography.instance = _BrokenEd25519();
-    expect(await SyncCrypto.selfTest(), isFalse);
+    expect(await SyncCrypto.selfTest(_BrokenEd25519()), isFalse);
+    expect(SyncCrypto.lastFailure, 'ed25519 key');
+    expect(await SyncCrypto.selfTest(_BrokenXchacha()), isFalse);
+    expect(SyncCrypto.lastFailure, 'xchacha20 vector');
   });
 
   test('install keeps the app backend when it matches', () async {
     await SyncCrypto.install();
-    expect(SyncCrypto.nativeVerified, isTrue);
+    expect(SyncCrypto.nativeVerified, isTrue, reason: '${SyncCrypto.lastFailure}');
     expect(Cryptography.instance, isA<SyncCryptography>());
   });
 
@@ -44,14 +44,19 @@ void main() {
     expect(hexEncode(await Prims.xSeal(key, nonce, utf8Bytes(x['plain_utf8'] as String), utf8Bytes(x['aad_utf8'] as String))), x['sealed_hex']);
     // Large message: offloaded, identical to the inline Dart result.
     final big = Uint8List.fromList(List.generate(300 * 1024, (i) => i * 7 & 0xff));
+    final iso = IsolateXchacha20();
     final before = IsolateXchacha20.offloaded;
-    final sealed = await Prims.xSeal(key, nonce, big, utf8Bytes('hdr'));
+    final box = await iso.encrypt(big, secretKey: SecretKey(key), nonce: nonce, aad: utf8Bytes('hdr'));
     expect(IsolateXchacha20.offloaded, before + 1);
     final ref = await const DartXchacha20.poly1305Aead().encrypt(big, secretKey: SecretKey(key), nonce: nonce, aad: utf8Bytes('hdr'));
-    expect(sealed, [...ref.cipherText, ...ref.mac.bytes]);
-    expect(await Prims.xOpen(key, nonce, sealed, utf8Bytes('hdr')), big);
-    final bad = Uint8List.fromList(sealed)..[1000] ^= 1;
-    await expectLater(Prims.xOpen(key, nonce, bad, utf8Bytes('hdr')), throwsA(isA<SyncException>()));
+    expect([...box.cipherText, ...box.mac.bytes], [...ref.cipherText, ...ref.mac.bytes]);
+    expect(await iso.decrypt(box, secretKey: SecretKey(key), aad: utf8Bytes('hdr')), big);
+    expect(IsolateXchacha20.offloaded, before + 2);
+    final bad = SecretBox(Uint8List.fromList(box.cipherText)..[1000] ^= 1, nonce: box.nonce, mac: box.mac);
+    await expectLater(iso.decrypt(bad, secretKey: SecretKey(key), aad: utf8Bytes('hdr')), throwsA(isA<SecretBoxAuthenticationError>()));
+    // Small messages stay inline.
+    await iso.encrypt(utf8Bytes('small'), secretKey: SecretKey(key), nonce: nonce);
+    expect(IsolateXchacha20.offloaded, before + 2);
     // A whole snapshot-sized envelope round-trips through the package.
     final me = await DeviceIdentity.generate();
     final gk = GroupKey.generate(0);
@@ -79,4 +84,10 @@ class _Wrong extends DartEd25519 {
   @override
   Future<SimpleKeyPair> newKeyPairFromSeed(List<int> seed) =>
       super.newKeyPairFromSeed([...seed.reversed]);
+}
+
+/// XChaCha20-Poly1305 whose output differs from the vectors.
+class _BrokenXchacha extends DartCryptography {
+  @override
+  Xchacha20 xchacha20Poly1305Aead() => DartXchacha20(macAlgorithm: const DartChacha20Poly1305AeadMacAlgorithm());
 }

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
@@ -127,7 +126,6 @@ class LinkInvite extends ChangeNotifier {
   /// `WQS1…` QR text.
   final String text;
   PendingJoin? _pending;
-  Uint8List? _answer;
   InviteState state = InviteState.waiting;
   String? error;
   Timer? _poll;
@@ -904,7 +902,6 @@ class SyncService with WidgetsBindingObserver {
         e.keyring,
         nowMs: DateTime.now().millisecondsSinceEpoch,
       );
-      inv._answer = answer;
       await e.seal();
       await _put(_kUpload, '1');
       final c = await _relay(e.group!);

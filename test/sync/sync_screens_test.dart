@@ -99,9 +99,9 @@ void main() {
     await io(tester);
     expect(find.text(l.syncIntro), findsOneWidget);
     expect(find.text(l.syncBlockText(SyncBlock.serviceOff)), findsOneWidget);
-    final join = tester.widget<FilledButton>(find.descendant(of: find.byKey(const ValueKey('sync_join')), matching: find.byWidgetPredicate((w) => w is FilledButton)).first);
+    final join = tester.widget<ButtonStyleButton>(find.byKey(const ValueKey('sync_join')));
     expect(join.onPressed, isNull);
-    final start = tester.widget<OutlinedButton>(find.descendant(of: find.byKey(const ValueKey('sync_start')), matching: find.byWidgetPredicate((w) => w is OutlinedButton)).first);
+    final start = tester.widget<ButtonStyleButton>(find.byKey(const ValueKey('sync_start')));
     expect(start.onPressed, isNull);
     expect(find.text(l.syncLinkToPc), findsWidgets);
     expect(find.text(l.syncPrivacy), findsOneWidget);
@@ -124,7 +124,7 @@ void main() {
     await io(tester);
     // The licence was never confirmed by the server yet: linking still
     // starts (it confirms online first), the message is not an error.
-    final join = tester.widget<FilledButton>(find.descendant(of: find.byKey(const ValueKey('sync_join')), matching: find.byWidgetPredicate((w) => w is FilledButton)).first);
+    final join = tester.widget<ButtonStyleButton>(find.byKey(const ValueKey('sync_join')));
     expect(join.onPressed, isNotNull);
   });
 
@@ -146,9 +146,12 @@ void main() {
     expect(find.text(l.linkDevice), findsOneWidget);
     expect(find.text(l.syncPause), findsOneWidget);
     expect(find.text('2'), findsWidgets);
-    expect(find.text(l.leaveGroup), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('sync_mobile_data')), 300);
     expect(find.byKey(const ValueKey('sync_mobile_data')), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('sync_lan_help')), 300);
     expect(find.byKey(const ValueKey('sync_lan_help')), findsOneWidget);
+    await tester.scrollUntilVisible(find.text(l.leaveGroup), 300);
+    expect(find.text(l.leaveGroup), findsOneWidget);
   });
 
   testWidgets('errors and paused state in plain words', (tester) async {
@@ -253,7 +256,7 @@ void main() {
     expect(find.text(l.joinStep1), findsOneWidget);
     expect(find.text(l.joinCameraNote), findsOneWidget);
     expect(find.byKey(const ValueKey('join_blocked')), findsOneWidget);
-    final scan = tester.widget<FilledButton>(find.descendant(of: find.byKey(const ValueKey('join_scan')), matching: find.byWidgetPredicate((w) => w is FilledButton)).first);
+    final scan = tester.widget<ButtonStyleButton>(find.byKey(const ValueKey('join_scan')));
     expect(scan.onPressed, isNull);
     expect(tester.takeException(), isNull);
   });
@@ -270,16 +273,22 @@ void main() {
       return old.qr.encode();
     })));
     await io(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('join_scan')));
     await tester.tap(find.byKey(const ValueKey('join_scan')));
     await io(tester);
     expect(scans, 1);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('join_error')), 300);
     expect(find.text(l.syncErrorText('qr_expired')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('join_paste_toggle')));
     await tester.tap(find.byKey(const ValueKey('join_paste_toggle')));
     await tester.pump();
     expect(find.byKey(const ValueKey('join_text')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('join_text')));
     await tester.enterText(find.byKey(const ValueKey('join_text')), 'WQS1NOTVALID');
+    await tester.ensureVisible(find.byKey(const ValueKey('join_continue')));
     await tester.tap(find.byKey(const ValueKey('join_continue')));
     await io(tester);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('join_error')), 300);
     expect(find.text(l.syncErrorText('qr_invalid')), findsOneWidget);
     expect(s.isLinked, isFalse);
   });
