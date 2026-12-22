@@ -85,6 +85,20 @@ the Windows hunks unchanged.
 | D9 | Strings: Windows keys and wording, "this phone"/"the PC" where the meaning differs; firewall help replaced by Wi-Fi help (same network, guest networks). | Contract 12. |
 | D10 | Device name = phone model (`LicenseService.getDeviceModel`), never the owner's name. | Shown to the other devices. |
 
+## Measurements (CI, ubuntu runner, run on commit a3a5aa8)
+
+| What | Result |
+|---|---|
+| v24 (oldest kept schema) -> 67 through the app open path | 294 ms (small fixture) |
+| v28 -> 67 | 445 ms |
+| v66 -> 67, 2,500 invoices | 87 ms |
+| v66 -> 67, **103,000 documents** (94.5 MiB file): file copy + upgrade + post-open | **3.2 s** |
+| Per-start sync step on 103,000 documents | unlinked 0 ms, linked 48 ms |
+| Trigger overhead, 9,000 writes (3k product inserts, 3k updates, 3k contact inserts) | not measurable: 92-107 us per write with triggers vs 114-164 us without across two runs (order effects dominate; each trigger is one `INSERT OR REPLACE` into `sync_dirty`) |
+
+Phones are slower than the runner (roughly 3-6x); the 100k upgrade is then
+about 10-20 s once, at the first start of 1.7.0, behind the splash screen.
+
 ## Permissions (manifest)
 
 | Permission | New? | Why |
@@ -151,7 +165,11 @@ fails the release build if any of the "not added" permissions appears.
   data; writes between restore and snapshot replaced; PC joins a phone only
   via relay; attachments; FIFO; founding re-averages costs).
 * R8: native crypto is verified by the start-up self-test only on real
-  devices; CI runs the pure-Dart path (vectors pass there).
+  devices; CI runs the pure-Dart path (vectors pass there). cryptography_flutter
+  sends HMAC to the platform channel even on desktop hosts (no fallback), so
+  `FlutterCryptography` can only be the global backend on a device; the app
+  installs it only when `Platform.isAndroid` (Windows uses pure Dart, as its
+  notes say). The Android plugin implements `hmac` natively.
 * R9: targetSdk 37 needs the local-network permission flow (see above).
 * R10: relay sync needs `sync.use` in `assets/elmahdi-services.json`; the
   committed key does not hold it, so internet sync stays off until the owner
