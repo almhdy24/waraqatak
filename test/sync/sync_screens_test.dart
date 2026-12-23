@@ -327,10 +327,11 @@ void main() {
     // Security: once unlinked, the same PC identity pairing again must not
     // be admitted again nor receive the current group keys.
     await tester.pumpWidget(const SizedBox());
-    final posts = relayCalls.where((r) => r == 'pair/post').length;
+    late String againRendezvous;
     await tester.runAsync(() async {
       await s.engine!.revokeDevice(pc!.deviceId);
       final again = await s.startInvite();
+      againRendezvous = again.rendezvous;
       final qr2 = QrPayload.decode(again.text);
       final req2 = await PairingJoiner.buildRequest(qr2, pc, name: 'PC', platform: 'windows', nowMs: DateTime.now().millisecondsSinceEpoch);
       await s.debugPairRequest(await qr2.rendezvous(), req2);
@@ -340,7 +341,10 @@ void main() {
       expect((await s.engine!.roster())[pc.deviceId]!.isRevoked, isTrue);
       s.cancelInvite();
     });
-    expect(relayCalls.where((r) => r == 'pair/post').length, posts, reason: 'no answer (keys) sent to a revoked identity');
+    // The answer (with the group keys) would go to this invite's own slot;
+    // its short-code slot (sealed link only) is a different rendezvous.
+    expect(relayPosts.where((p) => p['rendezvous'] == againRendezvous && p['slot'] == 'acc'), isEmpty,
+        reason: 'no answer (keys) sent to a revoked identity');
 
     await tester.runAsync(() async {
       await s.idle();
