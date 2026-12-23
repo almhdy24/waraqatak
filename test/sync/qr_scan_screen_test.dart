@@ -253,9 +253,13 @@ void main() {
     expect(find.text(l.scanHelpCauses), findsOneWidget);
     expect(acc.logs, contains('camera_error_no_preview'));
     expect(await CameraAccess.lastError(), endsWith(' no_preview'));
+    await tester.ensureVisible(find.byKey(const ValueKey('scan_copy_details')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('scan_copy_details')));
     await tester.pumpAndSettle();
     expect(clip, 'camera: noPreview, error: -, permission: granted, cameras: 2, privacy switch: present');
+    await tester.pump(const Duration(seconds: 5)); // the "copied" note goes away
+    await tester.ensureVisible(find.byKey(const ValueKey('scan_retry')));
     await tester.tap(find.byKey(const ValueKey('scan_retry')));
     await tester.pump();
     await tester.pump();
@@ -300,8 +304,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('scan_image_none')), findsOneWidget);
     expect(host.returned, isFalse);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
 
     final host2 = await open(
       tester,

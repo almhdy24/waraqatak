@@ -22,6 +22,7 @@ import 'package:warqatek/screens/sync/sync_qr_scan_screen.dart';
 import 'package:warqatek/services/access/session_manager.dart';
 import 'package:warqatek/services/app_ops_service.dart';
 import 'package:warqatek/services/backup_service.dart';
+import 'package:warqatek/services/license_service.dart';
 import 'package:warqatek/sync/lan_discovery.dart';
 import 'package:warqatek/sync/sync_gate.dart';
 import 'package:warqatek/sync/sync_service.dart';
@@ -225,6 +226,9 @@ void main() {
   testWidgets('invite a PC: QR, copy link text, request with code, approve', (tester) async {
     phone(tester);
     s.debugRelayAvailable = true;
+    // An activated device has its installation key (the relay's licence
+    // check needs it); without one the invite says so (licence_not_activated).
+    await tester.runAsync(LicenseService.instance.getOrCreateInstallationKey);
     await tester.runAsync(() => s.found(name: 'هاتف'));
     expect(s.isLinked, isTrue);
     final rec = FakeNet();
