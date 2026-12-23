@@ -55,6 +55,8 @@ class _SyncScreenState extends State<SyncScreen> {
 
   Future<void> _load() async {
     if (!_s.isLinked) {
+      // A fresh install may not have received the server's flags yet.
+      await _s.ensureFlags();
       final b = await _s.startBlock();
       if (mounted) {
         setState(() {
@@ -173,6 +175,8 @@ class _SyncScreenState extends State<SyncScreen> {
   String _blockText(AppLocalizations l, SyncBlock b) {
     final why = _s.lastLicenceIssue;
     if (b == SyncBlock.licenceNeedsInternet && why != null) return l.syncErrorText(why);
+    final flags = _s.lastFlagsIssue;
+    if (b == SyncBlock.serviceOff && flags != null) return l.syncErrorText(flags);
     return l.syncBlockText(b);
   }
 

@@ -5,6 +5,7 @@ import '../../localization/app_localizations.dart';
 import '../../localization/sync_strings.dart';
 import '../../sync/lan_discovery.dart';
 import '../../sync/sync_gate.dart';
+import '../../sync/sync_issue.dart';
 import '../../sync/sync_service.dart';
 import '../../widgets/access/screen_access_gate.dart';
 import '../../widgets/responsive.dart';
@@ -110,6 +111,8 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
       if (mounted) setState(() => _attempt = a);
     } on SyncException catch (e) {
       if (mounted) setState(() => _error = e.message == 'pc_not_found' ? 'pc_not_found' : e.code);
+    } on Object catch (e) {
+      if (mounted) setState(() => _error = SyncIssues.classify(e, networkPresent: true));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -131,7 +134,12 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
     final a = _attempt;
     final block = _block;
     if (a == null) {
-      final blocked = block != null && block != SyncBlock.none && block != SyncBlock.paused;
+      // An unconfirmed licence is checked online by "continue" itself, so it
+      // must not disable the buttons that run that check.
+      final blocked = block != null &&
+          block != SyncBlock.none &&
+          block != SyncBlock.paused &&
+          block != SyncBlock.licenceNeedsInternet;
       final big = Theme.of(context).textTheme.titleMedium;
       return [
         Text(l.joinStep1, style: big),

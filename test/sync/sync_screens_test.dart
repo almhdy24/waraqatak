@@ -96,6 +96,8 @@ void main() {
 
   testWidgets('not linked: plain intro, link and start blocked while the service is off', (tester) async {
     phone(tester);
+    // Switched off by the server (received), not "never received".
+    AppOpsService.instance.debugSetConfig({'sync_enabled': false, 'sync_relay_enabled': false});
     await tester.pumpWidget(app(const SyncScreen()));
     await io(tester);
     expect(find.text(l.syncIntro), findsOneWidget);
@@ -108,6 +110,27 @@ void main() {
     await tester.scrollUntilVisible(find.text(l.syncPrivacy), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text(l.syncPrivacy), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('fresh install, flags never received: says so instead of "switched off"', (tester) async {
+    phone(tester);
+    AppOpsService.instance.debugSetConfig({});
+    await tester.pumpWidget(app(const SyncScreen()));
+    await io(tester);
+    expect(find.text(l.syncBlockText(SyncBlock.serviceOff)), findsNothing);
+    expect(find.text(l.syncErrorText('flags_missing')), findsOneWidget);
+    expect(s.lastFlagsIssue, 'flags_missing');
+  });
+
+  testWidgets('join: an unconfirmed licence does not disable the buttons that confirm it', (tester) async {
+    phone(tester);
+    AppOpsService.instance.debugSetConfig({'sync_enabled': true, 'sync_relay_enabled': true});
+    // Licence active locally, never confirmed online (fresh install).
+    expect(await tester.runAsync(s.startBlock), SyncBlock.licenceNeedsInternet);
+    await tester.pumpWidget(app(JoinGroupScreen(scanner: (_) async => null)));
+    await io(tester);
+    final scan = tester.widget<ButtonStyleButton>(find.byKey(const ValueKey('join_scan')));
+    expect(scan.onPressed, isNotNull);
   });
 
   testWidgets('switches on but no licence: licence message', (tester) async {

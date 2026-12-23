@@ -2,6 +2,7 @@ import 'package:waraqatak_sync/waraqatak_sync.dart' show protocolVersion, SyncFl
 
 import '../services/activation_service.dart';
 import '../services/app_ops_service.dart';
+import '../services/cloud/cloud_clients.dart';
 import '../services/license_service.dart';
 
 /// Why sync does not run right now (shown in plain Arabic, contract 12).
@@ -140,6 +141,9 @@ abstract final class SyncLicence {
       final key = await s.licenseKey;
       final deviceId = await s.getOrCreateDeviceId();
       if (key != null && key.isNotEmpty && ActivationService.isCloudStoredKey(key)) {
+        // These answer "unreachable" without any request: name them.
+        if (!CloudClients.isConfigured) return LicenceCheck.notConfigured;
+        if (await s.readInstallationKey() == null) return LicenceCheck.notActivated;
         final d = await ActivationService.verifyLicenseDecision(deviceId: deviceId);
         return switch (d.outcome) {
           LicenseVerifyOutcome.valid => LicenceCheck.confirmed,
@@ -158,4 +162,4 @@ abstract final class SyncLicence {
 }
 
 /// Outcome of [SyncLicence.check].
-enum LicenceCheck { confirmed, invalid, legacyKey, unreachable }
+enum LicenceCheck { confirmed, invalid, legacyKey, notConfigured, notActivated, unreachable }

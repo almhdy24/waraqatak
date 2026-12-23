@@ -250,6 +250,11 @@ class SyncService with WidgetsBindingObserver {
     _initialized = false;
     debugRelayAvailable = null;
     debugLicenceConfirmedAt = null;
+    lastLicenceIssue = null;
+    lastRelayIssue = null;
+    lastFlagsIssue = null;
+    _flagsTriedAt = null;
+    relayTrace.lastByRoute.clear();
     status.value = const SyncStatus();
   }
 
@@ -477,6 +482,8 @@ class SyncService with WidgetsBindingObserver {
       LicenceCheck.confirmed => null,
       LicenceCheck.invalid => SyncIssues.licenceInvalid,
       LicenceCheck.legacyKey => SyncIssues.licenceLegacyKey,
+      LicenceCheck.notConfigured => SyncIssues.cloudNotConfigured,
+      LicenceCheck.notActivated => SyncIssues.licenceNotActivated,
       LicenceCheck.unreachable => SyncIssues.network(await _networkPresent()),
     };
     if (lastLicenceIssue != null) await _log('warn', lastLicenceIssue!);
@@ -515,6 +522,7 @@ class SyncService with WidgetsBindingObserver {
     final net = !n.connected ? 'none' : (n.local ? 'wifi' : 'mobile');
     return 'network: $net${n.metered ? ', metered' : ''}${n.powerSave ? ', battery saver' : ''}'
         '${await mobileDataAllowed() ? ', mobile data allowed' : ''}\n'
+        'flags received: ${AppOpsService.instance.hasConfigKey('sync_enabled') ? 'yes' : 'no${lastFlagsIssue == null ? '' : ' ($lastFlagsIssue)'}'}\n'
         'flags seen: sync_enabled=${f.syncEnabled} relay_enabled=${f.relayEnabled} min_protocol=${f.minProtocol ?? 'invalid'}\n'
         'bundled key scope sync.use: ${(AppCloudConfig.file?.syncScope ?? false) ? 'present' : 'absent'}, '
         'cloud client: ${CloudClients.isConfigured ? 'configured' : 'not configured'}\n'
@@ -526,9 +534,36 @@ class SyncService with WidgetsBindingObserver {
         'clock skew vs server: ${skew == null ? '-' : '${skew.inSeconds} s'}\n';
   }
 
+  /// Why the server's sync flags are not known on this device, or null when
+  /// they have been received (a fresh install before its first successful
+  /// config fetch reads every flag as "off").
+  String? lastFlagsIssue;
+  DateTime? _flagsTriedAt;
+
+  /// Fetches the config once more when the sync flags were never received,
+  /// so "off" is never reported for flags that simply did not arrive yet.
+  Future<void> ensureFlags() async {
+    final ops = AppOpsService.instance;
+    if (ops.hasConfigKey('sync_enabled')) {
+      lastFlagsIssue = null;
+      return;
+    }
+    final last = _flagsTriedAt;
+    if (last != null && DateTime.now().difference(last) < const Duration(seconds: 30)) return;
+    _flagsTriedAt = DateTime.now();
+    await ops.syncRemoteConfig(force: true);
+    if (ops.hasConfigKey('sync_enabled')) {
+      lastFlagsIssue = null;
+      return;
+    }
+    final err = ops.lastConfigError;
+    lastFlagsIssue = err == null ? 'flags_missing' : SyncIssues.classify(err, networkPresent: await _networkPresent());
+    await _log('warn', 'flags_$lastFlagsIssue');
+  }
+
   /// The message code for a start block (screens).
   String blockIssue(SyncBlock b) => switch (b) {
-    SyncBlock.serviceOff => SyncErrorCodes.syncDisabled,
+    SyncBlock.serviceOff => lastFlagsIssue ?? SyncErrorCodes.syncDisabled,
     SyncBlock.updateRequired => SyncErrorCodes.protocolMismatch,
     SyncBlock.licenceNeeded => SyncIssues.licenceInvalid,
     SyncBlock.licenceNeedsInternet => lastLicenceIssue ?? SyncIssues.licenceStale,
@@ -699,6 +734,7 @@ class SyncService with WidgetsBindingObserver {
   /// Before linking: asks the server about the licence when sync's own
   /// confirmation is missing or old (needs the internet once).
   Future<SyncBlock> confirmLicenceForLinking() async {
+    await ensureFlags();
     final b = await startBlock();
     if (b == SyncBlock.licenceNeedsInternet && await _checkLicenceOnline()) {
       return startBlock();
@@ -725,7 +761,9 @@ class SyncService with WidgetsBindingObserver {
   /// failure classified (SyncIssues).
   Future<String?> relayPolicyIssue({required bool manual}) async {
     final n = await _net.state();
-    if (n.metered && !await mobileDataAllowed()) return SyncIssues.mobileDataOff;
+    // Android reports "metered" when there is no network at all; that is
+    // not the mobile-data case (the request will be classified instead).
+    if (n.connected && n.metered && !await mobileDataAllowed()) return SyncIssues.mobileDataOff;
     if (n.powerSave && !manual) return SyncIssues.batterySaver;
     return null;
   }
@@ -752,6 +790,7 @@ class SyncService with WidgetsBindingObserver {
     final forced = debugRelayAvailable;
     if (forced != null) return forced ? null : SyncErrorCodes.relayDisabled;
     final f = RemoteSyncFlags.read();
+    if (lastFlagsIssue != null && !f.syncEnabled) return lastFlagsIssue;
     if (!f.syncEnabled) return SyncErrorCodes.syncDisabled;
     if (!f.relayEnabled) return SyncErrorCodes.relayDisabled;
     if (!CloudClients.isConfigured) return SyncIssues.cloudNotConfigured;
@@ -876,10 +915,12 @@ class SyncService with WidgetsBindingObserver {
       }
     } on Object catch (err) {
       final code = SyncIssues.classify(err, networkPresent: await _networkPresent());
+      final repeated = quiet && status.value.error == code;
       lastRelayIssue = code;
       status.value = status.value.copyWith(error: code);
       final soft = (err is SyncException && err.retryable) || SyncIssues.isNetworkError(err);
-      await _log(soft ? 'warn' : 'error', code, ms: sessionClock.elapsedMilliseconds);
+      // Background syncs repeat every few seconds: log a code once.
+      if (!repeated) await _log(soft ? 'warn' : 'error', code, ms: sessionClock.elapsedMilliseconds);
     } finally {
       _session = false;
       status.value = status.value.copyWith(firstSync: false);
@@ -959,6 +1000,7 @@ class SyncService with WidgetsBindingObserver {
     final e = _engine;
     if (e == null || !e.isMember) throw const SyncException('not_member');
     cancelInvite();
+    await ensureFlags();
     final now = DateTime.now().millisecondsSinceEpoch;
     // A phone runs no LAN server (contract 7.1): the PC links to this
     // phone's group through the relay only, with the pasted link text.
@@ -1122,12 +1164,19 @@ class SyncService with WidgetsBindingObserver {
         final acc = await get();
         if (acc == null) return;
         attempt._poll?.cancel();
-        final keys = await PairingJoiner.openAccept(qr, e.identity, acc);
-        final inviterSign = asMap(Canonical.decode(acc))['i'] as Uint8List;
-        attempt._keys = keys;
-        attempt._inviterSign = inviterSign;
-        attempt.code = await pairingCode(qr, e.identity.signPublic, inviterSign);
-        attempt._set(JoinState.confirm);
+        try {
+          final keys = await PairingJoiner.openAccept(qr, e.identity, acc);
+          final inviterSign = asMap(Canonical.decode(acc))['i'] as Uint8List;
+          attempt._keys = keys;
+          attempt._inviterSign = inviterSign;
+          attempt.code = await pairingCode(qr, e.identity.signPublic, inviterSign);
+          attempt._set(JoinState.confirm);
+        } on SyncException {
+          rethrow;
+        } on Object {
+          // The answer arrived but could not be read: never stay waiting.
+          attempt._set(JoinState.failed, SyncErrorCodes.pairingRejected);
+        }
       } on SyncException catch (err) {
         attempt._poll?.cancel();
         attempt._set(JoinState.failed, err.code);

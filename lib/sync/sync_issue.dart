@@ -67,7 +67,7 @@ abstract final class SyncIssues {
     if (status == 404 && code.startsWith('http_')) return relayRouteMissing;
     if (status == 429 || status >= 500) return serverBusy;
     final c = code.replaceAll(_safe, '');
-    return c.isEmpty ? 'unknown_http_$status' : c;
+    return c.isEmpty || c.length > 40 ? 'unknown_http_$status' : c;
   }
 
   /// Any failure of a sync step.
@@ -98,17 +98,29 @@ class RelayTrace {
     return s == null || l == null ? null : l.difference(s);
   }
 
+  /// Known relay routes only; anything else is `other`.
   static String routeOf(Uri u) {
     final i = u.path.indexOf('/sync/');
-    final r = i < 0 ? u.pathSegments.lastOrNull ?? '' : u.path.substring(i + 1);
-    return r.replaceAll(RegExp(r'[^a-z0-9/_]'), '');
+    final r = i < 0 ? '' : u.path.substring(i + 1);
+    return RegExp(r'^sync/(status|hello|push|pull|ack|group/create|devices/(add|revoke|list)|snapshot/(get|put)|pair/(post|get)|keys/(put|get))$')
+            .hasMatch(r)
+        ? r
+        : 'other';
   }
 
   void record(Uri url, String outcome, {String? date}) {
     lastByRoute[routeOf(url)] = outcome;
-    lastLocalAt = DateTime.now().toUtc();
-    final d = date == null ? null : HttpDate.parse(date);
-    if (d != null) lastServerDate = d.toUtc();
+    DateTime? d;
+    try {
+      d = date == null ? null : HttpDate.parse(date);
+    } on Object {
+      d = null;
+    }
+    // The skew pairs one answer's Date with the time it arrived.
+    if (d != null) {
+      lastServerDate = d.toUtc();
+      lastLocalAt = DateTime.now().toUtc();
+    }
   }
 }
 

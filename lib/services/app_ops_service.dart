@@ -174,6 +174,14 @@ class AppOpsService {
 
   /// Synchronize remote public settings from API backend.
   /// Set [force] to true to bypass client-side sync throttling.
+  /// Whether the cached config holds [key] (a flag the server has sent at
+  /// least once, as opposed to "never received").
+  bool hasConfigKey(String key) => _configCache.containsKey(key);
+
+  /// The error of the last config fetch, or null when it succeeded (sync
+  /// uses it to tell "flags not received" from "switched off").
+  Object? lastConfigError;
+
   Future<void> syncRemoteConfig({bool force = false}) async {
     if (!force && _lastConfigSyncTime != null) {
       if (DateTime.now().difference(_lastConfigSyncTime!) <
@@ -207,8 +215,10 @@ class AppOpsService {
       if (changed) configRevision.value++;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_kRemoteConfig, jsonEncode(filtered));
-    } catch (_) {
+      lastConfigError = null;
+    } catch (e) {
       // Offline fallback: keep existing cache silently
+      lastConfigError = e;
     }
   }
 

@@ -7,6 +7,7 @@ import 'package:waraqatak_sync/waraqatak_sync.dart' show SyncException;
 import '../../localization/app_localizations.dart';
 import '../../localization/sync_strings.dart';
 import '../../sync/lan_discovery.dart';
+import '../../sync/sync_issue.dart';
 import '../../sync/sync_service.dart';
 import '../../widgets/access/screen_access_gate.dart';
 import '../../widgets/app_snackbar.dart';
@@ -69,6 +70,8 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
       if (mounted) setState(() => _invite = inv);
     } on SyncException catch (e) {
       if (mounted) setState(() => _error = e.code);
+    } on Object catch (e) {
+      if (mounted) setState(() => _error = SyncIssues.classify(e, networkPresent: true));
     }
   }
 
