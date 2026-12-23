@@ -82,7 +82,7 @@ class AboutScreen extends StatelessWidget {
                       icon: Icons.help_outline_rounded,
                       iconColor: Theme.of(context).colorScheme.primary,
                       title: l10n.helpCenter,
-                      subtitle: 'almhdy24.com/products/waraqatak/help',
+                      subtitle: 'almhdy24.com/waraqatak/help',
                       onTap: () => UrlLauncherUtils.launch(
                         context,
                         AppConstants.helpCenterUrl,

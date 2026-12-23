@@ -10,7 +10,7 @@ void main() {
         'id': 42,
         'title': 'Test Announcement',
         'body': 'This is a test notification body.',
-        'action_url': 'https://almhdy24.com/products/waraqatak/privacy.html',
+        'action_url': 'https://almhdy24.com/waraqatak/privacy/',
         'target_audience': 'all',
         'published_at': '2026-10-18T10:00:00.000Z',
         'expires_at': '2026-10-25T10:00:00.000Z',
@@ -25,7 +25,7 @@ void main() {
       expect(notif.body, equals('This is a test notification body.'));
       expect(
         notif.actionUrl,
-        equals('https://almhdy24.com/products/waraqatak/privacy.html'),
+        equals('https://almhdy24.com/waraqatak/privacy/'),
       );
       expect(notif.targetAudience, equals('all'));
       expect(notif.isRead, isFalse);
@@ -141,7 +141,7 @@ void main() {
 
         expect(
           safeRe.hasMatch(
-            'https://almhdy24.com/products/waraqatak/privacy.html',
+            'https://almhdy24.com/waraqatak/privacy/',
           ),
           isTrue,
         );

@@ -15,5 +15,5 @@ Built for Arabic and English, works with no internet after setup, and keeps data
 
 [Get it on Google Play](https://play.google.com/store/apps/details?id=com.elmahdi.waraqatak) ·
 [Website](https://almhdy24.com) ·
-[Privacy policy](https://almhdy24.com/products/waraqatak/privacy.html) ·
+[Privacy policy](https://almhdy24.com/waraqatak/privacy/) ·
 [Full feature tour](docs/showcase/README.md)

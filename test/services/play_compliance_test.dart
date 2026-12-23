@@ -181,10 +181,10 @@ void main() {
     // screens for the same allowlist; this test anchors the constants
     // and makes any new URL constant a diff that will be noticed in review.
     const allowed = {
-      'https://almhdy24.com/products/waraqatak/privacy.html',
-      'https://almhdy24.com/products/waraqatak/terms.html',
-      'https://almhdy24.com/products/waraqatak/delete.html',
-      'https://almhdy24.com/products/waraqatak/help/',
+      'https://almhdy24.com/waraqatak/privacy/',
+      'https://almhdy24.com/waraqatak/terms/',
+      'https://almhdy24.com/waraqatak/delete-data/',
+      'https://almhdy24.com/waraqatak/help/',
     };
 
     test('product-site URLs match the allowlist exactly', () {
@@ -194,7 +194,7 @@ void main() {
       expect(allowed, contains(AppConstants.helpCenterUrl));
     });
 
-    test('each URL is https and lives on almhdy24.com/products/waraqatak/',
+    test('each URL is https and lives on almhdy24.com/waraqatak/',
         () {
       for (final url in [
         AppConstants.privacyPolicyUrl,
@@ -202,7 +202,7 @@ void main() {
         AppConstants.deleteDataUrl,
         AppConstants.helpCenterUrl,
       ]) {
-        expect(url.startsWith('https://almhdy24.com/products/waraqatak/'),
+        expect(url.startsWith('https://almhdy24.com/waraqatak/'),
             isTrue, reason: '$url does not match the product-site prefix');
       }
     });

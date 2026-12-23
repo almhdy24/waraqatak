@@ -32,11 +32,11 @@ class AppConstants {
   // compliance guard (tool/check_play_compliance.sh). If you need another
   // link, update the guard and `docs/play-compliance.md` first.
   static const String helpCenterUrl =
-      'https://almhdy24.com/products/waraqatak/help/';
+      'https://almhdy24.com/waraqatak/help/';
   static const String privacyPolicyUrl =
-      'https://almhdy24.com/products/waraqatak/privacy.html';
+      'https://almhdy24.com/waraqatak/privacy/';
   static const String termsUrl =
-      'https://almhdy24.com/products/waraqatak/terms.html';
+      'https://almhdy24.com/waraqatak/terms/';
   static const String deleteDataUrl =
-      'https://almhdy24.com/products/waraqatak/delete.html';
+      'https://almhdy24.com/waraqatak/delete-data/';
 }
