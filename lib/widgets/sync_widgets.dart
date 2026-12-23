@@ -33,6 +33,39 @@ Widget syncLinkLayout(BuildContext context, {required List<Widget> instructions,
   );
 }
 
+/// «تجريبي / Beta» label for sync titles and entries (owner decision: sync
+/// is a beta feature).
+class SyncBetaBadge extends StatelessWidget {
+  const SyncBetaBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      key: const ValueKey('sync_beta_badge'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: scheme.tertiaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        AppLocalizations.of(context).syncBetaBadge,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.onTertiaryContainer),
+      ),
+    );
+  }
+}
+
+/// A sync title with the Beta label beside it.
+Widget syncBetaTitle(String title) => Row(
+  mainAxisSize: MainAxisSize.min,
+  children: [
+    Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
+    const SizedBox(width: 8),
+    const SyncBetaBadge(),
+  ],
+);
+
 Future<bool> confirmSyncUnlink(BuildContext context, String name) {
   final l = AppLocalizations.of(context);
   return SensitiveActionGate.confirmOrReauthenticate(

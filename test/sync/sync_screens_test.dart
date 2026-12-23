@@ -274,6 +274,18 @@ void main() {
     expect(SyncPresentation.resolve(stale, lastLicenceIssue: 'offline').explanation(l), l.syncErrorText('offline'));
   });
 
+  testWidgets('sync is labelled Beta, with a backup note on its home', (tester) async {
+    phone(tester);
+    s.status.value = const SyncStatus(linked: true, block: SyncBlock.none, link: SyncLink.offline, admin: true);
+    await tester.pumpWidget(app(const SyncScreen()));
+    await io(tester);
+    expect(find.byKey(const ValueKey('sync_beta_badge')), findsOneWidget);
+    expect(find.text(l.syncBetaBadge), findsOneWidget);
+    expect(find.byKey(const ValueKey('sync_beta_note')), findsOneWidget);
+    expect(find.text(l.syncBetaNote), findsOneWidget);
+    expect(l.syncBetaBadge, 'تجريبي');
+  });
+
   testWidgets('zero conflicts hide review and no safety backup hides restore even in the danger zone', (tester) async {
     phone(tester);
     s.status.value = const SyncStatus(linked: true, block: SyncBlock.none, link: SyncLink.offline, admin: true);

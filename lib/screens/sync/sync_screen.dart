@@ -566,6 +566,16 @@ class _SyncScreenState extends State<SyncScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _statusCard(l, s, presentation),
+          const SizedBox(height: 12),
+          Row(
+            key: const ValueKey('sync_beta_note'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.science_outlined, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              const SizedBox(width: 8),
+              Expanded(child: Text(l.syncBetaNote, style: Theme.of(context).textTheme.bodySmall)),
+            ],
+          ),
           const SizedBox(height: 24),
           if (setup)
             _limits(l)
@@ -612,7 +622,7 @@ class _SyncScreenState extends State<SyncScreen> {
       screenType: SyncScreen,
       child: Scaffold(
         backgroundColor: Theme.of(context).colorScheme.surface,
-        appBar: AppBar(title: Text(l.syncTitle)),
+        appBar: AppBar(title: syncBetaTitle(l.syncTitle)),
         body: ResponsiveCenter(
           child: ValueListenableBuilder<SyncStatus>(
             valueListenable: _s.status,
