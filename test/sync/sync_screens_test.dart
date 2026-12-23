@@ -5,6 +5,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:elmahdi_cloud/elmahdi_cloud.dart' show CloudLicenses;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -15,6 +16,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:waraqatak_sync/waraqatak_sync.dart' hide SessionState;
+import 'package:warqatek/core/constants/cloud_config.dart';
 import 'package:warqatek/database/database_helper.dart';
 import 'package:warqatek/localization/app_localizations.dart';
 import 'package:warqatek/localization/sync_strings.dart';
@@ -295,6 +297,12 @@ void main() {
     expect(find.byKey(const ValueKey('link_approved')), findsOneWidget);
     // The answer went to the (fake) relay's pairing slot.
     expect(relayCalls, contains('pair/post'));
+    // Every relay request carries the licence's hardware fingerprint, so a
+    // hardware-bound licence passes the relay's licence check (402 before).
+    final id = await tester.runAsync(LicenseService.instance.getOrCreateDeviceId);
+    final fp = CloudLicenses.fingerprint(AppCloudConfig.activeProject, AppCloudConfig.activeEnvironment, id!);
+    expect(relayFingerprints, isNotEmpty);
+    expect(relayFingerprints.toSet(), {fp});
     expect(find.text(l.linkApprovedCheck), findsOneWidget);
     expect(find.byKey(const ValueKey('link_unlink_now')), findsOneWidget);
     final devices = await tester.runAsync(s.devices);
@@ -437,9 +445,11 @@ void main() {
 /// The relay as these screens need it, never the network: no pairing
 /// request waiting, every other route answers ok.
 final relayCalls = <String>[];
+final relayFingerprints = <String?>[];
 http.Client fakeRelay() => MockClient((req) async {
   final route = req.url.path.split('/sync/').last;
   relayCalls.add(route);
+  relayFingerprints.add(req.headers['X-Hardware-Fingerprint']);
   final body = switch (route) {
     'pair/get' => {'ok': true, 'box': null},
     'devices/list' => {'ok': true, 'devices': <Object>[]},

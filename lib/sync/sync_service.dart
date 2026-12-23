@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:elmahdi_cloud/elmahdi_cloud.dart' show CloudLicenses;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 import 'package:http/http.dart' as http;
@@ -803,6 +804,12 @@ class SyncService with WidgetsBindingObserver {
     if (!relayAvailable) return null;
     final installation = await LicenseService.instance.readInstallationKey();
     if (installation == null) return null;
+    // The relay checks the licence with the licence service (Gateway.php,
+    // Licensing::access) using X-Installation-Key AND X-Hardware-Fingerprint.
+    // A licence bound to hardware (activated with the fingerprint, as this app
+    // does) only matches with the same fingerprint; without the header the
+    // relay answered 402 licence_required to licensed devices.
+    final fingerprint = await _hardwareFingerprint();
     final base = Uri.parse(
       '${AppCloudConfig.apiBaseUrl}/api/v1/projects/${AppCloudConfig.activeProject}'
       '/envs/${AppCloudConfig.activeEnvironment}/apps/${AppCloudConfig.activeApp}/',
@@ -813,8 +820,22 @@ class SyncService with WidgetsBindingObserver {
       identity: _engine!.identity,
       group: group,
       installationKey: installation,
-      client: TracingClient(_http(), relayTrace),
+      client: TracingClient(
+        fingerprint == null ? _http() : HeaderClient(_http(), {'X-Hardware-Fingerprint': fingerprint}),
+        relayTrace,
+      ),
     );
+  }
+
+  /// The same fingerprint the licence calls send (ActivationService).
+  Future<String?> _hardwareFingerprint() async {
+    try {
+      final id = await LicenseService.instance.getOrCreateDeviceId();
+      if (id.trim().isEmpty) return null;
+      return CloudLicenses.fingerprint(AppCloudConfig.activeProject, AppCloudConfig.activeEnvironment, id);
+    } on Object {
+      return null;
+    }
   }
 
   /// Founder/admin bookkeeping on the relay: group, admitted devices and

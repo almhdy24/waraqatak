@@ -152,3 +152,20 @@ class TracingClient extends http.BaseClient {
   @override
   void close() => _inner.close();
 }
+
+/// Adds fixed headers to every request (the relay client builds its own
+/// headers and has no hook for extra ones).
+class HeaderClient extends http.BaseClient {
+  HeaderClient(this._inner, this.headers);
+  final http.Client _inner;
+  final Map<String, String> headers;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    headers.forEach((k, v) => request.headers.putIfAbsent(k, () => v));
+    return _inner.send(request);
+  }
+
+  @override
+  void close() => _inner.close();
+}
