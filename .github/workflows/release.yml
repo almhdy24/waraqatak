@@ -22,7 +22,9 @@ jobs:
   build-and-release:
     name: Build & Publish Release
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Full test suite (sync, migration, interop) + signed build: 20 min
+    # was no longer enough (v1.7.0-beta.2 was cut off in the build step).
+    timeout-minutes: 50
 
     steps:
       - name: Checkout
