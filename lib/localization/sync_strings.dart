@@ -138,13 +138,13 @@ extension SyncStrings on AppLocalizations {
   // ------------------------------------------------------------- linking
   String get linkStep1 => _p('١. على الكمبيوتر افتح ورقتك ← «استيراد بياناتي من الهاتف».', '1. On the PC open Waraqatak, "Import my data from the phone".');
   String get linkStep2 => _p('٢. انقر «نسخ نص الربط» وأرسله للكمبيوتر برسالة والصقه هناك، أو امسح الرمز بهاتف آخر.', '2. Press "Copy link text", send it to the PC in a message and paste it there, or scan the code with another phone.');
-  String get linkStep3 => _p('٣. تأكد أن الرقم المكوّن من ٦ خانات هو نفسه على الجهازين ثم انقر «موافقة».', '3. Check both screens show the same 6 digits, then press Approve.');
+  String get linkStep3 => _p('٣. عندما يظهر طلب الكمبيوتر انقر «موافقة»، ثم تأكد أن الكمبيوتر يعرض نفس الرقم المكوّن من ٦ خانات قبل أن تؤكد هناك.', '3. When the PC\'s request appears press Approve, then check the PC shows the same 6 digits before confirming there.');
   String linkExpiresIn(int seconds) => _p('ينتهي الرمز خلال $seconds ثانية', 'Code expires in $seconds s');
   String get linkNewCode => _p('رمز جديد', 'New code');
   String get linkCodeExpired => _p('انتهت صلاحية الرمز.', 'The code expired.');
   String get linkWaitingScan => _p('في انتظار مسح الرمز…', 'Waiting for the scan…');
   String linkRequestFrom(String name, String platform) => _p('يطلب الربط: $name ($platform)', 'Link request: $name ($platform)');
-  String get linkCompare => _p('هل يظهر نفس الرقم على شاشة الجهاز الآخر؟', 'Does the other device show the same number?');
+  String get linkCompare => _p('بعد الموافقة سيظهر هذا الرقم على الجهاز الآخر. إن اختلف هناك فلا تؤكد، وألغِ ربطه من «الأجهزة المرتبطة».', 'After you approve, the other device shows this number. If it differs there, do not confirm, and unlink it from Linked devices.');
   String get linkApprove => _p('موافقة، الرقم نفسه', 'Approve, same number');
   String get linkReject => _p('رفض', 'Reject');
   String get linkApproved => _p('تم الربط. سيستلم الجهاز الآخر بيانات المحل الآن.', 'Linked. The other device now receives the shop data.');

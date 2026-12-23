@@ -178,7 +178,7 @@ class SyncIssueView extends StatelessWidget {
                 key: const ValueKey('issue_enable_mobile_data'),
                 onPressed: () async {
                   await s.setMobileDataAllowed(true);
-                  onChanged?.call();
+                  if (context.mounted) onChanged?.call();
                   unawaited(s.syncNow());
                 },
                 icon: const Icon(Icons.signal_cellular_alt),

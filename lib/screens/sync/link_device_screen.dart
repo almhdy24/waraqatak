@@ -66,8 +66,13 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
     });
     try {
       final inv = await _s.startInvite();
+      if (!mounted) {
+        // The screen closed while the invite was being set up.
+        _s.cancelInvite();
+        return;
+      }
       inv.addListener(_changed);
-      if (mounted) setState(() => _invite = inv);
+      setState(() => _invite = inv);
     } on SyncException catch (e) {
       if (mounted) setState(() => _error = e.code);
     } on Object catch (e) {
@@ -77,8 +82,11 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
 
   Future<void> _approve(LinkInvite inv) async {
     setState(() => _busy = true);
-    await _s.approve(inv);
-    if (mounted) setState(() => _busy = false);
+    try {
+      await _s.approve(inv);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   int _secondsLeft(LinkInvite inv) {

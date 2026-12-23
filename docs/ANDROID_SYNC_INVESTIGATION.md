@@ -238,3 +238,52 @@ The Windows session had ended when these were found; check each on
 * CI tests never reach the network: flutter_test answers every HTTP request
   with 400 locally (its warning is in the log); the sync screen tests use an
   explicit fake relay.
+
+## Deep review of sync and linking (Codex gpt-6.3-astra, high, read-only)
+
+46 findings (8 critical, 23 high). Each was checked against the code. The
+rule applied for 1.7.0 Beta 2: fix contained app-side defects now (pairing
+security, races, stuck states); do **not** rush changes to sync semantics
+that the Windows app shares (they would diverge the two apps and could cause
+the data loss they aim to prevent). Those are listed for a coordinated fix
+with Windows before 1.7.0 final.
+
+### Fixed in Beta 2 (verified)
+
+| # | Finding | Fix |
+|---|---|---|
+| 8 | A previously unlinked device pairing again with its old identity was "admitted" (the engine's `admitDevice` is a no-op for any known identity, revoked included) and received an acceptance with the **current keyring** | `approve()` refuses a revoked identity before anything else and checks the roster entry is active after admission; regression test (no answer posted) |
+| 7 | `approve()` admitted the device before the deadline check and before knowing the answer could be delivered; with no relay client it reported "approved"; only `SyncException` caught | deadline/single use (`accept`) and relay client checked **before** admission; any error classified |
+| 25 | `syncNow` set `_session` after several awaits: a timer and a tap could run two sessions | guard taken synchronously before the first await |
+| 45 | "log once" dedupe compared with an error already cleared | compares with the previous session's error |
+| 30 | Invite text asked to compare the 6 digits **before** approving, but the PC computes them only after the approval | wording follows the real order (approve, then compare; unlink on mismatch) |
+| 33 | Leaving the join screen kept a waiting attempt polling; a late `startInvite` after the screen closed left an orphan poll | attempt abandoned on dispose; late invite cancelled |
+| 37 | Join screen hid the licence reason once its buttons were no longer disabled by it | reason shown independently of the buttons |
+| 38 | Approve `_busy` not reset on non-sync errors; mobile-data shortcut called back after the screen closed | `finally`; mounted guard |
+| 43 | Picture result could close the scan screen after a live detection already did | one result only |
+
+### Confirmed or plausible, not changed in Beta 2 (shared sync semantics; coordinate with Windows)
+
+| # | Sev. | Finding | Status |
+|---|---|---|---|
+| 1 | crit | Restore with sync triggers active; a session before `onAfterRestore()` could seal the restore's deletes | plausible; restore path is shared; needs a restore barrier |
+| 2 | crit | Incoming revision can replace a row edited locally during a session (edit not yet sealed) | plausible race in the shared store; needs a dirty check at apply |
+| 3 | crit | Edits made while waiting for a snapshot are replaced by it | known (restore banner asks to sync first); needs a write barrier or queue |
+| 4 | crit | Editing an already-synced payment is not sent (append-only facts) | consistent with documented R1-type limits; needs reversal facts or a block while linked |
+| 5 | crit | Remote delete of a document issued/paid elsewhere cascades its payments | plausible; needs financial delete guards at apply |
+| 6 | crit | Incoming changes bypass closed accounting periods | plausible; needs the period lock at apply (conflict instead) |
+| 9 | high | Stale dirty mark can consume a newer delete mark | plausible; read marks inside the chunk transaction |
+| 10 | high | Ops over 64 KiB are logged and dropped from the queue | documented contract limit (4.4); surfacing needed |
+| 11 | high | Return refunds not portable | documented risk R1 |
+| 12 | high | Draft upfront payment recomputed to 0 by sealing | plausible; needs draft intent kept |
+| 13 | high | Reapplying an edit-after-delete conflict on a tombstoned id stays local | plausible |
+| 14 | high | Delete refused by a foreign key leaves a tombstoned live row | plausible |
+| 15 | high | Journal rebuilt by backfill after sync (audit history) | documented risk R2 |
+| 16 | high | Founding/join interrupted half way | plausible; needs a resumable phase |
+| 17 | high | Secure storage vs database membership after a kill | plausible |
+| 18-24 | high | Deferred refs, re-created natural keys after a sealed delete, reconciliation/seal child encoding, business uniqueness on concurrent roots, cash shifts across devices, cost reconciliation, warehouse of deferred movements | to verify one by one with the Windows owner |
+| 26-29, 31 | high | Leave/rollback not waiting for all work; offline leave/unlink retry; invite poll overlap; pairing authorization re-check | partly mitigated (25, 33, 7); rest open |
+| 32, 34-36, 39-42, 44, 46 | med/low | Join "done" without snapshot, background pairing polls, safety-backup growth, licence renewal while blocked, digest mismatch reported as LAN success, post-open trigger transaction, staging sidecars, FLAG_SECURE timing, diagnostics vocabulary, LAN candidate after failed handshake | open; none is a confirmed local data loss |
+
+These open items go to the 1.7.0 final checklist; until then the beta notes
+keep advising a backup before updating and syncing before restore/leave.

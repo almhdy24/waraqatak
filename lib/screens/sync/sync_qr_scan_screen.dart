@@ -207,7 +207,7 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
     } on Object {
       unawaited(_access.recordError('image_decode_failed'));
     }
-    if (!mounted) return;
+    if (!mounted || _done) return;
     if (v == null) {
       unawaited(_access.log('image_decode_none'));
       setState(() => _imageMessage = AppLocalizations.of(context).scanImageNone);

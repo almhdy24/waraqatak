@@ -859,11 +859,22 @@ class SyncService with WidgetsBindingObserver {
   Future<void> syncNow({bool quiet = false}) async {
     final e = _engine;
     if (e == null || !e.isMember || _session) return;
-    if (!quiet) unawaited(AppOpsService.instance.syncRemoteConfig(force: true));
-    await _confirmLicenceIfStale();
-    await refresh();
-    if (status.value.block != SyncBlock.none) return;
+    // Taken before the first await, so a timer and a tap cannot both start
+    // a session.
     _session = true;
+    try {
+      if (!quiet) unawaited(AppOpsService.instance.syncRemoteConfig(force: true));
+      await _confirmLicenceIfStale();
+      await refresh();
+    } on Object {
+      _session = false;
+      rethrow;
+    }
+    if (status.value.block != SyncBlock.none) {
+      _session = false;
+      return;
+    }
+    final previousError = status.value.error;
     status.value = status.value.copyWith(link: SyncLink.syncing, clearError: true);
     final sessionClock = Stopwatch()..start();
     String? lanError;
@@ -915,7 +926,7 @@ class SyncService with WidgetsBindingObserver {
       }
     } on Object catch (err) {
       final code = SyncIssues.classify(err, networkPresent: await _networkPresent());
-      final repeated = quiet && status.value.error == code;
+      final repeated = quiet && previousError == code;
       lastRelayIssue = code;
       status.value = status.value.copyWith(error: code);
       final soft = (err is SyncException && err.retryable) || SyncIssues.isNetworkError(err);
@@ -1065,32 +1076,41 @@ class SyncService with WidgetsBindingObserver {
   Future<void> approve(LinkInvite inv) async {
     final e = _engine!;
     final p = inv._pending;
-    if (p == null) return;
+    if (p == null || inv.state != InviteState.request || !identical(_invite, inv)) return;
     try {
+      // Everything that can refuse comes before the device is admitted, so
+      // a refused approval never leaves an admitted device behind:
+      // a revoked identity never gets the current keys again (the engine's
+      // admitDevice is a no-op for any known identity, revoked included),
+      // the answer needs a relay client to be delivered, and accept()
+      // enforces the approval deadline and single use.
+      final known = (await e.roster())[p.request.deviceId];
+      if (known != null && known.isRevoked) throw const SyncException(SyncErrorCodes.deviceRevoked);
+      final c = await _relay(e.group!);
+      if (c == null) throw const SyncException(SyncIssues.licenceNotActivated);
+      final answer = await inv.invite.accept(
+        p,
+        e.keyring,
+        nowMs: DateTime.now().millisecondsSinceEpoch,
+      );
       await e.admitDevice(
         signPublic: p.request.signPublic,
         kxPublic: p.request.kxPublic,
         name: p.request.name,
         platform: p.request.platform,
       );
-      final answer = await inv.invite.accept(
-        p,
-        e.keyring,
-        nowMs: DateTime.now().millisecondsSinceEpoch,
-      );
+      final admitted = (await e.roster())[p.request.deviceId];
+      if (admitted == null || admitted.isRevoked) throw const SyncException(SyncErrorCodes.pairingRejected);
       await e.seal();
       await _put(_kUpload, '1');
-      final c = await _relay(e.group!);
-      if (c != null) {
-        await _relayHousekeeping(e, c);
-        await c.pairPost(inv.rendezvous, 'acc', answer);
-      }
+      await _relayHousekeeping(e, c);
+      await c.pairPost(inv.rendezvous, 'acc', answer);
       inv._close();
       inv._set(InviteState.approved);
       _background(syncNow(quiet: true));
-    } on SyncException catch (err) {
+    } on Object catch (err) {
       inv._close();
-      inv._set(InviteState.failed, err.code);
+      inv._set(InviteState.failed, SyncIssues.classify(err, networkPresent: await _networkPresent()));
     }
   }
 

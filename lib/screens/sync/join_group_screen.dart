@@ -68,6 +68,9 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
   @override
   void dispose() {
     if (_secure) SyncNet.instance.setSecure(false);
+    final a = _attempt;
+    // Leaving while waiting for the PC: stop the attempt (its poll).
+    if (a != null && (a.state == JoinState.sending || a.state == JoinState.waiting)) _s.abandonJoin(a);
     _attempt?.removeListener(_changed);
     _text.dispose();
     super.dispose();
@@ -148,7 +151,7 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
         const SizedBox(height: 6),
         Text(l.joinStep3, style: big),
         const SizedBox(height: 16),
-        if (blocked)
+        if (block != null && block != SyncBlock.none && block != SyncBlock.paused)
           Text(
             block == SyncBlock.licenceNeeded
                 ? l.joinNeedsLicence

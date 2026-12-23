@@ -275,7 +275,25 @@ void main() {
     expect(find.byKey(const ValueKey('link_unlink_now')), findsOneWidget);
     final devices = await tester.runAsync(s.devices);
     expect(devices!.where((d) => d.platform == 'windows'), hasLength(1));
+
+    // Security: once unlinked, the same PC identity pairing again must not
+    // be admitted again nor receive the current group keys.
     await tester.pumpWidget(const SizedBox());
+    final posts = relayCalls.where((r) => r == 'pair/post').length;
+    await tester.runAsync(() async {
+      await s.engine!.revokeDevice(pc!.deviceId);
+      final again = await s.startInvite();
+      final qr2 = QrPayload.decode(again.text);
+      final req2 = await PairingJoiner.buildRequest(qr2, pc, name: 'PC', platform: 'windows', nowMs: DateTime.now().millisecondsSinceEpoch);
+      await s.debugPairRequest(await qr2.rendezvous(), req2);
+      await s.approve(again);
+      expect(again.state, InviteState.failed);
+      expect(again.error, 'device_revoked');
+      expect((await s.engine!.roster())[pc.deviceId]!.isRevoked, isTrue);
+      s.cancelInvite();
+    });
+    expect(relayCalls.where((r) => r == 'pair/post').length, posts, reason: 'no answer (keys) sent to a revoked identity');
+
     await tester.runAsync(() async {
       await s.idle();
       await s.leave();
