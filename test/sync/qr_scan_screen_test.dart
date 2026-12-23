@@ -159,6 +159,7 @@ void main() {
 
   Future<HostState> open(WidgetTester tester, SyncQrScanScreen screen) async {
     phone(tester);
+    await tester.pumpWidget(const SizedBox()); // a fresh navigator each time
     await tester.pumpWidget(app(Host(screen)));
     await tester.tap(find.byKey(const ValueKey('open')));
     await tester.pumpAndSettle();

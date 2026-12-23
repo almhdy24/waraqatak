@@ -2,12 +2,15 @@
 // phone-sized screen: status, joining the PC by scan or pasted text,
 // inviting a PC with the link text, conflicts, errors, Wi-Fi help, mobile
 // data and the flags-off path.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -84,7 +87,7 @@ void main() {
 
   setUp(() async {
     await s.debugReset();
-    s.debugConfigure(db: db, secrets: MemorySecrets(), net: FakeNet(), licenceActive: true);
+    s.debugConfigure(db: db, secrets: MemorySecrets(), net: FakeNet(), licenceActive: true, client: fakeRelay);
     AppOpsService.instance.debugSetConfig({});
   });
 
@@ -266,6 +269,8 @@ void main() {
     });
     await tester.pump();
     expect(find.byKey(const ValueKey('link_approved')), findsOneWidget);
+    // The answer went to the (fake) relay's pairing slot.
+    expect(relayCalls, contains('pair/post'));
     expect(find.text(l.linkApprovedCheck), findsOneWidget);
     expect(find.byKey(const ValueKey('link_unlink_now')), findsOneWidget);
     final devices = await tester.runAsync(s.devices);
@@ -387,6 +392,20 @@ void main() {
 
 /// No native side in widget tests: no PC on the network, Wi-Fi, not
 /// metered, battery saver off.
+/// The relay as these screens need it, never the network: no pairing
+/// request waiting, every other route answers ok.
+final relayCalls = <String>[];
+http.Client fakeRelay() => MockClient((req) async {
+  final route = req.url.path.split('/sync/').last;
+  relayCalls.add(route);
+  final body = switch (route) {
+    'pair/get' => {'ok': true, 'box': null},
+    'devices/list' => {'ok': true, 'devices': <Object>[]},
+    _ => {'ok': true},
+  };
+  return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json', 'date': 'Wed, 23 Dec 2026 01:00:00 GMT'});
+});
+
 class FakeNet extends SyncNet {
   final secure = <bool>[];
   @override
