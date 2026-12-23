@@ -2,7 +2,7 @@
 
 Branch `feat/device-sync` of `almhdy24/waraqatak`, from tag `v1.6.2` =
 `9e0e076` (pubspec `1.6.2+38`, the live Play release; it is also
-`origin/main`). Version `1.7.0-beta.3+41` (Android versionName `1.7.0-beta.3`, versionCode 41; beta.2/40 published 2026-12-23; beta.1/39 never published; `AppConstants.appVersion` stays `1.7.0` so server-side version targeting is unchanged). Beta 3; the final 1.7.0 needs versionCode 42 or higher. The package
+`origin/main`). Version `1.7.0-beta.4+42` (Android versionName `1.7.0-beta.4`, versionCode 42; beta.3/41 and beta.2/40 published 2026-12-23; beta.1/39 never published; `AppConstants.appVersion` stays `1.7.0` so server-side version targeting is unchanged). Beta 4; the final 1.7.0 needs versionCode 43 or higher. The package
 is vendored with `tools/sync-package.sh v1.0.0-rc.2` from
 `almhdy24/waraqatak-sync` commit `470f0ca` into `packages/waraqatak_sync`
 (byte-identical to the Windows copy; never edited here; CI checks
