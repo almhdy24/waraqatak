@@ -1,6 +1,6 @@
 Source: almhdy24/waraqatak-sync packages/waraqatak_sync
-Tag: v1.0.0-rc.2
-Commit: 470f0ca12d629cd7b5c64ba97ab96be837c06ea4
-Date: 2026-12-22
+Tag: v1.0.0-rc.3
+Commit: d6960f63a5bc80f4d85d20242f5b30611ac5fd0f
+Date: 2026-12-23
 Notes: copied lib/, pubspec.yaml, analysis_options.yaml and README.md unchanged.
 Do not edit here: change the package upstream and re-vendor.

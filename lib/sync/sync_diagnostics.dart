@@ -10,7 +10,7 @@ import 'sync_gate.dart';
 import 'sync_service.dart';
 
 /// Contract the vendored package implements (packages/waraqatak_sync/VENDORED_FROM.txt).
-const String vendoredContract = 'v1.0.0-rc.2';
+const String vendoredContract = 'v1.0.0-rc.3';
 
 /// Plain-text diagnostics report for support (contract 12, "sync log").
 ///

@@ -2,7 +2,7 @@
 library;
 
 /// Semantic version of this package.
-const String packageVersion = '1.0.0-rc.2';
+const String packageVersion = '1.0.0-rc.3';
 
 /// Wire protocol spoken by this build. Bumped on any incompatible change to
 /// envelopes, session messages or relay routes.

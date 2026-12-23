@@ -97,10 +97,10 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Vendored package is untouched (tools/sync-package.sh v1.0.0-rc.2)
+      - name: Vendored package is untouched (tools/sync-package.sh v1.0.0-rc.3)
         run: |
-          grep -q '^Tag: v1.0.0-rc.2$' packages/waraqatak_sync/VENDORED_FROM.txt
-          grep -q '^Commit: 470f0ca12d629cd7b5c64ba97ab96be837c06ea4$' packages/waraqatak_sync/VENDORED_FROM.txt
+          grep -q '^Tag: v1.0.0-rc.3$' packages/waraqatak_sync/VENDORED_FROM.txt
+          grep -q '^Commit: d6960f63a5bc80f4d85d20242f5b30611ac5fd0f$' packages/waraqatak_sync/VENDORED_FROM.txt
 
       - name: Conformance, migration, parity, LAN loopback, security, screens
         # Never reaches a production endpoint: relay tests use the vendored

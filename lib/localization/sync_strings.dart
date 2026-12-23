@@ -134,7 +134,10 @@ extension SyncStrings on AppLocalizations {
     'mobile_data_off' => _p('المزامنة عبر الإنترنت متوقفة على بيانات الجوال. اتصل بالواي فاي، أو فعّل «المزامنة عبر بيانات الجوال».', 'Internet sync is off on mobile data. Use Wi-Fi, or turn on "Sync over mobile data".'),
     'transport' => _p('تعذّر الاتصال الآن. سنعيد المحاولة تلقائياً ولن تفقد شيئاً.', 'Could not connect right now. We retry automatically and nothing is lost.'),
     'cursor_expired' || 'snapshot_unavailable' || 'snapshot_key_missing' => _p('مضت مدة طويلة على آخر مزامنة لهذا الجهاز. ننتظر نسخة حديثة من جهازك الآخر؛ افتح ورقتك عليه.', 'This device was away a long time. Waiting for a fresh copy from your other device; open Waraqatak there.'),
-    'group_quota' || 'too_large' => _p('مساحة المزامنة على الخادم ممتلئة. تواصل مع الدعم.', 'The sync space on the server is full. Contact support.'),
+    'group_quota' => _p('مساحة المزامنة على الخادم ممتلئة. تواصل مع الدعم.', 'The sync space on the server is full. Contact support.'),
+    // A record, a copy of the data or a request above a size limit: not a
+    // full server. Usually fixed by an update; nothing is lost.
+    'too_large' => _p('بعض البيانات أكبر من الحجم المسموح للمزامنة، فبقيت على هذا الجهاز ولم تُفقد. حدّث التطبيق على الجهازين ثم أعد المحاولة.', 'Some data is larger than sync allows, so it stayed on this device and nothing was lost. Update the app on both devices, then try again.'),
     'leave_offline' => _p('توقفت المزامنة على هذا الهاتف دون اتصال. افتح «الأجهزة المرتبطة» على الجهاز الرئيسي وألغِ ربط هذا الهاتف أيضاً.', 'Sync was stopped on this phone while offline. Open Linked devices on the main device and unlink this phone there too.'),
     'seal_before_restore_failed' => _p('تعذّر تجهيز بعض التغييرات غير المرسلة قبل الاستعادة، فقد لا تصل إلى الأجهزة الأخرى.', 'Some unsent changes could not be prepared before the restore and may not reach the other devices.'),
     'qr_expired_join' => _p('انتهت صلاحية الرمز. انقر «رمز جديد» على الكمبيوتر، ثم امسحه بهذا الهاتف خلال دقيقتين.', 'The code expired. Press "New code" on the PC, then scan it with this phone within two minutes.'),
@@ -280,8 +283,8 @@ extension SyncStrings on AppLocalizations {
   );
   String get mobileDataTitle => _p('المزامنة عبر بيانات الجوال', 'Sync over mobile data');
   String get mobileDataNote => _p(
-    'متوقفة افتراضياً لتوفير الرصيد، وتشمل الشبكات محدودة الاستخدام. المزامنة المباشرة مع الكمبيوتر على شبكة المحل تعمل إن أمكن الاتصال به.',
-    'Off by default to save your data bundle, including metered networks. Direct sync with the PC on the shop network works when it can be reached.',
+    'تعمل المزامنة على الواي فاي وبيانات الجوال. أوقفها هنا إن أردت توفير الرصيد؛ عندها ينتظر الهاتف الواي فاي.',
+    'Sync works on Wi-Fi and mobile data. Turn this off to save your data bundle; the phone then waits for Wi-Fi.',
   );
   String get invitePcTitle => _p('ربط كمبيوتر بهذا الهاتف', 'Link a PC to this phone');
   String get invitePcNote => _p(

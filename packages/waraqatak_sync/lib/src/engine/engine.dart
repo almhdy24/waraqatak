@@ -842,7 +842,7 @@ class SyncEngine {
   /// makes its safety backup before calling this. Own batches not covered
   /// by the snapshot are re-applied on top.
   Future<void> importSnapshot(Uint8List snapshot) => _mutex.run(() async {
-        final env = SealedEnvelope.decode(snapshot);
+        final env = SealedEnvelope.decode(snapshot, maxBytes: maxSnapshotBytes);
         if (env.type != EnvelopeType.snapshot || env.group != group) {
           throw const SyncException(SyncErrorCodes.groupMismatch);
         }

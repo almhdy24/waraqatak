@@ -485,7 +485,7 @@ class RelayMailbox {
     if (sha256Hex(whole) != sha256) throw const RelayError(422, SyncErrorCodes.badEnvelope);
     final SealedEnvelope env;
     try {
-      env = SealedEnvelope.decode(whole);
+      env = SealedEnvelope.decode(whole, maxBytes: limits.maxSnapshotBytes);
     } on SyncException {
       throw const RelayError(422, SyncErrorCodes.badEnvelope);
     }

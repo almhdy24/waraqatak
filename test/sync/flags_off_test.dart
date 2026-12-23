@@ -15,6 +15,7 @@ import 'package:warqatek/database/database_helper.dart';
 import 'package:warqatek/services/app_ops_service.dart';
 import 'package:warqatek/services/backup_service.dart';
 import 'package:warqatek/sync/sync_gate.dart';
+import 'package:warqatek/sync/sync_issue.dart';
 import 'package:warqatek/sync/sync_service.dart';
 
 class RecordingSecrets implements SyncSecrets {
@@ -112,13 +113,27 @@ void main() {
     expect(await db.rawQuery('SELECT * FROM sync_state'), isEmpty);
   });
 
+  test('licence first: turning sync on without a licence stops before any work', () async {
+    await s.debugReset();
+    final secrets = MemorySecrets();
+    s.debugConfigure(db: db, secrets: secrets, net: _Net(), licenceActive: false);
+    await s.init();
+    await expectLater(s.found(name: 'هاتف'),
+        throwsA(predicate((e) => e is SyncException && e.code == SyncIssues.licenceNotActivated)));
+    expect(s.isLinked, isFalse);
+    expect(secrets.writes, 0);
+    expect(await db.rawQuery('SELECT * FROM sync_state'), isEmpty);
+  });
+
   test('switches act live on a linked phone', () async {
     await s.debugReset();
-    s.debugConfigure(db: db, secrets: MemorySecrets(), net: _Net(), licenceActive: false);
+    s.debugConfigure(db: db, secrets: MemorySecrets(), net: _Net(), licenceActive: true);
     await s.init();
     await s.found(name: 'هاتف');
     expect(s.isLinked, isTrue);
     expect(DatabaseHelper.documentSeries, isNotNull);
+    // The licence ends after linking: sync stops with a clear block.
+    s.debugConfigure(licenceActive: false);
     AppOpsService.instance.debugSetConfig({'sync_enabled': true, 'sync_relay_enabled': true});
     await s.refresh();
     expect(s.status.value.block, SyncBlock.licenceNeeded);
@@ -145,8 +160,11 @@ void main() {
     await s.found(name: 'هاتف');
     // Wi-Fi: allowed, automatic and manual.
     expect(await s.relayAllowedNow(manual: false), isTrue);
-    // Mobile data: off by default, the owner can allow it.
+    // Mobile data: on by default (owner request), the owner can turn it off.
     net.value = const NetState(connected: true, local: false, metered: true, powerSave: false);
+    expect(await s.mobileDataAllowed(), isTrue);
+    expect(await s.relayAllowedNow(manual: false), isTrue);
+    await s.setMobileDataAllowed(false);
     expect(await s.mobileDataAllowed(), isFalse);
     expect(await s.relayAllowedNow(manual: true), isFalse);
     await s.setMobileDataAllowed(true);

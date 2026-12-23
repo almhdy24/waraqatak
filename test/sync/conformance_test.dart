@@ -27,8 +27,8 @@ void main() {
       expect(c.sha256.convert(bytes).toString(), parts[0], reason: parts[1]);
     }
     expect(File('packages/waraqatak_sync/VENDORED_FROM.txt').readAsStringSync(),
-        contains('470f0ca12d629cd7b5c64ba97ab96be837c06ea4'));
-    expect(packageVersion, '1.0.0-rc.2');
+        contains('d6960f63a5bc80f4d85d20242f5b30611ac5fd0f'));
+    expect(packageVersion, '1.0.0-rc.3');
   });
 
   group('canonical.json', () {

@@ -148,7 +148,7 @@ void main() {
     expect(r, contains('android: ?'));
     expect(r, contains('device: Galaxy A16\n'));
     expect(r, contains('abi: ?'));
-    expect(r, contains('sync contract: v1.0.0-rc.2, protocol $protocolVersion'));
+    expect(r, contains('sync contract: v1.0.0-rc.3, protocol $protocolVersion'));
     expect(r, contains('relay host: api.almhdy24.com'));
     expect(r, contains('premigration_copy_skipped_low_space db_mib=90 free_mib=40'));
     expect(r, contains('db_upgrade_done ms=3210'));

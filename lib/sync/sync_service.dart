@@ -470,12 +470,26 @@ class SyncService with WidgetsBindingObserver {
     return _licenceActive!;
   }
 
+  /// Licence first (owner request): before turning sync on, showing a link
+  /// or joining, a definite licence problem is reported at once, before the
+  /// safety backup and the first sealing, instead of as a relay refusal
+  /// later. A failed request (no network, server not reachable) does not
+  /// block here: the relay checks the licence again on every session.
+  Future<void> requireLicence() async {
+    if (!await _licenceIsActive()) throw const SyncException(SyncIssues.licenceNotActivated);
+    lastLicenceIssue = null;
+    await _confirmLicenceIfStale();
+    final issue = lastLicenceIssue;
+    if (issue == null || issue == SyncIssues.offline || issue == SyncIssues.serverUnreachable) return;
+    throw SyncException(issue);
+  }
+
   /// A server confirmation of the licence or trial (contract 11): from a
   /// relay `hello` (8.2.1) or the app's own online check.
   Future<void> _stampLicence() => _put(_kLicenceOk, DateTime.now().toUtc().toIso8601String());
 
   Future<void> _confirmLicenceIfStale() async {
-    final at = DateTime.tryParse(await _get(_kLicenceOk) ?? '');
+    final at = await _licenceConfirmedAt();
     final now = DateTime.now();
     // Re-confirm a day before the 7-day limit, so sync never stops on a
     // shop that opens the app daily.
@@ -591,24 +605,37 @@ class SyncService with WidgetsBindingObserver {
     if (fg == _foreground) return;
     _foreground = fg;
     if (fg) {
+      _markActive();
       unawaited(refresh().then((_) => _background(syncNow(quiet: true))));
     } else {
       unawaited(_stopRunning());
     }
   }
 
+  /// Faster checks while the shop is busy (owner report: changes from the
+  /// other device arrived late). For [activeWindow] after a local change,
+  /// received data, a manual sync or opening the app, a session runs on
+  /// every 15 s tick instead of every 2 minutes. Requests stay bounded: an
+  /// idle shop costs what it did before.
+  static const activeWindow = Duration(minutes: 10);
+  DateTime? _activeUntil;
+  void _markActive() => _activeUntil = DateTime.now().add(activeWindow);
+  bool get _isActive => _activeUntil != null && DateTime.now().isBefore(_activeUntil!);
+
   Future<void> _startRunning() async {
     if (!_foreground) return;
     // Every 15 s while the app is open: local changes go out a few seconds
     // after they were made; otherwise a session every 2 minutes (every 10
     // with battery saver). Nothing runs in the background (no service).
+    // Opening the app counts as activity: fresh data first.
+    if (_timer == null) _markActive();
     var ticks = 0;
     _timer ??= Timer.periodic(const Duration(seconds: 15), (_) async {
       ticks++;
       final db = await _db();
       final dirty = ((await db.rawQuery('SELECT COUNT(*) AS n FROM sync_dirty')).first['n'] as num?)?.toInt() ?? 0;
       final saver = (await _net.state()).powerSave;
-      if (dirty > 0 || ticks % (saver ? 40 : 8) == 0) _background(syncNow(quiet: true));
+      if (dirty > 0 || (_isActive && !saver) || ticks % (saver ? 40 : 8) == 0) _background(syncNow(quiet: true));
     });
   }
 
@@ -674,6 +701,7 @@ class SyncService with WidgetsBindingObserver {
   /// A few seconds after local writes (contract 2.2).
   void localChange() {
     if (!isLinked) return;
+    _markActive();
     _sealDebounce?.cancel();
     _sealDebounce = Timer(const Duration(seconds: 5), () => _background(syncNow(quiet: true)));
   }
@@ -690,6 +718,7 @@ class SyncService with WidgetsBindingObserver {
   /// Makes the mandatory safety backup, brings document movements and
   /// stock facts in line with the contract, then seals every row once.
   Future<void> found({String? name}) async {
+    await requireLicence();
     final db = await _db();
     if (await SyncDerived.paidMismatches(db) > 0) {
       throw SyncException('paid_mismatch', '${await SyncDerived.paidMismatches(db)}');
@@ -757,11 +786,14 @@ class SyncService with WidgetsBindingObserver {
 
   // ======================================================= network policy
 
-  /// Owner setting: relay sync on mobile data (default off).
-  Future<bool> mobileDataAllowed() async => await _get(_kMobileData) == '1';
+  /// Owner setting: relay sync on mobile data. On by default (owner
+  /// request, 1.7.0 beta 4): most shops have no Wi-Fi, and a phone that
+  /// silently waits for Wi-Fi looks broken. Only an explicit "off" ('0')
+  /// turns it off; phones that never changed it ('1' or unset) sync.
+  Future<bool> mobileDataAllowed() async => await _get(_kMobileData) != '0';
 
   Future<void> setMobileDataAllowed(bool on) async {
-    await _put(_kMobileData, on ? '1' : null);
+    await _put(_kMobileData, on ? '1' : '0');
     await refresh();
   }
 
@@ -894,7 +926,10 @@ class SyncService with WidgetsBindingObserver {
     // a session.
     _session = true;
     try {
-      if (!quiet) unawaited(AppOpsService.instance.syncRemoteConfig(force: true));
+      if (!quiet) {
+        _markActive();
+        unawaited(AppOpsService.instance.syncRemoteConfig(force: true));
+      }
       await _confirmLicenceIfStale();
       await refresh();
     } on Object {
@@ -936,7 +971,10 @@ class SyncService with WidgetsBindingObserver {
           await _relayHousekeeping(e, c);
           final result = await SyncSession(e, RelayChannel(c), uploadSnapshot: upload).run();
           if (result.snapshotUploaded) await _put(_kUpload, null);
-          if (result.applied > 0 || result.snapshotImported) dataRevision.value++;
+          if (result.applied > 0 || result.snapshotImported) {
+            dataRevision.value++;
+            _markActive();
+          }
           _relayOk = DateTime.now();
           // The relay re-checked this device's licence in hello (8.2.1).
           await _stampLicence();
@@ -1023,7 +1061,10 @@ class SyncService with WidgetsBindingObserver {
     );
     try {
       final r = await SyncSession(e, ch).run();
-      if (r.applied > 0 || r.snapshotImported) dataRevision.value++;
+      if (r.applied > 0 || r.snapshotImported) {
+        dataRevision.value++;
+        _markActive();
+      }
       if (r.verified == false) await _log('error', SyncErrorCodes.verifyFailed);
     } finally {
       await ch.close();
@@ -1041,6 +1082,7 @@ class SyncService with WidgetsBindingObserver {
   Future<LinkInvite> startInvite() async {
     final e = _engine;
     if (e == null || !e.isMember) throw const SyncException('not_member');
+    await requireLicence();
     cancelInvite();
     await ensureFlags();
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -1195,6 +1237,7 @@ class SyncService with WidgetsBindingObserver {
     if (now ~/ 1000 > qr.expiresAtSec) throw const SyncException(SyncErrorCodes.qrExpired);
     final e = await _open();
     if (e.isMember) throw const SyncException('already_member');
+    await requireLicence();
     final request = await PairingJoiner.buildRequest(
       qr,
       e.identity,

@@ -74,8 +74,10 @@ class SealedEnvelope {
 
   Uint8List signedBytes() => concatBytes([utf8Bytes(Labels.envelopeSig), Canonical.encode(_signed())]);
 
-  static SealedEnvelope decode(List<int> bytes) {
-    if (bytes.length > maxEnvelopeBytes) {
+  /// [maxBytes] is the batch limit (1 MiB) unless the caller expects a
+  /// snapshot envelope, which may be up to [maxSnapshotBytes] (contract 4.4).
+  static SealedEnvelope decode(List<int> bytes, {int maxBytes = maxEnvelopeBytes}) {
+    if (bytes.length > maxBytes) {
       throw const SyncException(SyncErrorCodes.tooLarge, 'envelope');
     }
     try {
