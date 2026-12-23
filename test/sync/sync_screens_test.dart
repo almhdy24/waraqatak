@@ -258,8 +258,13 @@ void main() {
     SyncNet.instance = rec;
     addTearDown(() => SyncNet.instance = before);
     await tester.pumpWidget(app(const LinkDeviceScreen()));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
-    await tester.pump();
+    // The invite setup does real database and secure-storage work: wait for
+    // the QR (up to 6 s on a slow runner) instead of a fixed delay.
+    for (var i = 0; i < 60 && find.byKey(const ValueKey('link_qr')).evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
+    }
+    expect(find.byKey(const ValueKey('link_error')), findsNothing);
     expect(find.byKey(const ValueKey('link_qr')), findsOneWidget);
     expect(rec.secure, [true], reason: 'the QR and the code are secret: FLAG_SECURE on');
     expect(find.byKey(const ValueKey('link_countdown')), findsOneWidget);
