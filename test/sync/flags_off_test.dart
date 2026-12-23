@@ -115,7 +115,7 @@ void main() {
 
   test('licence first: turning sync on without a licence stops before any work', () async {
     await s.debugReset();
-    final secrets = MemorySecrets();
+    final secrets = RecordingSecrets();
     s.debugConfigure(db: db, secrets: secrets, net: _Net(), licenceActive: false);
     await s.init();
     await expectLater(s.found(name: 'هاتف'),
