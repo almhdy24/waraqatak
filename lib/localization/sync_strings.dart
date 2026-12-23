@@ -190,8 +190,10 @@ extension SyncStrings on AppLocalizations {
   );
   String get leaveGroup => _p('إيقاف المزامنة على هذا الهاتف', 'Stop sync on this phone');
   String get leaveExplain => _p(
-    'يخرج هذا الهاتف من المزامنة. تبقى كل بياناتك عليه ويمكنك ربطه من جديد لاحقاً.',
-    'This phone leaves sync. All its data stays and you can link it again later.',
+    'يخرج هذا الهاتف من المزامنة. تبقى كل بياناتك عليه ويمكنك ربطه من جديد لاحقاً. '
+        'التغييرات التي لم تُرسل بعد لن تصل إلى أجهزتك الأخرى، فانقر «مزامنة الآن» قبل الإيقاف.',
+    'This phone leaves sync. All its data stays and you can link it again later. '
+        'Changes not sent yet will not reach your other devices, so press "Sync now" first.',
   );
 
   // ----------------------------------------------------------- conflicts

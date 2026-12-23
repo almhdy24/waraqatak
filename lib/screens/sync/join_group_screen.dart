@@ -234,7 +234,10 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
     final l = AppLocalizations.of(context);
     return ScreenAccessGate(
       screenType: JoinGroupScreen,
-      child: Scaffold(
+      child: PopScope(
+        // No leaving while the shop data is being joined.
+        canPop: _attempt?.state != JoinState.joining,
+        child: Scaffold(
         appBar: AppBar(title: Text(l.joinTitle)),
         body: ResponsiveCenter(
           child: ListView(
@@ -242,6 +245,7 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
             children: _content(l),
           ),
         ),
+      ),
       ),
     );
   }

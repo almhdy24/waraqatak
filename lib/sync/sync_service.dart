@@ -1042,6 +1042,8 @@ class SyncService with WidgetsBindingObserver {
     final keys = a._keys;
     final sign = a._inviterSign;
     if (keys == null || sign == null) return;
+    // One confirmation only (a second tap while joining is ignored).
+    if (a.state == JoinState.joining || a.state == JoinState.done) return;
     a._set(JoinState.joining);
     try {
       await _safetyBackup();
@@ -1060,6 +1062,17 @@ class SyncService with WidgetsBindingObserver {
       a._set(JoinState.done);
     } on SyncException catch (err) {
       a._set(JoinState.failed, err.code);
+    } on Object catch (err) {
+      // Not a sync error (storage, platform): never leave the owner on an
+      // endless progress screen. Already linked: done, and the sync screen
+      // shows what is left to do; otherwise a plain failure.
+      debugPrint('[sync] join failed: ${err.runtimeType}');
+      if (e.isMember) {
+        await refresh();
+        a._set(JoinState.done);
+      } else {
+        a._set(JoinState.failed, SyncErrorCodes.pairingRejected);
+      }
     }
   }
 
