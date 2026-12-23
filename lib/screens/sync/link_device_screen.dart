@@ -7,12 +7,14 @@ import 'package:waraqatak_sync/waraqatak_sync.dart' show SyncException;
 import '../../localization/app_localizations.dart';
 import '../../localization/sync_strings.dart';
 import '../../sync/lan_discovery.dart';
+import '../../sync/invite_delivery.dart';
 import '../../sync/sync_issue.dart';
 import '../../sync/sync_service.dart';
 import '../../widgets/access/screen_access_gate.dart';
 import '../../widgets/app_snackbar.dart';
 import '../../widgets/responsive.dart';
 import '../../widgets/sync_widgets.dart';
+import 'sync_qr_scan_screen.dart';
 import 'sync_screen.dart' show platformLabel;
 
 /// "Link a PC to this phone" (contract 6.5, 12; Windows decision 10): the
@@ -77,6 +79,24 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
       if (mounted) setState(() => _error = e.code);
     } on Object catch (e) {
       if (mounted) setState(() => _error = SyncIssues.classify(e, networkPresent: true));
+    }
+  }
+
+  Future<void> _scanPc(LinkInvite inv) async {
+    final l = AppLocalizations.of(context);
+    final r = await Navigator.push<QrScanResult>(
+      context,
+      MaterialPageRoute(builder: (_) => SyncQrScanScreen(accept: InviteDelivery.isTicket)),
+    );
+    final text = r?.text;
+    if (!mounted || text == null) return;
+    setState(() => _busy = true);
+    try {
+      await _s.deliverToPc(inv, text);
+    } on SyncException catch (e) {
+      if (mounted) AppSnackBar.show(context, l.syncErrorText(e.code), severity: AppSnackBarSeverity.error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -224,6 +244,44 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
         Text(l.linkStep2),
         Text(l.linkStep3),
         const SizedBox(height: 16),
+        // Primary: the PC shows a code, this phone scans it (no typing).
+        SizedBox(
+          height: 56,
+          child: FilledButton.icon(
+            key: const ValueKey('link_scan_pc'),
+            onPressed: expired || _busy ? null : () => _scanPc(inv),
+            icon: const Icon(Icons.qr_code_scanner),
+            label: Text(l.linkScanPc),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(l.linkScanPcNote, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+        if (inv.deliveredToPc) ...[
+          const SizedBox(height: 8),
+          Text(l.linkDelivered, key: const ValueKey('link_delivered'), textAlign: TextAlign.center,
+              style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
+        ],
+        // Secondary: a short code typed on the PC.
+        if (inv.shortCode != null && !expired) ...[
+          const SizedBox(height: 16),
+          Text(l.linkShortCodeTitle, textAlign: TextAlign.center),
+          const SizedBox(height: 4),
+          Semantics(
+            label: l.linkShortCodeSemantics(inv.shortCode!),
+            excludeSemantics: true,
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: SelectableText(
+                InviteDelivery.formatCode(inv.shortCode!),
+                key: const ValueKey('link_short_code'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, letterSpacing: 2),
+              ),
+            ),
+          ),
+          Text(l.linkShortCodeNote, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+        ],
+        const SizedBox(height: 16),
         Opacity(
           opacity: expired ? 0.15 : 1,
           child: Semantics(
@@ -247,8 +305,8 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
         Wrap(
           spacing: 8,
           children: [
-            // Copying the text is the main way to the PC (it has no camera).
-            FilledButton.icon(
+            // Last resort: copy the whole link text.
+            TextButton.icon(
               key: const ValueKey('link_copy_text'),
               onPressed: expired
                   ? null
@@ -257,7 +315,7 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
                       if (mounted) AppSnackBar.show(context, l.copied);
                     },
               icon: const Icon(Icons.copy),
-              label: Text(l.linkCopyText),
+              label: Text(l.linkCopyTextAlt),
             ),
             OutlinedButton.icon(
               key: const ValueKey('link_refresh'),

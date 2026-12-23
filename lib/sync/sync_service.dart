@@ -21,6 +21,7 @@ import 'sqlite_sync_store.dart';
 import 'sync_derived.dart';
 import 'sync_crypto.dart';
 import 'sync_gate.dart';
+import 'invite_delivery.dart';
 import 'sync_issue.dart';
 import 'sync_schema.dart';
 import 'sync_sealer.dart';
@@ -135,6 +136,15 @@ class LinkInvite extends ChangeNotifier {
   /// Why the PC's request cannot reach this phone right now (a SyncIssues
   /// code, from the last failed poll), or null while polling works.
   String? problem;
+
+  /// Short code the owner can type on the PC instead of copying the link
+  /// (InviteDelivery), or null when it could not be published.
+  String? shortCode;
+
+  /// The link was delivered to a PC that showed its code (scanned).
+  bool deliveredToPc = false;
+
+  RelayHttpClient? _client;
 
   void _problemChanged() => notifyListeners();
 
@@ -1052,6 +1062,18 @@ class SyncService with WidgetsBindingObserver {
     );
     final inv = LinkInvite._(invite, await invite.qr.rendezvous(), invite.qr.encode());
     _invite = inv;
+    inv._client = c;
+    // The short code: the same link, sealed in a one-time relay slot that
+    // only this code opens (docs/LINK_DELIVERY.md). Best effort: without it
+    // the owner can still scan the PC's code or copy the link.
+    try {
+      final code = InviteDelivery.newCode();
+      final slot = await InviteDelivery.fromCode(code);
+      await c.pairPost(slot.slot, 'acc', await InviteDelivery.seal(inv.text, slot.identity.kxPublic));
+      inv.shortCode = code;
+    } on Object catch (err) {
+      unawaited(_log('warn', 'short_code_${SyncIssues.classify(err, networkPresent: true)}'));
+    }
     inv._poll = Timer.periodic(const Duration(seconds: 2), (_) async {
       if (inv.state != InviteState.waiting) return;
       try {
@@ -1071,6 +1093,25 @@ class SyncService with WidgetsBindingObserver {
       }
     });
     return inv;
+  }
+
+  /// The PC shows a code (ticket) and this phone scanned it: the link goes to
+  /// the PC sealed for the key in that code. The PC then sends its request,
+  /// which arrives on this invite as usual.
+  Future<void> deliverToPc(LinkInvite inv, String ticketText) async {
+    final c = inv._client;
+    if (c == null || inv.state != InviteState.waiting || !identical(_invite, inv)) {
+      throw const SyncException(SyncErrorCodes.qrExpired);
+    }
+    final target = InviteDelivery.parseTicket(ticketText, nowMs: DateTime.now().millisecondsSinceEpoch);
+    try {
+      await c.pairPost(target.slot, 'acc', await InviteDelivery.seal(inv.text, target.kxPublic));
+    } on Object catch (err) {
+      throw SyncException(SyncIssues.classify(err, networkPresent: await _networkPresent()));
+    }
+    inv.deliveredToPc = true;
+    inv._problemChanged();
+    unawaited(_log('info', 'link_delivered_to_pc'));
   }
 
   Future<void> _handleRequest(LinkInvite inv, Uint8List request) async {

@@ -45,7 +45,12 @@ class SyncQrScanScreen extends StatefulWidget {
     this.pickImagePath,
     this.testOnly = false,
     this.noPreviewAfter = const Duration(seconds: 5),
+    this.accept,
   });
+
+  /// Which scanned texts close the screen; default: a pairing link (`WQS1`).
+  /// The invite screen passes the PC ticket filter (InviteDelivery).
+  final bool Function(String text)? accept;
 
   /// Tests pass fakes; the app uses mobile_scanner and the native channel.
   final ScanCamera Function()? camera;
@@ -169,7 +174,7 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
 
   void _onDetected(String v) {
     if (_done || widget.testOnly || !mounted) return;
-    if (!isLinkCode(v)) {
+    if (!(widget.accept ?? isLinkCode)(v)) {
       unawaited(_access.log('scan_not_link_code'));
       setState(() => _imageMessage = AppLocalizations.of(context).syncErrorText('not_link_code'));
       return;
@@ -226,7 +231,7 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
       setState(() => _imageMessage = AppLocalizations.of(context).scanImageNone);
       return;
     }
-    if (!isLinkCode(v)) {
+    if (!(widget.accept ?? isLinkCode)(v)) {
       unawaited(_access.log('image_not_link_code'));
       setState(() => _imageMessage = AppLocalizations.of(context).syncErrorText('not_link_code'));
       return;

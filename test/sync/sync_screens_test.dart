@@ -28,6 +28,7 @@ import 'package:warqatek/services/access/session_manager.dart';
 import 'package:warqatek/services/app_ops_service.dart';
 import 'package:warqatek/services/backup_service.dart';
 import 'package:warqatek/services/license_service.dart';
+import 'package:warqatek/sync/invite_delivery.dart';
 import 'package:warqatek/sync/lan_discovery.dart';
 import 'package:warqatek/sync/sync_gate.dart';
 import 'package:warqatek/sync/sync_service.dart';
@@ -269,6 +270,24 @@ void main() {
     expect(find.byKey(const ValueKey('link_error')), findsNothing);
     expect(find.byKey(const ValueKey('link_qr')), findsOneWidget);
     expect(rec.secure, [true], reason: 'the QR and the code are secret: FLAG_SECURE on');
+    // No copying: scan the PC's code (primary) or type the short code.
+    expect(find.byKey(const ValueKey('link_scan_pc')), findsOneWidget);
+    expect(find.byKey(const ValueKey('link_short_code')), findsOneWidget);
+    final inv0 = s.debugInvite!;
+    expect(inv0.shortCode, hasLength(10));
+    final codeSlot = await tester.runAsync(() => InviteDelivery.fromCode(inv0.shortCode!));
+    final codePost = relayPosts.lastWhere((p) => p['rendezvous'] == codeSlot!.slot);
+    expect(codePost['slot'], 'acc');
+    expect(await tester.runAsync(() => InviteDelivery.open(codeSlot!.identity, b64uDecode(codePost['box'] as String))), inv0.text,
+        reason: 'the short code opens the link on the PC');
+    // A scanned PC ticket gets the same link, sealed for the PC's key.
+    final ticket = await tester.runAsync(() => InviteDelivery.newTicket(nowMs: DateTime.now().millisecondsSinceEpoch));
+    await tester.runAsync(() => s.deliverToPc(inv0, ticket!.text));
+    final ticketPost = relayPosts.lastWhere((p) => p['rendezvous'] == ticket!.slot);
+    expect(await tester.runAsync(() => InviteDelivery.open(ticket!.identity, b64uDecode(ticketPost['box'] as String))), inv0.text);
+    expect(inv0.deliveredToPc, isTrue);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('link_delivered')), findsOneWidget);
     expect(find.byKey(const ValueKey('link_countdown')), findsOneWidget);
     expect(find.text(l.linkStep1), findsOneWidget);
     expect(find.byKey(const ValueKey('link_refresh')), findsOneWidget);
@@ -446,9 +465,11 @@ void main() {
 /// request waiting, every other route answers ok.
 final relayCalls = <String>[];
 final relayFingerprints = <String?>[];
+final relayPosts = <Map<String, Object?>>[];
 http.Client fakeRelay() => MockClient((req) async {
   final route = req.url.path.split('/sync/').last;
   relayCalls.add(route);
+  if (route == 'pair/post') relayPosts.add((jsonDecode(req.body) as Map).cast<String, Object?>());
   relayFingerprints.add(req.headers['X-Hardware-Fingerprint']);
   final body = switch (route) {
     'pair/get' => {'ok': true, 'box': null},

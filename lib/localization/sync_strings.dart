@@ -152,8 +152,14 @@ extension SyncStrings on AppLocalizations {
   };
 
   // ------------------------------------------------------------- linking
-  String get linkStep1 => _p('١. على الكمبيوتر افتح ورقتك ← «استيراد بياناتي من الهاتف».', '1. On the PC open Waraqatak, "Import my data from the phone".');
-  String get linkStep2 => _p('٢. انقر «نسخ نص الربط» وأرسله للكمبيوتر برسالة والصقه هناك، أو امسح الرمز بهاتف آخر.', '2. Press "Copy link text", send it to the PC in a message and paste it there, or scan the code with another phone.');
+  String get linkStep1 => _p(
+    '١. على الكمبيوتر افتح ورقتك ← «استيراد بياناتي من الهاتف».',
+    '1. On the PC open Waraqatak, "Import my data from the phone".',
+  );
+  String get linkStep2 => _p(
+    '٢. انقر «مسح رمز الكمبيوتر» هنا وامسح الرمز الظاهر على الكمبيوتر، أو اكتب الرمز القصير أدناه على الكمبيوتر.',
+    '2. Press "Scan the PC code" here and scan the code on the PC, or type the short code below on the PC.',
+  );
   String get linkStep3 => _p('٣. عندما يظهر طلب الكمبيوتر انقر «موافقة»، ثم تأكد أن الكمبيوتر يعرض نفس الرقم المكوّن من ٦ خانات قبل أن تؤكد هناك.', '3. When the PC\'s request appears press Approve, then check the PC shows the same 6 digits before confirming there.');
   String linkExpiresIn(int seconds) => _p('يبقى على انتهاء الرمز: $seconds ث', 'Code expires in $seconds s');
   String get linkNewCode => _p('رمز جديد', 'New code');
@@ -279,8 +285,8 @@ extension SyncStrings on AppLocalizations {
   );
   String get invitePcTitle => _p('ربط كمبيوتر بهذا الهاتف', 'Link a PC to this phone');
   String get invitePcNote => _p(
-    'الكمبيوتر بلا كاميرا: انسخ نص الربط وأرسله له، ثم الصقه في ورقتك على الكمبيوتر. يحتاج الإنترنت على الجهازين.',
-    'The PC has no camera: copy the link text, send it to the PC and paste it in Waraqatak there. Needs the internet on both.',
+    'لا حاجة لنسخ أي نص: يمسح الهاتف رمز الكمبيوتر، أو تكتب الرمز القصير على الكمبيوتر. يحتاج الجهازان الإنترنت.',
+    'No text to copy: the phone scans the PC code, or you type the short code on the PC. Both devices need the internet.',
   );
   String get copied => _p('تم النسخ', 'Copied');
   String get adminOnlyReadOnly => _p(
@@ -298,6 +304,13 @@ extension SyncStrings on AppLocalizations {
   String get linkQrSemantics => _p('رمز ربط الأجهزة، صالح لدقيقتين ولمرة واحدة.', 'Device link code, valid for 2 minutes and one use.');
   String get upgradeOpenFailedNote => _p('تعذّر فتح بياناتك. حاول مرة أخرى، وإن تكررت المشكلة فشارك تقرير الأعطال مع الدعم. التقرير لا يحتوي على أسماء أو مبالغ أو مفاتيح.', 'Your data could not be opened. Try again; if it keeps happening, share the diagnostics report with support. The report holds no names, amounts or keys.');
   String get shareFailed => _p('تعذّرت مشاركة التقرير.', 'Could not share the report.');
+  String get linkScanPc => _p('مسح رمز الكمبيوتر', 'Scan the PC code');
+  String get linkScanPcNote => _p('يظهر الرمز على الكمبيوتر في «استيراد بياناتي من الهاتف».', 'The code shows on the PC in "Import my data from the phone".');
+  String get linkDelivered => _p('أرسلنا الربط إلى الكمبيوتر. انتظر ظهور طلبه هنا ثم وافق عليه.', 'Sent to the PC. Wait for its request to appear here, then approve it.');
+  String get linkShortCodeTitle => _p('أو اكتب هذا الرمز على الكمبيوتر:', 'Or type this code on the PC:');
+  String get linkShortCodeNote => _p('الرمز صالح لدقيقتين ولمرة واحدة.', 'Valid for 2 minutes and one use.');
+  String linkShortCodeSemantics(String code) => _p('الرمز القصير: ${code.split('').join(' ')}', 'Short code: ${code.split('').join(' ')}');
+  String get linkCopyTextAlt => _p('نسخ نص الربط (طريقة بديلة)', 'Copy the link text (alternative)');
   String get mobileDataEnable => _p('تفعيل المزامنة عبر بيانات الجوال', 'Turn on sync over mobile data');
   String get issueCopyDetails => _p('نسخ التفاصيل', 'Copy details');
   String get syncPausedBanner => _p('المزامنة متوقفة مؤقتاً على هذا الهاتف.', 'Sync is paused on this phone.');
