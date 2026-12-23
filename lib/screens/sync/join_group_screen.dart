@@ -8,15 +8,15 @@ import '../../sync/sync_gate.dart';
 import '../../sync/sync_service.dart';
 import '../../widgets/access/screen_access_gate.dart';
 import '../../widgets/responsive.dart';
-import '../barcode_scanner_screen.dart';
+import 'sync_qr_scan_screen.dart';
 
-/// Opens the camera scanner and returns the scanned text. Replaceable in
-/// widget tests (no camera there).
-typedef QrScanner = Future<String?> Function(BuildContext context);
+/// Opens the pairing QR scan screen and returns its result (scanned text, or
+/// "paste instead"). Replaceable in widget tests (no camera there).
+typedef QrScanner = Future<QrScanResult?> Function(BuildContext context);
 
-Future<String?> _cameraScan(BuildContext context) => Navigator.push<String>(
+Future<QrScanResult?> _cameraScan(BuildContext context) => Navigator.push<QrScanResult>(
   context,
-  MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
+  MaterialPageRoute(builder: (_) => const SyncQrScanScreen()),
 );
 
 /// This phone joins the group shown on the PC (contract 6.5, 10.2), in at
@@ -41,11 +41,20 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
   bool _paste = false;
   SyncBlock? _block;
 
+  /// FLAG_SECURE only while a secret is on screen: the 6 digits, or the
+  /// link text field (the text is the QR's content).
+  bool _secure = false;
+
+  void _applySecure() {
+    final want = _paste || _attempt?.state == JoinState.confirm;
+    if (want == _secure) return;
+    _secure = want;
+    SyncNet.instance.setSecure(want);
+  }
+
   @override
   void initState() {
     super.initState();
-    // The code shown here identifies the pairing: no screenshots.
-    SyncNet.instance.setSecure(true);
     _loadBlock();
   }
 
@@ -56,7 +65,7 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
 
   @override
   void dispose() {
-    SyncNet.instance.setSecure(false);
+    if (_secure) SyncNet.instance.setSecure(false);
     _attempt?.removeListener(_changed);
     _text.dispose();
     super.dispose();
@@ -69,8 +78,17 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
   }
 
   Future<void> _scan() async {
-    final v = await (widget.scanner ?? _cameraScan)(context);
-    if (!mounted || v == null || v.trim().isEmpty) return;
+    final r = await (widget.scanner ?? _cameraScan)(context);
+    // The scan screen cleared FLAG_SECURE; apply this screen's need again.
+    _secure = false;
+    if (!mounted) return;
+    if (r != null && r.paste) {
+      setState(() => _paste = true);
+      return;
+    }
+    _applySecure();
+    final v = r?.text;
+    if (v == null || v.trim().isEmpty) return;
     _text.text = v.trim();
     await _go();
   }
@@ -232,6 +250,7 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    _applySecure();
     return ScreenAccessGate(
       screenType: JoinGroupScreen,
       child: PopScope(

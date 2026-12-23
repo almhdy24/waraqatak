@@ -3,6 +3,7 @@ import 'package:waraqatak_sync/waraqatak_sync.dart' show protocolVersion, minPro
 
 import '../core/constants/app_constants.dart';
 import '../core/constants/cloud_config.dart';
+import 'camera_access.dart';
 import 'sync_crypto.dart';
 import 'sync_diag_events.dart';
 import 'sync_gate.dart';
@@ -121,9 +122,21 @@ abstract final class SyncDiagnostics {
 
   /// Full report: start-up part plus sync state, counts and the last 50
   /// sync events.
-  static Future<String> fullReport({SyncService? service, Map<String, String>? deviceInfo}) async {
+  /// Camera part (pairing QR scan): permission state, number of cameras,
+  /// whether the system privacy switch exists (its state is not readable),
+  /// the scanner library and model, and the last camera error code.
+  static Future<String> cameraSection({CameraAccess? access}) async {
+    final st = await (access ?? CameraAccess.instance).state();
+    final last = await CameraAccess.lastError();
+    return 'camera: permission ${st.permission.name}, cameras ${st.cameras}, '
+        'privacy switch ${st.privacyToggle ? 'present (state not readable)' : 'absent'}\n'
+        'scanner: ${CameraAccess.scannerLibrary}\n'
+        'last camera error: ${last ?? '-'}\n';
+  }
+
+  static Future<String> fullReport({SyncService? service, Map<String, String>? deviceInfo, CameraAccess? camera}) async {
     final s = service ?? SyncService.instance;
-    final b = StringBuffer(await startupReport(deviceInfo: deviceInfo));
+    final b = StringBuffer(await startupReport(deviceInfo: deviceInfo))..write(await cameraSection(access: camera));
     final f = RemoteSyncFlags.read();
     final st = s.status.value;
     b

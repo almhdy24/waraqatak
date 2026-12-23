@@ -105,7 +105,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
           MobileScanner(
             controller: _controller,
             onDetect: _onDetect,
-            errorBuilder: (_, error, __) => _buildError(context, l10n, error),
+            errorBuilder: (_, error) => _buildError(context, l10n, error),
           ),
           // Semi-transparent overlay with scan window cutout
           _ScanOverlay(),

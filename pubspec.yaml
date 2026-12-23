@@ -47,7 +47,11 @@ dependencies:
   package_info_plus: ^10.2.1
 
   # Barcode scanning
-  mobile_scanner: ^6.0.2
+  # 7.x: Impeller-compatible preview (SurfaceProducer; 6.x used the
+  # deprecated SurfaceTexture, black preview under Impeller). ML Kit model
+  # bundled (no Play services download). Pinned: camera fix, see
+  # docs/ANDROID_SYNC_NOTES.md "QR scanning".
+  mobile_scanner: 7.5.0
 
   # Secure storage — device ID, trial start, license key
   flutter_secure_storage: ^11.2.0

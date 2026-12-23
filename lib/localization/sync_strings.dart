@@ -274,4 +274,37 @@ extension SyncStrings on AppLocalizations {
   String get diagSave => _p('حفظ التقرير', 'Save report');
   String get diagSaved => _p('تم حفظ التقرير', 'Report saved');
   String get diagSaveFailed => _p('تعذّر حفظ التقرير', 'Could not save the report');
+
+  // Pairing QR scan screen (lib/screens/sync/sync_qr_scan_screen.dart).
+  String get scanTitle => _p('امسح رمز الكمبيوتر', 'Scan the PC code');
+  String get scanHint => _p('وجّه الكاميرا نحو الرمز الظاهر في ورقتك على الكمبيوتر.', 'Point the camera at the code shown in Waraqatak on the PC.');
+  String get scanValidity => _p('الرمز صالح لدقيقتين ولمرة واحدة فقط. إن انتهى، انقر «رمز جديد» على الكمبيوتر.', 'The code is valid for 2 minutes and one use. If it expired, press "New code" on the PC.');
+  String get scanPaste => _p('لصق نص الربط بدلاً من ذلك', 'Paste the link text instead');
+  String get scanFromImage => _p('اختيار صورة للرمز من المعرض', 'Pick a picture of the code from the gallery');
+  String get scanImageHint => _p('يمكنك تصوير شاشة الكمبيوتر أو أخذ لقطة شاشة للرمز ثم اختيارها هنا.', 'You can take a photo or screenshot of the code and pick it here.');
+  String get scanImageNone => _p('لم نجد رمز ربط في هذه الصورة. اختر صورة أوضح للرمز كاملاً.', 'No link code was found in this picture. Pick a clearer picture of the whole code.');
+  String get scanPermTitle => _p('نحتاج إذن الكاميرا', 'Camera permission needed');
+  String get scanPermDenied => _p('لمسح رمز الربط يحتاج ورقتك إلى الكاميرا. لا نحفظ أي صورة. انقر «السماح بالكاميرا».', 'Waraqatak needs the camera to scan the link code. No picture is stored. Press "Allow camera".');
+  String get scanAllow => _p('السماح بالكاميرا', 'Allow camera');
+  String get scanPermPermanent => _p('إذن الكاميرا مرفوض لهذا التطبيق. افتح الإعدادات ثم «الأذونات» ← «الكاميرا» ← «السماح أثناء استخدام التطبيق»، ثم ارجع إلى هنا.', 'Camera access is denied for this app. Open settings, then Permissions → Camera → Allow while using the app, then come back.');
+  String get scanPermRestricted => _p('الكاميرا معطّلة على هذا الجهاز من مدير الجهاز أو سياسة العمل. استخدم «لصق نص الربط» أو اختر صورة للرمز.', 'The camera is disabled on this device by its administrator or work policy. Use "Paste the link text" or pick a picture of the code.');
+  String get scanOpenSettings => _p('فتح إعدادات التطبيق', 'Open app settings');
+  String get scanRetry => _p('إعادة المحاولة', 'Retry');
+  String get scanCopyDetails => _p('نسخ تفاصيل الخطأ', 'Copy error details');
+  String get scanNoPreview => _p('لا تظهر صورة الكاميرا؟', 'No camera picture?');
+  String get scanHelpTitle => _p('الكاميرا لا تعمل', 'The camera is not working');
+  String get scanHelpCauses => _p(
+    'الأسباب المعتادة:\n'
+        '• إذن الكاميرا غير مسموح لورقتك (الإعدادات ← التطبيقات ← ورقتك ← الأذونات).\n'
+        '• مفتاح «الوصول إلى الكاميرا» مغلق في الإعدادات السريعة أو «الخصوصية».\n'
+        '• تطبيق آخر يستخدم الكاميرا الآن: أغلقه ثم أعد المحاولة.\n'
+        'ويمكنك دائماً لصق نص الربط أو اختيار صورة للرمز.',
+    'Usual causes:\n'
+        '• Camera permission is not allowed for Waraqatak (Settings → Apps → Waraqatak → Permissions).\n'
+        '• "Camera access" is switched off in Quick settings or Privacy.\n'
+        '• Another app is using the camera: close it and retry.\n'
+        'You can always paste the link text or pick a picture of the code.',
+  );
+  String get cameraTestTitle => _p('اختبار الكاميرا', 'Test camera');
+  String get cameraTestOk => _p('الكاميرا تعمل.', 'The camera works.');
 }

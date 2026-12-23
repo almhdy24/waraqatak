@@ -181,3 +181,40 @@ fails the release build if any of the "not added" permissions appears.
 * R10 (resolved 2026-12-22): `assets/elmahdi-services.json` now carries a
   public key with `sync.use` (generated 2026-12-22T20:25:18Z); the asset test
   checks the scope.
+
+## QR scanning (pairing camera)
+
+* **Root cause of the black/blank scan screen:** `mobile_scanner` 6.0.11
+  rendered the CameraX preview through the deprecated `SurfaceTexture` API
+  (`textureRegistry.createSurfaceTexture()`); Impeller support on Android
+  (`SurfaceProducer`) only came in mobile_scanner 7.0.0-beta.6. Flutter 3.41
+  renders with Impeller by default (Vulkan on recent Samsung phones), so the
+  preview stayed black. Both the pairing scan and the older barcode screen
+  used this plugin. Now pinned to **7.5.0** (SurfaceProducer, CameraX 1.6.1,
+  CameraX-start crash fix of 7.4.1); 7.5.1 was younger than two weeks.
+* **Model:** bundled ML Kit barcode 17.3.0 (`com.google.mlkit:barcode-scanning`,
+  models in `assets/mlkit_barcode_models`, `libbarhopper_v3.so`): works
+  offline on a fresh install without Play services. CI fails if the models,
+  the native libraries (arm64-v8a, armeabi-v7a) or the reflected CameraX/ML Kit
+  classes are missing from the shrunk APK (`tool/check_release_artifact.py`),
+  or if an unbundled model download is declared.
+* **Scan screen** (`lib/screens/sync/sync_qr_scan_screen.dart`): own
+  permission flow through `SyncCameraChannel.kt` (granted / denied /
+  permanently denied after one request / restricted by device policy), app
+  settings button, camera started only after the preview is in the tree,
+  stopped in the background and started again on return; no preview within
+  5 s or any camera error shows a help panel (causes, settings, retry, copy
+  error code). Always offers "paste the link text" and "pick a picture of the
+  code" (ML Kit on the image file). No FLAG_SECURE on this screen; the join
+  screen sets it only while the link text field or the 6 digits show; the
+  invite screen (QR + code) keeps it.
+* **Logcat:** tag `WaraqatakSync`, codes only (`scan_open`, `perm_*`, `ui_*`,
+  `camera_started`, `camera_error_<code>`, `image_decode_*`).
+* **Diagnostics:** camera section (permission, number of cameras, privacy
+  switch present (its state is not readable by apps), scanner and model,
+  last camera error) and a "Test camera" button.
+* **Manifest:** `android.hardware.camera` and `.autofocus` are
+  `required="false"` (CAMERA alone implied a required camera on Play).
+* **No "synctest" flavor:** `google-services.json` has a client only for
+  `com.elmahdi.waraqatak` (a suffixed id fails the Google Services Gradle
+  step) and the Elmahdi Cloud `client_id` is the package name.

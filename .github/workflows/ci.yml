@@ -208,6 +208,22 @@ jobs:
       - name: Manifest permissions
         run: bash tool/check_release_shrink.sh --permissions
 
+      - name: QR scanning survives the release build (artifact gate)
+        run: |
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          "$AAPT2" dump badging "$APK" > /tmp/badging.txt
+          "$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" > /tmp/manifest.txt
+          python3 tool/check_release_artifact.py "$APK" build/app/outputs/mapping/release/mapping.txt /tmp/badging.txt /tmp/manifest.txt
+          ls -l build/app/outputs/bundle/release/app-release.aab
+
+      - name: Upload release-shaped APK (debug key, test only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-shape-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
+
   build-apk:
     name: Build Release APKs
     # Tests only on push/PR. The APK/AAB build runs only when started by hand;

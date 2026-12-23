@@ -1,0 +1,75 @@
+name: Camera emulator
+
+# Camera proof on an Android emulator (API 34, x86_64), apart from CI so it
+# does not slow every build: by hand, and on pushes to the camera-fix branch.
+# Builds the camera probe as a minified release APK (same Android side, R8
+# rules and native libraries as the app) and runs tool/camera_probe/run_on_emulator.sh.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/device-sync-camera-fix]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  camera:
+    name: Camera on emulator (API 34, release probe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.9'
+          channel: stable
+          cache: true
+
+      - name: Install NDK 29
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;29.0.14206865"
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build the camera probe (release, R8)
+        env:
+          ALLOW_DEBUG_SIGNING: 'true'
+        run: flutter build apk --release --target-platform android-x64 -t tool/camera_probe/main.dart
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run on the emulator
+        uses: reactivecircus/android-emulator-runner@v2.33.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          force-avd-creation: true
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back emulated -camera-front none
+          script: bash tool/camera_probe/run_on_emulator.sh
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: camera-probe
+          path: build/camera-probe/
+          if-no-files-found: ignore

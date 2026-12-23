@@ -18,6 +18,7 @@ import 'package:warqatek/localization/sync_strings.dart';
 import 'package:warqatek/screens/sync/join_group_screen.dart';
 import 'package:warqatek/screens/sync/link_device_screen.dart';
 import 'package:warqatek/screens/sync/sync_screen.dart';
+import 'package:warqatek/screens/sync/sync_qr_scan_screen.dart';
 import 'package:warqatek/services/access/session_manager.dart';
 import 'package:warqatek/services/app_ops_service.dart';
 import 'package:warqatek/services/backup_service.dart';
@@ -199,10 +200,15 @@ void main() {
     s.debugRelayAvailable = true;
     await tester.runAsync(() => s.found(name: 'هاتف'));
     expect(s.isLinked, isTrue);
+    final rec = FakeNet();
+    final before = SyncNet.instance;
+    SyncNet.instance = rec;
+    addTearDown(() => SyncNet.instance = before);
     await tester.pumpWidget(app(const LinkDeviceScreen()));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pump();
     expect(find.byKey(const ValueKey('link_qr')), findsOneWidget);
+    expect(rec.secure, [true], reason: 'the QR and the code are secret: FLAG_SECURE on');
     expect(find.byKey(const ValueKey('link_countdown')), findsOneWidget);
     expect(find.text(l.linkStep1), findsOneWidget);
     expect(find.byKey(const ValueKey('link_refresh')), findsOneWidget);
@@ -271,7 +277,7 @@ void main() {
     var scans = 0;
     await tester.pumpWidget(app(JoinGroupScreen(scanner: (_) async {
       scans++;
-      return old.qr.encode();
+      return QrScanResult.text(old.qr.encode());
     })));
     await io(tester);
     await tester.ensureVisible(find.byKey(const ValueKey('join_scan')));
@@ -292,6 +298,27 @@ void main() {
     await tester.scrollUntilVisible(find.byKey(const ValueKey('join_error')).first, 300, scrollable: find.byType(Scrollable).first);
     expect(find.text(l.syncErrorText('qr_invalid')), findsOneWidget);
     expect(s.isLinked, isFalse);
+  });
+
+  testWidgets('FLAG_SECURE: join screen only while the link text or the 6 digits show; invite screen always', (tester) async {
+    phone(tester);
+    final rec = FakeNet();
+    final before = SyncNet.instance;
+    SyncNet.instance = rec;
+    addTearDown(() => SyncNet.instance = before);
+    AppOpsService.instance.debugSetConfig({'sync_enabled': true, 'sync_relay_enabled': true});
+    s.debugLicenceConfirmedAt = DateTime.now();
+    await tester.pumpWidget(app(JoinGroupScreen(scanner: (_) async => const QrScanResult.paste())));
+    await io(tester);
+    expect(rec.secure, isEmpty, reason: 'nothing secret on the first step');
+    // "Paste instead" from the scan screen opens the link text field.
+    await tester.ensureVisible(find.byKey(const ValueKey('join_scan')));
+    await tester.tap(find.byKey(const ValueKey('join_scan')));
+    await io(tester);
+    expect(find.byKey(const ValueKey('join_text')), findsOneWidget);
+    expect(rec.secure.last, isTrue);
+    await tester.pumpWidget(app(const SizedBox()));
+    expect(rec.secure.last, isFalse);
   });
 
   testWidgets('conflicts: listed with the document number, keep current resolves', (tester) async {

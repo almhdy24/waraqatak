@@ -12,6 +12,7 @@ import '../../sync/sync_service.dart';
 import '../../widgets/access/screen_access_gate.dart';
 import '../../widgets/app_snackbar.dart';
 import '../../widgets/responsive.dart';
+import 'sync_qr_scan_screen.dart';
 
 /// Redacted sync diagnostics for support: shows the report and lets the
 /// owner copy it or save it as a text file (SyncDiagnostics).
@@ -103,6 +104,18 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
                     onPressed: r == null ? null : _save,
                     icon: const Icon(Icons.save_alt),
                     label: Text(l.diagSave),
+                  ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('diag_camera_test'),
+                    onPressed: () async {
+                      await Navigator.push<void>(
+                        context,
+                        MaterialPageRoute(builder: (_) => const SyncQrScanScreen(testOnly: true)),
+                      );
+                      if (mounted) unawaited(_load());
+                    },
+                    icon: const Icon(Icons.camera_alt_outlined),
+                    label: Text(l.cameraTestTitle),
                   ),
                 ],
               ),

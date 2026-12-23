@@ -11,6 +11,14 @@ import java.security.MessageDigest
 import java.util.Locale
 
 class MainActivity : FlutterActivity() {
+    private var syncCamera: SyncCameraChannel? = null
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        // Plugins (mobile_scanner, image_picker, ...) get their results first.
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        syncCamera?.onRequestPermissionsResult(requestCode, grantResults)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DEVICE_CHANNEL)
@@ -25,6 +33,8 @@ class MainActivity : FlutterActivity() {
 
         // Device sync: NSD discovery, network state and FLAG_SECURE.
         SyncNetChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        // Device sync: camera permission and state for the pairing QR scan.
+        syncCamera = SyncCameraChannel(this, flutterEngine.dartExecutor.binaryMessenger)
 
         // Optional: Google Play Install Referrer for campaign attribution (analytics SDK).
         // Any failure resolves to null; the SDK then fires first_open without a referrer.
