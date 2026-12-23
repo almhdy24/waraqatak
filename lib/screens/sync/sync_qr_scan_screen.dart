@@ -283,7 +283,7 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
   Widget _body(BuildContext context, AppLocalizations l) {
     final settings = _button(const ValueKey('scan_settings'), l.scanOpenSettings, Icons.settings, () async {
       final ok = await _access.openSettings();
-      if (!ok && mounted) AppSnackBar.show(context, l.scanSettingsFailed, severity: AppSnackBarSeverity.warning);
+      if (!ok && context.mounted) AppSnackBar.show(context, l.scanSettingsFailed, severity: AppSnackBarSeverity.warning);
     }, primary: true);
     final retry = _button(const ValueKey('scan_retry'), l.scanRetry, Icons.refresh, _retry);
     final copy = _button(const ValueKey('scan_copy_details'), l.scanCopyDetails, Icons.copy, _copyDetails);

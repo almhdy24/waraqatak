@@ -45,7 +45,9 @@ jobs:
         run: bash tool/check_play_compliance.sh
 
       - name: Analyze
-        run: dart analyze
+        # Same command as release.yml (infos fail too), so a release tag
+        # never meets an analyzer issue CI let through.
+        run: flutter analyze
 
       - name: Reference Pricing & Guard Invariants Test (Unskipped Enforcement)
         run: |
