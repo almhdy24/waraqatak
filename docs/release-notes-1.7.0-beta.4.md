@@ -5,6 +5,7 @@
 
 ## الجديد في Beta 4
 - **إصلاح أول مزامنة للمحلات الكبيرة:** كان استلام بيانات المحل يفشل إذا زادت عن نحو ١ ميغابايت، وتظهر رسالة «مساحة المزامنة على الخادم ممتلئة» رغم أن الخادم شبه فارغ. أصبح الاستلام يعمل حتى ٦٤ ميغابايت، ولكل مشكلة رسالتها الصحيحة.
+- **المزامنة ميزة تجريبية:** عليها علامة «تجريبي»، وننصح بنسخة احتياطية منتظمة. نحفظ نسخة احتياطية تلقائياً قبل استبدال أي بيانات.
 - **شاشة مزامنة أبسط:** حالة واحدة واضحة وزر رئيسي واحد. عند البدء سؤال واحد: أين توجد بيانات المحل الآن؟ بقية الخيارات في «المزيد من الخيارات»، وإيقاف المزامنة والاستعادة في قسم منفصل أسفل الشاشة.
 - **ربط أوضح:** «مسح رمز الكمبيوتر» أولاً، والرمز القصير ونسخ النص في «طرق ربط أخرى». إلغاء الطلب أثناء الانتظار، وتنبيه قبل استبدال البيانات.
 - **المزامنة عبر بيانات الجوال مفعّلة افتراضياً** (يمكن إيقافها من «المزيد من الخيارات»).
@@ -15,6 +16,7 @@
 
 ## What's new in Beta 4
 - **First sync for bigger shops fixed:** receiving the shop data failed above about 1 MiB and showed "the sync space on the server is full" although the server was nearly empty. It now works up to 64 MiB, and each problem has its own correct message.
+- **Sync is a beta feature:** it carries a «Beta» label, and we recommend regular backups. A backup is saved automatically before any data is replaced.
 - **Simpler sync screen:** one clear status and one main button. Setup asks one question: where is the shop data now? Other options are under "More options"; stopping sync and restoring sit in their own section at the bottom.
 - **Clearer linking:** "Scan the PC code" first; the short code and copy text are under "Other linking methods". Cancel while waiting, and a warning before data is replaced.
 - **Sync over mobile data is on by default** (turn it off under "More options").
