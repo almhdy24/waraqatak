@@ -1,3 +1,8 @@
+// A stuck test fails after 90 s instead of the 10-minute default, so the
+// tests after it still run and CI reports which one hung.
+@Timeout(Duration(seconds: 90))
+library;
+
 // Widget tests for the Android sync screens (contract 12), RTL Arabic on a
 // phone-sized screen: status, joining the PC by scan or pasted text,
 // inviting a PC with the link text, conflicts, errors, Wi-Fi help, mobile
@@ -296,10 +301,13 @@ void main() {
   testWidgets('a safety backup makes restore available only inside the danger zone', (tester) async {
     phone(tester);
     s.debugLicenceConfirmedAt = DateTime.now();
-    await tester.runAsync(() async {
-      await s.found(name: 'هاتف');
-      await s.idle();
-    });
+    // The same environment as the invitation test, so the sync that
+    // found() starts in the background completes (relay reachable through
+    // the fake, a fingerprint without a device id, an installation key).
+    s.debugRelayAvailable = true;
+    s.debugHardwareFingerprint = 'f' * 64;
+    await tester.runAsync(LicenseService.instance.getOrCreateInstallationKey);
+    await tester.runAsync(() => s.found(name: 'هاتف'));
     expect(await tester.runAsync(s.safetyBackupPath), 'test-safety-backup');
     await tester.pumpWidget(app(const SyncScreen()));
     await io(tester);
