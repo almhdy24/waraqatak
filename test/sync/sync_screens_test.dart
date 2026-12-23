@@ -5,7 +5,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:elmahdi_cloud/elmahdi_cloud.dart' show CloudLicenses;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -16,7 +15,6 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:waraqatak_sync/waraqatak_sync.dart' hide SessionState;
-import 'package:warqatek/core/constants/cloud_config.dart';
 import 'package:warqatek/database/database_helper.dart';
 import 'package:warqatek/localization/app_localizations.dart';
 import 'package:warqatek/localization/sync_strings.dart';
@@ -251,6 +249,7 @@ void main() {
   testWidgets('invite a PC: QR, copy link text, request with code, approve', (tester) async {
     phone(tester);
     s.debugRelayAvailable = true;
+    s.debugHardwareFingerprint = 'f' * 64;
     // An activated device has its installation key (the relay's licence
     // check needs it); without one the invite says so (licence_not_activated).
     await tester.runAsync(LicenseService.instance.getOrCreateInstallationKey);
@@ -318,10 +317,8 @@ void main() {
     expect(relayCalls, contains('pair/post'));
     // Every relay request carries the licence's hardware fingerprint, so a
     // hardware-bound licence passes the relay's licence check (402 before).
-    final id = await tester.runAsync(LicenseService.instance.getOrCreateDeviceId);
-    final fp = CloudLicenses.fingerprint(AppCloudConfig.activeProject, AppCloudConfig.activeEnvironment, id!);
     expect(relayFingerprints, isNotEmpty);
-    expect(relayFingerprints.toSet(), {fp});
+    expect(relayFingerprints.toSet(), {'f' * 64});
     expect(find.text(l.linkApprovedCheck), findsOneWidget);
     expect(find.byKey(const ValueKey('link_unlink_now')), findsOneWidget);
     final devices = await tester.runAsync(s.devices);

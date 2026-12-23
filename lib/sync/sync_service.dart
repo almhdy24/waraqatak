@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:elmahdi_cloud/elmahdi_cloud.dart' show CloudLicenses;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 import 'package:http/http.dart' as http;
@@ -11,6 +10,7 @@ import 'package:waraqatak_sync/waraqatak_sync.dart';
 
 import '../core/constants/cloud_config.dart';
 import '../database/database_helper.dart';
+import '../services/activation_service.dart';
 import '../services/app_ops_service.dart';
 import '../services/backup_encryption_service.dart';
 import '../services/backup_service.dart';
@@ -261,6 +261,7 @@ class SyncService with WidgetsBindingObserver {
     _initialized = false;
     debugRelayAvailable = null;
     debugLicenceConfirmedAt = null;
+    debugHardwareFingerprint = null;
     lastLicenceIssue = null;
     lastRelayIssue = null;
     lastFlagsIssue = null;
@@ -837,16 +838,14 @@ class SyncService with WidgetsBindingObserver {
     );
   }
 
+  /// Tests only: the hardware fingerprint the relay requests carry (CI
+  /// runners have no OS device id).
+  @visibleForTesting
+  String? debugHardwareFingerprint;
+
   /// The same fingerprint the licence calls send (ActivationService).
-  Future<String?> _hardwareFingerprint() async {
-    try {
-      final id = await LicenseService.instance.getOrCreateDeviceId();
-      if (id.trim().isEmpty) return null;
-      return CloudLicenses.fingerprint(AppCloudConfig.activeProject, AppCloudConfig.activeEnvironment, id);
-    } on Object {
-      return null;
-    }
-  }
+  Future<String?> _hardwareFingerprint() async =>
+      debugHardwareFingerprint ?? await ActivationService.deviceFingerprint();
 
   /// Founder/admin bookkeeping on the relay: group, admitted devices and
   /// unlinks made while offline (6.7: never blocked by licence freshness).
