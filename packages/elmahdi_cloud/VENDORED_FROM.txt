@@ -1,4 +1,4 @@
-Source: ~/projects/elmahdi-fresh/sdk/dart (git 1a741f5 of elmahdi-fresh)
-Version: 2.3.0
-Date: 2026-12-20
+Source: ~/projects/elmahdi-fresh/sdk/dart (git c696b20 of elmahdi-fresh)
+Version: 2.4.0
+Date: 2026-12-23
 Notes: copied lib/, pubspec.yaml and README.md unchanged. Tests of the SDK are not vendored.
