@@ -152,18 +152,30 @@ void main() {
 
   test('the owner\'s policies have their own messages', () {
     expect(l.syncErrorText(SyncIssues.mobileDataOff), ar['mobile_data_off']);
-    expect(ar['mobile_data_off'], startsWith('المزامنة عبر الإنترنت متوقفة على بيانات الجوال'));
+    expect(ar['mobile_data_off'], startsWith('المزامنة عبر بيانات الجوال متوقفة'));
     expect(l.syncErrorText(SyncIssues.batterySaver), ar['battery_saver']);
     expect(l.syncErrorText(SyncIssues.licenceLegacyKey), ar['licence_legacy_key']);
     expect(l.syncErrorText(SyncIssues.licenceNotActivated), ar['licence_not_activated']);
     expect(l.syncErrorText(SyncIssues.cloudNotConfigured), ar['cloud_not_configured']);
-    expect(ar['clock_skew'], startsWith('ساعة الهاتف غير مضبوطة'));
+    expect(ar['clock_skew'], startsWith('يختلف الوقت بين الجهازين'));
   });
 
-  test('an unknown relay code is shown with its code', () async {
+  test('an unknown relay code is preserved for diagnostics but hidden in ordinary text', () async {
     final code = await codeFor(answer(409, {'ok': false, 'code': 'strange_thing'}), networkPresent: true);
     expect(code, 'strange_thing');
-    expect(l.syncErrorText(code), contains('strange_thing'));
+    expect(l.syncErrorText(code), isNot(contains('strange_thing')));
+    expect(l.syncErrorText(code), 'تعذّر إكمال المزامنة. أعد المحاولة، وإن تكررت المشكلة فأرسل التقرير إلى الدعم.');
+  });
+
+  test('shop quota and transfer size have distinct recovery steps in both languages', () {
+    final en = AppLocalizations('en');
+    expect(l.syncErrorText('group_quota'), 'امتلأت مساحة المزامنة المخصّصة للمحل. تواصل مع الدعم لزيادة المساحة.');
+    expect(l.syncErrorText('too_large'), 'تعذّر نقل بعض البيانات لأن حجمها يتجاوز الحد المسموح. حدّث ورقتك على الجهازين، وإن تكرر ذلك فأرسل التقرير إلى الدعم.');
+    expect(en.syncErrorText('group_quota'), 'The shop’s sync storage is full. Contact support for more space.');
+    expect(en.syncErrorText('too_large'), 'Some data exceeds the transfer size limit. Update Waraqatak on both devices. If this continues, send the report to support.');
+    for (final locale in [l, en]) {
+      expect(locale.syncErrorText('group_quota'), isNot(locale.syncErrorText('too_large')));
+    }
   });
 
   test('"no internet" appears only for the offline case', () {

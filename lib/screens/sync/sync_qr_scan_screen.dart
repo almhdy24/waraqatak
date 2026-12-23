@@ -7,15 +7,23 @@ import 'package:image_picker/image_picker.dart';
 import '../../localization/app_localizations.dart';
 import '../../localization/sync_strings.dart';
 import '../../sync/camera_access.dart';
+import '../../sync/invite_delivery.dart';
 import '../../sync/lan_discovery.dart';
 import '../../sync/scan_camera.dart';
 import '../../widgets/app_snackbar.dart';
 import '../../widgets/responsive.dart';
+import '../../widgets/sync_widgets.dart';
+
+typedef QrScanner = Future<QrScanResult?> Function(BuildContext context);
+
+enum SyncScanMode { invitation, ticket }
 
 /// What the scan screen returns.
 class QrScanResult {
-  const QrScanResult.text(String this.text) : paste = false;
-  const QrScanResult.paste() : text = null, paste = true;
+  const QrScanResult.text(String this.text) : paste = false, alternatives = false;
+  const QrScanResult.paste() : text = null, paste = true, alternatives = false;
+  const QrScanResult.alternatives() : text = null, paste = false, alternatives = true;
+  final bool alternatives;
   final String? text;
 
   /// The owner chose to paste the link text instead.
@@ -35,7 +43,7 @@ enum ScanPhase { checking, requesting, denied, permanentlyDenied, restricted, st
 ///   coming back from the settings page).
 /// * Never a blank screen: no preview within [noPreviewAfter] or a camera
 ///   error shows a help panel (causes, settings, retry, copy error code).
-/// * Always offers "paste the link text" and "pick a picture of the code".
+/// * Offers an image and the appropriate alternative for this direction.
 /// * Shows no secret, so FLAG_SECURE is cleared here.
 class SyncQrScanScreen extends StatefulWidget {
   const SyncQrScanScreen({
@@ -45,12 +53,10 @@ class SyncQrScanScreen extends StatefulWidget {
     this.pickImagePath,
     this.testOnly = false,
     this.noPreviewAfter = const Duration(seconds: 5),
-    this.accept,
+    this.mode = SyncScanMode.invitation,
   });
 
-  /// Which scanned texts close the screen; default: a pairing link (`WQS1`).
-  /// The invite screen passes the PC ticket filter (InviteDelivery).
-  final bool Function(String text)? accept;
+  final SyncScanMode mode;
 
   /// Tests pass fakes; the app uses mobile_scanner and the native channel.
   final ScanCamera Function()? camera;
@@ -101,7 +107,8 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
 
   void _set(ScanPhase p) {
     if (!mounted) return;
-    if (p != phase) unawaited(_access.log('ui_${p.name.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}')}'));
+    if (p != phase)
+      unawaited(_access.log('ui_${p.name.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}')}'));
     setState(() => phase = p);
   }
 
@@ -112,7 +119,8 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
   Future<void> _begin({bool ask = true}) async {
     if (!mounted || _done) return;
     _set(ScanPhase.checking);
-    var st = await _access.state();
+    final st = await _access.state();
+    if (!mounted || _done) return;
     var perm = st.permission;
     if (ask && (perm == CameraPermission.denied || perm == CameraPermission.unknown)) {
       _set(ScanPhase.requesting);
@@ -145,7 +153,7 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
     });
     // The preview widget must be built before the camera starts.
     await WidgetsBinding.instance.endOfFrame;
-    if (!mounted || !_foreground) return;
+    if (!mounted || _done || !_foreground) return;
     await _camera.start();
   }
 
@@ -172,9 +180,11 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
   /// Only a Waraqatak link code closes the screen (contract 6.5 prefix).
   static bool isLinkCode(String v) => v.trim().startsWith('WQS1');
 
+  bool _accepts(String text) => widget.mode == SyncScanMode.ticket ? InviteDelivery.isTicket(text) : isLinkCode(text);
+
   void _onDetected(String v) {
     if (_done || widget.testOnly || !mounted) return;
-    if (!(widget.accept ?? isLinkCode)(v)) {
+    if (!_accepts(v)) {
       unawaited(_access.log('scan_not_link_code'));
       setState(() => _imageMessage = AppLocalizations.of(context).syncErrorText('not_link_code'));
       return;
@@ -218,7 +228,7 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
     } on Object {
       unawaited(_access.recordError('image_pick_failed'));
     }
-    if (path == null || !mounted) return;
+    if (path == null || !mounted || _done) return;
     String? v;
     try {
       v = await _camera.analyzeImage(path);
@@ -231,7 +241,7 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
       setState(() => _imageMessage = AppLocalizations.of(context).scanImageNone);
       return;
     }
-    if (!(widget.accept ?? isLinkCode)(v)) {
+    if (!_accepts(v)) {
       unawaited(_access.log('image_not_link_code'));
       setState(() => _imageMessage = AppLocalizations.of(context).syncErrorText('not_link_code'));
       return;
@@ -246,13 +256,22 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
 
   Future<void> _copyDetails() async {
     final st = await _access.state();
-    final text = 'camera: ${phase.name}, error: ${_error ?? '-'}, permission: ${st.permission.name}, '
+    final text =
+        'camera: ${phase.name}, error: ${_error ?? '-'}, permission: ${st.permission.name}, '
         'cameras: ${st.cameras}, privacy switch: ${st.privacyToggle ? 'present' : 'absent'}';
     await Clipboard.setData(ClipboardData(text: text));
     if (mounted) AppSnackBar.show(context, AppLocalizations.of(context).copied);
   }
 
-  Widget _panel(BuildContext context, {required Key key, required IconData icon, required String title, required String text, List<Widget> actions = const []}) {
+  Widget _panel(
+    BuildContext context, {
+    required Key key,
+    required IconData icon,
+    required String title,
+    required String text,
+    List<Widget> actions = const [],
+    Widget? details,
+  }) {
     return Container(
       key: key,
       color: Colors.black,
@@ -264,11 +283,20 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
           children: [
             Icon(icon, color: Colors.white70, size: 56),
             const SizedBox(height: 12),
-            Text(title, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 8),
-            Text(text, textAlign: TextAlign.start, style: const TextStyle(color: Colors.white70, height: 1.5)),
+            Text(
+              text,
+              textAlign: TextAlign.start,
+              style: const TextStyle(color: Colors.white70, height: 1.5),
+            ),
             const SizedBox(height: 16),
             Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: actions),
+            if (details != null) details,
           ],
         ),
       ),
@@ -276,10 +304,10 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
   }
 
   Widget _button(Key key, String label, IconData icon, VoidCallback onPressed, {bool primary = false}) => primary
-      ? FilledButton.icon(key: key, onPressed: onPressed, icon: Icon(icon), label: Text(label))
+      ? FilledButton.icon(key: key, style: syncPrimaryStyle, onPressed: onPressed, icon: Icon(icon), label: Text(label))
       : OutlinedButton.icon(
           key: key,
-          style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
+          style: OutlinedButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(48, 48)),
           onPressed: onPressed,
           icon: Icon(icon),
           label: Text(label),
@@ -288,31 +316,72 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
   Widget _body(BuildContext context, AppLocalizations l) {
     final settings = _button(const ValueKey('scan_settings'), l.scanOpenSettings, Icons.settings, () async {
       final ok = await _access.openSettings();
-      if (!ok && context.mounted) AppSnackBar.show(context, l.scanSettingsFailed, severity: AppSnackBarSeverity.warning);
-    }, primary: true);
-    final retry = _button(const ValueKey('scan_retry'), l.scanRetry, Icons.refresh, _retry);
+      if (!ok && context.mounted)
+        AppSnackBar.show(context, l.scanSettingsFailed, severity: AppSnackBarSeverity.warning);
+    }, primary: phase == ScanPhase.permanentlyDenied);
+    final retry = _button(
+      const ValueKey('scan_retry'),
+      l.scanRetry,
+      Icons.refresh,
+      _retry,
+      primary: phase == ScanPhase.failed || phase == ScanPhase.noPreview,
+    );
     final copy = _button(const ValueKey('scan_copy_details'), l.scanCopyDetails, Icons.copy, _copyDetails);
     switch (phase) {
       case ScanPhase.checking:
       case ScanPhase.requesting:
-        return const ColoredBox(color: Colors.black, child: Center(child: CircularProgressIndicator()));
+        return _loading(l.scanChecking);
       case ScanPhase.denied:
-        return _panel(context, key: const ValueKey('scan_perm_denied'), icon: Icons.camera_alt_outlined, title: l.scanPermTitle, text: l.scanPermDenied, actions: [
-          _button(const ValueKey('scan_allow'), l.scanAllow, Icons.camera_alt, _begin, primary: true),
-        ]);
+        return _panel(
+          context,
+          key: const ValueKey('scan_perm_denied'),
+          icon: Icons.camera_alt_outlined,
+          title: l.scanPermTitle,
+          text: l.scanPermDenied,
+          actions: [_button(const ValueKey('scan_allow'), l.scanAllow, Icons.camera_alt, _begin, primary: true)],
+        );
       case ScanPhase.permanentlyDenied:
-        return _panel(context, key: const ValueKey('scan_perm_permanent'), icon: Icons.no_photography_outlined, title: l.scanPermTitle, text: l.scanPermPermanent, actions: [settings, retry]);
+        return _panel(
+          context,
+          key: const ValueKey('scan_perm_permanent'),
+          icon: Icons.no_photography_outlined,
+          title: l.scanPermTitle,
+          text: l.scanPermPermanent,
+          actions: [settings, retry],
+        );
       case ScanPhase.restricted:
-        return _panel(context, key: const ValueKey('scan_perm_restricted'), icon: Icons.no_photography_outlined, title: l.scanHelpTitle, text: l.scanPermRestricted);
+        return _panel(
+          context,
+          key: const ValueKey('scan_perm_restricted'),
+          icon: Icons.no_photography_outlined,
+          title: l.scanHelpTitle,
+          text: l.scanPermRestricted,
+        );
       case ScanPhase.noPreview:
       case ScanPhase.failed:
-        return _panel(context, key: const ValueKey('scan_help'), icon: Icons.videocam_off_outlined, title: l.scanHelpTitle, text: l.scanHelpCauses, actions: [settings, retry, copy]);
+        return _panel(
+          context,
+          key: const ValueKey('scan_help'),
+          icon: Icons.videocam_off_outlined,
+          title: l.scanHelpTitle,
+          text: l.scanHelpCauses,
+          actions: [retry, settings],
+          details: ExpansionTile(
+            title: Text(l.syncViewDetails),
+            collapsedTextColor: Colors.white,
+            textColor: Colors.white,
+            collapsedIconColor: Colors.white,
+            iconColor: Colors.white,
+            children: [copy],
+          ),
+        );
       case ScanPhase.starting:
       case ScanPhase.running:
         return Stack(
           fit: StackFit.expand,
           children: [
             KeyedSubtree(key: const ValueKey('scan_preview'), child: _camera.preview(context)),
+            if (phase == ScanPhase.starting) _loading(l.scanStarting),
             if (widget.testOnly && phase == ScanPhase.running)
               Align(
                 alignment: Alignment.topCenter,
@@ -335,13 +404,85 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
                     unawaited(_camera.stop());
                     _set(ScanPhase.noPreview);
                   },
-                  style: TextButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.black45),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    backgroundColor: Colors.black87,
+                    minimumSize: const Size(48, 48),
+                  ),
                   child: Text(l.scanNoPreview),
                 ),
               ),
           ],
         );
     }
+  }
+
+  Widget _loading(String message) => Center(
+    child: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const CircularProgressIndicator(),
+          const SizedBox(height: 12),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _alternatives(AppLocalizations l) {
+    final ticket = widget.mode == SyncScanMode.ticket;
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (phase == ScanPhase.running) ...[
+              Text(l.scanHint, style: const TextStyle(color: Colors.white)),
+              const SizedBox(height: 4),
+            ],
+            Text(
+              ticket ? l.scanTicketValidity : l.scanValidity,
+              key: const ValueKey('scan_validity'),
+              style: const TextStyle(color: Colors.white70, fontSize: 14),
+            ),
+            if (_imageMessage != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _imageMessage!,
+                key: const ValueKey('scan_image_none'),
+                style: TextStyle(color: Colors.orange.shade200),
+              ),
+            ],
+            const SizedBox(height: 8),
+            _button(
+              const ValueKey('scan_image'),
+              l.scanFromImage,
+              Icons.image_outlined,
+              _fromImage,
+              primary: phase == ScanPhase.restricted,
+            ),
+            const SizedBox(height: 8),
+            _button(
+              ticket ? const ValueKey('scan_ticket_alternatives') : const ValueKey('scan_paste'),
+              ticket ? l.scanTicketAlternatives : l.scanPaste,
+              ticket ? Icons.more_horiz : Icons.content_paste,
+              () {
+                _done = true;
+                Navigator.pop(context, ticket ? const QrScanResult.alternatives() : const QrScanResult.paste());
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -354,54 +495,23 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
         foregroundColor: Colors.white,
         title: Text(widget.testOnly ? l.cameraTestTitle : l.scanTitle),
       ),
-      body: Column(
-        children: [
-          Expanded(child: _body(context, l)),
-          if (!widget.testOnly)
-            ColoredBox(
-              color: Colors.black,
-              child: SafeArea(
-                top: false,
-                // The preview stays full width; the text and buttons are
-                // capped on tablets.
-                child: ResponsiveCenter(
-                  child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(l.scanHint, style: const TextStyle(color: Colors.white)),
-                      const SizedBox(height: 4),
-                      Text(l.scanValidity, key: const ValueKey('scan_validity'), style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                      if (_imageMessage != null) ...[
-                        const SizedBox(height: 6),
-                        Text(_imageMessage!, key: const ValueKey('scan_image_none'), style: TextStyle(color: Colors.orange.shade200)),
-                      ],
-                      const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        key: const ValueKey('scan_paste'),
-                        style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
-                        onPressed: () => Navigator.pop(context, const QrScanResult.paste()),
-                        icon: const Icon(Icons.content_paste),
-                        label: Text(l.scanPaste),
-                      ),
-                      const SizedBox(height: 6),
-                      OutlinedButton.icon(
-                        key: const ValueKey('scan_image'),
-                        style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
-                        onPressed: _fromImage,
-                        icon: const Icon(Icons.image_outlined),
-                        label: Text(l.scanFromImage),
-                      ),
-                      Text(l.scanImageHint, style: const TextStyle(color: Colors.white54, fontSize: 11)),
-                    ],
+      body: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          children: [
+            Expanded(child: _body(context, l)),
+            if (!widget.testOnly)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.48),
+                child: Center(
+                  heightFactor: 1,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: Breakpoints.content),
+                    child: _alternatives(l),
                   ),
                 ),
-                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

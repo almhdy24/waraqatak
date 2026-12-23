@@ -14,6 +14,25 @@ import 'sync_presentation.dart';
 
 const syncPrimaryStyle = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(52, 52)));
 
+const syncSecondaryStyle = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(48, 48)));
+
+/// Keep the instructions alongside the linking controls on wide tablets.
+Widget syncLinkLayout(BuildContext context, {required List<Widget> instructions, required List<Widget> controls}) {
+  Widget section(List<Widget> children) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+
+  if (MediaQuery.sizeOf(context).width < 900) {
+    return section([...instructions, const SizedBox(height: 16), ...controls]);
+  }
+  return Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(child: section(instructions)),
+      const SizedBox(width: 24),
+      Expanded(child: section(controls)),
+    ],
+  );
+}
+
 Future<bool> confirmSyncUnlink(BuildContext context, String name) {
   final l = AppLocalizations.of(context);
   return SensitiveActionGate.confirmOrReauthenticate(
@@ -100,7 +119,7 @@ class SyncStatusChip extends StatelessWidget {
     return ValueListenableBuilder<SyncStatus>(
       valueListenable: notifier ?? SyncService.instance.status,
       builder: (context, s, _) {
-        if (!s.linked || s.link == SyncLink.off) return const SizedBox.shrink();
+        if (SyncPresentation.isSetup(s)) return const SizedBox.shrink();
         final l = AppLocalizations.of(context);
         final service = notifier == null ? SyncService.instance : null;
         final presentation = SyncPresentation.resolve(
@@ -116,7 +135,10 @@ class SyncStatusChip extends StatelessWidget {
             message: presentation.explanation(l) ?? text,
             child: ActionChip(
               key: const ValueKey('sync_status_chip'),
+              materialTapTargetSize: MaterialTapTargetSize.padded,
               avatar: Badge(
+                backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+                textColor: Theme.of(context).colorScheme.onSecondaryContainer,
                 isLabelVisible: s.conflicts > 0,
                 label: Text('${s.conflicts}'),
                 child: Icon(headline.icon, size: 18, color: headline.color(context)),
@@ -186,7 +208,16 @@ Future<void> showLanHelp(BuildContext context) {
 /// codes, statuses, times; SyncService.issueDetails) and, for the mobile
 /// data guard, a one-tap switch to allow sync over mobile data.
 class SyncIssueView extends StatelessWidget {
-  const SyncIssueView(this.code, {super.key, this.service, this.onChanged, this.textKey, this.message, this.mobilePrimary = false, this.showMobileAction = true});
+  const SyncIssueView(
+    this.code, {
+    super.key,
+    this.service,
+    this.onChanged,
+    this.textKey,
+    this.message,
+    this.mobilePrimary = false,
+    this.showMobileAction = true,
+  });
   final String code;
   final SyncService? service;
   final VoidCallback? onChanged;
@@ -215,7 +246,11 @@ class SyncIssueView extends StatelessWidget {
           message ?? l.syncErrorText(code),
           key: textKey,
           style: TextStyle(
-            color: serious ? scheme.error : headline == SyncHeadline.attention ? scheme.onSurface : scheme.onSurfaceVariant,
+            color: serious
+                ? scheme.error
+                : headline == SyncHeadline.attention
+                ? scheme.onSurface
+                : scheme.onSurfaceVariant,
           ),
         ),
         if (code == SyncIssues.mobileDataOff && showMobileAction && mobilePrimary)
@@ -232,12 +267,14 @@ class SyncIssueView extends StatelessWidget {
             if (code == SyncIssues.mobileDataOff && showMobileAction && !mobilePrimary)
               TextButton.icon(
                 key: const ValueKey('issue_enable_mobile_data'),
+                style: syncSecondaryStyle,
                 onPressed: enableMobileData,
                 icon: const Icon(Icons.signal_cellular_alt),
                 label: Text(l.mobileDataEnable),
               ),
             TextButton.icon(
               key: const ValueKey('issue_copy'),
+              style: syncSecondaryStyle,
               onPressed: () async {
                 final text = await s.issueDetails(code);
                 await Clipboard.setData(ClipboardData(text: text));

@@ -11,20 +11,19 @@ import '../../sync/invite_delivery.dart';
 import '../../sync/sync_issue.dart';
 import '../../sync/sync_service.dart';
 import '../../widgets/access/screen_access_gate.dart';
+import '../../widgets/app_design_tokens.dart';
 import '../../widgets/app_snackbar.dart';
 import '../../widgets/responsive.dart';
 import '../../widgets/sync_widgets.dart';
 import 'sync_qr_scan_screen.dart';
 import 'sync_screen.dart' show platformLabel;
 
-/// "Link a PC to this phone" (contract 6.5, 12; Windows decision 10): the
-/// PC has no camera, so the link text under the QR is the main path. Relay
-/// only (phones run no LAN server). The QR lives two minutes, is single
-/// use and is judged by this phone's clock; a countdown and a one-tap
-/// refresh are always visible. No screenshots while it shows.
+/// The PC displays a delivery ticket. This phone sends the invitation,
+/// then approves the PC's request before the owner compares the digits.
 class LinkDeviceScreen extends StatefulWidget {
-  const LinkDeviceScreen({super.key, this.service});
+  const LinkDeviceScreen({super.key, this.service, this.scanner});
   final SyncService? service;
+  final QrScanner? scanner;
 
   @override
   State<LinkDeviceScreen> createState() => _LinkDeviceScreenState();
@@ -36,21 +35,24 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
   Timer? _tick;
   String? _error;
   bool _busy = false;
+  String? _deliveryIssue;
+  final _alternatives = ExpansibleController();
 
   @override
   void initState() {
     super.initState();
-    SyncNet.instance.setSecure(true);
+    unawaited(SyncNet.instance.setSecure(true));
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      if (mounted && _invite?.state == InviteState.waiting) setState(() {});
     });
     unawaited(_start());
   }
 
   @override
   void dispose() {
-    SyncNet.instance.setSecure(false);
+    unawaited(SyncNet.instance.setSecure(false));
     _tick?.cancel();
+    _alternatives.dispose();
     _invite?.removeListener(_changed);
     if (_invite?.state != InviteState.approved) _s.cancelInvite();
     super.dispose();
@@ -62,7 +64,9 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
 
   Future<void> _start() async {
     _invite?.removeListener(_changed);
+    _alternatives.collapse();
     setState(() {
+      _deliveryIssue = null;
       _error = null;
       _invite = null;
     });
@@ -83,18 +87,53 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
   }
 
   Future<void> _scanPc(LinkInvite inv) async {
-    final l = AppLocalizations.of(context);
-    final r = await Navigator.push<QrScanResult>(
-      context,
-      MaterialPageRoute(builder: (_) => SyncQrScanScreen(accept: InviteDelivery.isTicket)),
-    );
-    final text = r?.text;
-    if (!mounted || text == null) return;
-    setState(() => _busy = true);
+    QrScanResult? result;
+    try {
+      result =
+          await (widget.scanner?.call(context) ??
+              Navigator.push<QrScanResult>(
+                context,
+                MaterialPageRoute(builder: (_) => const SyncQrScanScreen(mode: SyncScanMode.ticket)),
+              ));
+    } finally {
+      // The scanner clears FLAG_SECURE. Restore it on every return, including Back.
+      if (mounted) unawaited(SyncNet.instance.setSecure(true));
+    }
+    if (!mounted || inv.state != InviteState.waiting || _secondsLeft(inv) == 0) return;
+    if (result?.alternatives == true) {
+      _alternatives.expand();
+      return;
+    }
+    final text = result?.text;
+    if (text == null) return;
+    setState(() {
+      _busy = true;
+      _deliveryIssue = null;
+    });
     try {
       await _s.deliverToPc(inv, text);
     } on SyncException catch (e) {
-      if (mounted) AppSnackBar.show(context, l.syncErrorText(e.code), severity: AppSnackBarSeverity.error);
+      if (mounted) setState(() => _deliveryIssue = e.code);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _unlink(LinkRequest request) async {
+    final ok = await confirmSyncUnlink(context, request.name);
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await _s.unlink(request.id);
+      if (mounted) Navigator.pop(context);
+    } on SyncException catch (e) {
+      if (mounted) {
+        AppSnackBar.show(
+          context,
+          AppLocalizations.of(context).syncErrorText(e.code),
+          severity: AppSnackBarSeverity.error,
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -110,39 +149,99 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
   }
 
   int _secondsLeft(LinkInvite inv) {
-    final left = inv.expiresAt.difference(DateTime.now()).inSeconds;
-    return left < 0 ? 0 : left;
+    final remaining = inv.expiresAt.difference(DateTime.now()).inMilliseconds;
+    return remaining <= 0 ? 0 : (remaining + 999) ~/ 1000;
   }
 
-  static String _spaced(String code) =>
-      code.length == 6 ? '${code.substring(0, 3)} ${code.substring(3)}' : code;
+  Widget _refresh(AppLocalizations l, {bool primary = true}) {
+    if (primary) {
+      return FilledButton.icon(
+        key: const ValueKey('link_refresh'),
+        style: syncPrimaryStyle,
+        onPressed: _busy ? null : _start,
+        icon: const Icon(Icons.refresh),
+        label: Text(l.linkNewCode),
+      );
+    }
+    return OutlinedButton.icon(
+      key: const ValueKey('link_refresh'),
+      style: syncSecondaryStyle,
+      onPressed: _busy ? null : _start,
+      icon: const Icon(Icons.refresh),
+      label: Text(l.linkNewCode),
+    );
+  }
 
-  Widget _codeText(String code) => Semantics(
-    label: AppLocalizations.of(context).linkCodeSemantics(code),
-    excludeSemantics: true,
-    child: _codeDigits(code),
-  );
-
-  Widget _codeDigits(String code) => Directionality(
-    textDirection: TextDirection.ltr,
-    child: Text(
-      _spaced(code),
-      key: const ValueKey('link_code'),
-      style: Theme.of(context).textTheme.displaySmall?.copyWith(
-        fontWeight: FontWeight.bold,
-        letterSpacing: 4,
-      ),
-    ),
-  );
+  Widget _methods(AppLocalizations l, LinkInvite inv) {
+    final code = inv.shortCode;
+    return ExpansionTile(
+      key: const ValueKey('link_alternatives'),
+      controller: _alternatives,
+      title: Text(l.linkOtherMethods),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (code != null) ...[
+          Text(l.linkShortCodeTitle, textAlign: TextAlign.center),
+          const SizedBox(height: 8),
+          Semantics(
+            label: l.linkShortCodeSemantics(code),
+            excludeSemantics: true,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SelectableText(
+                InviteDelivery.formatCode(code),
+                key: const ValueKey('link_short_code'),
+                textDirection: TextDirection.ltr,
+                style: Theme.of(context).textTheme.headlineMedium
+                    ?.copyWith(fontWeight: FontWeight.bold, letterSpacing: 2),
+              ),
+            ),
+          ),
+          Text(l.linkShortCodeNote, textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+        ],
+        TextButton.icon(
+          key: const ValueKey('link_copy_text'),
+          style: syncSecondaryStyle,
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: inv.text));
+            if (mounted) AppSnackBar.show(context, l.copied);
+          },
+          icon: const Icon(Icons.copy),
+          label: Text(l.linkCopyTextAlt),
+        ),
+        ExpansionTile(
+          key: const ValueKey('link_show_qr'),
+          title: Text(l.linkShowQr),
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SyncQr(key: const ValueKey('link_qr'), data: inv.text, size: 216),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(l.invitePcNote, textAlign: TextAlign.center),
+      ],
+    );
+  }
 
   Widget _body(AppLocalizations l) {
     final inv = _invite;
     if (_error != null) {
+      final mobile = _error == SyncIssues.mobileDataOff;
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SyncIssueView(_error!, service: _s, onChanged: _start, textKey: const ValueKey('link_error')),
+          SyncIssueView(
+            _error!,
+            service: _s,
+            onChanged: _start,
+            textKey: const ValueKey('link_error'),
+            mobilePrimary: mobile,
+          ),
           const SizedBox(height: 12),
-          FilledButton(onPressed: _start, child: Text(l.linkNewCode)),
+          _refresh(l, primary: !mobile),
         ],
       );
     }
@@ -161,7 +260,7 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 16),
-                _codeText(req.code),
+                verificationDigits(context, req.code, const ValueKey('link_code')),
                 const SizedBox(height: 12),
                 Text(l.linkCompare, textAlign: TextAlign.center),
                 const SizedBox(height: 16),
@@ -170,12 +269,14 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
                   children: [
                     FilledButton.icon(
                       key: const ValueKey('link_approve'),
+                      style: syncPrimaryStyle,
                       onPressed: _busy ? null : () => _approve(inv),
                       icon: const Icon(Icons.check),
                       label: Text(l.linkApprove),
                     ),
                     OutlinedButton(
                       key: const ValueKey('link_reject'),
+                      style: syncSecondaryStyle,
                       onPressed: _busy ? null : () => _s.reject(inv),
                       child: Text(l.linkReject),
                     ),
@@ -189,29 +290,21 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
         return Column(
           key: const ValueKey('link_approved'),
           children: [
-            const Icon(Icons.check_circle, size: 64, color: Colors.green),
+            Icon(Icons.check_circle_outline, size: 48, color: AppDesignTokens.semanticSuccess(context)),
             const SizedBox(height: 12),
             Text(l.linkApproved, textAlign: TextAlign.center),
             if (req != null) ...[
               const SizedBox(height: 12),
-              _codeText(req.code),
+              verificationDigits(context, req.code, const ValueKey('link_code')),
               const SizedBox(height: 8),
               Text(l.linkApprovedCheck, textAlign: TextAlign.center),
               TextButton(
                 key: const ValueKey('link_unlink_now'),
-                onPressed: _busy
-                    ? null
-                    : () async {
-                        setState(() => _busy = true);
-                        try {
-                          await _s.unlink(req.id);
-                        } on SyncException catch (e) {
-                          if (mounted) {
-                            AppSnackBar.show(context, l.syncErrorText(e.code), severity: AppSnackBarSeverity.error);
-                          }
-                        }
-                        if (mounted) Navigator.pop(context);
-                      },
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                ),
+                onPressed: _busy ? null : () => _unlink(req),
                 child: Text(l.linkUnlinkNow),
               ),
             ],
@@ -227,7 +320,7 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
             else
               SyncIssueView(inv.error ?? 'qr_expired', service: _s, textKey: const ValueKey('link_error')),
             const SizedBox(height: 12),
-            FilledButton(onPressed: _start, child: Text(l.linkNewCode)),
+            _refresh(l),
           ],
         );
       case InviteState.waiting:
@@ -236,99 +329,63 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
     }
     final left = _secondsLeft(inv);
     final expired = left == 0;
-    return Column(
-      children: [
-        Text(l.invitePcNote, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Text(l.linkStep1),
-        Text(l.linkStep2),
-        Text(l.linkStep3),
-        const SizedBox(height: 16),
-        // Primary: the PC shows a code, this phone scans it (no typing).
-        SizedBox(
-          height: 56,
-          child: FilledButton.icon(
-            key: const ValueKey('link_scan_pc'),
-            onPressed: expired || _busy ? null : () => _scanPc(inv),
-            icon: const Icon(Icons.qr_code_scanner),
-            label: Text(l.linkScanPc),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(l.linkScanPcNote, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
-        if (inv.deliveredToPc) ...[
-          const SizedBox(height: 8),
-          Text(l.linkDelivered, key: const ValueKey('link_delivered'), textAlign: TextAlign.center,
-              style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
-        ],
-        // Secondary: a short code typed on the PC.
-        if (inv.shortCode != null && !expired) ...[
-          const SizedBox(height: 16),
-          Text(l.linkShortCodeTitle, textAlign: TextAlign.center),
-          const SizedBox(height: 4),
-          Semantics(
-            label: l.linkShortCodeSemantics(inv.shortCode!),
-            excludeSemantics: true,
-            child: Directionality(
-              textDirection: TextDirection.ltr,
-              child: SelectableText(
-                InviteDelivery.formatCode(inv.shortCode!),
-                key: const ValueKey('link_short_code'),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, letterSpacing: 2),
-              ),
+    final problem = _deliveryIssue ?? inv.problem;
+    return syncLinkLayout(
+      context,
+      instructions: [
+        if (!expired) ...[
+          if (inv.deliveredToPc)
+            Text(
+              l.linkDelivered,
+              key: const ValueKey('link_delivered'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            )
+          else if (_busy) ...[
+            Text(l.linkSending, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            const LinearProgressIndicator(),
+          ] else ...[
+            Text(l.linkStep1, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              key: const ValueKey('link_scan_pc'),
+              style: syncPrimaryStyle,
+              onPressed: () => _scanPc(inv),
+              icon: const Icon(Icons.qr_code_scanner),
+              label: Text(l.linkScanPc),
             ),
-          ),
-          Text(l.linkShortCodeNote, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+          ],
+          const SizedBox(height: 12),
         ],
-        const SizedBox(height: 16),
-        Opacity(
-          opacity: expired ? 0.15 : 1,
-          child: Semantics(
-            label: l.linkQrSemantics,
-            image: true,
-            excludeSemantics: true,
-            child: SyncQr(key: const ValueKey('link_qr'), data: inv.text),
-          ),
-        ),
-        const SizedBox(height: 12),
         Text(
           expired ? l.linkCodeExpired : l.linkExpiresIn(left),
           key: const ValueKey('link_countdown'),
+          textAlign: TextAlign.center,
         ),
-        if (!expired) Text(l.linkWaitingScan),
-        if (!expired && inv.problem != null) ...[
-          const SizedBox(height: 8),
-          SyncIssueView(inv.problem!, service: _s, textKey: const ValueKey('link_problem')),
+        if (!expired && problem != null) ...[
+          const SizedBox(height: 12),
+          SyncIssueView(
+            problem,
+            service: _s,
+            message: switch (_deliveryIssue) {
+              'qr_expired' => l.scanTicketValidity,
+              'qr_invalid' => l.syncErrorText('not_link_code'),
+              _ => null,
+            },
+            textKey: const ValueKey('link_problem'),
+          ),
         ],
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          children: [
-            // Last resort: copy the whole link text.
-            TextButton.icon(
-              key: const ValueKey('link_copy_text'),
-              onPressed: expired
-                  ? null
-                  : () async {
-                      await Clipboard.setData(ClipboardData(text: inv.text));
-                      if (mounted) AppSnackBar.show(context, l.copied);
-                    },
-              icon: const Icon(Icons.copy),
-              label: Text(l.linkCopyTextAlt),
-            ),
-            OutlinedButton.icon(
-              key: const ValueKey('link_refresh'),
-              onPressed: _start,
-              icon: const Icon(Icons.refresh),
-              label: Text(l.linkNewCode),
-            ),
-            TextButton(
-              key: const ValueKey('link_cancel'),
-              onPressed: () => Navigator.pop(context),
-              child: Text(l.linkCancel),
-            ),
-          ],
+      ],
+      controls: [
+        if (!expired) _methods(l, inv),
+        const SizedBox(height: 12),
+        _refresh(l, primary: expired),
+        TextButton(
+          key: const ValueKey('link_cancel'),
+          style: syncSecondaryStyle,
+          onPressed: () => Navigator.pop(context),
+          child: Text(l.linkCancel),
         ),
       ],
     );
@@ -342,8 +399,9 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
       child: Scaffold(
         appBar: AppBar(title: Text(l.invitePcTitle)),
         body: ResponsiveCenter(
+          maxWidth: MediaQuery.sizeOf(context).width < 900 ? 600 : Breakpoints.content,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(16),
             child: Center(child: _body(l)),
           ),
         ),

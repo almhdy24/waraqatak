@@ -157,12 +157,19 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  Future<HostState> open(WidgetTester tester, SyncQrScanScreen screen) async {
+  Future<HostState> open(WidgetTester tester, SyncQrScanScreen screen, {bool settle = true}) async {
     phone(tester);
     await tester.pumpWidget(const SizedBox()); // a fresh navigator each time
     await tester.pumpWidget(app(Host(screen)));
     await tester.tap(find.byKey(const ValueKey('open')));
-    await tester.pumpAndSettle();
+    // A camera still starting animates its spinner until the watchdog fires.
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+    }
     // The host page is offstage under the scan screen.
     return tester.state<HostState>(find.byType(Host, skipOffstage: false));
   }
@@ -245,8 +252,9 @@ void main() {
       return null;
     });
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
-    await open(tester, SyncQrScanScreen(camera: () => cam, access: acc));
+    await open(tester, SyncQrScanScreen(camera: () => cam, access: acc), settle: false);
     expect(find.byKey(const ValueKey('scan_help')), findsNothing);
+    expect(find.text(l.scanStarting), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     expect(find.byKey(const ValueKey('scan_help')), findsNothing);
     await tester.pump(const Duration(seconds: 2));
@@ -254,6 +262,10 @@ void main() {
     expect(find.text(l.scanHelpCauses), findsOneWidget);
     expect(acc.logs, contains('camera_error_no_preview'));
     expect(await CameraAccess.lastError(), endsWith(' no_preview'));
+    expect(find.byKey(const ValueKey('scan_copy_details')), findsNothing);
+    await tester.ensureVisible(find.text(l.syncViewDetails));
+    await tester.tap(find.text(l.syncViewDetails));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('scan_copy_details')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('scan_copy_details')));
@@ -302,6 +314,60 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('scan_paste')));
     await tester.pumpAndSettle();
     expect(host.result?.paste, isTrue);
+  });
+
+  testWidgets('ticket mode returns to invitation methods even without camera access', (tester) async {
+    final host = await open(tester, SyncQrScanScreen(
+      mode: SyncScanMode.ticket,
+      camera: FakeCamera.new,
+      access: FakeAccess(CameraPermission.restricted),
+    ));
+    expect(find.byKey(const ValueKey('scan_perm_restricted')), findsOneWidget);
+    expect(find.byKey(const ValueKey('scan_paste')), findsNothing);
+    expect(find.byKey(const ValueKey('scan_image')), findsOneWidget);
+    expect(find.text(l.scanTicketValidity), findsOneWidget);
+    expect(find.text(l.scanValidity), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('scan_ticket_alternatives')));
+    await tester.pumpAndSettle();
+    expect(host.result?.alternatives, isTrue);
+    expect(host.result?.paste, isFalse);
+    expect(host.result?.text, isNull);
+  });
+
+  testWidgets('ticket scanner rejects an invitation and accepts a PC ticket', (tester) async {
+    final camera = FakeCamera();
+    final host = await open(tester, SyncQrScanScreen(
+      mode: SyncScanMode.ticket,
+      camera: () => camera,
+      access: FakeAccess(CameraPermission.granted),
+    ));
+    camera.detect('WQS1INVITATION');
+    await tester.pumpAndSettle();
+    expect(host.returned, isFalse);
+    expect(find.text(l.syncErrorText('not_link_code')), findsOneWidget);
+    camera.detect('WQD1TICKET');
+    await tester.pumpAndSettle();
+    expect(host.result?.text, 'WQD1TICKET');
+    expect(net.secure, [false]);
+  });
+
+  testWidgets('ticket gallery uses the same filter as the camera', (tester) async {
+    for (final text in ['WQS1INVITATION', 'WQD1TICKET']) {
+      final host = await open(tester, SyncQrScanScreen(
+        mode: SyncScanMode.ticket,
+        camera: () => FakeCamera(imageText: text),
+        access: FakeAccess(CameraPermission.denied),
+        pickImagePath: () async => '/tmp/ticket.png',
+      ));
+      await tester.tap(find.byKey(const ValueKey('scan_image')));
+      await tester.pumpAndSettle();
+      if (text == 'WQS1INVITATION') {
+        expect(host.returned, isFalse);
+        expect(find.text(l.syncErrorText('not_link_code')), findsOneWidget);
+      } else {
+        expect(host.result?.text, text);
+      }
+    }
   });
 
   testWidgets('a picture of the code decodes; a picture without one says so', (tester) async {

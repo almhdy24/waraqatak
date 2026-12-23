@@ -55,7 +55,20 @@ enum SyncHeadline {
   };
 }
 
-enum SyncPrimary { setup, link, sync, resume, review, retryFlags, checkLicence, openLicence, openHealth, mobileData, report, none }
+enum SyncPrimary {
+  setup,
+  link,
+  sync,
+  resume,
+  review,
+  retryFlags,
+  checkLicence,
+  openLicence,
+  openHealth,
+  mobileData,
+  report,
+  none,
+}
 
 /// Presentation only. The service still decides whether an operation is allowed.
 /// A null roster means we have not loaded it yet, not that there are no peers.
@@ -66,6 +79,9 @@ class SyncPresentation {
   final SyncPrimary primary;
   final String? issue;
   final SyncBlock block;
+
+  static bool isSetup(SyncStatus status) =>
+      !status.linked || status.link == SyncLink.off || status.block == SyncBlock.ownerOff;
 
   String? explanation(AppLocalizations l) {
     if (issue != null) return l.syncErrorText(issue!);
@@ -101,6 +117,7 @@ class SyncPresentation {
     'hello_required' || 'licence_stale' => SyncPrimary.checkLicence,
     'paid_mismatch' => SyncPrimary.openHealth,
     'mobile_data_off' => SyncPrimary.mobileData,
+    'flags_missing' => SyncPrimary.retryFlags,
     'sync_disabled' => SyncPrimary.none,
     'paused' => SyncPrimary.resume,
     'group_quota' || 'too_large' || 'verify_failed' || 'relay_route_missing' || 'not_found' ||
@@ -120,38 +137,50 @@ class SyncPresentation {
     if (status.firstSync) {
       return SyncPresentation(status.needsSnapshot ? SyncHeadline.receiving : SyncHeadline.preparing, SyncPrimary.sync);
     }
-    final block = status.linked ? status.block : setupBlock ?? status.block;
-    final off = !status.linked || status.link == SyncLink.off || block == SyncBlock.ownerOff;
-    if (!status.linked || !off) {
-      switch (block) {
-        case SyncBlock.serviceOff:
-          if (lastFlagsIssue != null) {
-            return SyncPresentation(issueHeadline(lastFlagsIssue), SyncPrimary.retryFlags, issue: lastFlagsIssue, block: block);
-          }
-          return SyncPresentation(SyncHeadline.unavailable, SyncPrimary.none, block: block);
-        case SyncBlock.updateRequired:
-          return SyncPresentation(SyncHeadline.attention, SyncPrimary.none, block: block);
-        case SyncBlock.licenceNeeded:
-        case SyncBlock.licenceNeedsInternet:
-          final open = block == SyncBlock.licenceNeeded ||
-              (lastLicenceIssue != null && _recovery(lastLicenceIssue) == SyncPrimary.openLicence);
+    final off = isSetup(status);
+    final block = off ? setupBlock ?? (status.linked ? SyncBlock.ownerOff : status.block) : status.block;
+    switch (block) {
+      case SyncBlock.serviceOff:
+        if (lastFlagsIssue != null) {
           return SyncPresentation(
-            SyncHeadline.attention,
-            open ? SyncPrimary.openLicence : SyncPrimary.checkLicence,
-            issue: lastLicenceIssue,
+            issueHeadline(lastFlagsIssue),
+            SyncPrimary.retryFlags,
+            issue: lastFlagsIssue,
             block: block,
           );
-        case SyncBlock.paused:
-          return SyncPresentation(SyncHeadline.paused, SyncPrimary.resume, block: block);
-        case SyncBlock.none:
-        case SyncBlock.ownerOff:
-          break;
-      }
+        }
+        return SyncPresentation(SyncHeadline.unavailable, SyncPrimary.none, block: block);
+      case SyncBlock.updateRequired:
+        return SyncPresentation(SyncHeadline.attention, SyncPrimary.none, block: block);
+      case SyncBlock.licenceNeeded:
+      case SyncBlock.licenceNeedsInternet:
+        final open =
+            block == SyncBlock.licenceNeeded ||
+            (lastLicenceIssue != null && _recovery(lastLicenceIssue) == SyncPrimary.openLicence);
+        return SyncPresentation(
+          SyncHeadline.attention,
+          lastLicenceIssue == 'licence_legacy_key'
+              ? SyncPrimary.report
+              : open
+              ? SyncPrimary.openLicence
+              : SyncPrimary.checkLicence,
+          issue: lastLicenceIssue,
+          block: block,
+        );
+      case SyncBlock.paused:
+        return SyncPresentation(SyncHeadline.paused, SyncPrimary.resume, block: block);
+      case SyncBlock.none:
+      case SyncBlock.ownerOff:
+        break;
     }
     if (off) {
       if (setupError != null) {
         final recovery = _recovery(setupError);
-        return SyncPresentation(issueHeadline(setupError), recovery == SyncPrimary.sync ? SyncPrimary.setup : recovery, issue: setupError);
+        return SyncPresentation(
+          issueHeadline(setupError),
+          recovery == SyncPrimary.sync ? SyncPrimary.setup : recovery,
+          issue: setupError,
+        );
       }
       return const SyncPresentation(SyncHeadline.notSetUp, SyncPrimary.setup);
     }
@@ -164,7 +193,8 @@ class SyncPresentation {
 
     final code = status.error;
     final problem = code == null ? null : SyncPresentation(issueHeadline(code), _recovery(code), issue: code);
-    if (problem != null && !const {SyncHeadline.waiting, SyncHeadline.waitingData, SyncHeadline.waitingPeer}.contains(problem.headline)) {
+    if (problem != null &&
+        !const {SyncHeadline.waiting, SyncHeadline.waitingData, SyncHeadline.waitingPeer}.contains(problem.headline)) {
       return problem;
     }
     if (status.needsSnapshot) {

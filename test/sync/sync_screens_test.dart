@@ -30,6 +30,8 @@ import 'package:warqatek/sync/invite_delivery.dart';
 import 'package:warqatek/sync/lan_discovery.dart';
 import 'package:warqatek/sync/sync_gate.dart';
 import 'package:warqatek/sync/sync_service.dart';
+import 'package:warqatek/widgets/app_confirm_dialog.dart';
+import 'package:warqatek/widgets/sync_presentation.dart';
 import 'package:warqatek/widgets/sync_widgets.dart';
 
 final l = AppLocalizations('ar');
@@ -55,6 +57,26 @@ Future<void> io(WidgetTester tester, [int rounds = 12]) async {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
     await tester.pump();
   }
+}
+
+Future<void> tapKey(WidgetTester tester, String key) async {
+  final control = find.byKey(ValueKey(key));
+  await tester.ensureVisible(control);
+  await tester.pump();
+  await tester.tap(control);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+Future<void> cancelConfirmation(WidgetTester tester, String title, String message) async {
+  final dialog = find.byType(AppConfirmDialog);
+  expect(dialog, findsOneWidget);
+  expect(tester.widget<AppConfirmDialog>(dialog).title, title);
+  expect(tester.widget<AppConfirmDialog>(dialog).message, message);
+  expect(tester.widget<AppConfirmDialog>(dialog).isDestructive, isTrue);
+  await tester.tap(find.descendant(of: dialog, matching: find.text(l.cancel)));
+  await tester.pumpAndSettle();
+  expect(dialog, findsNothing);
 }
 
 void main() {
@@ -112,6 +134,14 @@ void main() {
     final start = tester.widget<ButtonStyleButton>(find.byKey(const ValueKey('sync_start')));
     expect(start.onPressed, isNull);
     expect(find.text(l.syncLinkToPc), findsWidgets);
+    expect(find.text(l.syncReplaceSummary), findsOneWidget);
+    expect(find.text(l.syncLimits), findsNothing);
+    await tapKey(tester, 'sync_limits');
+    expect(find.text(l.syncLimits), findsOneWidget);
+    expect(find.text(l.syncPrivacy), findsNothing);
+    await tapKey(tester, 'sync_more');
+    expect(find.byKey(const ValueKey('sync_diagnostics')), findsOneWidget);
+    await tapKey(tester, 'sync_privacy');
     await tester.scrollUntilVisible(find.text(l.syncPrivacy), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text(l.syncPrivacy), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -164,6 +194,7 @@ void main() {
     await tester.pumpWidget(app(const SyncScreen()));
     await io(tester);
     expect(find.text(l.syncBlockText(SyncBlock.licenceNeeded)), findsOneWidget);
+    expect(find.byKey(const ValueKey('sync_open_licence')), findsOneWidget);
   });
 
   testWidgets('switches on and licence active: linking to the PC is offered', (tester) async {
@@ -171,6 +202,7 @@ void main() {
     AppOpsService.instance.debugSetConfig({'sync_enabled': true, 'sync_relay_enabled': true});
     await tester.pumpWidget(app(const SyncScreen()));
     await io(tester);
+    expect(find.byKey(const ValueKey('sync_check_licence')), findsOneWidget);
     // The licence was never confirmed by the server yet: linking still
     // starts (it confirms online first), the message is not an error.
     final join = tester.widget<ButtonStyleButton>(find.byKey(const ValueKey('sync_join')));
@@ -187,10 +219,16 @@ void main() {
       lastSync: DateTime(2026, 12, 1, 10, 30),
     );
     await tester.pumpWidget(app(const SyncScreen()));
-    await tester.pump();
+    await io(tester);
     expect(find.byKey(const ValueKey('sync_status_text')), findsOneWidget);
+    expect(find.text(l.syncStatusReview), findsOneWidget);
+    expect(find.text(l.syncConflicts), findsOneWidget);
+    expect(find.byKey(const ValueKey('sync_conflicts_tile')), findsOneWidget);
+    expect(find.byKey(const ValueKey('sync_pause')), findsNothing);
+    expect(find.byKey(const ValueKey('sync_leave')), findsNothing);
     expect(find.text(l.syncStatusLocal), findsOneWidget);
     expect(find.textContaining(l.syncLastAt('').trim()), findsOneWidget);
+    await tapKey(tester, 'sync_more');
     expect(find.text(l.syncNow), findsOneWidget);
     expect(find.text(l.linkDevice), findsOneWidget);
     expect(find.text(l.syncPause), findsOneWidget);
@@ -199,8 +237,121 @@ void main() {
     expect(find.byKey(const ValueKey('sync_mobile_data')), findsOneWidget);
     await tester.scrollUntilVisible(find.byKey(const ValueKey('sync_lan_help')), 300, scrollable: find.byType(Scrollable).first);
     expect(find.byKey(const ValueKey('sync_lan_help')), findsOneWidget);
+    await tapKey(tester, 'sync_danger');
     await tester.scrollUntilVisible(find.text(l.leaveGroup), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text(l.leaveGroup), findsOneWidget);
+  });
+
+  test('status priorities distinguish an unloaded roster, active peers and temporary issues', () {
+    const status = SyncStatus(linked: true, admin: true, block: SyncBlock.none, link: SyncLink.internet);
+    const pc = SyncDevice(id: 'pc', name: 'PC', platform: 'windows', admin: false, revoked: false, me: false);
+    const old = SyncDevice(id: 'old', name: 'Old', platform: 'windows', admin: false, revoked: true, me: false);
+    expect(SyncPresentation.resolve(status).headline, SyncHeadline.active);
+    expect(SyncPresentation.resolve(status, devices: [pc]).headline, SyncHeadline.active);
+    expect(SyncPresentation.resolve(status, devices: [old]).primary, SyncPrimary.link);
+    final offline = status.copyWith(error: 'server_unreachable');
+    expect(SyncPresentation.resolve(offline, devices: []).headline, SyncHeadline.waiting);
+    expect(SyncPresentation.resolve(offline.copyWith(conflicts: 2)).primary, SyncPrimary.review);
+    final incomplete = offline.copyWith(conflicts: 2, needsSnapshot: true);
+    expect(SyncPresentation.resolve(incomplete).headline, SyncHeadline.waitingData);
+    expect(SyncPresentation.resolve(incomplete.copyWith(error: 'paid_mismatch')).primary, SyncPrimary.openHealth);
+    expect(SyncPresentation.resolve(incomplete.copyWith(firstSync: true)).headline, SyncHeadline.receiving);
+    expect(SyncPresentation.resolve(status.copyWith(link: SyncLink.paused)).primary, SyncPrimary.resume);
+    expect(SyncPresentation.resolve(status.copyWith(error: 'mobile_data_off')).primary, SyncPrimary.mobileData);
+    expect(SyncPresentation.resolve(status.copyWith(block: SyncBlock.serviceOff)).primary, SyncPrimary.none);
+    expect(SyncPresentation.resolve(status.copyWith(block: SyncBlock.serviceOff),
+        lastFlagsIssue: 'offline').primary, SyncPrimary.retryFlags);
+    final stale = status.copyWith(block: SyncBlock.licenceNeedsInternet);
+    expect(SyncPresentation.resolve(stale, lastLicenceIssue: 'licence_invalid').primary, SyncPrimary.openLicence);
+    expect(SyncPresentation.resolve(stale, lastLicenceIssue: 'offline').explanation(l), l.syncErrorText('offline'));
+  });
+
+  testWidgets('zero conflicts hide review and no safety backup hides restore even in the danger zone', (tester) async {
+    phone(tester);
+    s.status.value = const SyncStatus(linked: true, block: SyncBlock.none, link: SyncLink.offline, admin: true);
+    await tester.pumpWidget(app(const SyncScreen()));
+    expect(find.text(l.syncStatusReady), findsNothing, reason: 'wait for the roster');
+    await io(tester);
+    expect(find.text(l.syncStatusReady), findsOneWidget);
+    expect(find.text(l.syncNoPcYet), findsOneWidget);
+    expect(find.byKey(const ValueKey('sync_link')), findsOneWidget);
+    expect(find.byKey(const ValueKey('sync_now')), findsNothing);
+    expect(find.byKey(const ValueKey('sync_conflicts_tile')), findsNothing);
+    await tapKey(tester, 'sync_more');
+    expect(find.byKey(const ValueKey('sync_now')), findsOneWidget);
+    expect(find.byKey(const ValueKey('sync_link')), findsOneWidget);
+    expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('sync_mobile_data'))).value, isTrue);
+    await tapKey(tester, 'sync_danger');
+    expect(await tester.runAsync(s.safetyBackupPath), isNull);
+    expect(find.byKey(const ValueKey('sync_rollback')), findsNothing);
+    expect(find.byKey(const ValueKey('sync_conflicts_tile')), findsNothing);
+    await tapKey(tester, 'sync_leave');
+    await cancelConfirmation(tester, l.leaveGroup, l.leaveExplain);
+    expect(s.status.value.linked, isTrue);
+  });
+
+  testWidgets('a safety backup makes restore available only inside the danger zone', (tester) async {
+    phone(tester);
+    s.debugLicenceConfirmedAt = DateTime.now();
+    await tester.runAsync(() async {
+      await s.found(name: 'هاتف');
+      await s.idle();
+    });
+    expect(await tester.runAsync(s.safetyBackupPath), 'test-safety-backup');
+    await tester.pumpWidget(app(const SyncScreen()));
+    await io(tester);
+    expect(find.byKey(const ValueKey('sync_rollback')), findsNothing);
+    await tapKey(tester, 'sync_danger');
+    expect(find.byKey(const ValueKey('sync_rollback')), findsOneWidget);
+    await tapKey(tester, 'sync_rollback');
+    await cancelConfirmation(tester, l.rollbackTitle, l.rollbackExplain);
+    expect(s.isLinked, isTrue);
+    expect(await tester.runAsync(s.safetyBackupPath), 'test-safety-backup');
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(s.leave);
+  });
+
+  testWidgets('pending receipt stays visible through pause and a blocking licence check', (tester) async {
+    phone(tester);
+    s.status.value = const SyncStatus(
+      linked: true, block: SyncBlock.none, link: SyncLink.internet, needsSnapshot: true, conflicts: 1,
+    );
+    await tester.pumpWidget(app(const SyncScreen()));
+    await io(tester);
+    expect(find.text(l.syncStatusWaitingData), findsOneWidget);
+    expect(find.text(l.syncStatusInternet), findsOneWidget);
+    expect(find.byKey(const ValueKey('sync_conflicts_tile')), findsOneWidget);
+    expect(find.byKey(const ValueKey('sync_restore_notice')), findsOneWidget);
+    expect(find.text(l.syncRestoreBanner), findsOneWidget);
+    expect(find.text(l.joinComplete), findsNothing);
+    s.status.value = s.status.value.copyWith(block: SyncBlock.paused, link: SyncLink.paused);
+    await tester.pump();
+    expect(find.text(l.syncStatusPaused), findsOneWidget);
+    expect(find.byKey(const ValueKey('sync_restore_notice')), findsOneWidget);
+    s.status.value = s.status.value.copyWith(block: SyncBlock.licenceNeeded, link: SyncLink.attention);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('sync_open_licence')), findsOneWidget);
+    expect(find.byKey(const ValueKey('sync_restore_notice')), findsOneWidget);
+    s.status.value = s.status.value.copyWith(block: SyncBlock.none, link: SyncLink.syncing, needsSnapshot: false);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('sync_restore_notice')), findsNothing);
+    expect(tester.widget<ButtonStyleButton>(find.byKey(const ValueKey('sync_now'))).onPressed, isNull);
+    await io(tester);
+  });
+
+  testWidgets('phone setup discloses backup and stock preparation before starting', (tester) async {
+    phone(tester);
+    AppOpsService.instance.debugSetConfig({'sync_enabled': true, 'sync_relay_enabled': true});
+    s.debugLicenceConfirmedAt = DateTime.now();
+    await tester.pumpWidget(app(const SyncScreen()));
+    await io(tester);
+    await tapKey(tester, 'sync_start');
+    final dialog = tester.widget<AppConfirmDialog>(find.byType(AppConfirmDialog));
+    expect(dialog.message, contains(l.syncStartNote));
+    expect(dialog.message, contains(l.syncPrivacy));
+    await tester.tap(find.text(l.cancel));
+    await tester.pumpAndSettle();
+    expect(s.isLinked, isFalse);
   });
 
   testWidgets('errors and paused state in plain words', (tester) async {
@@ -211,7 +362,13 @@ void main() {
       error: 'clock_skew',
     );
     await tester.pumpWidget(app(const SyncScreen()));
-    await tester.pump();
+    await io(tester);
+    expect(find.text(l.syncStatusPaused), findsOneWidget);
+    expect(find.text(l.syncErrorText('clock_skew')), findsNothing);
+    await tapKey(tester, 'sync_more');
+    await tester.ensureVisible(find.text(l.syncViewDetails));
+    await tester.tap(find.text(l.syncViewDetails));
+    await tester.pumpAndSettle();
     expect(find.text(l.syncErrorText('clock_skew')), findsOneWidget);
     expect(find.text(l.syncResume), findsOneWidget);
     expect(l.syncErrorText('licence_required'), isNot(l.syncErrorText('anything')));
@@ -229,11 +386,15 @@ void main() {
     expect(find.byKey(const ValueKey('sync_status_chip')), findsNothing);
     n.value = const SyncStatus(linked: true, block: SyncBlock.none, link: SyncLink.internet);
     await tester.pump();
-    expect(find.text(l.syncStatusInternet), findsOneWidget);
+    expect(find.text(l.syncStatusActive), findsOneWidget);
+    expect(tester.widget<Text>(find.text(l.syncStatusActive)).maxLines, 1);
     await tester.tap(find.byKey(const ValueKey('sync_status_chip')));
     await tester.pump();
     expect(opened, isA<SyncHomeRoute>());
     n.value = const SyncStatus(linked: true, block: SyncBlock.serviceOff, link: SyncLink.attention);
+    await tester.pump();
+    expect(find.text(l.syncServiceUnavailable), findsOneWidget);
+    n.value = const SyncStatus(linked: true, block: SyncBlock.none, link: SyncLink.attention);
     await tester.pump();
     expect(find.text(l.syncStatusAttention), findsOneWidget);
   });
@@ -259,21 +420,48 @@ void main() {
     final before = SyncNet.instance;
     SyncNet.instance = rec;
     addTearDown(() => SyncNet.instance = before);
-    await tester.pumpWidget(app(const LinkDeviceScreen()));
-    // The invite setup does real database and secure-storage work: wait for
-    // the QR (up to 6 s on a slow runner) instead of a fixed delay.
-    for (var i = 0; i < 60 && find.byKey(const ValueKey('link_qr')).evaluate().isEmpty; i++) {
+    QrScanResult? result;
+    await tester.pumpWidget(app(LinkDeviceScreen(scanner: (_) async {
+      await rec.setSecure(false);
+      return result;
+    })));
+    // Invite setup does real database and secure-storage work. The QR is hidden.
+    for (var i = 0; i < 60 && find.byKey(const ValueKey('link_scan_pc')).evaluate().isEmpty; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump();
     }
     expect(find.byKey(const ValueKey('link_error')), findsNothing);
-    expect(find.byKey(const ValueKey('link_qr')), findsOneWidget);
-    expect(rec.secure, [true], reason: 'the QR and the code are secret: FLAG_SECURE on');
-    // No copying: scan the PC's code (primary) or type the short code.
     expect(find.byKey(const ValueKey('link_scan_pc')), findsOneWidget);
+    expect(find.text(l.linkStep1), findsOneWidget);
+    expect(find.byKey(const ValueKey('link_qr')), findsNothing);
+    expect(find.byKey(const ValueKey('link_short_code')), findsNothing);
+    expect(find.byKey(const ValueKey('link_copy_text')), findsNothing);
+    expect(rec.secure, [true], reason: 'the QR and the code are secret: FLAG_SECURE on');
+    await tapKey(tester, 'link_scan_pc');
+    expect(rec.secure, [true, false, true], reason: 'Back restores the secure invitation');
+    expect(find.byKey(const ValueKey('link_short_code')), findsNothing);
+    await tapKey(tester, 'link_alternatives');
     expect(find.byKey(const ValueKey('link_short_code')), findsOneWidget);
+    expect(find.byKey(const ValueKey('link_qr')), findsNothing);
+    await tapKey(tester, 'link_show_qr');
+    expect(find.byKey(const ValueKey('link_qr')), findsOneWidget);
+    expect(find.byKey(const ValueKey('link_copy_text')), findsOneWidget);
+    expect(find.text(l.invitePcNote), findsOneWidget);
+    final qrText = tester.widget<SyncQr>(find.byType(SyncQr)).data;
+    await tester.ensureVisible(find.text(l.linkOtherMethods));
+    await tester.tap(find.text(l.linkOtherMethods));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('link_short_code')), findsNothing);
+    result = const QrScanResult.alternatives();
+    await tapKey(tester, 'link_scan_pc');
+    expect(rec.secure, [true, false, true, false, true]);
+    expect(find.byKey(const ValueKey('link_short_code')), findsOneWidget);
+    expect(find.byKey(const ValueKey('link_copy_text')), findsOneWidget);
     final inv0 = s.debugInvite!;
     expect(inv0.shortCode, hasLength(10));
+    final shortCode = tester.widget<SelectableText>(find.byKey(const ValueKey('link_short_code')));
+    expect(shortCode.data, InviteDelivery.formatCode(inv0.shortCode!));
+    expect(shortCode.textDirection, TextDirection.ltr);
     final codeSlot = await tester.runAsync(() => InviteDelivery.fromCode(inv0.shortCode!));
     final codePost = relayPosts.lastWhere((p) => p['rendezvous'] == codeSlot!.slot);
     expect(codePost['slot'], 'acc');
@@ -281,19 +469,26 @@ void main() {
         reason: 'the short code opens the link on the PC');
     // A scanned PC ticket gets the same link, sealed for the PC's key.
     final ticket = await tester.runAsync(() => InviteDelivery.newTicket(nowMs: DateTime.now().millisecondsSinceEpoch));
-    await tester.runAsync(() => s.deliverToPc(inv0, ticket!.text));
-    final ticketPost = relayPosts.lastWhere((p) => p['rendezvous'] == ticket!.slot);
-    expect(await tester.runAsync(() => InviteDelivery.open(ticket!.identity, b64uDecode(ticketPost['box'] as String))), inv0.text);
+    result = QrScanResult.text(ticket!.text);
+    await tapKey(tester, 'link_scan_pc');
+    for (var i = 0; i < 60 && !inv0.deliveredToPc; i++) {
+      await io(tester, 1);
+    }
+    expect(rec.secure, [true, false, true, false, true, false, true]);
+    final ticketPost = relayPosts.lastWhere((p) => p['rendezvous'] == ticket.slot);
+    expect(await tester.runAsync(() => InviteDelivery.open(ticket.identity, b64uDecode(ticketPost['box'] as String))), inv0.text);
     expect(inv0.deliveredToPc, isTrue);
     await tester.pump();
     expect(find.byKey(const ValueKey('link_delivered')), findsOneWidget);
     expect(find.byKey(const ValueKey('link_countdown')), findsOneWidget);
-    expect(find.text(l.linkStep1), findsOneWidget);
+    expect(find.text(l.linkStep1), findsNothing);
+    expect(find.byKey(const ValueKey('link_scan_pc')), findsNothing);
     expect(find.byKey(const ValueKey('link_refresh')), findsOneWidget);
+    expect(find.byKey(const ValueKey('link_cancel')), findsOneWidget);
+    expect(find.byKey(const ValueKey('link_alternatives')), findsOneWidget);
     expect(find.byKey(const ValueKey('link_copy_text')), findsOneWidget);
     expect(find.text(l.invitePcNote), findsOneWidget);
-    // The PC pastes the link text and posts its request.
-    final qrText = tester.widget<SyncQr>(find.byType(SyncQr)).data;
+    // The PC pastes the same invitation and posts its request.
     final qr = QrPayload.decode(qrText);
     expect(qr.inviterDevice, s.engine!.deviceId);
     final pc = await tester.runAsync(DeviceIdentity.generate);
@@ -301,6 +496,8 @@ void main() {
     await tester.runAsync(() async => s.debugPairRequest(await qr.rendezvous(), req!));
     await tester.pump();
     expect(find.byKey(const ValueKey('link_request')), findsOneWidget);
+    expect(find.byKey(const ValueKey('link_countdown')), findsNothing);
+    expect(find.byKey(const ValueKey('link_qr')), findsNothing);
     expect(find.text(l.linkCompare), findsOneWidget);
     final code = await tester.runAsync(() => pairingCode(qr, pc!.signPublic, s.engine!.identity.signPublic));
     expect(find.text('${code!.substring(0, 3)} ${code.substring(3)}'), findsOneWidget);
@@ -321,15 +518,30 @@ void main() {
     expect(relayFingerprints.toSet(), {'f' * 64});
     expect(find.text(l.linkApprovedCheck), findsOneWidget);
     expect(find.byKey(const ValueKey('link_unlink_now')), findsOneWidget);
+    expect(find.text('${code.substring(0, 3)} ${code.substring(3)}'), findsOneWidget);
+    await tapKey(tester, 'link_unlink_now');
+    await cancelConfirmation(tester, l.unlinkConfirmTitle('PC'), l.unlinkExplain);
+    expect(find.byKey(const ValueKey('link_approved')), findsOneWidget);
     final devices = await tester.runAsync(s.devices);
     expect(devices!.where((d) => d.platform == 'windows'), hasLength(1));
+    expect(devices.singleWhere((d) => d.platform == 'windows').revoked, isFalse);
+    await tester.pumpWidget(app(const SyncScreen()));
+    await io(tester);
+    expect(rec.secure.last, isFalse);
+    expect(find.byKey(const ValueKey('sync_link')), findsNothing, reason: 'only one PC is eligible');
+    final id = pc!.deviceId;
+    expect(find.byKey(ValueKey('sync_unlink_$id')), findsNothing);
+    await tapKey(tester, 'sync_device_$id');
+    await tapKey(tester, 'sync_unlink_$id');
+    await cancelConfirmation(tester, l.unlinkConfirmTitle('PC'), l.unlinkExplain);
+    expect((await tester.runAsync(s.devices))!.singleWhere((d) => d.id == id).revoked, isFalse);
 
     // Security: once unlinked, the same PC identity pairing again must not
     // be admitted again nor receive the current group keys.
     await tester.pumpWidget(const SizedBox());
     late String againRendezvous;
     await tester.runAsync(() async {
-      await s.engine!.revokeDevice(pc!.deviceId);
+      await s.engine!.revokeDevice(pc.deviceId);
       final again = await s.startInvite();
       againRendezvous = again.rendezvous;
       final qr2 = QrPayload.decode(again.text);
@@ -391,7 +603,8 @@ void main() {
     await io(tester);
     expect(scans, 1);
     await tester.scrollUntilVisible(find.byKey(const ValueKey('join_error')).first, 300, scrollable: find.byType(Scrollable).first);
-    expect(find.text(l.syncErrorText('qr_expired')), findsOneWidget);
+    expect(find.text(l.syncErrorText('qr_expired_join')), findsOneWidget);
+    expect(find.text(l.syncErrorText('qr_expired')), findsNothing);
     await tester.ensureVisible(find.byKey(const ValueKey('join_paste_toggle')));
     await tester.tap(find.byKey(const ValueKey('join_paste_toggle')));
     await tester.pump();
@@ -425,6 +638,107 @@ void main() {
     expect(rec.secure.last, isTrue);
     await tester.pumpWidget(app(const SizedBox()));
     expect(rec.secure.last, isFalse);
+  });
+
+  testWidgets('join cancellation is quiet, mismatch stops import, and only confirmation begins receipt', (tester) async {
+    phone(tester);
+    final service = _JoinService();
+    final rec = FakeNet();
+    final before = SyncNet.instance;
+    SyncNet.instance = rec;
+    addTearDown(() => SyncNet.instance = before);
+    QrScanResult? result = const QrScanResult.paste();
+    await tester.pumpWidget(app(Scaffold(
+      body: Builder(builder: (context) => TextButton(
+        onPressed: () => Navigator.push<bool>(context, MaterialPageRoute(
+          builder: (_) => JoinGroupScreen(
+            service: service,
+            scanOnOpen: true,
+            scanner: (_) async {
+              await rec.setSecure(false);
+              return result;
+            },
+          ),
+        )),
+        child: const Text('open'),
+      )),
+    )));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('join_import_warning')), findsOneWidget);
+    expect(find.byKey(const ValueKey('join_text')), findsOneWidget);
+    expect(rec.secure, [false, true]);
+    result = null;
+    await tapKey(tester, 'join_scan');
+    expect(rec.secure, [false, true, false, true], reason: 'Back restores protection for visible link text');
+    result = const QrScanResult.text('WQS1TEST');
+    await tapKey(tester, 'join_scan');
+    expect(service.calls, ['licence', 'request']);
+    expect(rec.secure, [false, true, false, true, false, true, false]);
+    expect(find.text(l.joinWaiting), findsOneWidget);
+    await tapKey(tester, 'join_cancel');
+    expect(service.calls.last, 'cancel');
+    expect(find.byKey(const ValueKey('join_error')), findsNothing);
+    expect(find.byKey(const ValueKey('join_text')), findsOneWidget);
+    expect(rec.secure.last, isTrue);
+
+    await tapKey(tester, 'join_scan');
+    service.attempt.change(JoinState.confirm);
+    await tester.pump();
+    expect(rec.secure.last, isTrue);
+    final digits = tester.widget<Text>(find.byKey(const ValueKey('join_code')));
+    expect(digits.data, '384 291');
+    expect(digits.textDirection, TextDirection.ltr);
+    expect(find.byKey(const ValueKey('join_import_warning')), findsOneWidget);
+    expect(find.text(l.joinReplaceNote), findsOneWidget);
+    await tapKey(tester, 'join_mismatch');
+    expect(rec.secure.last, isFalse);
+    expect(service.calls.last, 'mismatch');
+    expect(service.calls, isNot(contains('confirm')));
+    expect(find.text(l.syncErrorText('code_mismatch')), findsOneWidget);
+    await tapKey(tester, 'join_retry');
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('join_text'))).controller!.text, isEmpty);
+
+    await tapKey(tester, 'join_scan');
+    service.attempt.change(JoinState.confirm);
+    await tester.pump();
+    await tapKey(tester, 'join_confirm');
+    expect(service.calls.last, 'confirm');
+    expect(find.text(l.syncImportingNote), findsOneWidget);
+    expect(find.byKey(const ValueKey('join_confirm')), findsNothing);
+    expect(find.byKey(const ValueKey('join_cancel')), findsNothing);
+    expect(find.byKey(const ValueKey('join_mismatch')), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text(l.syncImportingNote), findsOneWidget);
+    service.status.value = const SyncStatus(
+      linked: true, link: SyncLink.offline, block: SyncBlock.none, needsSnapshot: true,
+    );
+    service.attempt.change(JoinState.done);
+    await tester.pump();
+    expect(find.text(l.joinComplete), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.text('open'), findsOneWidget);
+    expect(rec.secure.last, isFalse);
+  });
+
+  testWidgets('unlink requires an authorised owner in multi-user mode', (tester) async {
+    final session = SessionManager.instance;
+    final user = session.currentUser!;
+    addTearDown(() => session.setMultiUserEnabledForTesting(false));
+    await tester.pumpWidget(app(const Scaffold(body: SizedBox())));
+    final context = tester.element(find.byType(Scaffold));
+    session.setSessionForTesting(user.copyWith(isOwner: false));
+    expect(await confirmSyncUnlink(context, 'PC'), isFalse);
+    expect(find.byType(AppConfirmDialog), findsNothing);
+    session.setSessionForTesting(user);
+    final confirmation = confirmSyncUnlink(tester.element(find.byType(Scaffold)), 'PC');
+    await tester.pumpAndSettle();
+    expect(find.text(l.unlinkConfirmTitle('PC')), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.tap(find.text(l.cancel));
+    await tester.pumpAndSettle();
+    expect(await confirmation, isFalse);
   });
 
   testWidgets('conflicts: listed with the document number, keep current resolves', (tester) async {
@@ -492,4 +806,62 @@ class FakeNet extends SyncNet {
   Future<bool> ping(String hostPort) async => false;
   @override
   Future<String?> probeSubnet(int port) async => null;
+}
+
+
+// Drive only the UI transitions. The invitation test above uses the real service.
+class _JoinService extends Fake implements SyncService {
+  final calls = <String>[];
+  late _JoinAttempt attempt;
+
+  @override
+  final status = ValueNotifier(const SyncStatus());
+
+  @override
+  bool get isLinked => status.value.linked;
+
+  @override
+  String? get lastLicenceIssue => null;
+
+  @override
+  Future<SyncBlock> startBlock() async => SyncBlock.none;
+
+  @override
+  Future<SyncBlock> confirmLicenceForLinking() async {
+    calls.add('licence');
+    return SyncBlock.none;
+  }
+
+  @override
+  Future<JoinAttempt> startJoin(String text) async {
+    calls.add('request');
+    return attempt = _JoinAttempt();
+  }
+
+  @override
+  void abandonJoin(JoinAttempt a, {bool mismatch = false}) {
+    calls.add(mismatch ? 'mismatch' : 'cancel');
+    attempt.error = mismatch ? 'code_mismatch' : 'pairing_rejected';
+    attempt.change(JoinState.failed);
+  }
+
+  @override
+  Future<void> confirmJoin(JoinAttempt a) async {
+    calls.add('confirm');
+    attempt.change(JoinState.joining);
+  }
+}
+
+class _JoinAttempt extends Fake with ChangeNotifier implements JoinAttempt {
+  @override
+  JoinState state = JoinState.waiting;
+  @override
+  String? error;
+  @override
+  String? code = '384291';
+
+  void change(JoinState next) {
+    state = next;
+    notifyListeners();
+  }
 }

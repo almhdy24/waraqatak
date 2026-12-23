@@ -26,6 +26,7 @@ import 'package:warqatek/sync/lan_discovery.dart';
 import 'package:warqatek/sync/sync_diag_events.dart';
 import 'package:warqatek/sync/sync_diagnostics.dart';
 import 'package:warqatek/sync/sync_service.dart';
+import 'package:warqatek/widgets/sync_widgets.dart';
 
 final l = AppLocalizations('ar');
 
@@ -171,7 +172,15 @@ void main() {
     expect(l.syncLogText('clock_skew'), l.syncErrorText('clock_skew'));
     // Informational events never read as failures.
     expect(l.syncLogLine('info', 'baseline_done'), isNot(l.syncErrorText('baseline_done')));
-    expect(l.syncLogLine('info', 'baseline_done'), contains('baseline_done'));
+    expect(l.syncLogLine('info', 'baseline_done'), 'سُجّل نشاط للمزامنة');
+    expect(l.syncLogLine('info', 'baseline_done'), isNot(contains('baseline_done')));
+    expect(l.syncLogLine('info', 'stock_baseline'), 'اكتمل تجهيز بيانات المخزون');
+    expect(l.syncLogLine('info', 'link_delivered_to_pc'), 'أُرسلت دعوة الربط إلى الكمبيوتر');
+    expect(l.syncLogLine('info', 'key_delivery'), 'تم تحديث الاتصال الآمن');
+    expect(l.syncLogLine('info', 'snapshot_not_newer'), 'البيانات الحالية أحدث أو مماثلة');
+    expect(l.syncLogLine('warn', 'flags_missing'), l.syncErrorText('flags_missing'));
+    expect(l.syncLogLine('warn', 'flags_offline'), l.syncErrorText('offline'));
+    expect(l.syncLogLine('warn', 'short_code_server_busy'), l.syncErrorText('server_busy'));
     expect(l.syncLogLine('error', 'clock_skew'), l.syncErrorText('clock_skew'));
   });
 
@@ -259,6 +268,25 @@ void main() {
     expect(events, hasLength(50));
     expect(events.first, contains('filler_79'));
     expect(r, isNot(contains('filler_29\n')));
+  });
+
+  testWidgets('Copy details keeps the unknown issue code out of ordinary text', (tester) async {
+    String? clip;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') clip = (call.arguments as Map)['text'] as String?;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await tester.pumpWidget(app(Scaffold(body: SyncIssueView('strange_thing', service: s))));
+    expect(find.textContaining('strange_thing'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('issue_copy')));
+    for (var i = 0; i < 30 && clip == null; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump();
+    }
+    expect(clip, startsWith('code: strange_thing\n'));
+    expectRedacted(clip!);
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('diagnostics page: shows the report, copy and save write exactly it', (tester) async {

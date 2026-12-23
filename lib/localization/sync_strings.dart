@@ -7,7 +7,6 @@ import 'app_localizations.dart';
 extension SyncStrings on AppLocalizations {
   String _p(String ar, String en) => isArabic ? ar : en;
 
-
   // Setup and connection status.
   String get syncTitle => _p('مزامنة الأجهزة', 'Device sync');
   String get syncSettingsEntry => _p('مزامنة الأجهزة', 'Device sync');
@@ -66,6 +65,7 @@ extension SyncStrings on AppLocalizations {
     'link_delivered_to_pc' => _p('أُرسلت دعوة الربط إلى الكمبيوتر', 'Link invitation sent to the PC'),
     'key_delivery' => _p('تم تحديث الاتصال الآمن', 'Secure connection updated'),
     'snapshot_not_newer' => _p('البيانات الحالية أحدث أو مماثلة', 'Current data is the same or newer'),
+    'flags_missing' => syncErrorText(code),
     _ => syncErrorText(code.replaceFirst(RegExp(r'^(flags_|short_code_)'), '')),
   };
 
