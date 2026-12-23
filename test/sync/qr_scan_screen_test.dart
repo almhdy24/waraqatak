@@ -285,6 +285,18 @@ void main() {
     expect(host.result?.text, 'WQS1ABC');
   });
 
+  testWidgets('a QR that is not a link code keeps the scanner open and says so', (tester) async {
+    final cam = FakeCamera();
+    final host = await open(tester, SyncQrScanScreen(camera: () => cam, access: FakeAccess(CameraPermission.granted)));
+    cam.detect('https://example.com/menu');
+    await tester.pumpAndSettle();
+    expect(host.returned, isFalse);
+    expect(find.text(l.syncErrorText('not_link_code')), findsOneWidget);
+    cam.detect('WQS1REAL');
+    await tester.pumpAndSettle();
+    expect(host.result?.text, 'WQS1REAL');
+  });
+
   testWidgets('paste instead returns the paste choice', (tester) async {
     final host = await open(tester, SyncQrScanScreen(camera: FakeCamera.new, access: FakeAccess(CameraPermission.denied)));
     await tester.tap(find.byKey(const ValueKey('scan_paste')));

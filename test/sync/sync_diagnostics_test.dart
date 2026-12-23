@@ -169,6 +169,10 @@ void main() {
     expect(l.syncLogText('session_relay_ok'), 'تمت المزامنة عبر الإنترنت');
     expect(l.syncLogText('session_lan_ok'), isNot(l.syncErrorText('session_lan_ok')));
     expect(l.syncLogText('clock_skew'), l.syncErrorText('clock_skew'));
+    // Informational events never read as failures.
+    expect(l.syncLogLine('info', 'baseline_done'), isNot(l.syncErrorText('baseline_done')));
+    expect(l.syncLogLine('info', 'baseline_done'), contains('baseline_done'));
+    expect(l.syncLogLine('error', 'clock_skew'), l.syncErrorText('clock_skew'));
   });
 
   test('device model class: allow-listed words and model codes only', () {

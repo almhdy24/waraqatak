@@ -101,12 +101,15 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
   }
 
   /// Checks the permission (asking once when it can be asked) and starts.
-  Future<void> _begin() async {
+  /// [ask]: show the system permission dialog when it can be shown. Only
+  /// when the owner opened the screen or pressed "allow"; never again by
+  /// itself on returning from another app after a denial.
+  Future<void> _begin({bool ask = true}) async {
     if (!mounted || _done) return;
     _set(ScanPhase.checking);
     var st = await _access.state();
     var perm = st.permission;
-    if (perm == CameraPermission.denied || perm == CameraPermission.unknown) {
+    if (ask && (perm == CameraPermission.denied || perm == CameraPermission.unknown)) {
       _set(ScanPhase.requesting);
       perm = await _access.request();
       if (!mounted) return;
@@ -145,6 +148,8 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
     final s = _camera.status.value;
     switch (s.phase) {
       case ScanCameraPhase.running:
+        // The owner opened the help panel: a late start must not replace it.
+        if (phase == ScanPhase.noPreview || phase == ScanPhase.failed) return;
         _watchdog?.cancel();
         if (phase != ScanPhase.running) unawaited(_access.log('camera_started'));
         _set(ScanPhase.running);
@@ -159,8 +164,16 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
     }
   }
 
+  /// Only a Waraqatak link code closes the screen (contract 6.5 prefix).
+  static bool isLinkCode(String v) => v.trim().startsWith('WQS1');
+
   void _onDetected(String v) {
     if (_done || widget.testOnly || !mounted) return;
+    if (!isLinkCode(v)) {
+      unawaited(_access.log('scan_not_link_code'));
+      setState(() => _imageMessage = AppLocalizations.of(context).syncErrorText('not_link_code'));
+      return;
+    }
     _done = true;
     unawaited(_access.log('scan_detected'));
     Navigator.pop(context, QrScanResult.text(v));
@@ -173,7 +186,7 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
         if (_foreground) return;
         _foreground = true;
         // Back from the background or the settings page: check again.
-        if (phase != ScanPhase.requesting) unawaited(_begin());
+        if (phase != ScanPhase.requesting) unawaited(_begin(ask: false));
       case AppLifecycleState.inactive:
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
@@ -211,6 +224,11 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
     if (v == null) {
       unawaited(_access.log('image_decode_none'));
       setState(() => _imageMessage = AppLocalizations.of(context).scanImageNone);
+      return;
+    }
+    if (!isLinkCode(v)) {
+      unawaited(_access.log('image_not_link_code'));
+      setState(() => _imageMessage = AppLocalizations.of(context).syncErrorText('not_link_code'));
       return;
     }
     unawaited(_access.log('image_decode_ok'));
@@ -263,7 +281,10 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
         );
 
   Widget _body(BuildContext context, AppLocalizations l) {
-    final settings = _button(const ValueKey('scan_settings'), l.scanOpenSettings, Icons.settings, () => _access.openSettings(), primary: true);
+    final settings = _button(const ValueKey('scan_settings'), l.scanOpenSettings, Icons.settings, () async {
+      final ok = await _access.openSettings();
+      if (!ok && mounted) AppSnackBar.show(context, l.scanSettingsFailed, severity: AppSnackBarSeverity.warning);
+    }, primary: true);
     final retry = _button(const ValueKey('scan_retry'), l.scanRetry, Icons.refresh, _retry);
     final copy = _button(const ValueKey('scan_copy_details'), l.scanCopyDetails, Icons.copy, _copyDetails);
     switch (phase) {
@@ -305,6 +326,8 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
                   key: const ValueKey('scan_no_preview'),
                   onPressed: () {
                     unawaited(_access.log('scan_help_opened'));
+                    _watchdog?.cancel();
+                    unawaited(_camera.stop());
                     _set(ScanPhase.noPreview);
                   },
                   style: TextButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.black45),

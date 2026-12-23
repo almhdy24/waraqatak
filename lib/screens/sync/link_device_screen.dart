@@ -97,7 +97,13 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
   static String _spaced(String code) =>
       code.length == 6 ? '${code.substring(0, 3)} ${code.substring(3)}' : code;
 
-  Widget _codeText(String code) => Directionality(
+  Widget _codeText(String code) => Semantics(
+    label: AppLocalizations.of(context).linkCodeSemantics(code),
+    excludeSemantics: true,
+    child: _codeDigits(code),
+  );
+
+  Widget _codeDigits(String code) => Directionality(
     textDirection: TextDirection.ltr,
     child: Text(
       _spaced(code),
@@ -196,12 +202,10 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
       case InviteState.failed:
         return Column(
           children: [
-            Text(
-              inv.state == InviteState.rejected
-                  ? l.linkRejected
-                  : l.syncErrorText(inv.error ?? 'qr_expired'),
-              key: const ValueKey('link_error'),
-            ),
+            if (inv.state == InviteState.rejected)
+              Text(l.linkRejected, key: const ValueKey('link_error'))
+            else
+              SyncIssueView(inv.error ?? 'qr_expired', service: _s, textKey: const ValueKey('link_error')),
             const SizedBox(height: 12),
             FilledButton(onPressed: _start, child: Text(l.linkNewCode)),
           ],
@@ -222,7 +226,12 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
         const SizedBox(height: 16),
         Opacity(
           opacity: expired ? 0.15 : 1,
-          child: SyncQr(key: const ValueKey('link_qr'), data: inv.text),
+          child: Semantics(
+            label: l.linkQrSemantics,
+            image: true,
+            excludeSemantics: true,
+            child: SyncQr(key: const ValueKey('link_qr'), data: inv.text),
+          ),
         ),
         const SizedBox(height: 12),
         Text(
@@ -238,13 +247,8 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
         Wrap(
           spacing: 8,
           children: [
+            // Copying the text is the main way to the PC (it has no camera).
             FilledButton.icon(
-              key: const ValueKey('link_refresh'),
-              onPressed: _start,
-              icon: const Icon(Icons.refresh),
-              label: Text(l.linkNewCode),
-            ),
-            FilledButton.tonalIcon(
               key: const ValueKey('link_copy_text'),
               onPressed: expired
                   ? null
@@ -254,6 +258,17 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
                     },
               icon: const Icon(Icons.copy),
               label: Text(l.linkCopyText),
+            ),
+            OutlinedButton.icon(
+              key: const ValueKey('link_refresh'),
+              onPressed: _start,
+              icon: const Icon(Icons.refresh),
+              label: Text(l.linkNewCode),
+            ),
+            TextButton(
+              key: const ValueKey('link_cancel'),
+              onPressed: () => Navigator.pop(context),
+              child: Text(l.linkCancel),
             ),
           ],
         ),

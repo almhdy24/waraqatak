@@ -287,3 +287,52 @@ with Windows before 1.7.0 final.
 
 These open items go to the 1.7.0 final checklist; until then the beta notes
 keep advising a backup before updating and syncing before restore/leave.
+
+## UX and flow review (Codex gpt-6.3-astra, high, read-only)
+
+88 findings, checked against the code. Fixed in Beta 2 (text and screen
+behaviour only, no sync-semantics change):
+
+* Step order and labels: approve button «الموافقة على طلب الربط»; after
+  approval "compare the 6 digits, then confirm on the PC" instead of
+  "linked"; waiting text «في انتظار طلب الربط من الكمبيوتر…»; join confirm
+  «الرقم نفسه، استيراد بيانات الكمبيوتر»; "unlink the PC now" (was "this
+  device"); joining-side expiry wording; a code mismatch has its own message
+  (unlink this phone on the PC if it appears there).
+* Ways forward: "checking settings" indicator while the start block loads;
+  retry button when the flags never arrived (forces a fetch); "check the
+  licence now" on a linked phone blocked by an unconfirmed licence; Sync now
+  disabled with «المزامنة جارية الآن…» while a session runs; cancel button on
+  the invite; empty paste rejected locally with guidance; retry after a used
+  or expired code clears the text and the old listener; the mobile-data
+  shortcut on the join screen retries the join.
+* Honest status: "no PC linked yet" instead of "PC not found" right after
+  founding; invite blocked up front when a PC is already linked (one PC per
+  group); log lines for informational events no longer read as failures;
+  `seal_before_restore` failure logged as a failure; future-dated licence
+  stamp re-checked (same rule as the gate).
+* Wording of consequences: founding mentions the average-cost review and
+  no merging; rollback says newer invoices/payments/edits leave this phone;
+  data limits shown before linking; mobile-data note covers metered networks;
+  restore banner fits joins too; paid mismatch points to «فحص سلامة البيانات»;
+  offline stop tells the owner to unlink this phone on the main device.
+* Scanner: only a Waraqatak link code (`WQS1…`) closes it, also from a
+  picture; no new permission dialog on returning from another app after a
+  denial; "no camera picture?" stops the camera and late events cannot
+  replace the help panel; a failed settings open says what to do.
+* Accessibility: the 6 digits are read digit by digit, left to right; the QR
+  has a short description instead of an instruction.
+* Start-up: the failure note says "nothing changed" only when an upgrade was
+  running; a failed share says so; the share subject is localized.
+
+Deferred (need state-machine or shared-protocol changes; on the 1.7.0 final
+checklist with the deep-review items): import-complete vs linked states (1),
+write barrier while awaiting a snapshot (2), rollback staging and pinned
+pre-link backup (3-5), admission tracking and mismatch revocation (6, 9, 10),
+durable offline leave/unlink delivery (11, 13), last-admin handover (12),
+removed-device state (14), verification failure and skipped documents
+surfaced (15, 16), conflict review with both versions (19-21), separate pause
+preference (35), status precedence (36), cancellation identities and
+lifecycle coordination (31, 62), dialog scrolling and small screens (76, 77),
+directional isolates and a full Arabic style pass (81, 85), and the rest of
+the medium/low items.

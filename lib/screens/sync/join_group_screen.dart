@@ -103,6 +103,13 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
       _busy = true;
       _error = null;
     });
+    if (_text.text.trim().isEmpty) {
+      setState(() {
+        _busy = false;
+        _error = 'paste_empty';
+      });
+      return;
+    }
     try {
       final b = await _s.confirmLicenceForLinking();
       if (b != SyncBlock.none && b != SyncBlock.paused) {
@@ -121,7 +128,13 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
     }
   }
 
-  Widget _code(String code) => Directionality(
+  Widget _code(String code) => Semantics(
+    label: AppLocalizations.of(context).linkCodeSemantics(code),
+    excludeSemantics: true,
+    child: _codeDigits(code),
+  );
+
+  Widget _codeDigits(String code) => Directionality(
     textDirection: TextDirection.ltr,
     child: Text(
       code.length == 6 ? '${code.substring(0, 3)} ${code.substring(3)}' : code,
@@ -201,7 +214,7 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
         if (_busy) ...[const SizedBox(height: 12), const LinearProgressIndicator()],
         if (_error != null) ...[
           const SizedBox(height: 8),
-          SyncIssueView(_error!, service: _s, textKey: const ValueKey('join_error')),
+          SyncIssueView(_error!, service: _s, onChanged: _go, textKey: const ValueKey('join_error')),
         ],
       ];
     }
@@ -231,7 +244,7 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
           const SizedBox(height: 8),
           OutlinedButton(
             key: const ValueKey('join_mismatch'),
-            onPressed: () => _s.abandonJoin(a),
+            onPressed: () => _s.abandonJoin(a, mismatch: true),
             child: Text(l.joinMismatch),
           ),
         ];
@@ -245,14 +258,21 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
         return [Text(l.joinDone, textAlign: TextAlign.center)];
       case JoinState.failed:
         return [
-          Text(
-            l.syncErrorText(a.error ?? 'pairing_rejected'),
-            key: const ValueKey('join_error'),
-            textAlign: TextAlign.center,
+          SyncIssueView(
+            // The joining phone has no "New code" button: its own wording.
+            (a.error ?? 'pairing_rejected') == 'qr_expired' ? 'qr_expired_join' : (a.error ?? 'pairing_rejected'),
+            service: _s,
+            textKey: const ValueKey('join_error'),
           ),
           const SizedBox(height: 12),
           FilledButton(
-            onPressed: () => setState(() => _attempt = null),
+            key: const ValueKey('join_retry'),
+            onPressed: () => setState(() {
+              a.removeListener(_changed);
+              // A used or expired code cannot work again.
+              if (const {'qr_expired', 'qr_used', 'code_mismatch'}.contains(a.error)) _text.clear();
+              _attempt = null;
+            }),
             child: Text(l.retry),
           ),
         ];

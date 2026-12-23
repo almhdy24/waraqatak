@@ -124,6 +124,8 @@ void main() {
     expect(find.text(l.syncBlockText(SyncBlock.serviceOff)), findsNothing);
     expect(find.text(l.syncErrorText('flags_missing')), findsOneWidget);
     expect(s.lastFlagsIssue, 'flags_missing');
+    // A way forward: retry, not only disabled buttons.
+    expect(find.byKey(const ValueKey('sync_flags_retry')), findsOneWidget);
   });
 
   testWidgets('join: an unconfirmed licence does not disable the buttons that confirm it', (tester) async {
@@ -135,6 +137,23 @@ void main() {
     await io(tester);
     final scan = tester.widget<ButtonStyleButton>(find.byKey(const ValueKey('join_scan')));
     expect(scan.onPressed, isNotNull);
+  });
+
+  testWidgets('join: empty paste says so; a code mismatch has its own guidance', (tester) async {
+    phone(tester);
+    AppOpsService.instance.debugSetConfig({'sync_enabled': true, 'sync_relay_enabled': true});
+    s.debugLicenceConfirmedAt = DateTime.now();
+    await tester.pumpWidget(app(JoinGroupScreen(scanner: (_) async => const QrScanResult.paste())));
+    await io(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('join_scan')));
+    await tester.tap(find.byKey(const ValueKey('join_scan')));
+    await io(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('join_continue')));
+    await tester.tap(find.byKey(const ValueKey('join_continue')));
+    await io(tester);
+    expect(find.text(l.syncErrorText('paste_empty')), findsOneWidget);
+    expect(l.syncErrorText('code_mismatch'), contains('ألغِ ربط هذا الهاتف'));
+    expect(l.syncErrorText('qr_expired_join'), contains('على الكمبيوتر'));
   });
 
   testWidgets('switches on but no licence: licence message', (tester) async {

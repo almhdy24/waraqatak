@@ -12,6 +12,7 @@ import '../localization/sync_strings.dart';
 import '../sync/sync_diag_events.dart';
 import '../sync/sync_diagnostics.dart';
 import '../sync/sync_migration_safety.dart';
+import '../widgets/app_snackbar.dart';
 
 /// Opens the database at start-up (ANDROID_SYNC_NOTES.md "Start-up
 /// upgrade").
@@ -43,7 +44,7 @@ abstract final class StartupMigration {
     final state = StartupState();
     var shown = false;
     if (pending) {
-      runner(StartupMigrationApp(state: state, language: language));
+      runner(StartupMigrationApp(state: state, language: language, upgrading: pending));
       shown = true;
     }
     while (true) {
@@ -61,7 +62,7 @@ abstract final class StartupMigration {
         await DiagEvents.record('db_error_${DiagEvents.safeCode(e.runtimeType.toString().toLowerCase())}');
         SyncMigrationSafety.progress.value = const UpgradeProgress(UpgradeStage.failed);
         if (!shown) {
-          runner(StartupMigrationApp(state: state, language: language));
+          runner(StartupMigrationApp(state: state, language: language, upgrading: pending));
           shown = true;
         }
         state.set(StartupPhase.failed);
@@ -94,9 +95,13 @@ class StartupState extends ChangeNotifier {
 }
 
 class StartupMigrationApp extends StatelessWidget {
-  const StartupMigrationApp({super.key, required this.state, required this.language});
+  const StartupMigrationApp({super.key, required this.state, required this.language, this.upgrading = true});
   final StartupState state;
   final String language;
+
+  /// An upgrade was pending: the failure note may say nothing changed (one
+  /// transaction). Otherwise it is a plain "could not open" message.
+  final bool upgrading;
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +118,7 @@ class StartupMigrationApp extends StatelessWidget {
       home: ListenableBuilder(
         listenable: state,
         builder: (context, _) => state.phase == StartupPhase.failed
-            ? UpgradeFailedScreen(l: l, onRetry: state.retry)
+            ? UpgradeFailedScreen(l: l, onRetry: state.retry, upgrading: upgrading)
             : UpgradeProgressScreen(l: l),
       ),
     );
@@ -203,9 +208,10 @@ class _UpgradeProgressScreenState extends State<UpgradeProgressScreen> {
 /// The upgrade failed; nothing was changed. Retry or share a redacted
 /// report (no names, amounts, keys or full ids; SyncDiagnostics).
 class UpgradeFailedScreen extends StatelessWidget {
-  const UpgradeFailedScreen({super.key, required this.l, required this.onRetry});
+  const UpgradeFailedScreen({super.key, required this.l, required this.onRetry, this.upgrading = true});
   final AppLocalizations l;
   final VoidCallback onRetry;
+  final bool upgrading;
 
   @override
   Widget build(BuildContext context) {
@@ -223,7 +229,7 @@ class UpgradeFailedScreen extends StatelessWidget {
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 12),
-            Text(l.upgradeFailedNote, textAlign: TextAlign.center),
+            Text(upgrading ? l.upgradeFailedNote : l.upgradeOpenFailedNote, textAlign: TextAlign.center),
             const SizedBox(height: 24),
             FilledButton.icon(
               key: const ValueKey('upgrade_retry'),
@@ -235,8 +241,12 @@ class UpgradeFailedScreen extends StatelessWidget {
             OutlinedButton.icon(
               key: const ValueKey('upgrade_share'),
               onPressed: () async {
-                final report = await SyncDiagnostics.startupReport();
-                await SharePlus.instance.share(ShareParams(text: report, subject: 'Waraqatak diagnostics'));
+                try {
+                  final report = await SyncDiagnostics.startupReport();
+                  await SharePlus.instance.share(ShareParams(text: report, subject: l.upgradeShareReport));
+                } on Object {
+                  if (context.mounted) AppSnackBar.show(context, l.shareFailed, severity: AppSnackBarSeverity.error);
+                }
               },
               icon: const Icon(Icons.share),
               label: Text(l.upgradeShareReport),

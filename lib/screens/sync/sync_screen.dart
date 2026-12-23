@@ -122,10 +122,21 @@ class _SyncScreenState extends State<SyncScreen> {
     MaterialPageRoute(builder: (_) => JoinGroupScreen(service: _s)),
   );
 
-  Future<void> _openLink() => Navigator.push(
-    context,
-    MaterialPageRoute(builder: (_) => LinkDeviceScreen(service: _s)),
-  );
+  /// Other devices of the group that are still linked.
+  Iterable<SyncDevice> get _otherActive => _devices.where((d) => !d.me && !d.revoked);
+
+  Future<void> _openLink() async {
+    // One PC per group (contract caps): say so before the owner goes
+    // through the steps.
+    if (_otherActive.any((d) => d.platform == 'windows')) {
+      AppSnackBar.show(context, AppLocalizations.of(context).syncErrorText('pc_already_linked'), severity: AppSnackBarSeverity.warning);
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => LinkDeviceScreen(service: _s)),
+    );
+  }
 
   Future<void> _unlink(SyncDevice d) async {
     final l = AppLocalizations.of(context);
@@ -215,8 +226,24 @@ class _SyncScreenState extends State<SyncScreen> {
             ],
             if (s.link == SyncLink.offline) ...[
               const SizedBox(height: 8),
-              Text(l.syncWaitingPhone),
+              // Right after founding no PC was ever linked: not "lost".
+              Text(_otherActive.isEmpty ? l.syncNoPcYet : l.syncWaitingPhone),
             ],
+            if (s.block == SyncBlock.licenceNeedsInternet)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  key: const ValueKey('sync_check_licence'),
+                  onPressed: _busy
+                      ? null
+                      : () => _run(() async {
+                            await _s.confirmLicenceForLinking();
+                            await _s.refresh();
+                          }),
+                  icon: const Icon(Icons.verified_outlined),
+                  label: Text(l.syncCheckLicence),
+                ),
+              ),
             if (s.error != null) ...[
               const SizedBox(height: 8),
               SyncIssueView(s.error!, service: _s, onChanged: _load, textKey: const ValueKey('sync_error_text')),
@@ -250,6 +277,19 @@ class _SyncScreenState extends State<SyncScreen> {
               Text(l.syncIntro, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 12),
               Text(l.syncLinkToPcNote),
+              const SizedBox(height: 8),
+              Text(l.syncLimits, style: Theme.of(context).textTheme.bodySmall),
+              if (block == null) ...[
+                const SizedBox(height: 12),
+                Row(
+                  key: const ValueKey('sync_checking'),
+                  children: [
+                    const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(l.syncCheckingSettings)),
+                  ],
+                ),
+              ],
               if (block != null && !canStart) ...[
                 const SizedBox(height: 12),
                 Text(
@@ -257,6 +297,21 @@ class _SyncScreenState extends State<SyncScreen> {
                   key: const ValueKey('sync_block_text'),
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
+                if (_s.lastFlagsIssue != null)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      key: const ValueKey('sync_flags_retry'),
+                      onPressed: _busy
+                          ? null
+                          : () async {
+                              await _s.ensureFlags(force: true);
+                              await _load();
+                            },
+                      icon: const Icon(Icons.refresh),
+                      label: Text(l.retry),
+                    ),
+                  ),
               ],
               if (s.firstSync) ...[
                 const SizedBox(height: 12),
@@ -300,9 +355,9 @@ class _SyncScreenState extends State<SyncScreen> {
         children: [
           FilledButton.icon(
             key: const ValueKey('sync_now'),
-            onPressed: _busy || s.block != SyncBlock.none ? null : () => _run(_s.syncNow),
+            onPressed: _busy || s.block != SyncBlock.none || s.link == SyncLink.syncing ? null : () => _run(_s.syncNow),
             icon: const Icon(Icons.sync),
-            label: Text(l.syncNow),
+            label: Text(s.link == SyncLink.syncing ? l.syncRunningNow : l.syncNow),
           ),
           if (s.admin)
             OutlinedButton.icon(
@@ -363,7 +418,7 @@ class _SyncScreenState extends State<SyncScreen> {
             ListTile(
               dense: true,
               leading: Icon(r['level'] == 'info' ? Icons.check_circle_outline : Icons.error_outline, size: 18),
-              title: Text(l.syncLogText('${r['code']}')),
+              title: Text(l.syncLogLine('${r['level']}', '${r['code']}')),
               subtitle: Text(FormatUtils.formatDateTime(DateTime.tryParse('${r['at']}')?.toLocal())),
             ),
         ],

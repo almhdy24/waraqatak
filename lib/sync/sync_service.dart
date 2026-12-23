@@ -467,7 +467,8 @@ class SyncService with WidgetsBindingObserver {
     final now = DateTime.now();
     // Re-confirm a day before the 7-day limit, so sync never stops on a
     // shop that opens the app daily.
-    if (at != null && now.toUtc().difference(at.toUtc()) < SyncGate.maxConfirmationAge - const Duration(days: 1)) {
+    final future = at != null && at.toUtc().isAfter(now.toUtc().add(const Duration(minutes: 5)));
+    if (at != null && !future && now.toUtc().difference(at.toUtc()) < SyncGate.maxConfirmationAge - const Duration(days: 1)) {
       return;
     }
     if (!await _licenceIsActive()) return;
@@ -542,14 +543,14 @@ class SyncService with WidgetsBindingObserver {
 
   /// Fetches the config once more when the sync flags were never received,
   /// so "off" is never reported for flags that simply did not arrive yet.
-  Future<void> ensureFlags() async {
+  Future<void> ensureFlags({bool force = false}) async {
     final ops = AppOpsService.instance;
     if (ops.hasConfigKey('sync_enabled')) {
       lastFlagsIssue = null;
       return;
     }
     final last = _flagsTriedAt;
-    if (last != null && DateTime.now().difference(last) < const Duration(seconds: 30)) return;
+    if (!force && last != null && DateTime.now().difference(last) < const Duration(seconds: 30)) return;
     _flagsTriedAt = DateTime.now();
     await ops.syncRemoteConfig(force: true);
     if (ops.hasConfigKey('sync_enabled')) {
@@ -1250,9 +1251,11 @@ class SyncService with WidgetsBindingObserver {
     }
   }
 
-  void abandonJoin(JoinAttempt a) {
+  /// [mismatch]: the owner saw different numbers (own message telling
+  /// them to unlink this phone on the PC if it was already admitted).
+  void abandonJoin(JoinAttempt a, {bool mismatch = false}) {
     a._poll?.cancel();
-    a._set(JoinState.failed, SyncErrorCodes.pairingRejected);
+    a._set(JoinState.failed, mismatch ? 'code_mismatch' : SyncErrorCodes.pairingRejected);
   }
 
   // ============================================================= devices
@@ -1413,7 +1416,7 @@ class SyncService with WidgetsBindingObserver {
     try {
       await _sealer!.sealDirty();
     } on SyncException {
-      await _log('warn', 'seal_before_restore');
+      await _log('warn', 'seal_before_restore_failed');
     }
   }
 
