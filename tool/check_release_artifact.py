@@ -56,7 +56,8 @@ kept = {line.split(" -> ")[0] for line in open(mapping, encoding="utf-8") if " -
 for cls in (
     "dev.steenbakker.mobile_scanner.MobileScannerPlugin",
     "androidx.camera.lifecycle.ProcessCameraProvider",
-    "androidx.camera.camera2.Camera2Config",
+    # (Camera2Config itself is merged by R8; its DefaultProvider, the class
+    # CameraX loads by name, is checked in the dex above.)
     "androidx.camera.core.ImageAnalysis",
     "com.google.mlkit.vision.barcode.BarcodeScanning",
     "io.flutter.plugins.imagepicker.ImagePickerPlugin",

@@ -137,6 +137,7 @@ abstract final class SyncDiagnostics {
   static Future<String> fullReport({SyncService? service, Map<String, String>? deviceInfo, CameraAccess? camera}) async {
     final s = service ?? SyncService.instance;
     final b = StringBuffer(await startupReport(deviceInfo: deviceInfo))..write(await cameraSection(access: camera));
+    b.write('sync connection:\n${await s.connectionSummary()}');
     final f = RemoteSyncFlags.read();
     final st = s.status.value;
     b

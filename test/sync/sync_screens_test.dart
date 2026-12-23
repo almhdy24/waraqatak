@@ -168,7 +168,11 @@ void main() {
     expect(find.text(l.syncErrorText('clock_skew')), findsOneWidget);
     expect(find.text(l.syncResume), findsOneWidget);
     expect(l.syncErrorText('licence_required'), isNot(l.syncErrorText('anything')));
-    expect(l.syncErrorText('hello_required'), l.syncErrorText('licence_required'));
+    // A stale licence stamp (428) and an inactive licence (402) are
+    // different problems with different messages.
+    expect(l.syncErrorText('hello_required'), l.syncErrorText('licence_stale'));
+    expect(l.syncErrorText('licence_required'), l.syncErrorText('licence_invalid'));
+    expect(l.syncErrorText('hello_required'), isNot(l.syncErrorText('licence_required')));
   });
 
   testWidgets('status chip: hidden while off, shows the link and opens sync', (tester) async {

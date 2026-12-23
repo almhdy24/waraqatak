@@ -162,7 +162,8 @@ void main() {
     await tester.pumpWidget(app(Host(screen)));
     await tester.tap(find.byKey(const ValueKey('open')));
     await tester.pumpAndSettle();
-    return tester.state<HostState>(find.byType(Host));
+    // The host page is offstage under the scan screen.
+    return tester.state<HostState>(find.byType(Host, skipOffstage: false));
   }
 
   testWidgets('granted: the camera starts after the first frame, preview shown, FLAG_SECURE cleared and never set', (tester) async {

@@ -109,18 +109,11 @@ class _SyncScreenState extends State<SyncScreen> {
     if (!ok || !mounted) return;
     await _run(() async {
       final b = await _s.confirmLicenceForLinking();
-      if (b != SyncBlock.none) throw SyncException(_blockCode(b));
+      if (b != SyncBlock.none) throw SyncException(_s.blockIssue(b));
       await _s.found();
     });
     if (mounted && _s.isLinked) await _openLink();
   }
-
-  static String _blockCode(SyncBlock b) => switch (b) {
-    SyncBlock.serviceOff => 'sync_disabled',
-    SyncBlock.updateRequired => 'protocol_mismatch',
-    SyncBlock.licenceNeeded || SyncBlock.licenceNeedsInternet => 'licence_required',
-    _ => 'transport',
-  };
 
   Future<void> _openJoin() => Navigator.push(
     context,
@@ -174,10 +167,19 @@ class _SyncScreenState extends State<SyncScreen> {
     if (ok) await _run(_s.rollbackToSafetyBackup);
   }
 
+  /// The block text; for a licence that was not confirmed, the reason the
+  /// server check failed (offline, unreachable, invalid, legacy key)
+  /// instead of a generic "connect to the internet".
+  String _blockText(AppLocalizations l, SyncBlock b) {
+    final why = _s.lastLicenceIssue;
+    if (b == SyncBlock.licenceNeedsInternet && why != null) return l.syncErrorText(why);
+    return l.syncBlockText(b);
+  }
+
   Widget _statusCard(AppLocalizations l, SyncStatus s) {
     final scheme = Theme.of(context).colorScheme;
     final (icon, text) = SyncStatusChip.describe(l, s.link);
-    final blockText = l.syncBlockText(s.block);
+    final blockText = _blockText(l, s.block);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -213,11 +215,7 @@ class _SyncScreenState extends State<SyncScreen> {
             ],
             if (s.error != null) ...[
               const SizedBox(height: 8),
-              Text(
-                l.syncErrorText(s.error!),
-                key: const ValueKey('sync_error_text'),
-                style: TextStyle(color: scheme.error),
-              ),
+              SyncIssueView(s.error!, service: _s, onChanged: _load, textKey: const ValueKey('sync_error_text')),
             ],
             if (s.needsSnapshot) ...[
               const SizedBox(height: 8),
@@ -251,7 +249,7 @@ class _SyncScreenState extends State<SyncScreen> {
               if (block != null && !canStart) ...[
                 const SizedBox(height: 12),
                 Text(
-                  l.syncBlockText(block),
+                  _blockText(l, block),
                   key: const ValueKey('sync_block_text'),
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),

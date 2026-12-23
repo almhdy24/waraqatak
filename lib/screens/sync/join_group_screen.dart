@@ -8,6 +8,7 @@ import '../../sync/sync_gate.dart';
 import '../../sync/sync_service.dart';
 import '../../widgets/access/screen_access_gate.dart';
 import '../../widgets/responsive.dart';
+import '../../widgets/sync_widgets.dart';
 import 'sync_qr_scan_screen.dart';
 
 /// Opens the pairing QR scan screen and returns its result (scanned text, or
@@ -141,7 +142,11 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
         const SizedBox(height: 16),
         if (blocked)
           Text(
-            block == SyncBlock.licenceNeeded ? l.joinNeedsLicence : l.syncBlockText(block),
+            block == SyncBlock.licenceNeeded
+                ? l.joinNeedsLicence
+                : block == SyncBlock.licenceNeedsInternet && _s.lastLicenceIssue != null
+                ? l.syncErrorText(_s.lastLicenceIssue!)
+                : l.syncBlockText(block),
             key: const ValueKey('join_blocked'),
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
@@ -185,11 +190,7 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
         if (_busy) ...[const SizedBox(height: 12), const LinearProgressIndicator()],
         if (_error != null) ...[
           const SizedBox(height: 8),
-          Text(
-            l.syncErrorText(_error!),
-            key: const ValueKey('join_error'),
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
+          SyncIssueView(_error!, service: _s, textKey: const ValueKey('join_error')),
         ],
       ];
     }

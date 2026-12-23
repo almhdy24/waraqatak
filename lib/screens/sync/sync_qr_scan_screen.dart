@@ -9,6 +9,8 @@ import '../../localization/sync_strings.dart';
 import '../../sync/camera_access.dart';
 import '../../sync/lan_discovery.dart';
 import '../../sync/scan_camera.dart';
+import '../../widgets/app_snackbar.dart';
+import '../../widgets/responsive.dart';
 
 /// What the scan screen returns.
 class QrScanResult {
@@ -224,9 +226,7 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
     final text = 'camera: ${phase.name}, error: ${_error ?? '-'}, permission: ${st.permission.name}, '
         'cameras: ${st.cameras}, privacy switch: ${st.privacyToggle ? 'present' : 'absent'}';
     await Clipboard.setData(ClipboardData(text: text));
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).copied)));
-    }
+    if (mounted) AppSnackBar.show(context, AppLocalizations.of(context).copied);
   }
 
   Widget _panel(BuildContext context, {required Key key, required IconData icon, required String title, required String text, List<Widget> actions = const []}) {
@@ -334,7 +334,10 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
               color: Colors.black,
               child: SafeArea(
                 top: false,
-                child: Padding(
+                // The preview stays full width; the text and buttons are
+                // capped on tablets.
+                child: ResponsiveCenter(
+                  child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -366,6 +369,7 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
                       Text(l.scanImageHint, style: const TextStyle(color: Colors.white54, fontSize: 11)),
                     ],
                   ),
+                ),
                 ),
               ),
             ),

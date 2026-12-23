@@ -81,8 +81,8 @@ extension SyncStrings on AppLocalizations {
       'Sync needs an active licence or trial.',
     ),
     SyncBlock.licenceNeedsInternet => _p(
-      'نحتاج الاتصال بالإنترنت مرة واحدة للتحقق من الترخيص قبل المزامنة. اتصل بالإنترنت ثم ارجع إلى ورقتك أو أغلقه وافتحه من جديد ليتحقق من الترخيص.',
-      'Connect to the internet once to confirm your licence: connect, then come back to Waraqatak or close and reopen it.',
+      'لم يُؤكَّد ترخيصك لدى الخادم خلال آخر 7 أيام. نتحقق منه تلقائياً عند الربط وعند فتح ورقتك؛ وإن تعذّر ذلك تظهر هنا رسالة بالسبب.',
+      'Your licence has not been confirmed by the server in the last 7 days. It is checked automatically when linking and when Waraqatak opens; if that fails, the reason shows here.',
     ),
     SyncBlock.paused => _p('أوقفت المزامنة مؤقتاً. انقر «استئناف المزامنة» متى شئت.', 'You paused sync. Press "Resume sync" any time.'),
   };
@@ -97,10 +97,21 @@ extension SyncStrings on AppLocalizations {
   };
 
   String syncErrorText(String code) => switch (code) {
-    'clock_skew' => _p('تاريخ أو وقت أحد الجهازين غير صحيح. صحّح التاريخ والوقت والمنطقة الزمنية (يُفضّل «تلقائي») ثم أعد المحاولة.', 'The date or time of one device is wrong. Fix date, time and time zone (preferably automatic), then retry.'),
+    'clock_skew' => _p('ساعة الهاتف غير مضبوطة (أو ساعة الكمبيوتر). اضبط التاريخ والوقت والمنطقة الزمنية على «تلقائي» ثم أعد المحاولة.', 'The phone clock is wrong (or the PC clock). Set date, time and time zone to automatic, then retry.'),
     'protocol_mismatch' || 'schema_mismatch' => _p('أحد الجهازين يحتاج تحديث ورقتك إلى آخر إصدار.', 'One of the devices needs the latest Waraqatak update.'),
-    'sync_disabled' || 'relay_disabled' => _p('المزامنة عبر الإنترنت متوقفة من الخدمة الآن. المزامنة عبر الواي فاي تعمل إن كانت متاحة.', 'Internet sync is paused by the service. Wi-Fi sync still works when available.'),
-    'licence_required' || 'hello_required' => _p('تعذّر التحقق من الترخيص. اتصل بالإنترنت وتأكد أن ترخيصك ساري ثم أعد المحاولة.', 'The licence could not be confirmed. Connect to the internet, check your licence, then retry.'),
+    'sync_disabled' => _p('المزامنة متوقفة من الخدمة الآن. بياناتك باقية على أجهزتك وتعود المزامنة تلقائياً عند تشغيلها.', 'Sync is switched off by the service right now. Your data stays on your devices; sync resumes by itself.'),
+    'relay_disabled' => _p('المزامنة عبر الإنترنت متوقفة من الخدمة الآن. المزامنة عبر الواي فاي مع الكمبيوتر تعمل إن كان على نفس الشبكة.', 'Internet sync is switched off by the service right now. Wi-Fi sync with the PC works on the same network.'),
+    'licence_required' || 'licence_invalid' => _p('الترخيص أو الفترة التجريبية غير سارية لهذا الجهاز، والمزامنة تحتاج ترخيصاً فعّالاً. افتح «الترخيص» للتحقق.', 'The licence or trial is not active on this device; sync needs an active licence. Open Licence to check.'),
+    'hello_required' || 'licence_stale' => _p('لم يؤكد خادم المزامنة ترخيصك خلال آخر 24 ساعة. أعد المحاولة؛ إن تكرر ذلك فافتح «الترخيص» وتأكد أنه ساري.', 'The sync server has not confirmed your licence in the last 24 hours. Retry; if it happens again, open Licence and check it is active.'),
+    'licence_legacy_key' => _p('ترخيصك من النوع القديم الذي لا يمكن التحقق منه عبر الخادم، والمزامنة تحتاج ترخيصاً يتحقق منه الخادم. تواصل مع الدعم لتحويله.', 'Your licence is an old type the server cannot confirm; sync needs a server-confirmed licence. Contact support to convert it.'),
+    'licence_not_activated' => _p('هذا الجهاز لم يُسجَّل بعد لدى خدمة الترخيص. افتح «الترخيص» مرة واحدة وأنت متصل، ثم أعد المحاولة.', 'This device is not registered with the licence service yet. Open Licence once while online, then retry.'),
+    'offline' => _p('لا يوجد اتصال بالإنترنت على هذا الهاتف. اتصل بالواي فاي أو ببيانات الجوال ثم أعد المحاولة.', 'This phone has no internet connection. Connect to Wi-Fi or mobile data, then retry.'),
+    'server_unreachable' => _p('الهاتف متصل بالشبكة لكن تعذّر الوصول إلى خادم ورقتك (انتهت المهلة أو تعذّر الاتصال الآمن). أعد المحاولة بعد قليل، وإن تكرر فجرّب شبكة أخرى.', 'The phone is online but the Waraqatak server could not be reached (timeout or secure connection failed). Retry shortly; if it keeps happening, try another network.'),
+    'server_busy' || 'rate_limited' || 'busy' => _p('خادم المزامنة مشغول الآن. سنعيد المحاولة تلقائياً ولن تفقد شيئاً.', 'The sync server is busy right now. We retry automatically and nothing is lost.'),
+    'relay_route_missing' => _p('خدمة المزامنة عبر الإنترنت غير متاحة على الخادم الآن. تواصل مع الدعم وأرسل تفاصيل الخطأ.', 'Internet sync is not available on the server right now. Contact support with the error details.'),
+    'key_scope_missing' => _p('هذا الإصدار من التطبيق لا يملك صلاحية المزامنة عبر الإنترنت. حدّث ورقتك إلى آخر إصدار. المزامنة عبر الواي فاي مع الكمبيوتر تعمل.', 'This app version is not allowed to use internet sync. Update Waraqatak to the latest version. Wi-Fi sync with the PC works.'),
+    'cloud_not_configured' => _p('إعدادات خدمة ورقتك غير مكتملة في هذا الإصدار. حدّث التطبيق أو تواصل مع الدعم.', 'The Waraqatak service settings are incomplete in this build. Update the app or contact support.'),
+    'battery_saver' => _p('توفير البطارية مفعّل، فالمزامنة التلقائية عبر الإنترنت متوقفة. انقر «مزامنة الآن» أو أوقف توفير البطارية.', 'Battery saver is on, so automatic internet sync is paused. Press "Sync now" or turn battery saver off.'),
     'device_revoked' => _p('أُلغي ربط هذا الجهاز. بياناتك باقية عليه، ويمكنك ربطه من جديد.', 'This device was unlinked. Its data stays here and you can link it again.'),
     'unknown_device' => _p('الجهاز الآخر لا يعرف هذا الهاتف بعد. افتح ورقتك على الكمبيوتر ليكمل التسجيل.', 'The other device does not know this phone yet. Open Waraqatak on the PC to finish.'),
     'device_cap' => _p('وصلت للحد الأقصى: كمبيوتر واحد وثلاثة هواتف. ألغِ ربط جهاز قديم أولاً.', 'Device limit reached: one PC and three mobile devices. Unlink an old device first.'),
@@ -109,8 +120,8 @@ extension SyncStrings on AppLocalizations {
     'qr_invalid' => _p('الرمز أو نص الربط غير صحيح. امسح الرمز من شاشة الكمبيوتر مرة أخرى.', 'The code or link text is not valid. Scan the code on the PC screen again.'),
     'pairing_rejected' => _p('لم يتم الربط. أعد المحاولة برمز جديد.', 'Linking did not complete. Try again with a new code.'),
     'pc_not_found' => _p('لم نصل إلى الكمبيوتر عبر الواي فاي ولا عبر الإنترنت. تأكد أن الجهازين على نفس الشبكة أو متصلان بالإنترنت.', 'The PC was not reached over Wi-Fi or the internet. Put both on the same Wi-Fi or connect them to the internet.'),
-    'mobile_data_off' => _p('المزامنة عبر بيانات الجوال متوقفة. اتصل بالواي فاي أو فعّل «المزامنة عبر بيانات الجوال».', 'Sync over mobile data is off. Use Wi-Fi or turn on "Sync over mobile data".'),
-    'transport' || 'rate_limited' || 'busy' => _p('لا يوجد اتصال الآن. سنعيد المحاولة تلقائياً ولن تفقد شيئاً.', 'No connection right now. We retry automatically and nothing is lost.'),
+    'mobile_data_off' => _p('المزامنة عبر الإنترنت متوقفة على بيانات الجوال. اتصل بالواي فاي، أو فعّل «المزامنة عبر بيانات الجوال».', 'Internet sync is off on mobile data. Use Wi-Fi, or turn on "Sync over mobile data".'),
+    'transport' => _p('تعذّر الاتصال الآن. سنعيد المحاولة تلقائياً ولن تفقد شيئاً.', 'Could not connect right now. We retry automatically and nothing is lost.'),
     'cursor_expired' || 'snapshot_unavailable' || 'snapshot_key_missing' => _p('هذا الجهاز كان بعيداً لفترة طويلة. ننتظر نسخة حديثة من جهازك الآخر؛ افتح ورقتك عليه.', 'This device was away a long time. Waiting for a fresh copy from your other device; open Waraqatak there.'),
     'group_quota' || 'too_large' => _p('مساحة المزامنة على الخادم ممتلئة. تواصل مع الدعم.', 'The sync space on the server is full. Contact support.'),
     'leave_offline' => _p('أُلغيت المزامنة على هذا الهاتف دون اتصال. سيُبلَّغ الجهاز الآخر عند الاتصال.', 'Sync was turned off on this phone while offline. The other device is told when online.'),
@@ -120,7 +131,7 @@ extension SyncStrings on AppLocalizations {
     'paid_mismatch' => _p('بعض الفواتير مدفوعها لا يطابق سجل الدفعات. افتح «فحص قاعدة البيانات» وأصلحها ثم شغّل المزامنة.', 'Some invoices have a paid amount that does not match their payments. Repair them in Database check first.'),
     'no_safety_backup' => _p('لا توجد نسخة احتياطية محفوظة من قبل المزامنة.', 'No backup from before sync is available.'),
     'secret_storage' => _p('تعذّر حفظ مفاتيح الأمان على الهاتف. أعد تشغيل الهاتف ثم حاول مرة أخرى.', 'The phone could not store the security keys. Restart the phone and try again.'),
-    _ => _p('تعذّرت المزامنة الآن. سنعيد المحاولة تلقائياً، وبياناتك محفوظة.', 'Sync failed for now. We retry automatically and your data is safe.'),
+    _ => _p('تعذّرت المزامنة الآن (الرمز: $code). سنعيد المحاولة تلقائياً وبياناتك محفوظة. انسخ التفاصيل وأرسلها للدعم إن تكرر.', 'Sync failed for now (code: $code). We retry automatically and your data is safe. Copy the details for support if it repeats.'),
   };
 
   // ------------------------------------------------------------- linking
@@ -241,6 +252,8 @@ extension SyncStrings on AppLocalizations {
     'هذه الصفحة للعرض فقط على هذا الجهاز. تُعدّل من الجهاز الرئيسي المرتبط حتى لا تتكرر القيود.',
     'This page is read-only on this device. Edit it on the main linked device so entries are not posted twice.',
   );
+  String get mobileDataEnable => _p('تفعيل المزامنة عبر بيانات الجوال', 'Turn on sync over mobile data');
+  String get issueCopyDetails => _p('نسخ التفاصيل', 'Copy details');
   String get syncPausedBanner => _p('المزامنة متوقفة مؤقتاً على هذا الهاتف.', 'Sync is paused on this phone.');
   String get syncRestoreBanner => _p(
     'بعد الاستعادة ننتظر بيانات المحل من جهازك الآخر. انقر «مزامنة الآن» قبل إضافة فواتير جديدة.',

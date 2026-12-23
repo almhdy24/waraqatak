@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:qr/qr.dart';
 
 import '../localization/app_localizations.dart';
 import '../localization/sync_strings.dart';
+import '../sync/sync_issue.dart';
 import '../sync/sync_service.dart';
+import 'app_snackbar.dart';
 
 /// A QR code drawn from [data] (black on white, quiet zone included).
 class SyncQr extends StatelessWidget {
@@ -145,4 +150,53 @@ Future<void> showLanHelp(BuildContext context) {
       ],
     ),
   );
+}
+
+/// A sync connection problem: its plain message, "copy details" (redacted:
+/// codes, statuses, times; SyncService.issueDetails) and, for the mobile
+/// data guard, a one-tap switch to allow sync over mobile data.
+class SyncIssueView extends StatelessWidget {
+  const SyncIssueView(this.code, {super.key, this.service, this.onChanged, this.textKey});
+  final String code;
+  final SyncService? service;
+  final VoidCallback? onChanged;
+  final Key? textKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final s = service ?? SyncService.instance;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(l.syncErrorText(code), key: textKey, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        Wrap(
+          spacing: 8,
+          children: [
+            if (code == SyncIssues.mobileDataOff)
+              TextButton.icon(
+                key: const ValueKey('issue_enable_mobile_data'),
+                onPressed: () async {
+                  await s.setMobileDataAllowed(true);
+                  onChanged?.call();
+                  unawaited(s.syncNow());
+                },
+                icon: const Icon(Icons.signal_cellular_alt),
+                label: Text(l.mobileDataEnable),
+              ),
+            TextButton.icon(
+              key: const ValueKey('issue_copy'),
+              onPressed: () async {
+                final text = await s.issueDetails(code);
+                await Clipboard.setData(ClipboardData(text: text));
+                if (context.mounted) AppSnackBar.show(context, l.copied);
+              },
+              icon: const Icon(Icons.copy, size: 18),
+              label: Text(l.issueCopyDetails),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }

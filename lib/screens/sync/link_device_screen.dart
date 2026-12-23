@@ -103,7 +103,7 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
     if (_error != null) {
       return Column(
         children: [
-          Text(l.syncErrorText(_error!), key: const ValueKey('link_error')),
+          SyncIssueView(_error!, service: _s, onChanged: _start, textKey: const ValueKey('link_error')),
           const SizedBox(height: 12),
           FilledButton(onPressed: _start, child: Text(l.linkNewCode)),
         ],
@@ -219,6 +219,10 @@ class _LinkDeviceScreenState extends State<LinkDeviceScreen> {
           key: const ValueKey('link_countdown'),
         ),
         if (!expired) Text(l.linkWaitingScan),
+        if (!expired && inv.problem != null) ...[
+          const SizedBox(height: 8),
+          SyncIssueView(inv.problem!, service: _s, textKey: const ValueKey('link_problem')),
+        ],
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,

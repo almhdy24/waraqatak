@@ -155,9 +155,18 @@ void main() {
     net.value = const NetState(connected: true, local: true, metered: false, powerSave: true);
     expect(await s.relayAllowedNow(manual: false), isFalse);
     expect(await s.relayAllowedNow(manual: true), isTrue);
-    // No network at all: nothing.
+    // No network as Android reports it (or a check that is wrong, e.g. a
+    // network not "validated" because a connectivity-check host is blocked):
+    // never a gate. The request is made and its failure classified.
     net.value = const NetState(connected: false, local: false, metered: false, powerSave: false);
-    expect(await s.relayAllowedNow(manual: true), isFalse);
+    expect(await s.relayAllowedNow(manual: true), isTrue);
+    expect(await s.relayPolicyIssue(manual: true), isNull);
+    // The owner's policies name themselves.
+    net.value = const NetState(connected: true, local: false, metered: true, powerSave: false);
+    await s.setMobileDataAllowed(false);
+    expect(await s.relayPolicyIssue(manual: true), 'mobile_data_off');
+    net.value = const NetState(connected: true, local: true, metered: false, powerSave: true);
+    expect(await s.relayPolicyIssue(manual: false), 'battery_saver');
     await s.idle();
     await s.leave();
   });

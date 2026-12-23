@@ -127,20 +127,35 @@ abstract final class SyncLicence {
   }
 
   /// Asks the server once; true only when it answered "active".
-  static Future<bool> confirmOnline([LicenseService? l]) async {
+  static Future<bool> confirmOnline([LicenseService? l]) async => await check(l) == LicenceCheck.confirmed;
+
+  /// Asks the server once and says why the licence was not confirmed:
+  /// the server said no ([LicenceCheck.invalid]), the key is a legacy
+  /// offline key the server cannot confirm ([LicenceCheck.legacyKey]), or no
+  /// answer came back ([LicenceCheck.unreachable]). These used to collapse
+  /// into one "connect to the internet" message.
+  static Future<LicenceCheck> check([LicenseService? l]) async {
     final s = l ?? LicenseService.instance;
     try {
       final key = await s.licenseKey;
       final deviceId = await s.getOrCreateDeviceId();
       if (key != null && key.isNotEmpty && ActivationService.isCloudStoredKey(key)) {
         final d = await ActivationService.verifyLicenseDecision(deviceId: deviceId);
-        return d.outcome == LicenseVerifyOutcome.valid;
+        return switch (d.outcome) {
+          LicenseVerifyOutcome.valid => LicenceCheck.confirmed,
+          LicenseVerifyOutcome.unreachable => LicenceCheck.unreachable,
+          LicenseVerifyOutcome.expired || LicenseVerifyOutcome.rejected => LicenceCheck.invalid,
+        };
       }
-      if (key != null && key.isNotEmpty) return false; // legacy offline key: no server answer
+      if (key != null && key.isNotEmpty) return LicenceCheck.legacyKey; // no server answer for these
       final t = await ActivationService.claimTrial(deviceId: deviceId, deviceModel: await s.getDeviceModel());
-      return t != null && t.success && t.status == 'active' && t.daysRemaining > 0;
+      if (t == null) return LicenceCheck.unreachable;
+      return t.success && t.status == 'active' && t.daysRemaining > 0 ? LicenceCheck.confirmed : LicenceCheck.invalid;
     } catch (_) {
-      return false;
+      return LicenceCheck.unreachable;
     }
   }
 }
+
+/// Outcome of [SyncLicence.check].
+enum LicenceCheck { confirmed, invalid, legacyKey, unreachable }

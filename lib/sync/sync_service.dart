@@ -20,6 +20,7 @@ import 'sqlite_sync_store.dart';
 import 'sync_derived.dart';
 import 'sync_crypto.dart';
 import 'sync_gate.dart';
+import 'sync_issue.dart';
 import 'sync_schema.dart';
 import 'sync_sealer.dart';
 import 'sync_secrets.dart';
@@ -129,6 +130,12 @@ class LinkInvite extends ChangeNotifier {
   InviteState state = InviteState.waiting;
   String? error;
   Timer? _poll;
+
+  /// Why the PC's request cannot reach this phone right now (a SyncIssues
+  /// code, from the last failed poll), or null while polling works.
+  String? problem;
+
+  void _problemChanged() => notifyListeners();
 
   DateTime get expiresAt =>
       DateTime.fromMillisecondsSinceEpoch(invite.qr.expiresAtSec * 1000);
@@ -459,8 +466,76 @@ class SyncService with WidgetsBindingObserver {
       return;
     }
     if (!await _licenceIsActive()) return;
-    if (await SyncLicence.confirmOnline()) await _stampLicence();
+    await _checkLicenceOnline();
   }
+
+  /// Asks the server about the licence; remembers why it was not confirmed
+  /// (diagnostics and the screens' messages). True when confirmed.
+  Future<bool> _checkLicenceOnline() async {
+    final r = await SyncLicence.check();
+    lastLicenceIssue = switch (r) {
+      LicenceCheck.confirmed => null,
+      LicenceCheck.invalid => SyncIssues.licenceInvalid,
+      LicenceCheck.legacyKey => SyncIssues.licenceLegacyKey,
+      LicenceCheck.unreachable => SyncIssues.network(await _networkPresent()),
+    };
+    if (lastLicenceIssue != null) await _log('warn', lastLicenceIssue!);
+    if (r == LicenceCheck.confirmed) await _stampLicence();
+    return r == LicenceCheck.confirmed;
+  }
+
+  /// Read after a failure only, to tell "no network" from "server not
+  /// reachable"; never a gate before a request.
+  Future<bool> _networkPresent() async => (await _net.state()).connected;
+
+  /// Why the licence was last not confirmed (a SyncIssues code), or null.
+  String? lastLicenceIssue;
+
+  /// Last classified relay failure (a SyncIssues or relay code), or null.
+  String? lastRelayIssue;
+
+  /// Status, server Date and time of the last relay requests.
+  final RelayTrace relayTrace = RelayTrace();
+
+  /// Redacted details of a connection problem for "copy details" and the
+  /// diagnostics report: codes, HTTP statuses per relay route, network type,
+  /// licence confirmation age and clock skew. No keys, ids, addresses or
+  /// link text.
+  Future<String> issueDetails(String code) async =>
+      'code: ${_safeCode(code)}\n${await connectionSummary()}';
+
+  static String _safeCode(String c) => RegExp(r'^[a-z0-9_]{1,48}$').hasMatch(c) ? c : 'other';
+
+  Future<String> connectionSummary() async {
+    final n = await _net.state();
+    final f = RemoteSyncFlags.read();
+    final confirmed = await _licenceConfirmedAt();
+    final skew = relayTrace.clockSkew;
+    final routes = [for (final e in relayTrace.lastByRoute.entries) '${e.key}=${_safeCode(e.value)}'];
+    final net = !n.connected ? 'none' : (n.local ? 'wifi' : 'mobile');
+    return 'network: $net${n.metered ? ', metered' : ''}${n.powerSave ? ', battery saver' : ''}'
+        '${await mobileDataAllowed() ? ', mobile data allowed' : ''}\n'
+        'flags seen: sync_enabled=${f.syncEnabled} relay_enabled=${f.relayEnabled} min_protocol=${f.minProtocol ?? 'invalid'}\n'
+        'bundled key scope sync.use: ${(AppCloudConfig.file?.syncScope ?? false) ? 'present' : 'absent'}, '
+        'cloud client: ${CloudClients.isConfigured ? 'configured' : 'not configured'}\n'
+        'relay: ${relayUnavailableReason() ?? 'available'}\n'
+        'licence confirmed: ${confirmed == null ? 'never' : '${DateTime.now().difference(confirmed).inHours} h ago'}'
+        '${lastLicenceIssue == null ? '' : ', last check: $lastLicenceIssue'}\n'
+        'last relay issue: ${lastRelayIssue ?? '-'}\n'
+        'last relay answers: ${routes.isEmpty ? '-' : routes.join(' ')}\n'
+        'clock skew vs server: ${skew == null ? '-' : '${skew.inSeconds} s'}\n';
+  }
+
+  /// The message code for a start block (screens).
+  String blockIssue(SyncBlock b) => switch (b) {
+    SyncBlock.serviceOff => SyncErrorCodes.syncDisabled,
+    SyncBlock.updateRequired => SyncErrorCodes.protocolMismatch,
+    SyncBlock.licenceNeeded => SyncIssues.licenceInvalid,
+    SyncBlock.licenceNeedsInternet => lastLicenceIssue ?? SyncIssues.licenceStale,
+    SyncBlock.ownerOff => 'owner_off',
+    SyncBlock.paused => 'paused',
+    SyncBlock.none => '',
+  };
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -625,8 +700,7 @@ class SyncService with WidgetsBindingObserver {
   /// confirmation is missing or old (needs the internet once).
   Future<SyncBlock> confirmLicenceForLinking() async {
     final b = await startBlock();
-    if (b == SyncBlock.licenceNeedsInternet && await SyncLicence.confirmOnline()) {
-      await _stampLicence();
+    if (b == SyncBlock.licenceNeedsInternet && await _checkLicenceOnline()) {
       return startBlock();
     }
     return b;
@@ -644,12 +718,16 @@ class SyncService with WidgetsBindingObserver {
 
   /// Relay sessions: never on a metered network unless the owner allowed
   /// it, and with battery saver only when the owner pressed "Sync now".
-  Future<bool> relayAllowedNow({required bool manual}) async {
+  Future<bool> relayAllowedNow({required bool manual}) async => await relayPolicyIssue(manual: manual) == null;
+
+  /// The owner's policies only (mobile data, battery saver). Whether the
+  /// phone is online is never checked here: the request is made and its
+  /// failure classified (SyncIssues).
+  Future<String?> relayPolicyIssue({required bool manual}) async {
     final n = await _net.state();
-    if (!n.connected) return false;
-    if (n.metered && !await mobileDataAllowed()) return false;
-    if (n.powerSave && !manual) return false;
-    return true;
+    if (n.metered && !await mobileDataAllowed()) return SyncIssues.mobileDataOff;
+    if (n.powerSave && !manual) return SyncIssues.batterySaver;
+    return null;
   }
 
   // ============================================================== relay
@@ -665,11 +743,21 @@ class SyncService with WidgetsBindingObserver {
   @visibleForTesting
   bool? debugRelayAvailable;
 
-  bool get relayAvailable =>
-      debugRelayAvailable ??
-      RemoteSyncFlags.read().relayEnabled &&
-      CloudClients.isConfigured &&
-      (AppCloudConfig.file?.syncScope ?? false);
+  bool get relayAvailable => relayUnavailableReason() == null;
+
+  /// Why this build cannot use the relay now, or null: the server's
+  /// switches as last received, the cloud client, and the `sync.use` scope
+  /// of the bundled public key (assets/elmahdi-services.json).
+  String? relayUnavailableReason() {
+    final forced = debugRelayAvailable;
+    if (forced != null) return forced ? null : SyncErrorCodes.relayDisabled;
+    final f = RemoteSyncFlags.read();
+    if (!f.syncEnabled) return SyncErrorCodes.syncDisabled;
+    if (!f.relayEnabled) return SyncErrorCodes.relayDisabled;
+    if (!CloudClients.isConfigured) return SyncIssues.cloudNotConfigured;
+    if (!(AppCloudConfig.file?.syncScope ?? false)) return SyncIssues.keyScopeMissing;
+    return null;
+  }
 
   Future<RelayHttpClient?> _relay(String group) async {
     if (!relayAvailable) return null;
@@ -685,7 +773,7 @@ class SyncService with WidgetsBindingObserver {
       identity: _engine!.identity,
       group: group,
       installationKey: installation,
-      client: _http(),
+      client: TracingClient(_http(), relayTrace),
     );
   }
 
@@ -757,7 +845,8 @@ class SyncService with WidgetsBindingObserver {
       // relay itself only without the PC, or as an admin phone with a
       // snapshot to upload (contract 8.4).
       if (!lanDone || (admin && upload)) {
-        final c = await relayAllowedNow(manual: !quiet) ? await _relay(e.group!) : null;
+        final why = relayUnavailableReason() ?? await relayPolicyIssue(manual: !quiet);
+        final c = why == null ? await _relay(e.group!) : null;
         if (c != null) {
           if (await e.needsSnapshot()) {
             status.value = status.value.copyWith(firstSync: true);
@@ -773,18 +862,24 @@ class SyncService with WidgetsBindingObserver {
           await _put(_kLastSync, DateTime.now().toIso8601String());
         } else if (!lanDone) {
           await e.seal();
-          if (lanError != null) throw SyncException(lanError, '', true);
+          // The PC was not found on this network: say why the internet
+          // path was not used (switches, scope, mobile data, battery saver,
+          // licence not activated) rather than a generic error.
+          // (Here the relay is not used: a reason above, or no installation
+          // key so _relay() gave no client.)
+          throw SyncException(why ?? SyncIssues.licenceNotActivated, lanError ?? '', true);
         }
       }
       if (lanDone) await _log('info', 'session_lan_ok', ms: sessionClock.elapsedMilliseconds);
       if (_relayOk != null && DateTime.now().difference(_relayOk!) < const Duration(seconds: 5)) {
         await _log('info', 'session_relay_ok', ms: sessionClock.elapsedMilliseconds);
       }
-    } on SyncException catch (err) {
-      status.value = status.value.copyWith(error: err.code);
-      await _log(err.retryable ? 'warn' : 'error', err.code, ms: sessionClock.elapsedMilliseconds);
-    } on SocketException {
-      status.value = status.value.copyWith(error: SyncErrorCodes.transport);
+    } on Object catch (err) {
+      final code = SyncIssues.classify(err, networkPresent: await _networkPresent());
+      lastRelayIssue = code;
+      status.value = status.value.copyWith(error: code);
+      final soft = (err is SyncException && err.retryable) || SyncIssues.isNetworkError(err);
+      await _log(soft ? 'warn' : 'error', code, ms: sessionClock.elapsedMilliseconds);
     } finally {
       _session = false;
       status.value = status.value.copyWith(firstSync: false);
@@ -867,8 +962,11 @@ class SyncService with WidgetsBindingObserver {
     final now = DateTime.now().millisecondsSinceEpoch;
     // A phone runs no LAN server (contract 7.1): the PC links to this
     // phone's group through the relay only, with the pasted link text.
-    final relay = relayAvailable;
-    if (!relay) throw const SyncException(SyncErrorCodes.relayDisabled);
+    final why = relayUnavailableReason() ?? await relayPolicyIssue(manual: true);
+    if (why != null) throw SyncException(why);
+    final c = await _relay(e.group!);
+    if (c == null) throw const SyncException(SyncIssues.licenceNotActivated);
+    const relay = true;
     const lan = <LanCandidate>[];
     final invite = PairingInvite.create(
       group: e.group!,
@@ -879,20 +977,24 @@ class SyncService with WidgetsBindingObserver {
     );
     final inv = LinkInvite._(invite, await invite.qr.rendezvous(), invite.qr.encode());
     _invite = inv;
-    if (relay) {
-      final c = await _relay(e.group!);
-      if (c != null) {
-        inv._poll = Timer.periodic(const Duration(seconds: 2), (_) async {
-          if (inv.state != InviteState.waiting) return;
-          try {
-            final req = await c.pairGet(inv.rendezvous, 'req');
-            if (req != null) await _handleRequest(inv, req);
-          } on SyncException {
-            // Retried on the next tick; the QR stays valid for 2 minutes.
-          }
-        });
+    inv._poll = Timer.periodic(const Duration(seconds: 2), (_) async {
+      if (inv.state != InviteState.waiting) return;
+      try {
+        final req = await c.pairGet(inv.rendezvous, 'req');
+        inv.problem = null;
+        if (req != null) await _handleRequest(inv, req);
+      } on Object catch (err) {
+        // Retried on the next tick; the QR stays valid for 2 minutes. The
+        // screen shows why the PC's request cannot arrive meanwhile.
+        final code = SyncIssues.classify(err, networkPresent: await _networkPresent());
+        if (inv.problem != code) {
+          inv.problem = code;
+          lastRelayIssue = code;
+          inv._problemChanged();
+          unawaited(_log('warn', code));
+        }
       }
-    }
+    });
     return inv;
   }
 
@@ -994,10 +1096,13 @@ class SyncService with WidgetsBindingObserver {
       }
     }
     if (poll == null) {
-      if (!qr.viaRelay || !relayAvailable) {
+      if (!qr.viaRelay) {
         throw const SyncException(SyncErrorCodes.transport, 'pc_not_found', true);
       }
-      final c = (await _relay(qr.group))!;
+      final why = relayUnavailableReason() ?? await relayPolicyIssue(manual: true);
+      if (why != null) throw SyncException(why);
+      final c = await _relay(qr.group);
+      if (c == null) throw const SyncException(SyncIssues.licenceNotActivated);
       await c.pairPost(rv, 'req', request);
       poll = () => c.pairGet(rv, 'acc');
     }
