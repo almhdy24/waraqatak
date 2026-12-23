@@ -75,7 +75,10 @@ Future<void> cancelConfirmation(WidgetTester tester, String title, String messag
   expect(tester.widget<AppConfirmDialog>(dialog).message, message);
   expect(tester.widget<AppConfirmDialog>(dialog).isDestructive, isTrue);
   await tester.tap(find.descendant(of: dialog, matching: find.text(l.cancel)));
-  await tester.pumpAndSettle();
+  // Bounded pumps, not pumpAndSettle: a sync running in the background keeps
+  // the status spinner animating, so "settled" may never come.
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
   expect(dialog, findsNothing);
 }
 

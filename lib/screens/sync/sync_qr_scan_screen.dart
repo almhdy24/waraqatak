@@ -107,8 +107,9 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
 
   void _set(ScanPhase p) {
     if (!mounted) return;
-    if (p != phase)
+    if (p != phase) {
       unawaited(_access.log('ui_${p.name.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}')}'));
+    }
     setState(() => phase = p);
   }
 
@@ -316,8 +317,9 @@ class SyncQrScanScreenState extends State<SyncQrScanScreen> with WidgetsBindingO
   Widget _body(BuildContext context, AppLocalizations l) {
     final settings = _button(const ValueKey('scan_settings'), l.scanOpenSettings, Icons.settings, () async {
       final ok = await _access.openSettings();
-      if (!ok && context.mounted)
+      if (!ok && context.mounted) {
         AppSnackBar.show(context, l.scanSettingsFailed, severity: AppSnackBarSeverity.warning);
+      }
     }, primary: phase == ScanPhase.permanentlyDenied);
     final retry = _button(
       const ValueKey('scan_retry'),
