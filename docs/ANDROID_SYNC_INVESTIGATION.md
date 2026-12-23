@@ -209,3 +209,32 @@ checked against the code before acting:
 | 9 | Unknown server codes shown as-is | low risk (server codes, `[a-z0-9_]`) | capped at 40 characters |
 | 10 | Route names in the trace not allow-listed | confirmed | known relay routes only, else `other` |
 | 11 | Clock skew paired an old server Date with a newer local time | confirmed | both set together from one answer |
+
+## Findings that may apply to Windows (not verified there)
+
+The Windows session had ended when these were found; check each on
+`waraqatak-windows` before changing anything.
+
+1. Join screen buttons disabled while the block is `licenceNeedsInternet`,
+   although the online licence check runs inside those buttons' handler.
+2. Join polling cancelled before decoding the PC's answer; a decode error
+   other than `SyncException` left the attempt "waiting" for ever.
+3. `SyncLicence.confirmOnline` collapsing unreachable, expired, rejected,
+   legacy offline key, no cloud client and no installation key into one
+   "connect to the internet" message.
+4. Fresh install: flags read as "off" before the first successful config
+   fetch, and one failed start-up fetch blocks unforced refetches for 1 h.
+5. Relay answers to classify: 403 `denied` on a sync route = key without
+   `sync.use`; 404 `not_found` = route missing; a non-JSON page arrives as
+   `SyncException(transport, 'HTTP nnn')`.
+
+## CI evidence (commit b8533d9)
+
+* CI: https://github.com/almhdy24/waraqatak/actions/runs/51219515829 (all
+  tests, device sync tests 149, 100k migration, R8 release build with the
+  artifact gate "release artifact check passed", APK 103,396,071 bytes).
+* Camera emulator: https://github.com/almhdy24/waraqatak/actions/runs/51219516051
+  (`probe_decode_ok`, preview started 6.2 s after start, denied path panel).
+* CI tests never reach the network: flutter_test answers every HTTP request
+  with 400 locally (its warning is in the log); the sync screen tests use an
+  explicit fake relay.
