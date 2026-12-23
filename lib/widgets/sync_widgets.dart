@@ -8,7 +8,38 @@ import '../localization/app_localizations.dart';
 import '../localization/sync_strings.dart';
 import '../sync/sync_issue.dart';
 import '../sync/sync_service.dart';
+import 'access/sensitive_action_gate.dart';
 import 'app_snackbar.dart';
+import 'sync_presentation.dart';
+
+const syncPrimaryStyle = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(52, 52)));
+
+Future<bool> confirmSyncUnlink(BuildContext context, String name) {
+  final l = AppLocalizations.of(context);
+  return SensitiveActionGate.confirmOrReauthenticate(
+    context,
+    title: l.unlinkConfirmTitle(name),
+    message: l.unlinkExplain,
+    confirmLabel: l.unlinkDevice,
+    cancelLabel: l.cancel,
+    isDestructive: true,
+    requireOwner: true,
+  );
+}
+
+Widget verificationDigits(BuildContext context, String code, Key textKey) => Semantics(
+  label: AppLocalizations.of(context).linkCodeSemantics(code),
+  excludeSemantics: true,
+  child: FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(
+      code.length == 6 ? '${code.substring(0, 3)} ${code.substring(3)}' : code,
+      key: textKey,
+      textDirection: TextDirection.ltr,
+      style: Theme.of(context).textTheme.displaySmall?.copyWith(fontWeight: FontWeight.bold, letterSpacing: 4),
+    ),
+  ),
+);
 
 /// A QR code drawn from [data] (black on white, quiet zone included).
 class SyncQr extends StatelessWidget {
@@ -22,7 +53,8 @@ class SyncQr extends StatelessWidget {
       QrCode.fromData(data: data, errorCorrectLevel: QrErrorCorrectLevel.M),
     );
     return Semantics(
-      label: AppLocalizations.of(context).linkStep2,
+      label: AppLocalizations.of(context).linkQrSemantics,
+      image: true,
       child: Container(
         color: Colors.white,
         padding: const EdgeInsets.all(12),
@@ -57,22 +89,11 @@ class _QrPainter extends CustomPainter {
   bool shouldRepaint(_QrPainter old) => old.image != image;
 }
 
-/// Status chip in the toolbar (contract 12): local network, internet,
-/// offline, paused or needs attention. Hidden while sync is off.
+/// Uses the home headline, without fetching a roster from the toolbar.
 class SyncStatusChip extends StatelessWidget {
   const SyncStatusChip({super.key, required this.onOpen, this.notifier});
   final Future<void> Function(Widget) onOpen;
   final ValueNotifier<SyncStatus>? notifier;
-
-  static (IconData, String) describe(AppLocalizations l, SyncLink link) => switch (link) {
-    SyncLink.local => (Icons.wifi, l.syncStatusLocal),
-    SyncLink.internet => (Icons.cloud_done_outlined, l.syncStatusInternet),
-    SyncLink.offline => (Icons.cloud_off_outlined, l.syncStatusOffline),
-    SyncLink.paused => (Icons.pause_circle_outline, l.syncStatusPaused),
-    SyncLink.syncing => (Icons.sync, l.syncStatusSyncing),
-    SyncLink.attention => (Icons.error_outline, l.syncStatusAttention),
-    SyncLink.off => (Icons.sync_disabled, ''),
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -81,20 +102,29 @@ class SyncStatusChip extends StatelessWidget {
       builder: (context, s, _) {
         if (!s.linked || s.link == SyncLink.off) return const SizedBox.shrink();
         final l = AppLocalizations.of(context);
-        final (icon, text) = describe(l, s.link);
-        final warn = s.link == SyncLink.attention || s.error != null;
+        final service = notifier == null ? SyncService.instance : null;
+        final presentation = SyncPresentation.resolve(
+          s,
+          lastFlagsIssue: service?.lastFlagsIssue,
+          lastLicenceIssue: service?.lastLicenceIssue,
+        );
+        final headline = presentation.headline;
+        final text = headline.text(l);
         return Padding(
           padding: const EdgeInsetsDirectional.only(end: 4),
           child: Tooltip(
-            message: s.error != null ? l.syncErrorText(s.error!) : text,
+            message: presentation.explanation(l) ?? text,
             child: ActionChip(
               key: const ValueKey('sync_status_chip'),
               avatar: Badge(
                 isLabelVisible: s.conflicts > 0,
                 label: Text('${s.conflicts}'),
-                child: Icon(icon, size: 18, color: warn ? Theme.of(context).colorScheme.error : null),
+                child: Icon(headline.icon, size: 18, color: headline.color(context)),
               ),
-              label: Text(text),
+              label: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.36),
+                child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
               onPressed: () => onOpen(const SyncHomeRoute()),
             ),
           ),
@@ -156,31 +186,53 @@ Future<void> showLanHelp(BuildContext context) {
 /// codes, statuses, times; SyncService.issueDetails) and, for the mobile
 /// data guard, a one-tap switch to allow sync over mobile data.
 class SyncIssueView extends StatelessWidget {
-  const SyncIssueView(this.code, {super.key, this.service, this.onChanged, this.textKey});
+  const SyncIssueView(this.code, {super.key, this.service, this.onChanged, this.textKey, this.message, this.mobilePrimary = false, this.showMobileAction = true});
   final String code;
   final SyncService? service;
   final VoidCallback? onChanged;
   final Key? textKey;
+  final String? message;
+  final bool mobilePrimary;
+  final bool showMobileAction;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final s = service ?? SyncService.instance;
+    final scheme = Theme.of(context).colorScheme;
+    final serious = SyncPresentation.serious(code);
+    final headline = SyncPresentation.issueHeadline(code);
+    Future<void> enableMobileData() async {
+      await s.setMobileDataAllowed(true);
+      if (context.mounted) onChanged?.call();
+      unawaited(s.syncNow());
+    }
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l.syncErrorText(code), key: textKey, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        Text(
+          message ?? l.syncErrorText(code),
+          key: textKey,
+          style: TextStyle(
+            color: serious ? scheme.error : headline == SyncHeadline.attention ? scheme.onSurface : scheme.onSurfaceVariant,
+          ),
+        ),
+        if (code == SyncIssues.mobileDataOff && showMobileAction && mobilePrimary)
+          FilledButton.icon(
+            key: const ValueKey('issue_enable_mobile_data'),
+            style: syncPrimaryStyle,
+            onPressed: enableMobileData,
+            icon: const Icon(Icons.signal_cellular_alt),
+            label: Text(l.mobileDataEnable),
+          ),
         Wrap(
           spacing: 8,
           children: [
-            if (code == SyncIssues.mobileDataOff)
+            if (code == SyncIssues.mobileDataOff && showMobileAction && !mobilePrimary)
               TextButton.icon(
                 key: const ValueKey('issue_enable_mobile_data'),
-                onPressed: () async {
-                  await s.setMobileDataAllowed(true);
-                  if (context.mounted) onChanged?.call();
-                  unawaited(s.syncNow());
-                },
+                onPressed: enableMobileData,
                 icon: const Icon(Icons.signal_cellular_alt),
                 label: Text(l.mobileDataEnable),
               ),
